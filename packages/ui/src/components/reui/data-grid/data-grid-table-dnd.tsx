@@ -146,34 +146,29 @@ const renderDataGridTableDndHeader = <TData extends object>({
       dndStyle={style}
       dndRef={setNodeRef}
     >
-      <div className="flex h-full min-w-0 items-center gap-0.5">
-        <div className={cn('min-w-0 grow', canOrder && 'overflow-hidden')}>
-          {renderDataGridTableHeadCellContent(header)}
-        </div>
-        {canOrder ? (
+      <div className="flex items-center justify-start gap-0.5">
+        <div className="grow">{renderDataGridTableHeadCellContent(header)}</div>
+        {canOrder && (
           <Button
             size="icon-sm"
             variant="ghost"
             className={cn(
-              'relative z-10 size-6 shrink-0',
-              'pointer-events-none opacity-0',
-              'group-hover/column-header:pointer-events-auto group-hover/column-header:opacity-100',
-              'focus-visible:pointer-events-auto focus-visible:opacity-100',
-              'data-dragging:pointer-events-auto data-dragging:opacity-100',
-              '[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100',
+              '-me-2 size-6 opacity-0',
+              'group-hover/column-header:opacity-100 group-has-focus-visible/column-header:opacity-100 aria-pressed:opacity-100 [@media(hover:none)]:opacity-100',
               isDragging
                 ? 'cursor-grabbing'
                 : 'cursor-grab active:cursor-grabbing'
             )}
             {...attributes}
             {...listeners}
-            data-column-reorder=""
-            data-dragging={isDragging ? '' : undefined}
             aria-label={i18n.labels.dragToReorder}
           >
-            <GripVerticalIcon aria-hidden="true" />
+            <GripVerticalIcon
+              className="opacity-60 hover:opacity-100"
+              aria-hidden="true"
+            />
           </Button>
-        ) : null}
+        )}
         {props.tableLayout?.columnsResizable &&
           resizeHeader.column.getCanResize() && (
             <DataGridTableHeadRowCellResize header={resizeHeader} />
@@ -449,18 +444,6 @@ class DataGridKeyboardSensor extends KeyboardSensor {
   }
 }
 
-/** Pointer drags focus the handle; release should leave it unfocused so it can ghost. */
-const releasePointerReorderFocus = (activatorEvent: Event) => {
-  if (activatorEvent instanceof KeyboardEvent) return;
-  const active = document.activeElement;
-  if (
-    active instanceof HTMLElement &&
-    active.hasAttribute('data-column-reorder')
-  ) {
-    active.blur();
-  }
-};
-
 const DataGridTableDnd = ({
   handleDragEnd,
   footerContent,
@@ -540,13 +523,9 @@ const DataGridTableDnd = ({
       collisionDetection={closestCenter}
       id={useId()}
       modifiers={modifiers}
-      onDragCancel={(event) => {
-        setIsDraggingColumn(false);
-        releasePointerReorderFocus(event.activatorEvent);
-      }}
+      onDragCancel={() => setIsDraggingColumn(false)}
       onDragEnd={(event) => {
         setIsDraggingColumn(false);
-        releasePointerReorderFocus(event.activatorEvent);
         handleDragEnd(getDataGridDropBesideSpans(table, event));
       }}
       onDragStart={() => setIsDraggingColumn(true)}

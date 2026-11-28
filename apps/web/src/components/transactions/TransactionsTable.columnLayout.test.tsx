@@ -59,28 +59,36 @@ const headerLabels = () =>
       header.textContent.replaceAll('Drag to reorder', '').trim()
     );
 
+const AMOUNT_NOT_LAST_ORDER = [
+  'date',
+  'amount',
+  'type',
+  'description',
+  'category',
+  'account',
+  'assignees',
+  'tags',
+  'actions',
+];
+
 describe('TransactionsTable column layout', () => {
   beforeEach(async () => {
     await ensureTransactionColumnLayoutHydrated();
     useTransactionColumnLayoutStore.getState().reset();
   });
 
-  it('reserves a trailing slot for the reorder grip until the header is hovered or focused', () => {
+  it('places the reorder grip after the header label', () => {
     renderTable();
     const header = amountHeader();
     const grip = within(header).getByRole('button', {
       name: 'Drag to reorder',
     });
+    const sortButton = within(header).getByRole('button', { name: /Amount/ });
 
-    expect(header).toHaveClass('group/column-header');
-    expect(grip).toHaveClass('shrink-0', 'pointer-events-none', 'opacity-0');
-    expect(grip).not.toHaveClass('absolute');
-    expect(grip.className).toContain('group-hover/column-header:opacity-100');
-    expect(grip.className).toContain('focus-visible:opacity-100');
-    expect(grip.className).not.toContain('group-focus-within');
-    expect(grip.className).toContain('[@media(hover:none)]:opacity-100');
-    expect(grip).toHaveAttribute('tabindex', '0');
-    expect(header.querySelector('.grow')).toHaveClass('overflow-hidden');
+    expect(
+      sortButton.compareDocumentPosition(grip) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it('offers a drag grip on every data column and not on actions', () => {
@@ -126,31 +134,27 @@ describe('TransactionsTable column layout', () => {
     ).toBeInTheDocument();
   });
 
-  it('keeps the Amount name on the left and right-aligns its value when Amount is last', () => {
+  it('right-aligns the Amount header, value, and loading placeholder when Amount is the last data column', () => {
     renderTable({
       transactions: [
         { ...mockTransactionRow(), type: 'expense', amount: 2_500 },
       ],
     });
 
-    expect(amountHeader().querySelector('.ms-auto')).toBeNull();
+    expect(amountHeader().querySelector('.ms-auto')).not.toBeNull();
     expect(amountValue()).toHaveClass('text-right');
   });
 
+  it('right-aligns the Amount loading placeholder when Amount is the last data column', () => {
+    renderTable({ isLoading: true, transactions: [] });
+
+    expect(
+      document.querySelector('tbody')?.querySelector('.ml-auto')
+    ).not.toBeNull();
+  });
+
   it('left-aligns Amount when another data column follows it', () => {
-    useTransactionColumnLayoutStore
-      .getState()
-      .setOrder([
-        'date',
-        'amount',
-        'type',
-        'description',
-        'category',
-        'account',
-        'assignees',
-        'tags',
-        'actions',
-      ]);
+    useTransactionColumnLayoutStore.getState().setOrder(AMOUNT_NOT_LAST_ORDER);
     renderTable({
       transactions: [
         { ...mockTransactionRow(), type: 'expense', amount: 2_500 },
@@ -162,24 +166,25 @@ describe('TransactionsTable column layout', () => {
   });
 
   it('left-aligns the Amount loading placeholder when another data column follows it', () => {
-    useTransactionColumnLayoutStore
-      .getState()
-      .setOrder([
-        'date',
-        'amount',
-        'type',
-        'description',
-        'category',
-        'account',
-        'assignees',
-        'tags',
-        'actions',
-      ]);
+    useTransactionColumnLayoutStore.getState().setOrder(AMOUNT_NOT_LAST_ORDER);
     renderTable({ isLoading: true, transactions: [] });
 
     expect(
       document.querySelector('tbody')?.querySelector('.ml-auto')
     ).toBeNull();
+  });
+
+  it('restores right alignment when Amount moves back to the last data column', () => {
+    useTransactionColumnLayoutStore.getState().setOrder(AMOUNT_NOT_LAST_ORDER);
+    useTransactionColumnLayoutStore.getState().reset();
+    renderTable({
+      transactions: [
+        { ...mockTransactionRow(), type: 'expense', amount: 2_500 },
+      ],
+    });
+
+    expect(amountHeader().querySelector('.ms-auto')).not.toBeNull();
+    expect(amountValue()).toHaveClass('text-right');
   });
 });
 

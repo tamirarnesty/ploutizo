@@ -57,6 +57,18 @@ const footerRow = () => {
   return within(row);
 };
 
+const AMOUNT_NOT_LAST_ORDER = [
+  'date',
+  'amount',
+  'type',
+  'description',
+  'category',
+  'account',
+  'assignees',
+  'tags',
+  'actions',
+];
+
 describe('TransactionsTable amount footer', () => {
   beforeEach(async () => {
     await ensureTransactionColumnLayoutHydrated();
@@ -116,19 +128,7 @@ describe('TransactionsTable amount footer', () => {
   });
 
   it('left-aligns the page net figure when another data column follows amount', () => {
-    useTransactionColumnLayoutStore
-      .getState()
-      .setOrder([
-        'date',
-        'amount',
-        'type',
-        'description',
-        'category',
-        'account',
-        'assignees',
-        'tags',
-        'actions',
-      ]);
+    useTransactionColumnLayoutStore.getState().setOrder(AMOUNT_NOT_LAST_ORDER);
     renderTable({
       transactions: [
         { ...mockTransactionRow(), id: 'a', type: 'expense', amount: 2_500 },
