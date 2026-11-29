@@ -16,6 +16,7 @@ import {
 } from '@ploutizo/ui/components/tooltip';
 import { cn } from '@ploutizo/ui/lib/utils';
 import { formatCurrency } from '@ploutizo/utils/currency';
+import { useDataGrid } from '@ploutizo/ui/components/reui/data-grid/data-grid';
 import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid';
 import type { TransactionRow } from '@ploutizo/validators';
 import { CachedLucideIcon } from '@/components/categories/CachedLucideIcon';
@@ -144,18 +145,38 @@ const TransactionAccountCell = ({ row }: { row: TransactionRow }) => (
   </div>
 );
 
-const TransactionAmountCell = ({ row }: { row: TransactionRow }) => {
+const TransactionAmountCell = ({
+  row,
+  alignEnd,
+}: {
+  row: TransactionRow;
+  alignEnd: boolean;
+}) => {
   const { displayValue, colorClass } = formatTransactionAmount(row);
   return (
     <Text
       variant="body-sm"
       className={cn(
-        'block text-right font-medium whitespace-nowrap',
+        'block font-medium whitespace-nowrap',
+        alignEnd && 'text-right',
         colorClass
       )}
     >
       {displayValue}
     </Text>
+  );
+};
+
+const TransactionAmountSkeleton = () => {
+  const { table } = useDataGrid();
+  const alignEnd = !!table.getColumn('amount')?.getIsLastColumn('center');
+  return (
+    <Skeleton
+      className={cn(
+        'h-4 w-16 motion-safe:animate-pulse',
+        alignEnd && 'ml-auto'
+      )}
+    />
   );
 };
 
@@ -177,8 +198,8 @@ const createTransactionDateColumn = ({
   ),
   size: TRANSACTION_COLUMN_SIZES.date,
   meta: {
-    headerClassName: 'min-w-[100px]',
-    cellClassName: 'min-w-[100px]',
+    headerClassName: 'min-w-[130px]',
+    cellClassName: 'min-w-[130px]',
     skeleton: <Skeleton className="h-4 w-20 motion-safe:animate-pulse" />,
   },
   cell: ({ row }) => <TransactionDateCell row={row.original} />,
@@ -274,22 +295,32 @@ const createTransactionAmountColumn = ({
   id: 'amount',
   accessorKey: 'amount',
   enableSorting,
-  header: ({ column }) => (
-    <RightAlignedColumnHeader
-      column={column}
-      title="Amount"
-      icon={columnHeaderIcon(Coins)}
-    />
-  ),
+  header: ({ column }) =>
+    column.getIsLastColumn('center') ? (
+      <RightAlignedColumnHeader
+        column={column}
+        title="Amount"
+        icon={columnHeaderIcon(Coins)}
+      />
+    ) : (
+      <DataGridColumnHeader
+        column={column}
+        title="Amount"
+        icon={columnHeaderIcon(Coins)}
+      />
+    ),
   size: TRANSACTION_COLUMN_SIZES.amount,
   meta: {
-    headerClassName: 'min-w-[100px]',
-    cellClassName: 'min-w-[100px]',
-    skeleton: (
-      <Skeleton className="ml-auto h-4 w-16 motion-safe:animate-pulse" />
-    ),
+    headerClassName: 'min-w-[144px]',
+    cellClassName: 'min-w-[144px]',
+    skeleton: <TransactionAmountSkeleton />,
   },
-  cell: ({ row }) => <TransactionAmountCell row={row.original} />,
+  cell: ({ row, column }) => (
+    <TransactionAmountCell
+      row={row.original}
+      alignEnd={column.getIsLastColumn('center')}
+    />
+  ),
 });
 
 export type CoreTransactionColumnOptions = {

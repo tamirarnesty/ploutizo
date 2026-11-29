@@ -23,6 +23,7 @@ export const TransactionsAmountFooter = ({
   const columns = table.getVisibleLeafColumns();
   const amountIndex = columns.findIndex((column) => column.id === 'amount');
   if (amountIndex < 0) return null;
+  const amountAlignsEnd = columns[amountIndex].getIsLastColumn('center');
 
   const { displayValue, colorClass } = formatSignedAmountCents(
     netSignedAmountCents(rows)
@@ -56,7 +57,9 @@ export const TransactionsAmountFooter = ({
         </DataGridTableFootRowCell>
       ) : null}
       <DataGridTableFootRowCell
-        className={amountIndex > 0 ? 'text-right' : 'text-left'}
+        className={
+          amountAlignsEnd && amountIndex > 0 ? 'text-right' : 'text-left'
+        }
       >
         {amountIndex > 0 ? (
           totalValue

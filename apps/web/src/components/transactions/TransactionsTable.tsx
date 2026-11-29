@@ -23,6 +23,7 @@ import {
 import { useEffectiveTablePageSize } from '@/hooks/useEffectiveTablePageSize';
 import { usePreloadLucideIcons } from '@/components/categories/usePreloadLucideIcons';
 import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
+import { TRANSACTION_COLUMN_PINNING } from '@/lib/prefs/transactionColumnLayout';
 import { useTransactionColumnLayout } from './useTransactionColumnLayout';
 import { buildColumns } from './TransactionColumns';
 import { TransactionRowActionMenuItems } from './TransactionRowActionMenus';
@@ -149,6 +150,7 @@ export const TransactionsTable = ({
       pagination: { pageIndex: page - 1, pageSize: effectivePageSize },
       sorting: [{ id: sort ?? 'date', desc: order === 'desc' }],
       columnOrder,
+      columnPinning: TRANSACTION_COLUMN_PINNING,
       columnSizing,
     },
     onColumnOrderChange,

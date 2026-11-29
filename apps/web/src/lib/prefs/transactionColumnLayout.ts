@@ -5,6 +5,8 @@
  * product default. `order: null` means the definition sequence.
  */
 
+import type { ColumnPinningState } from '@tanstack/react-table';
+
 export const TRANSACTION_COLUMN_LAYOUT_STORAGE_KEY =
   'ploutizo:transactions:column-layout';
 
@@ -24,16 +26,22 @@ export type TransactionColumnId = (typeof TRANSACTION_COLUMN_IDS)[number];
 
 export const TRANSACTION_ACTIONS_COLUMN_ID: TransactionColumnId = 'actions';
 
+/** Actions is pinned to the trailing edge, so Amount is last when it ends the unpinned columns. */
+export const TRANSACTION_COLUMN_PINNING: ColumnPinningState = {
+  start: [],
+  end: [TRANSACTION_ACTIONS_COLUMN_ID],
+};
+
 /** Pixel sizes from the column definitions. Absent sizing state uses these. */
 export const TRANSACTION_COLUMN_SIZES: Record<TransactionColumnId, number> = {
-  date: 120,
+  date: 130,
   type: 140,
   description: 200,
   category: 160,
   account: 220,
-  assignees: 120,
+  assignees: 150,
   tags: 160,
-  amount: 120,
+  amount: 144,
   actions: 48,
 };
 

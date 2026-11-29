@@ -59,10 +59,36 @@ const headerLabels = () =>
       header.textContent.replaceAll('Drag to reorder', '').trim()
     );
 
+const AMOUNT_NOT_LAST_ORDER = [
+  'date',
+  'amount',
+  'type',
+  'description',
+  'category',
+  'account',
+  'assignees',
+  'tags',
+  'actions',
+];
+
 describe('TransactionsTable column layout', () => {
   beforeEach(async () => {
     await ensureTransactionColumnLayoutHydrated();
     useTransactionColumnLayoutStore.getState().reset();
+  });
+
+  it('places the reorder grip after the header label', () => {
+    renderTable();
+    const header = amountHeader();
+    const grip = within(header).getByRole('button', {
+      name: 'Drag to reorder',
+    });
+    const sortButton = within(header).getByRole('button', { name: /Amount/ });
+
+    expect(
+      sortButton.compareDocumentPosition(grip) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it('offers a drag grip on every data column and not on actions', () => {
@@ -107,4 +133,71 @@ describe('TransactionsTable column layout', () => {
       within(headers.at(-1)!).getByRole('button', { name: 'Reset columns' })
     ).toBeInTheDocument();
   });
+
+  it('right-aligns the Amount header, value, and loading placeholder when Amount is the last data column', () => {
+    renderTable({
+      transactions: [
+        { ...mockTransactionRow(), type: 'expense', amount: 2_500 },
+      ],
+    });
+
+    expect(amountHeader().querySelector('.ms-auto')).not.toBeNull();
+    expect(amountValue()).toHaveClass('text-right');
+  });
+
+  it('right-aligns the Amount loading placeholder when Amount is the last data column', () => {
+    renderTable({ isLoading: true, transactions: [] });
+
+    expect(
+      document.querySelector('tbody')?.querySelector('.ml-auto')
+    ).not.toBeNull();
+  });
+
+  it('left-aligns Amount when another data column follows it', () => {
+    useTransactionColumnLayoutStore.getState().setOrder(AMOUNT_NOT_LAST_ORDER);
+    renderTable({
+      transactions: [
+        { ...mockTransactionRow(), type: 'expense', amount: 2_500 },
+      ],
+    });
+
+    expect(amountHeader().querySelector('.ms-auto')).toBeNull();
+    expect(amountValue()).not.toHaveClass('text-right');
+  });
+
+  it('left-aligns the Amount loading placeholder when another data column follows it', () => {
+    useTransactionColumnLayoutStore.getState().setOrder(AMOUNT_NOT_LAST_ORDER);
+    renderTable({ isLoading: true, transactions: [] });
+
+    expect(
+      document.querySelector('tbody')?.querySelector('.ml-auto')
+    ).toBeNull();
+  });
+
+  it('restores right alignment when Amount moves back to the last data column', () => {
+    useTransactionColumnLayoutStore.getState().setOrder(AMOUNT_NOT_LAST_ORDER);
+    useTransactionColumnLayoutStore.getState().reset();
+    renderTable({
+      transactions: [
+        { ...mockTransactionRow(), type: 'expense', amount: 2_500 },
+      ],
+    });
+
+    expect(amountHeader().querySelector('.ms-auto')).not.toBeNull();
+    expect(amountValue()).toHaveClass('text-right');
+  });
 });
+
+const amountHeader = () => {
+  const header = screen
+    .getAllByRole('columnheader')
+    .find((cell) => cell.textContent.includes('Amount'));
+  if (!header) throw new Error('Amount header is missing');
+  return header;
+};
+
+const amountValue = () => {
+  const body = document.querySelector('tbody');
+  if (!body) throw new Error('transactions table body is missing');
+  return within(body).getByText('−$25.00');
+};

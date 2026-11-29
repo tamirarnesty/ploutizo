@@ -72,8 +72,8 @@ export const buildColumns = (
       ),
       size: TRANSACTION_COLUMN_SIZES.type,
       meta: {
-        headerClassName: 'min-w-[120px]',
-        cellClassName: 'min-w-[120px]',
+        headerClassName: 'min-w-[130px]',
+        cellClassName: 'min-w-[130px]',
         skeleton: (
           <Skeleton className="h-5 w-16 rounded-full motion-safe:animate-pulse" />
         ),
@@ -115,8 +115,8 @@ export const buildColumns = (
       ),
       size: TRANSACTION_COLUMN_SIZES.assignees,
       meta: {
-        headerClassName: 'min-w-[100px]',
-        cellClassName: 'min-w-[100px]',
+        headerClassName: 'min-w-[140px]',
+        cellClassName: 'min-w-[140px]',
         skeleton: (
           <div className="flex gap-0.5">
             <Skeleton className="h-6 w-6 rounded-full motion-safe:animate-pulse" />
@@ -198,18 +198,13 @@ export const buildColumns = (
   ];
 };
 
-// ReUI's drag header reads `enableColumnOrdering` off the column def. It is
-// not a TanStack option, so the flag lives on this intersection.
 const actionsColumn = (
   handlers: Parameters<typeof getTransactionRowActions>[1]
-): ColumnDef<DataGridFeatures, TransactionRow> & {
-  enableColumnOrdering: false;
-} => ({
+): ColumnDef<DataGridFeatures, TransactionRow> => ({
   id: 'actions',
   enableSorting: false,
   enableResizing: false,
   enableHiding: false,
-  enableColumnOrdering: false,
   header: () => (
     <div className="flex w-full justify-center">
       <ResetTransactionColumnsButton />

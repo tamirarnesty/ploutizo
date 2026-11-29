@@ -32,6 +32,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { flexRender } from '@tanstack/react-table';
 
 import { GripVerticalIcon } from 'lucide-react';
+import { cn } from 'cn';
 import type { Cell, Header, Row } from '@tanstack/react-table';
 import type {
   DataGridFeatures,
@@ -146,11 +147,18 @@ const renderDataGridTableDndHeader = <TData extends object>({
       dndRef={setNodeRef}
     >
       <div className="flex items-center justify-start gap-0.5">
+        <div className="grow">{renderDataGridTableHeadCellContent(header)}</div>
         {canOrder && (
           <Button
             size="icon-sm"
             variant="ghost"
-            className={`-ms-2 size-6 ${isDragging ? 'cursor-grabbing' : 'cursor-grab active:cursor-grabbing'}`}
+            className={cn(
+              '-me-2 size-6 opacity-0',
+              'group-hover/column-header:opacity-100 group-has-focus-visible/column-header:opacity-100 aria-pressed:opacity-100 [@media(hover:none)]:opacity-100',
+              isDragging
+                ? 'cursor-grabbing'
+                : 'cursor-grab active:cursor-grabbing'
+            )}
             {...attributes}
             {...listeners}
             aria-label={i18n.labels.dragToReorder}
@@ -161,7 +169,6 @@ const renderDataGridTableDndHeader = <TData extends object>({
             />
           </Button>
         )}
-        <div className="grow">{renderDataGridTableHeadCellContent(header)}</div>
         {props.tableLayout?.columnsResizable &&
           resizeHeader.column.getCanResize() && (
             <DataGridTableHeadRowCellResize header={resizeHeader} />
