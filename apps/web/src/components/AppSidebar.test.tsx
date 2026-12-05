@@ -105,6 +105,61 @@ describe('AppSidebar', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps a manually collapsed active submenu closed until leaving and re-entering its branch', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderSidebar('/import/history');
+
+    expect(
+      screen.getByRole('link', { name: 'Import History' })
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Toggle Import submenu' })
+    );
+
+    expect(routerMocks.pathname).toBe('/import/history');
+    expect(
+      screen.queryByRole('link', { name: 'Import History' })
+    ).not.toBeInTheDocument();
+
+    rerender(<SidebarHarness pathname="/import" />);
+    expect(
+      screen.queryByRole('link', { name: 'Import History' })
+    ).not.toBeInTheDocument();
+
+    rerender(<SidebarHarness pathname="/dashboard" />);
+    expect(
+      screen.queryByRole('link', { name: 'Import History' })
+    ).not.toBeInTheDocument();
+
+    rerender(<SidebarHarness pathname="/import/history" />);
+    expect(
+      screen.getByRole('link', { name: 'Import History' })
+    ).toBeInTheDocument();
+  });
+
+  it('toggles the Import submenu via keyboard without changing route', async () => {
+    const user = userEvent.setup();
+    renderSidebar('/dashboard');
+
+    const toggle = screen.getByRole('button', {
+      name: 'Toggle Import submenu',
+    });
+    toggle.focus();
+
+    await user.keyboard('{Enter}');
+    expect(routerMocks.pathname).toBe('/dashboard');
+    expect(
+      screen.getByRole('link', { name: 'Import History' })
+    ).toBeInTheDocument();
+
+    await user.keyboard(' ');
+    expect(routerMocks.pathname).toBe('/dashboard');
+    expect(
+      screen.queryByRole('link', { name: 'Import History' })
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps the collapse trigger left of the theme control', async () => {
     renderSidebar();
 

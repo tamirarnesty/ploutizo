@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import {
@@ -26,6 +26,7 @@ import {
 import { ThemeToggle } from '@ploutizo/ui/components/theme-toggle';
 import { collectNav } from '@/lib/navigation/collect-nav';
 import { isAppNavRouteActive } from '@/lib/navigation/isAppNavRouteActive';
+import { useCollapsibleNavItem } from '@/lib/navigation/useCollapsibleNavItem';
 import { CommandPaletteTrigger } from '@/lib/command';
 import type { SidebarNavItem } from '@/lib/navigation/types';
 
@@ -61,11 +62,7 @@ const SidebarNavigationItem = ({
   onNavigate,
 }: SidebarNavigationItemProps) => {
   const isActive = isAppNavRouteActive(pathname, item.to);
-  const [open, setOpen] = useState(isActive);
-
-  useEffect(() => {
-    setOpen(isActive);
-  }, [isActive]);
+  const { open, setOpen } = useCollapsibleNavItem(isActive);
 
   if (!item.children) {
     return (
