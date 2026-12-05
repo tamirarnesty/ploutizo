@@ -105,6 +105,65 @@ describe('AppSidebar', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps a manually collapsed active submenu closed until leaving and re-entering its branch', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderSidebar('/import/history');
+
+    expect(
+      await screen.findByRole('link', { name: 'Import History' })
+    ).toBeInTheDocument();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Toggle Import submenu' })
+    );
+
+    expect(routerMocks.pathname).toBe('/import/history');
+    expect(
+      screen.queryByRole('link', { name: 'Import History' })
+    ).not.toBeInTheDocument();
+
+    rerender(<SidebarHarness pathname="/import" />);
+    expect(
+      screen.queryByRole('link', { name: 'Import History' })
+    ).not.toBeInTheDocument();
+
+    rerender(<SidebarHarness pathname="/dashboard" />);
+    expect(
+      screen.queryByRole('link', { name: 'Import History' })
+    ).not.toBeInTheDocument();
+
+    rerender(<SidebarHarness pathname="/import/history" />);
+    expect(
+      await screen.findByRole('link', { name: 'Import History' })
+    ).toBeInTheDocument();
+  });
+
+  it('toggles the Import submenu via keyboard without changing route', async () => {
+    const user = userEvent.setup();
+    renderSidebar('/dashboard');
+
+    const toggle = await screen.findByRole('button', {
+      name: 'Toggle Import submenu',
+    });
+
+    for (let step = 0; step < 20 && document.activeElement !== toggle; step++) {
+      await user.tab();
+    }
+    expect(toggle).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(routerMocks.pathname).toBe('/dashboard');
+    expect(
+      await screen.findByRole('link', { name: 'Import History' })
+    ).toBeInTheDocument();
+
+    await user.keyboard(' ');
+    expect(routerMocks.pathname).toBe('/dashboard');
+    expect(
+      screen.queryByRole('link', { name: 'Import History' })
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps the collapse trigger left of the theme control', async () => {
     renderSidebar();
 
