@@ -15,6 +15,7 @@ export {
   importDraftReviewRoute,
 } from './import-draft-routes';
 export { isAppNavRouteActive } from './isAppNavRouteActive';
+export { useCollapsibleNavItem } from './useCollapsibleNavItem';
 export { navIcons } from './nav-icons';
 export type { RouteNavStaticData } from './nav-static-data';
 export type { AppNavRoute, SidebarNavItem } from './types';
