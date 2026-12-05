@@ -12,6 +12,6 @@ perf-issue: claude-opus-5-5-high
 hillclimb: gemini-4-neon-medium
 judgment and prose: claude-opus-5-5-high
 arena runners: claude-opus-5-5-high, gemini-4-neon-high
-arena cross-judge pool: claude-opus-5-5-high, gemini-4-neon-high
-swarm workers: claude-haiku-5-5-xhigh
-interrogate reviewers: claude-opus-5-5-high, gemini-4-neon-high
+arena cross-judge pool: claude-opus-5-5-high, gemini-4-neon-high, grok-4.6-high
+swarm workers: composer-2.5
+interrogate reviewers: claude-opus-5-5-high, gemini-4-neon-high, grok-4.6-high
