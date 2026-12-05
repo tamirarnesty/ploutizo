@@ -110,11 +110,11 @@ describe('AppSidebar', () => {
     const { rerender } = renderSidebar('/import/history');
 
     expect(
-      screen.getByRole('link', { name: 'Import History' })
+      await screen.findByRole('link', { name: 'Import History' })
     ).toBeInTheDocument();
 
     await user.click(
-      screen.getByRole('button', { name: 'Toggle Import submenu' })
+      await screen.findByRole('button', { name: 'Toggle Import submenu' })
     );
 
     expect(routerMocks.pathname).toBe('/import/history');
@@ -134,7 +134,7 @@ describe('AppSidebar', () => {
 
     rerender(<SidebarHarness pathname="/import/history" />);
     expect(
-      screen.getByRole('link', { name: 'Import History' })
+      await screen.findByRole('link', { name: 'Import History' })
     ).toBeInTheDocument();
   });
 
@@ -142,15 +142,19 @@ describe('AppSidebar', () => {
     const user = userEvent.setup();
     renderSidebar('/dashboard');
 
-    const toggle = screen.getByRole('button', {
+    const toggle = await screen.findByRole('button', {
       name: 'Toggle Import submenu',
     });
-    toggle.focus();
+
+    for (let step = 0; step < 20 && document.activeElement !== toggle; step++) {
+      await user.tab();
+    }
+    expect(toggle).toHaveFocus();
 
     await user.keyboard('{Enter}');
     expect(routerMocks.pathname).toBe('/dashboard');
     expect(
-      screen.getByRole('link', { name: 'Import History' })
+      await screen.findByRole('link', { name: 'Import History' })
     ).toBeInTheDocument();
 
     await user.keyboard(' ');
