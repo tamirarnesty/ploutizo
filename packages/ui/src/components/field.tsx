@@ -171,13 +171,26 @@ function FieldSeparator({
   );
 }
 
+const getFieldErrorMessage = (error: unknown): string | undefined => {
+  if (typeof error === 'string') return error;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof error.message === 'string'
+  ) {
+    return error.message;
+  }
+  return undefined;
+};
+
 function FieldError({
   className,
   children,
   errors,
   ...props
 }: React.ComponentProps<'div'> & {
-  errors?: (string | { message?: string } | undefined)[];
+  errors?: readonly unknown[];
 }) {
   const content = useMemo(() => {
     if (children) {
@@ -188,23 +201,27 @@ function FieldError({
       return null;
     }
 
-    const getMsg = (e: string | { message?: string } | undefined) =>
-      typeof e === 'string' ? e : e?.message;
-
-    const uniqueErrors = [
-      ...new Map(errors.map((error) => [getMsg(error), error])).values(),
+    const uniqueMessages = [
+      ...new Set(
+        errors
+          .map(getFieldErrorMessage)
+          .filter((msg): msg is string => Boolean(msg))
+      ),
     ];
 
-    if (uniqueErrors.length == 1) {
-      return getMsg(uniqueErrors[0]);
+    if (uniqueMessages.length === 0) {
+      return null;
+    }
+
+    if (uniqueMessages.length === 1) {
+      return uniqueMessages[0];
     }
 
     return (
       <ul className="ml-4 flex list-disc flex-col gap-1">
-        {uniqueErrors.map((error) => {
-          const msg = getMsg(error);
-          return msg ? <li key={msg}>{msg}</li> : null;
-        })}
+        {uniqueMessages.map((msg) => (
+          <li key={msg}>{msg}</li>
+        ))}
       </ul>
     );
   }, [children, errors]);
