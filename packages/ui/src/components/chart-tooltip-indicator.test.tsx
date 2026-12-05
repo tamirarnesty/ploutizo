@@ -1,15 +1,7 @@
 /** @vitest-environment jsdom */
 
-import { cleanup, render } from '@testing-library/react';
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { render } from '@testing-library/react';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type TooltipPayloadEntry } from 'recharts';
 import { ChartContainer, ChartTooltipContent } from '@/components/chart';
 
@@ -71,10 +63,6 @@ describe('ChartTooltipContent indicatorColor', () => {
         disconnect() {}
       }
     );
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   afterAll(() => {
