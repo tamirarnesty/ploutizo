@@ -57,6 +57,12 @@ export default [
           message:
             'Do not cast FieldError errors — FieldError accepts readonly unknown[] directly (pass errors={field.state.meta.errors}).',
         },
+        {
+          selector:
+            "CallExpression[callee.object.name='vi'][callee.property.name=/^(mock|doMock)$/] > Literal.arguments:first-child[value=/^@ploutizo\\/ui\\/components\\/(dialog|alert-dialog|sheet|popover)$/]",
+          message:
+            'Do not mock Base UI overlay primitives (dialog, alert-dialog, sheet, popover) — hand-rolled stubs hide trigger, backdrop, and close-animation regressions. Render the real @ploutizo/ui primitive instead.',
+        },
       ],
       'no-restricted-imports': [
         'error',
@@ -74,15 +80,6 @@ export default [
                 'Clerk server auth() is not isomorphic. Use getHouseholdBearer from lib/access.',
             },
           ],
-        },
-      ],
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector:
-            "CallExpression[callee.object.name='vi'][callee.property.name=/^(mock|doMock)$/] > Literal.arguments:first-child[value=/^@ploutizo\\/ui\\/components\\/(dialog|alert-dialog|sheet|popover)$/]",
-          message:
-            'Do not mock Base UI overlay primitives (dialog, alert-dialog, sheet, popover) — hand-rolled stubs hide trigger, backdrop, and close-animation regressions. Render the real @ploutizo/ui primitive instead.',
         },
       ],
     },
