@@ -2,13 +2,19 @@
 
 import { tanstackConfig } from '@tanstack/eslint-config';
 
+import ploutizo from '../../eslint/ploutizo-plugin.mjs';
+
 export default [
   {
     ignores: ['eslint.config.js', 'vitest.config.ts'],
   },
   ...tanstackConfig,
   {
+    plugins: {
+      ploutizo,
+    },
     rules: {
+      'ploutizo/require-disable-reason': 'error',
       // Forbid file extensions on relative imports — use bare specifiers (e.g. './foo', not './foo.js')
       'import/extensions': ['error', 'never'],
       // Enforce T[] over Array<T>

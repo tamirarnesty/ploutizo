@@ -2,6 +2,8 @@
 
 import { tanstackConfig } from '@tanstack/eslint-config';
 
+import ploutizo from '../../eslint/ploutizo-plugin.mjs';
+
 export default [
   {
     ignores: [
@@ -13,6 +15,12 @@ export default [
   },
   ...tanstackConfig,
   {
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+    },
+    plugins: {
+      ploutizo,
+    },
     rules: {
       // Forbid file extensions on relative imports — use bare specifiers (e.g. './foo', not './foo.js')
       'import/extensions': ['error', 'never'],
@@ -40,6 +48,38 @@ export default [
       ],
       // Prefer const arrow functions over function declarations
       'func-style': ['error', 'expression'],
+      'ploutizo/require-disable-reason': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.ts'],
+    rules: {
+      'ploutizo/no-inline-org-filter': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.test.ts', 'src/__tests__/**', 'src/lib/queries/scope.ts'],
+    rules: {
+      'ploutizo/no-inline-org-filter': 'off',
+    },
+  },
+  {
+    // Grandfathered inline org-filter sites; each follow-up migration removes its file.
+    files: [
+      'src/lib/queries/accounts.ts',
+      'src/lib/queries/households.ts',
+      'src/lib/queries/import-match-targets.ts',
+      'src/lib/queries/import-refund-targets.ts',
+      'src/lib/queries/imports.ts',
+      'src/lib/queries/merchant-rules.ts',
+      'src/lib/queries/settlements.ts',
+      'src/lib/queries/tags.ts',
+      'src/lib/queries/transactionListSearch.ts',
+      'src/lib/queries/transactions.ts',
+      'src/services/clerkDbMirror.ts',
+    ],
+    rules: {
+      'ploutizo/no-inline-org-filter': 'off',
     },
   },
 ];

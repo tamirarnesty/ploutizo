@@ -43,8 +43,7 @@ import type {
 import { mockTransactionRow } from '@/test/overlayFixtures';
 import type * as HouseholdLoaderReady from '@/lib/access/household-loader-ready';
 import type { RouterContext } from '@/router';
-// `.dashboard` is part of the route file name, not an extension.
-// eslint-disable-next-line import/extensions
+// eslint-disable-next-line import/extensions -- .dashboard is part of the route file name, not an extension
 import { Route as DashboardRoute } from '@/routes/_layout.dashboard';
 import { settlementMember } from '@/test/settlementFixtures';
 import { cookieValueFrom } from '@/lib/cookies/cookie-value';

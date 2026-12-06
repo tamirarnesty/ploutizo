@@ -27,6 +27,7 @@ We centralize org scope in `apps/api/src/lib/queries/scope.ts`:
 
 ## Consequences
 
-- New queries must compose `scope` predicates or join anchors explicitly; code review checks for `orgId` drift.
+- New queries must compose `scope` predicates or join anchors explicitly; lint (`ploutizo/no-inline-org-filter`) now enforces the helpers.
+- Grandfathered files live in a shrinking override list in `apps/api/eslint.config.js`, and each follow-up migration removes its file.
 - Settlement balance scans use org-scoped assignee counts and qualifying transaction filters only.
 - Tests include unit coverage for scope builders and service-level two-org rejection for account/transaction writes.

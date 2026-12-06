@@ -1,5 +1,6 @@
 import { tanstackConfig } from '@tanstack/eslint-config';
 
+import ploutizo from '../../eslint/ploutizo-plugin.mjs';
 import { reactDoctorRecommended } from '../../eslint/react-doctor.js';
 
 export default [
@@ -9,7 +10,11 @@ export default [
   ...tanstackConfig,
   reactDoctorRecommended,
   {
+    plugins: {
+      ploutizo,
+    },
     rules: {
+      'ploutizo/require-disable-reason': 'error',
       'import/consistent-type-specifier-style': ['error', 'prefer-inline'],
       'import/extensions': ['error', 'never'],
       '@typescript-eslint/array-type': ['error', { default: 'array' }],
