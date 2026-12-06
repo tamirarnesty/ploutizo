@@ -14,11 +14,27 @@ describe('FieldError', () => {
     expect(screen.getByRole('alert').textContent).toBe('a');
   });
 
+  it('shows a message from an issue object among unknown entries', () => {
+    render(
+      <FieldError
+        errors={[{ message: 'x' }, { code: 'no-message' }, 42, undefined]}
+      />
+    );
+    expect(screen.getByRole('alert').textContent).toBe('x');
+  });
+
   it('shows distinct messages as list items in first-seen order', () => {
     render(<FieldError errors={['b', 'a', 'b']} />);
     expect(
       screen.getAllByRole('listitem').map((item) => item.textContent)
     ).toEqual(['b', 'a']);
+  });
+
+  it('shows distinct issue-object messages as list items in first-seen order', () => {
+    render(<FieldError errors={[{ message: 'a' }, { message: 'b' }]} />);
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent)
+    ).toEqual(['a', 'b']);
   });
 
   it('shows no error when no entry carries a non-empty message', () => {
