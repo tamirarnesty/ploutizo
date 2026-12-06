@@ -76,6 +76,15 @@ export default [
           ],
         },
       ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.object.name='vi'][callee.property.name=/^(mock|doMock)$/] > Literal.arguments:first-child[value=/^@ploutizo\\/ui\\/components\\/(dialog|alert-dialog|sheet|popover)$/]",
+          message:
+            'Do not mock Base UI overlay primitives (dialog, alert-dialog, sheet, popover) — hand-rolled stubs hide trigger, backdrop, and close-animation regressions. Render the real @ploutizo/ui primitive instead.',
+        },
+      ],
     },
   },
   {
@@ -114,20 +123,6 @@ export default [
       parserOptions: {
         project: './tsconfig.sw.json',
       },
-    },
-  },
-  {
-    files: ['**/*.{test,spec}.{ts,tsx}', 'src/test/**/*.{ts,tsx}'],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector:
-            "CallExpression[callee.object.name='vi'][callee.property.name=/^(mock|doMock)$/] > Literal.arguments:first-child[value=/^@ploutizo\\/ui\\/components\\/(dialog|alert-dialog|sheet|popover)$/]",
-          message:
-            'Do not mock Base UI overlay primitives (dialog, alert-dialog, sheet, popover) — hand-rolled stubs hide trigger, backdrop, and close-animation regressions. Render the real @ploutizo/ui primitive instead.',
-        },
-      ],
     },
   },
   {
