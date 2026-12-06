@@ -53,7 +53,7 @@ export default [
         'error',
         {
           selector:
-            "JSXOpeningElement[name.name='FieldError'] JSXAttribute[name.name='errors'] > JSXExpressionContainer > TSAsExpression",
+            "JSXOpeningElement[name.name='FieldError'] JSXAttribute[name.name='errors'] > JSXExpressionContainer TSAsExpression",
           message:
             'Do not cast FieldError errors — FieldError accepts readonly unknown[] directly (pass errors={field.state.meta.errors}).',
         },

@@ -9,27 +9,16 @@ describe('FieldError', () => {
     cleanup();
   });
 
-  it('shows a single plain string error', () => {
-    render(<FieldError errors={['Amount is required.']} />);
-    expect(screen.getByRole('alert').textContent).toBe('Amount is required.');
+  it('shows one unique message as plain text', () => {
+    render(<FieldError errors={['a', { message: 'a' }, 'a']} />);
+    expect(screen.getByRole('alert').textContent).toBe('a');
   });
 
-  it('shows messages from mixed string and issue-object entries', () => {
-    const errors: readonly unknown[] = [
-      'Must be positive.',
-      { message: 'Must be positive.' },
-      { message: 'At least 1 cent.' },
-      undefined,
-      null,
-      42,
-      { code: 'missing-message' },
-    ];
-    render(<FieldError errors={errors} />);
-    const text = screen.getByRole('alert').textContent;
-    expect(text).toContain('Must be positive.');
-    expect(text).toContain('At least 1 cent.');
-    expect(text).not.toContain('missing-message');
-    expect(text).not.toContain('42');
+  it('shows distinct messages as list items in first-seen order', () => {
+    render(<FieldError errors={['b', 'a', 'b']} />);
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent)
+    ).toEqual(['b', 'a']);
   });
 
   it('shows no error when no entry carries a non-empty message', () => {
