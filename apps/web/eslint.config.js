@@ -8,6 +8,13 @@ import {
   reactDoctorTanstackStart,
 } from '../../eslint/react-doctor.js';
 
+const overlayMockMessage =
+  'Do not mock Base UI overlay primitives (dialog, alert-dialog, sheet, popover) — hand-rolled stubs hide trigger, backdrop, and close-animation regressions. Render the real @ploutizo/ui primitive instead.';
+const overlayMockCall =
+  "CallExpression[callee.object.name='vi'][callee.property.name=/^(mock|doMock)$/]";
+const overlayModulePath =
+  '@ploutizo\\/ui\\/components\\/(dialog|alert-dialog|sheet|popover)';
+
 export default [
   { ignores: ['.output/**', 'dist/**', '.vinxi/**'] },
   ...tanstackConfig,
@@ -58,10 +65,20 @@ export default [
             'Do not cast FieldError errors — FieldError accepts readonly unknown[] directly (pass errors={field.state.meta.errors}).',
         },
         {
-          selector:
-            "CallExpression[callee.object.name='vi'][callee.property.name=/^(mock|doMock)$/] > Literal.arguments:first-child[value=/^@ploutizo\\/ui\\/components\\/(dialog|alert-dialog|sheet|popover)$/]",
-          message:
-            'Do not mock Base UI overlay primitives (dialog, alert-dialog, sheet, popover) — hand-rolled stubs hide trigger, backdrop, and close-animation regressions. Render the real @ploutizo/ui primitive instead.',
+          selector: `${overlayMockCall} > Literal.arguments:first-child[value=/^${overlayModulePath}$/]`,
+          message: overlayMockMessage,
+        },
+        {
+          selector: `${overlayMockCall} > TemplateLiteral.arguments:first-child[expressions.length=0]:matches([quasis.0.value.cooked=/^${overlayModulePath}$/], [quasis.0.value.raw=/^${overlayModulePath}$/])`,
+          message: overlayMockMessage,
+        },
+        {
+          selector: `${overlayMockCall} > ImportExpression.arguments:first-child > Literal.source[value=/^${overlayModulePath}$/]`,
+          message: overlayMockMessage,
+        },
+        {
+          selector: `${overlayMockCall} > ImportExpression.arguments:first-child > TemplateLiteral.source[expressions.length=0]:matches([quasis.0.value.cooked=/^${overlayModulePath}$/], [quasis.0.value.raw=/^${overlayModulePath}$/])`,
+          message: overlayMockMessage,
         },
       ],
       'no-restricted-imports': [
