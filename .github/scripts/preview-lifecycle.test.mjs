@@ -44,8 +44,6 @@ const decide = (flags) =>
     flags.prState ?? 'open',
     '--pr-number',
     flags.prNumber ?? '12',
-    '--dispatch-job',
-    flags.dispatchJob ?? '',
   ]);
 
 describe('preview lifecycle decisions', () => {
@@ -251,7 +249,6 @@ describe('preview lifecycle decisions', () => {
       flags: {
         event: 'workflow_dispatch',
         action: '',
-        dispatchJob: 'provision-pr',
         draft: false,
       },
       decision: 'create',
@@ -263,7 +260,6 @@ describe('preview lifecycle decisions', () => {
       flags: {
         event: 'workflow_dispatch',
         action: '',
-        dispatchJob: 'provision-pr',
         draft: true,
       },
       decision: 'skip',
@@ -275,7 +271,6 @@ describe('preview lifecycle decisions', () => {
       flags: {
         event: 'workflow_dispatch',
         action: '',
-        dispatchJob: 'provision-pr',
         prState: 'closed',
         draft: false,
       },
@@ -288,7 +283,6 @@ describe('preview lifecycle decisions', () => {
       flags: {
         event: 'workflow_dispatch',
         action: '',
-        dispatchJob: 'provision-pr',
         prNumber: '',
         draft: false,
       },
@@ -442,7 +436,6 @@ describe('Neon branch cap', () => {
     const output = parse(result.stdout);
     assert.equal(output.action, 'skip_cap');
     assert.equal(output.count, '10');
-    assert.equal(output.delete, 'false');
   });
 
   it('reuses an existing preview branch even at the cap', () => {
@@ -463,7 +456,6 @@ describe('Neon branch cap', () => {
     const output = parse(result.stdout);
     assert.equal(output.action, 'reuse');
     assert.equal(output.count, '10');
-    assert.equal(output.delete, 'false');
   });
 });
 

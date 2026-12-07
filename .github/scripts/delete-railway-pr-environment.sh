@@ -3,31 +3,16 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=railway-env-names.sh
+source "$script_dir/railway-env-names.sh"
+
 target_name="${1:?Railway environment name required}"
 project_id="${2:?Railway project ID required}"
 copy_from="${3:-staging}"
 
 railway link -p "$project_id" -e "$copy_from" >/dev/null
 
-env_names() {
-  local json
-  json=$(railway environment list --json 2>/dev/null || echo '{}')
-  jq -r '
-    (if type == "array" then .
-     elif (.environments | type) == "array" then .environments
-     else [] end)
-    | .[] | .name // empty
-  ' <<<"$json" 2>/dev/null || true
-  json=$(railway environment list --ephemeral --json 2>/dev/null || echo '{}')
-  jq -r '
-    (if type == "array" then .
-     elif (.environments | type) == "array" then .environments
-     else [] end)
-    | .[] | .name // empty
-  ' <<<"$json" 2>/dev/null || true
-}
-
-if ! env_names | grep -Fxq "$target_name"; then
+if ! railway_env_names | grep -Fxq "$target_name"; then
   echo "Railway PR environment ${target_name} already absent"
   echo "status=absent"
   exit 0
@@ -55,7 +40,9 @@ kind=$(
 printf '%s\n' "$stderr" >&2
 if [[ "$kind" == "auth" ]]; then
   echo "kind=auth"
+  echo "status=error"
   exit 2
 fi
 echo "kind=other"
+echo "status=error"
 exit 1

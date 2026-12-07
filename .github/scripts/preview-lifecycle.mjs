@@ -1,28 +1,32 @@
 #!/usr/bin/env node
 import { appendFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 
 const WIP_LABEL = 'wip';
 const DEFAULT_CAP = 10;
 const PREVIEW_SEED_BRANCH = 'preview-seed';
 
-const parseArgs = (argv) => {
-  const args = { _: [] };
-  for (let i = 0; i < argv.length; i += 1) {
-    const token = argv[i];
-    if (token.startsWith('--')) {
-      const key = token.slice(2);
-      const next = argv[i + 1];
-      if (next === undefined || next.startsWith('--')) {
-        args[key] = 'true';
-      } else {
-        args[key] = next;
-        i += 1;
-      }
-    } else {
-      args._.push(token);
-    }
-  }
-  return args;
+const parseCli = (argv) => {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    strict: false,
+    options: {
+      event: { type: 'string' },
+      action: { type: 'string' },
+      draft: { type: 'string' },
+      labels: { type: 'string' },
+      'event-label': { type: 'string' },
+      'pr-state': { type: 'string' },
+      'pr-number': { type: 'string' },
+      branches: { type: 'string' },
+      target: { type: 'string' },
+      cap: { type: 'string' },
+      branch: { type: 'string' },
+      stderr: { type: 'string' },
+    },
+  });
+  return { ...values, _: positionals };
 };
 
 const splitList = (value) =>
@@ -170,12 +174,12 @@ export const decideNeonBranchCreate = ({
   const count = names.length;
   const target = (targetBranch ?? '').trim();
   if (target && names.includes(target)) {
-    return { action: 'reuse', count, delete: false };
+    return { action: 'reuse', count };
   }
   if (count >= cap) {
-    return { action: 'skip_cap', count, delete: false };
+    return { action: 'skip_cap', count };
   }
-  return { action: 'create', count, delete: false };
+  return { action: 'create', count };
 };
 
 export const validateSeedTarget = ({
@@ -278,7 +282,6 @@ const runNeonCap = (args) => {
   writeOutput({
     action: result.action,
     count: String(result.count),
-    delete: result.delete ? 'true' : 'false',
   });
 };
 
@@ -301,7 +304,7 @@ const runClassifyRailwayError = (args) => {
 };
 
 const main = () => {
-  const args = parseArgs(process.argv.slice(2));
+  const args = parseCli(process.argv.slice(2));
   const command = args._[0];
   switch (command) {
     case 'decide':

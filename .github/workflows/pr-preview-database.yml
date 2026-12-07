@@ -61,9 +61,6 @@ permissions:
   contents: read
   pull-requests: write
 
-env:
-  NEON_PARENT_BRANCH: preview-seed
-
 jobs:
   detect:
     name: Detect preview lifecycle
@@ -94,7 +91,6 @@ jobs:
           EVENT_LABEL: ${{ github.event.label.name }}
           HEAD_BRANCH: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
-          DISPATCH_JOB: ${{ inputs.job }}
         run: |
           set -euo pipefail
 
@@ -133,8 +129,7 @@ jobs:
             --labels "$labels" \
             --event-label "${EVENT_LABEL:-}" \
             --pr-state "$state" \
-            --pr-number "$pr_number" \
-            --dispatch-job "${DISPATCH_JOB:-}"
+            --pr-number "$pr_number"
 
           echo "pr_number=${pr_number}" >> "$GITHUB_OUTPUT"
           echo "decision=$(grep '^decision=' "$GITHUB_OUTPUT" | tail -n1 | cut -d= -f2-)"
@@ -275,18 +270,21 @@ jobs:
             -d "$payload"
 
       - name: Ensure Railway PR environment
-        id: railway_env
+        id: railway
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          CREATE_IF_MISSING: ${{ steps.cap.outputs.action != 'skip_cap' }}
         run: |
           set -euo pipefail
           set +e
-          bash .github/scripts/ensure-railway-pr-environment.sh \
-            "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
-            "${{ vars.RAILWAY_PROJECT_ID }}" \
-            staging
+          output=$(
+            bash .github/scripts/ensure-railway-pr-environment.sh \
+              "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
+              "${{ vars.RAILWAY_PROJECT_ID }}" \
+              staging | tee /dev/stderr
+          )
           status=$?
           set -e
           if [[ "$status" -eq 2 ]]; then
@@ -298,8 +296,11 @@ jobs:
             echo "railway environment new failed; not falling back to staging values" >&2
             exit 1
           fi
+          railway_status=$(grep '^status=' <<<"$output" | tail -n1 | cut -d= -f2-)
+          echo "status=${railway_status}" >> "$GITHUB_OUTPUT"
 
       - name: Set Clerk test keys on the PR environment
+        if: steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
