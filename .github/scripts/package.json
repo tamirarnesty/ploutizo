@@ -1,0 +1,17 @@
+{
+  "name": "@ploutizo/github-scripts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "scripts": {
+    "test": "node --test",
+    "lint": "node --check preview-lifecycle.mjs preview-lifecycle.test.mjs",
+    "lint:fix": "pnpm lint",
+    "format": "prettier --write \"*.mjs\"",
+    "format:check": "prettier --check \"*.mjs\"",
+    "typecheck": "pnpm lint"
+  }
+}
