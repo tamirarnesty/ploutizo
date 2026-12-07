@@ -17,7 +17,7 @@ const noInlineOrgFilter = {
         context.report({
           node,
           message:
-            'Inline org filter. Compose a scope helper from src/lib/queries/scope.ts (ADR 0003: activeTransactions, activeAccounts, categoriesForOrg, accountInOrg, categoryInOrg, ...). If no helper can express this query, add a line-level disable with a reason: // eslint-disable-next-line ploutizo/no-inline-org-filter -- <why>',
+            'Inline org filter. Compose a scope helper from src/lib/queries/scope.ts (ADR 0003: activeTransactions, activeAccounts, categoriesForOrg, accountInOrg, categoryInOrg, ...). If no helper fits, add the file to the override list in apps/api/eslint.config.js with a reason.',
         });
       },
     };
