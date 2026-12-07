@@ -1,21 +1,31 @@
-# Provisions an isolated Neon database branch for each Railway PR preview environment.
+# Provisions an isolated Neon database branch for each Railway PR preview
+# environment, and owns that environment's lifecycle.
 #
-# Non-draft open / ready-for-review always get a production snapshot. Later pushes
-# that change API or DB schema paths reset from current production, then migrate.
-# GitHub evaluates those paths against the push itself, so web-only commits do not
-# run this workflow. Drafts are skipped; use workflow_dispatch to provision one
-# manually.
+# Ready PRs, and drafts labelled `wip`, get `ploutizo-pr-{N}` copied from
+# staging. Clerk keys are replaced with the test instance, and DATABASE_URL
+# points at `preview/pr-{N}` (a child of durable schema-only `preview-seed`).
+# Drafts without `wip` get nothing. Close, convert-to-draft without `wip`, and
+# losing `wip` on a draft delete the Railway env and the Neon branch.
 #
-# Notes:
-#   Focused PR environments may skip the API when watch paths are unchanged. This
-#   workflow still sets DATABASE_URL and runs `railway redeploy --from-source` to
-#   deploy the API against the preview Neon branch.
-#   Detect never checks out PR-controlled files while holding Railway credentials.
+# Preview branches run the API image's preDeploy migrate
+# (`pnpm --filter @ploutizo/db --silent migrate`) on `railway redeploy
+# --from-source`, because preview-seed does not follow production migrations.
+# Detect/provision check out only `.github/scripts` while holding credentials.
 name: PR Preview Database
 
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review, closed]
+    types:
+      [
+        opened,
+        reopened,
+        ready_for_review,
+        converted_to_draft,
+        labeled,
+        unlabeled,
+        synchronize,
+        closed,
+      ]
   push:
     branches-ignore:
       - main
@@ -25,123 +35,234 @@ on:
       - 'apps/api/**'
       - 'packages/db/**'
       - 'drizzle.config.ts'
+      - '.github/scripts/**'
       - '.github/workflows/pr-preview-database.yml'
   workflow_dispatch:
     inputs:
-      pr_number:
-        description: PR number to provision a preview database for
+      job:
+        description: provision-pr, recreate-preview-seed, or reprovision-pr
         required: true
+        type: choice
+        options:
+          - provision-pr
+          - recreate-preview-seed
+          - reprovision-pr
+        default: provision-pr
+      pr_number:
+        description: PR number (provision-pr and reprovision-pr)
+        required: false
         type: number
 
 concurrency:
-  group: pr-preview-database-${{ github.event.pull_request.head.ref || (github.event_name == 'workflow_dispatch' && format('pr-{0}', inputs.pr_number)) || github.ref_name }}
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.job == 'recreate-preview-seed' && 'pr-preview-database-preview-seed' || format('pr-preview-database-{0}', github.event.pull_request.head.ref || (github.event_name == 'workflow_dispatch' && format('pr-{0}', inputs.pr_number)) || github.ref_name) }}
   cancel-in-progress: false
 
 permissions:
   contents: read
-  pull-requests: read
+  pull-requests: write
 
 env:
-  NEON_PARENT_BRANCH: ${{ vars.NEON_PARENT_BRANCH != '' && vars.NEON_PARENT_BRANCH || 'production' }}
+  NEON_PARENT_BRANCH: preview-seed
 
 jobs:
   detect:
-    name: Detect whether to provision
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      github.event_name == 'push' ||
-      (github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.draft == false)
+    name: Detect preview lifecycle
+    if: github.event_name != 'workflow_dispatch' || inputs.job != 'recreate-preview-seed'
     runs-on: ubuntu-latest
     outputs:
-      should_provision: ${{ steps.decide.outputs.should_provision }}
+      decision: ${{ steps.decide.outputs.decision }}
+      reason: ${{ steps.decide.outputs.reason }}
       pr_number: ${{ steps.decide.outputs.pr_number }}
     steps:
-      - name: Decide whether to provision
+      - name: Checkout preview scripts
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: true
+
+      - name: Decide whether to create, delete, or skip
         id: decide
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_STATE: ${{ github.event.pull_request.state }}
+          PR_LABELS: ${{ github.event.pull_request && join(github.event.pull_request.labels.*.name, ',') || '' }}
+          EVENT_LABEL: ${{ github.event.label.name }}
           HEAD_BRANCH: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
+          DISPATCH_JOB: ${{ inputs.job }}
         run: |
           set -euo pipefail
 
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            if [[ -z "$PR_NUMBER" ]]; then
-              echo "PR number is required" >&2
-              exit 1
+          draft="${PR_DRAFT:-false}"
+          state="${PR_STATE:-open}"
+          labels="${PR_LABELS:-}"
+          pr_number="${PR_NUMBER:-}"
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" || "$EVENT_NAME" == "push" ]]; then
+            if [[ "$EVENT_NAME" == "push" ]]; then
+              pr=$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --state open \
+                --json number,isDraft,labels --jq '.[0] // empty')
+              if [[ -z "$pr" ]]; then
+                echo "No open PR for ${HEAD_BRANCH}; skipping"
+                echo "decision=skip" >> "$GITHUB_OUTPUT"
+                echo "reason=no_open_pr" >> "$GITHUB_OUTPUT"
+                echo "pr_number=" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              pr_number=$(jq -r '.number' <<<"$pr")
+              draft=$(jq -r '.isDraft' <<<"$pr")
+              labels=$(jq -r '[.labels[].name] | join(",")' <<<"$pr")
+              state="open"
+            elif [[ -n "$pr_number" ]]; then
+              pr=$(gh api "repos/${REPO}/pulls/${pr_number}")
+              state=$(jq -r '.state' <<<"$pr")
+              draft=$(jq -r '.draft' <<<"$pr")
+              labels=$(jq -r '[.labels[].name] | join(",")' <<<"$pr")
             fi
-            state=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.state')
-            if [[ "$state" != "open" ]]; then
-              echo "PR ${PR_NUMBER} is ${state}; skipping preview database provision" >&2
-              exit 1
-            fi
-            echo "Manual dispatch for PR ${PR_NUMBER}"
-            echo "pr_number=${PR_NUMBER}" >> "$GITHUB_OUTPUT"
-            echo "should_provision=true" >> "$GITHUB_OUTPUT"
-            exit 0
           fi
 
-          if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            echo "pr_number=${PR_NUMBER}" >> "$GITHUB_OUTPUT"
-            echo "should_provision=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
+          node .github/scripts/preview-lifecycle.mjs decide \
+            --event "$EVENT_NAME" \
+            --action "${EVENT_ACTION:-}" \
+            --draft "$draft" \
+            --labels "$labels" \
+            --event-label "${EVENT_LABEL:-}" \
+            --pr-state "$state" \
+            --pr-number "$pr_number" \
+            --dispatch-job "${DISPATCH_JOB:-}"
 
-          pr=$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --state open \
-            --json number,isDraft --jq '.[0] // empty')
-          if [[ -z "$pr" ]]; then
-            echo "No open PR for ${HEAD_BRANCH}; skipping"
-            echo "should_provision=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "$(jq -r '.isDraft' <<<"$pr")" == "true" ]]; then
-            echo "PR $(jq -r '.number' <<<"$pr") is a draft; skipping"
-            echo "should_provision=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "pr_number=$(jq -r '.number' <<<"$pr")" >> "$GITHUB_OUTPUT"
-          echo "should_provision=true" >> "$GITHUB_OUTPUT"
+          echo "pr_number=${pr_number}" >> "$GITHUB_OUTPUT"
+          echo "decision=$(grep '^decision=' "$GITHUB_OUTPUT" | tail -n1 | cut -d= -f2-)"
+          echo "reason=$(grep '^reason=' "$GITHUB_OUTPUT" | tail -n1 | cut -d= -f2-)"
 
   provision:
     name: Provision preview database
     needs: detect
-    if: needs.detect.outputs.should_provision == 'true'
+    if: needs.detect.outputs.decision == 'create'
     runs-on: ubuntu-latest
     env:
       NEON_BRANCH_NAME: preview/pr-${{ needs.detect.outputs.pr_number }}
       RAILWAY_ENVIRONMENT_NAME: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}-${{ needs.detect.outputs.pr_number }}
+      PR_NUMBER: ${{ needs.detect.outputs.pr_number }}
     steps:
+      - name: Checkout preview scripts
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: true
+
+      - name: Mask Clerk test keys
+        env:
+          CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
+          CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          [[ -n "${CLERK_TEST_SECRET_KEY}" ]] && echo "::add-mask::${CLERK_TEST_SECRET_KEY}"
+          [[ -n "${CLERK_TEST_PUBLISHABLE_KEY}" ]] && echo "::add-mask::${CLERK_TEST_PUBLISHABLE_KEY}"
+
+      - name: Preflight Clerk test keys
+        env:
+          CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
+          CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
+        run: node .github/scripts/preview-lifecycle.mjs validate-clerk-keys
+
       - name: Install Railway CLI
         run: npm install -g @railway/cli@5.30.1
 
+      - name: List Neon branches
+        id: neon_list
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          set -euo pipefail
+          json=$(curl -sf \
+            -H "Authorization: Bearer ${NEON_API_KEY}" \
+            "https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}/branches?limit=100")
+          names=$(jq -r '[.branches[].name] | join(",")' <<<"$json")
+          echo "names=${names}" >> "$GITHUB_OUTPUT"
+
+      - name: Delete Neon branch for re-provision
+        if: github.event_name == 'workflow_dispatch' && inputs.job == 'reprovision-pr'
+        continue-on-error: true
+        uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch: ${{ env.NEON_BRANCH_NAME }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+
+      - name: Refresh Neon branch list
+        if: github.event_name == 'workflow_dispatch' && inputs.job == 'reprovision-pr'
+        id: neon_list_after_delete
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          set -euo pipefail
+          json=$(curl -sf \
+            -H "Authorization: Bearer ${NEON_API_KEY}" \
+            "https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}/branches?limit=100")
+          names=$(jq -r '[.branches[].name] | join(",")' <<<"$json")
+          echo "names=${names}" >> "$GITHUB_OUTPUT"
+
+      - name: Check Neon branch cap
+        id: cap
+        env:
+          BRANCH_NAMES: ${{ steps.neon_list_after_delete.outputs.names || steps.neon_list.outputs.names }}
+        run: |
+          set -euo pipefail
+          node .github/scripts/preview-lifecycle.mjs neon-cap \
+            --branches "$BRANCH_NAMES" \
+            --target "$NEON_BRANCH_NAME" \
+            --cap 10
+          echo "Checked cap for ${NEON_BRANCH_NAME}"
+
+      - name: Require preview-seed parent
+        if: steps.cap.outputs.action == 'create'
+        env:
+          BRANCH_NAMES: ${{ steps.neon_list_after_delete.outputs.names || steps.neon_list.outputs.names }}
+        run: |
+          set -euo pipefail
+          if [[ ",${BRANCH_NAMES}," != *",preview-seed,"* ]]; then
+            echo "preview-seed is missing. Run this workflow with job=recreate-preview-seed before provisioning PR branches." >&2
+            exit 1
+          fi
+
+      - name: Comment when Neon is at the branch cap
+        if: steps.cap.outputs.action == 'skip_cap'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          body="Preview database skipped: this Neon project is at the Free plan branch limit (10). Nothing was deleted, including the archived \`dev\` branch. Retry when a branch is free."
+          gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
+          echo "Posted cap comment for PR ${PR_NUMBER}"
+
       - name: Compute Neon branch expiration
+        if: steps.cap.outputs.action != 'skip_cap'
         id: expiration
         run: |
           echo "expires_at=$(date -u --date '+14 days' +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
 
-      - name: Create Neon branch from production
+      - name: Create Neon branch from preview-seed
+        if: steps.cap.outputs.action != 'skip_cap'
         id: neon
         uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # v6
         with:
           project_id: ${{ vars.NEON_PROJECT_ID }}
           branch_name: ${{ env.NEON_BRANCH_NAME }}
-          parent_branch: ${{ env.NEON_PARENT_BRANCH }}
+          parent_branch: preview-seed
           database: ploutizo
           api_key: ${{ secrets.NEON_API_KEY }}
           expires_at: ${{ steps.expiration.outputs.expires_at }}
 
-      - name: Reset reused Neon branch from production
-        if: steps.neon.outputs.created != 'true'
-        uses: neondatabase/reset-branch-action@470ab8101095ea33737c294d17364a72fd80761b # v1
-        with:
-          project_id: ${{ vars.NEON_PROJECT_ID }}
-          branch: ${{ env.NEON_BRANCH_NAME }}
-          parent: true
-          api_key: ${{ secrets.NEON_API_KEY }}
-
       - name: Refresh Neon branch expiration
+        if: steps.cap.outputs.action != 'skip_cap'
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: |
@@ -153,29 +274,54 @@ jobs:
             -H "Content-Type: application/json" \
             -d "$payload"
 
-      - name: Wait for Railway PR environment
+      - name: Ensure Railway PR environment
+        id: railway_env
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          target_name="${{ env.RAILWAY_ENVIRONMENT_NAME }}"
-          railway link -p "${{ vars.RAILWAY_PROJECT_ID }}" -e production >/dev/null
-          for attempt in $(seq 1 36); do
-            if railway environment list --ephemeral --json \
-              | jq -e --arg name "$target_name" '.environments[] | select(.name == $name)' >/dev/null; then
-              echo "Found Railway PR environment: ${target_name}"
-              exit 0
-            fi
-            echo "Waiting for Railway PR environment ${target_name} (${attempt}/36)..."
-            sleep 10
-          done
-          echo "Railway PR environment ${target_name} not found after 6 minutes" >&2
-          exit 1
+          set -euo pipefail
+          set +e
+          bash .github/scripts/ensure-railway-pr-environment.sh \
+            "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
+            "${{ vars.RAILWAY_PROJECT_ID }}" \
+            staging
+          status=$?
+          set -e
+          if [[ "$status" -eq 2 ]]; then
+            body="Failed to create Railway environment \`${{ env.RAILWAY_ENVIRONMENT_NAME }}\`. The \`RAILWAY_API_TOKEN\` likely needs workspace scope. This job does not fall back to the staging copy's DATABASE_URL or Clerk keys."
+            gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
+            exit 1
+          fi
+          if [[ "$status" -ne 0 ]]; then
+            echo "railway environment new failed; not falling back to staging values" >&2
+            exit 1
+          fi
+
+      - name: Set Clerk test keys on the PR environment
+        env:
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+          CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
+          CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          set +x
+          bash .github/scripts/set-preview-clerk-keys.sh \
+            "${{ vars.RAILWAY_PROJECT_ID }}" \
+            "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
+            "${{ vars.RAILWAY_API_SERVICE_ID }}" \
+            "${{ vars.RAILWAY_WEB_SERVICE_ID }}"
 
       - name: Set DATABASE_URL on Railway API service
+        if: steps.cap.outputs.action != 'skip_cap'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           DATABASE_URL: ${{ steps.neon.outputs.db_url_pooled }}
         run: |
+          set -euo pipefail
+          set +x
+          [[ -n "$DATABASE_URL" ]] && echo "::add-mask::${DATABASE_URL}"
           printf '%s' "$DATABASE_URL" | railway variable set DATABASE_URL --stdin \
             --project "${{ vars.RAILWAY_PROJECT_ID }}" \
             --environment "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
@@ -183,6 +329,7 @@ jobs:
             --skip-deploys
 
       - name: Deploy API with preview database
+        if: steps.cap.outputs.action != 'skip_cap'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
         run: |
@@ -191,7 +338,7 @@ jobs:
               --project "${{ vars.RAILWAY_PROJECT_ID }}" \
               --environment "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
               --service "${{ vars.RAILWAY_API_SERVICE_ID }}"; then
-              echo "API deploy triggered from source"
+              echo "API deploy triggered from source (preDeploy runs migrations)"
               exit 0
             fi
             echo "Deploy not ready yet (${attempt}/12), retrying in 15s..."
@@ -200,18 +347,148 @@ jobs:
           echo "Failed to deploy API after setting DATABASE_URL" >&2
           exit 1
 
-  delete:
-    name: Delete preview database
-    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+  teardown:
+    name: Delete preview environment
+    needs: detect
+    if: needs.detect.outputs.decision == 'delete'
     runs-on: ubuntu-latest
     env:
-      NEON_BRANCH_NAME: preview/pr-${{ github.event.pull_request.number }}
+      NEON_BRANCH_NAME: preview/pr-${{ needs.detect.outputs.pr_number }}
+      RAILWAY_ENVIRONMENT_NAME: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}-${{ needs.detect.outputs.pr_number }}
+      PR_NUMBER: ${{ needs.detect.outputs.pr_number }}
     steps:
+      - name: Checkout preview scripts
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: true
+
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli@5.30.1
+
+      - name: Delete Railway PR environment
+        env:
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          set +e
+          bash .github/scripts/delete-railway-pr-environment.sh \
+            "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
+            "${{ vars.RAILWAY_PROJECT_ID }}" \
+            staging
+          status=$?
+          set -e
+          if [[ "$status" -eq 2 ]]; then
+            body="Failed to delete Railway environment \`${{ env.RAILWAY_ENVIRONMENT_NAME }}\`. The \`RAILWAY_API_TOKEN\` likely needs workspace scope. This job does not fall back to the staging copy's values."
+            gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
+            exit 1
+          fi
+          if [[ "$status" -ne 0 ]]; then
+            exit 1
+          fi
+
       - name: Delete Neon branch
-        # Drafts that never provisioned have no branch; closing them should still succeed.
         continue-on-error: true
         uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3
         with:
           project_id: ${{ vars.NEON_PROJECT_ID }}
           branch: ${{ env.NEON_BRANCH_NAME }}
           api_key: ${{ secrets.NEON_API_KEY }}
+
+  recreate_preview_seed:
+    name: Recreate preview-seed
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'recreate-preview-seed'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Mask Clerk test keys
+        env:
+          CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
+          CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          [[ -n "${CLERK_TEST_SECRET_KEY}" ]] && echo "::add-mask::${CLERK_TEST_SECRET_KEY}"
+          [[ -n "${CLERK_TEST_PUBLISHABLE_KEY}" ]] && echo "::add-mask::${CLERK_TEST_PUBLISHABLE_KEY}"
+
+      - name: Preflight Clerk test keys
+        env:
+          CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
+          CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
+        run: node .github/scripts/preview-lifecycle.mjs validate-clerk-keys
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22.23.4
+          cache: pnpm
+
+      - name: List Neon branches
+        id: neon_list
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          set -euo pipefail
+          json=$(curl -sf \
+            -H "Authorization: Bearer ${NEON_API_KEY}" \
+            "https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}/branches?limit=100")
+          names=$(jq -r '[.branches[].name] | join(",")' <<<"$json")
+          echo "names=${names}" >> "$GITHUB_OUTPUT"
+          if [[ ",${names}," == *",preview-seed,"* ]]; then
+            echo "has_seed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_seed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Delete existing preview-seed
+        if: steps.neon_list.outputs.has_seed == 'true'
+        uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch: preview-seed
+          api_key: ${{ secrets.NEON_API_KEY }}
+
+      - name: Create schema-only preview-seed from production
+        id: seed_branch
+        uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch_name: preview-seed
+          parent_branch: production
+          branch_type: schema-only
+          database: ploutizo
+          api_key: ${{ secrets.NEON_API_KEY }}
+
+      - name: Write seed env and verify target
+        env:
+          CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
+          CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
+          DATABASE_URL: ${{ steps.seed_branch.outputs.db_url }}
+        run: |
+          set -euo pipefail
+          set +x
+          [[ -n "$DATABASE_URL" ]] && echo "::add-mask::${DATABASE_URL}"
+          node .github/scripts/preview-lifecycle.mjs validate-seed-target --branch preview-seed
+          umask 077
+          {
+            printf 'DATABASE_URL=%s\n' "$DATABASE_URL"
+            printf 'CLERK_SECRET_KEY=%s\n' "$CLERK_TEST_SECRET_KEY"
+            printf 'CLERK_PUBLISHABLE_KEY=%s\n' "$CLERK_TEST_PUBLISHABLE_KEY"
+            printf 'PORT=18080\n'
+            printf 'APP_ENV=local\n'
+          } > apps/api/.env.cloud-environments
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Seed Ada onto preview-seed
+        run: pnpm --filter api seed:cloud-environments

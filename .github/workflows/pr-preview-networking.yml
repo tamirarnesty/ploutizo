@@ -11,13 +11,24 @@
 # so this job renames that domain to the required name. It does not set
 # VITE_API_URL unless both services are on those hostnames.
 #
-# The shell below is inlined. Detect never checks out PR-controlled files
-# while holding Railway credentials.
+# Ready PRs and drafts labelled `wip` get a Railway env; Clerk keys are set to
+# the test instance before any web rebuild. Close, convert-to-draft without
+# `wip`, and losing `wip` on a draft delete the env. Domain wiring is inlined.
 name: PR Preview Networking
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
+    types:
+      [
+        opened,
+        reopened,
+        ready_for_review,
+        converted_to_draft,
+        labeled,
+        unlabeled,
+        synchronize,
+        closed,
+      ]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -31,74 +42,135 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: read
+  pull-requests: write
 
 jobs:
   detect:
-    name: Detect whether to wire
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && github.event.pull_request.draft == false)
+    name: Detect preview lifecycle
     runs-on: ubuntu-latest
     outputs:
-      should_wire: ${{ steps.decide.outputs.should_wire }}
+      decision: ${{ steps.decide.outputs.decision }}
+      reason: ${{ steps.decide.outputs.reason }}
       pr_number: ${{ steps.decide.outputs.pr_number }}
     steps:
-      - name: Decide whether to wire
+      - name: Checkout preview scripts
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: true
+
+      - name: Decide whether to create, delete, or skip
         id: decide
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_STATE: ${{ github.event.pull_request.state }}
+          PR_LABELS: ${{ github.event.pull_request && join(github.event.pull_request.labels.*.name, ',') || '' }}
+          EVENT_LABEL: ${{ github.event.label.name }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
+          draft="${PR_DRAFT:-false}"
+          state="${PR_STATE:-open}"
+          labels="${PR_LABELS:-}"
+          pr_number="${PR_NUMBER:-}"
+
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            if [[ -z "$PR_NUMBER" ]]; then
-              echo "PR number is required" >&2
-              exit 1
-            fi
-            state=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.state')
-            draft=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.draft')
-            if [[ "$state" != "open" || "$draft" == "true" ]]; then
-              echo "PR ${PR_NUMBER} is not an open non-draft; skipping" >&2
-              exit 1
+            if [[ -n "$pr_number" ]]; then
+              pr=$(gh api "repos/${REPO}/pulls/${pr_number}")
+              state=$(jq -r '.state' <<<"$pr")
+              draft=$(jq -r '.draft' <<<"$pr")
+              labels=$(jq -r '[.labels[].name] | join(",")' <<<"$pr")
             fi
           fi
 
-          echo "pr_number=${PR_NUMBER}" >> "$GITHUB_OUTPUT"
-          echo "should_wire=true" >> "$GITHUB_OUTPUT"
+          node .github/scripts/preview-lifecycle.mjs decide \
+            --event "$EVENT_NAME" \
+            --action "${EVENT_ACTION:-}" \
+            --draft "$draft" \
+            --labels "$labels" \
+            --event-label "${EVENT_LABEL:-}" \
+            --pr-state "$state" \
+            --pr-number "$pr_number"
+
+          echo "pr_number=${pr_number}" >> "$GITHUB_OUTPUT"
 
   wire:
     name: Wire preview web to preview API
     needs: detect
-    if: needs.detect.outputs.should_wire == 'true'
+    if: needs.detect.outputs.decision == 'create'
     runs-on: ubuntu-latest
     env:
       RAILWAY_ENVIRONMENT_NAME: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}-${{ needs.detect.outputs.pr_number }}
+      PR_NUMBER: ${{ needs.detect.outputs.pr_number }}
     steps:
+      - name: Checkout preview scripts
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: true
+
+      - name: Mask Clerk test keys
+        env:
+          CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
+          CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          [[ -n "${CLERK_TEST_SECRET_KEY}" ]] && echo "::add-mask::${CLERK_TEST_SECRET_KEY}"
+          [[ -n "${CLERK_TEST_PUBLISHABLE_KEY}" ]] && echo "::add-mask::${CLERK_TEST_PUBLISHABLE_KEY}"
+
+      - name: Preflight Clerk test keys
+        env:
+          CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
+          CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
+        run: node .github/scripts/preview-lifecycle.mjs validate-clerk-keys
+
       - name: Install Railway CLI
         run: npm install -g @railway/cli@5.30.1
 
-      - name: Wait for Railway PR environment
+      - name: Ensure Railway PR environment
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          target_name="${{ env.RAILWAY_ENVIRONMENT_NAME }}"
-          railway link -p "${{ vars.RAILWAY_PROJECT_ID }}" -e production >/dev/null
-          for attempt in $(seq 1 36); do
-            if railway environment list --ephemeral --json \
-              | jq -e --arg name "$target_name" '.environments[] | select(.name == $name)' >/dev/null; then
-              echo "Found Railway PR environment: ${target_name}"
-              exit 0
-            fi
-            echo "Waiting for Railway PR environment ${target_name} (${attempt}/36)..."
-            sleep 10
-          done
-          echo "Railway PR environment ${target_name} not found after 6 minutes" >&2
-          exit 1
+          set +e
+          bash .github/scripts/ensure-railway-pr-environment.sh \
+            "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
+            "${{ vars.RAILWAY_PROJECT_ID }}" \
+            staging
+          status=$?
+          set -e
+          if [[ "$status" -eq 2 ]]; then
+            body="Failed to create Railway environment \`${{ env.RAILWAY_ENVIRONMENT_NAME }}\`. The \`RAILWAY_API_TOKEN\` likely needs workspace scope. This job does not fall back to the staging copy's DATABASE_URL or Clerk keys."
+            gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
+            exit 1
+          fi
+          if [[ "$status" -ne 0 ]]; then
+            echo "railway environment new failed; not falling back to staging values" >&2
+            exit 1
+          fi
+
+      - name: Set Clerk test keys on the PR environment
+        env:
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+          CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
+          CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          set +x
+          bash .github/scripts/set-preview-clerk-keys.sh \
+            "${{ vars.RAILWAY_PROJECT_ID }}" \
+            "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
+            "${{ vars.RAILWAY_API_SERVICE_ID }}" \
+            "${{ vars.RAILWAY_WEB_SERVICE_ID }}"
 
       - name: Publish preview domains and point web at the API
         env:
@@ -253,3 +325,45 @@ jobs:
             --environment "$environment" \
             --service "$WEB_SERVICE_ID"
           echo "Set VITE_API_URL and triggered a web rebuild"
+
+  teardown:
+    name: Delete preview environment
+    needs: detect
+    if: needs.detect.outputs.decision == 'delete'
+    runs-on: ubuntu-latest
+    env:
+      RAILWAY_ENVIRONMENT_NAME: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}-${{ needs.detect.outputs.pr_number }}
+      PR_NUMBER: ${{ needs.detect.outputs.pr_number }}
+    steps:
+      - name: Checkout preview scripts
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: true
+
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli@5.30.1
+
+      - name: Delete Railway PR environment
+        env:
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          set +e
+          bash .github/scripts/delete-railway-pr-environment.sh \
+            "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
+            "${{ vars.RAILWAY_PROJECT_ID }}" \
+            staging
+          status=$?
+          set -e
+          if [[ "$status" -eq 2 ]]; then
+            body="Failed to delete Railway environment \`${{ env.RAILWAY_ENVIRONMENT_NAME }}\`. The \`RAILWAY_API_TOKEN\` likely needs workspace scope. This job does not fall back to the staging copy's values."
+            gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
+            exit 1
+          fi
+          if [[ "$status" -ne 0 ]]; then
+            exit 1
+          fi
