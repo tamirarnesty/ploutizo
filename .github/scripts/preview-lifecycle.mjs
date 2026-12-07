@@ -340,6 +340,65 @@ export const catalogInsertFromMigrationSql = (sql) => {
   };
 };
 
+const NAME_COLUMN_QUERY = `SELECT is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name = 'financial_institutions'
+  AND column_name = 'name'`;
+
+const sqlLiteral = (value) => `'${String(value).replaceAll("'", "''")}'`;
+
+export const catalogRequiresName = (rows = []) =>
+  String(rows[0]?.is_nullable ?? '').toUpperCase() === 'NO';
+
+export const loadInstitutionNames = async () => {
+  const mod = await import(
+    pathToFileURL(
+      join(SCRIPT_DIR, '../../packages/types/src/financial-institutions.ts')
+    ).href
+  );
+  const names = mod.FINANCIAL_INSTITUTION_NAMES;
+  if (names == null || typeof names !== 'object') {
+    return {
+      ok: false,
+      error: 'Could not load FINANCIAL_INSTITUTION_NAMES from @ploutizo/types',
+    };
+  }
+  return { ok: true, names };
+};
+
+export const catalogInsertSql = ({ ids, requireName, names = {} } = {}) => {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return {
+      ok: false,
+      error: 'catalog insert has no financial institution ids',
+    };
+  }
+  if (requireName) {
+    const missing = ids.filter(
+      (id) => names[id] == null || String(names[id]).length === 0
+    );
+    if (missing.length > 0) {
+      return {
+        ok: false,
+        error: `No display name in @ploutizo/types for ${missing.join(',')}`,
+      };
+    }
+    const values = ids
+      .map((id) => `  (${sqlLiteral(id)}, ${sqlLiteral(names[id])})`)
+      .join(',\n');
+    return {
+      ok: true,
+      sql: `INSERT INTO "financial_institutions" ("id", "name") VALUES\n${values}\nON CONFLICT DO NOTHING;`,
+    };
+  }
+  const values = ids.map((id) => `  (${sqlLiteral(id)})`).join(',\n');
+  return {
+    ok: true,
+    sql: `INSERT INTO "financial_institutions" ("id") VALUES\n${values}\nON CONFLICT DO NOTHING;`,
+  };
+};
+
 const readDrizzleJournal = (migrationsDir) => {
   const journalPath = join(migrationsDir, 'meta/_journal.json');
   if (!existsSync(journalPath)) {
@@ -583,14 +642,37 @@ const runApplyPreviewSeedBootstrap = async (args) => {
   }
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
   try {
-    await pool.query(result.catalogSql);
+    const nameColumn = await pool.query(NAME_COLUMN_QUERY);
+    const requireName = catalogRequiresName(nameColumn.rows);
+    let names = {};
+    if (requireName) {
+      const loaded = await loadInstitutionNames();
+      if (!loaded.ok) {
+        failWith({ ok: 'false' }, loaded.error);
+        return;
+      }
+      names = loaded.names;
+    }
+    const catalog = catalogInsertSql({
+      ids: result.catalogIds,
+      requireName,
+      names,
+    });
+    if (!catalog.ok) {
+      failWith({ ok: 'false' }, catalog.error);
+      return;
+    }
+    await pool.query(catalog.sql);
     if (result.journalSql) {
       await pool.query(result.journalSql);
     }
+    writeOutput({
+      ...bootstrapMetadata(result),
+      catalog_columns: requireName ? 'id,name' : 'id',
+    });
   } finally {
     await pool.end();
   }
-  writeOutput(bootstrapMetadata(result));
 };
 
 const main = async () => {

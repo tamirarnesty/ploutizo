@@ -16,6 +16,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it } from 'node:test';
 import {
   buildPreviewSeedBootstrap,
+  catalogInsertFromMigrationSql,
+  catalogInsertSql,
+  catalogRequiresName,
+  loadInstitutionNames,
   loadNeonPool,
   neonDriverFromModule,
 } from './preview-lifecycle.mjs';
@@ -1050,5 +1054,67 @@ describe('recreate-preview-seed loads real neon, drizzle, and workflow files', (
     assert.equal(out.load_order, 'catalog,journal');
     assert.match(out.catalog_ids, /\btd\b/);
     assert.ok(Number(out.journal_count) > 0);
+  });
+});
+
+describe('catalog insert matches the target financial_institutions schema', () => {
+  const catalogSqlPath = path.join(
+    drizzleDir,
+    '0002_financial_institution_catalog.sql'
+  );
+
+  it('inserts id and types display names when name is NOT NULL', async () => {
+    const catalog = catalogInsertFromMigrationSql(
+      readFileSync(catalogSqlPath, 'utf8')
+    );
+    assert.equal(catalog.ok, true, catalog.error);
+    assert.equal(catalogRequiresName([{ is_nullable: 'NO' }]), true);
+    const loaded = await loadInstitutionNames();
+    assert.equal(loaded.ok, true, loaded.error);
+    const insert = catalogInsertSql({
+      ids: catalog.ids,
+      requireName: true,
+      names: loaded.names,
+    });
+    assert.equal(insert.ok, true, insert.error);
+    assert.match(
+      insert.sql,
+      /INSERT INTO "financial_institutions" \("id", "name"\) VALUES/
+    );
+    assert.match(insert.sql, /ON CONFLICT DO NOTHING/);
+    for (const id of catalog.ids) {
+      assert.equal(typeof loaded.names[id], 'string');
+      assert.match(
+        insert.sql,
+        new RegExp(`\\('${id}', '${loaded.names[id]}'\\)`)
+      );
+    }
+    assert.doesNotMatch(insert.sql, /\([^)]*null\)/i);
+  });
+
+  it('inserts id only when the name column is absent or nullable', () => {
+    const catalog = catalogInsertFromMigrationSql(
+      readFileSync(catalogSqlPath, 'utf8')
+    );
+    assert.equal(catalog.ok, true, catalog.error);
+    assert.equal(catalogRequiresName([]), false);
+    assert.equal(catalogRequiresName([{ is_nullable: 'YES' }]), false);
+    const insert = catalogInsertSql({
+      ids: catalog.ids,
+      requireName: false,
+    });
+    assert.equal(insert.ok, true, insert.error);
+    assert.match(
+      insert.sql,
+      /INSERT INTO "financial_institutions" \("id"\) VALUES/
+    );
+    assert.doesNotMatch(
+      insert.sql,
+      /INSERT INTO "financial_institutions" \("id", "name"\)/
+    );
+    assert.match(insert.sql, /ON CONFLICT DO NOTHING/);
+    for (const id of catalog.ids) {
+      assert.match(insert.sql, new RegExp(`\\('${id}'\\)`));
+    }
   });
 });
