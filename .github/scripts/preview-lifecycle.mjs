@@ -24,6 +24,7 @@ const parseCli = (argv) => {
       target: { type: 'string' },
       cap: { type: 'string' },
       branch: { type: 'string' },
+      'expected-host': { type: 'string' },
       stderr: { type: 'string' },
     },
   });
@@ -170,6 +171,7 @@ export const validateSeedTarget = ({
   publishableKey,
   databaseUrl,
   branchName,
+  expectedHost,
 } = {}) => {
   const keys = validateClerkTestKeys({ secretKey, publishableKey });
   if (!keys.ok) return keys;
@@ -210,6 +212,14 @@ export const validateSeedTarget = ({
       ok: false,
       error:
         'Seed abort: DATABASE_URL host looks like a production, staging, or cloud-environments database',
+    };
+  }
+  const expected = (expectedHost ?? '').trim().toLowerCase();
+  if (expected && host !== expected) {
+    return {
+      ok: false,
+      error:
+        'Seed abort: DATABASE_URL host does not match the preview-seed compute host',
     };
   }
   return { ok: true };
@@ -272,6 +282,7 @@ const runValidateSeedTarget = (args) => {
       publishableKey: process.env.CLERK_TEST_PUBLISHABLE_KEY,
       databaseUrl: process.env.DATABASE_URL,
       branchName: args.branch,
+      expectedHost: args['expected-host'],
     })
   );
 };

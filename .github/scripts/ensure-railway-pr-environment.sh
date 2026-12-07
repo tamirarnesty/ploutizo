@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Create ploutizo-pr-{N} from staging, or reuse it when Railway already made one.
 # CREATE_IF_MISSING=false reuses an existing env and does not copy staging.
+# At the Neon branch cap, cap_action=skip_cap so callers do not wire a staging copy.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -11,14 +12,9 @@ target_name="${1:?Railway environment name required}"
 project_id="${2:?Railway project ID required}"
 copy_from="${3:-staging}"
 create_if_missing="${CREATE_IF_MISSING:-true}"
+cap_action=create
 
 railway link -p "$project_id" -e "$copy_from" >/dev/null
-
-if railway_env_names | grep -Fxq "$target_name"; then
-  echo "Reusing Railway PR environment: ${target_name}"
-  echo "status=reused"
-  exit 0
-fi
 
 if [[ -n "${NEON_API_KEY:-}" && -n "${NEON_PROJECT_ID:-}" && -n "${NEON_BRANCH_NAME:-}" ]]; then
   names=$(
@@ -36,9 +32,20 @@ if [[ -n "${NEON_API_KEY:-}" && -n "${NEON_PROJECT_ID:-}" && -n "${NEON_BRANCH_N
   fi
 fi
 
+write_status() {
+  echo "status=$1"
+  echo "cap_action=${cap_action}"
+}
+
+if railway_env_names | grep -Fxq "$target_name"; then
+  echo "Reusing Railway PR environment: ${target_name}"
+  write_status reused
+  exit 0
+fi
+
 if [[ "$create_if_missing" != "true" ]]; then
   echo "Railway PR environment ${target_name} is absent; not copying staging"
-  echo "status=absent"
+  write_status absent
   exit 0
 fi
 
@@ -52,7 +59,7 @@ rm -f "$err"
 
 if [[ "$status" -eq 0 ]]; then
   echo "Created Railway PR environment: ${target_name}"
-  echo "status=created"
+  write_status created
   exit 0
 fi
 
@@ -63,7 +70,7 @@ kind=$(
 
 if [[ "$kind" == "exists" ]]; then
   echo "Reusing Railway PR environment: ${target_name}"
-  echo "status=reused"
+  write_status reused
   exit 0
 fi
 

@@ -42,6 +42,10 @@ if [[ "$status" -ne 0 ]]; then
 fi
 
 railway_status=$(grep '^status=' <<<"$output" | tail -n1 | cut -d= -f2-)
+cap_action=$(grep '^cap_action=' <<<"$output" | tail -n1 | cut -d= -f2- || true)
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
   echo "status=${railway_status}" >> "$GITHUB_OUTPUT"
+  if [[ -n "$cap_action" ]]; then
+    echo "cap_action=${cap_action}" >> "$GITHUB_OUTPUT"
+  fi
 fi

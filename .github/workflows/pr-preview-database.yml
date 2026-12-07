@@ -11,8 +11,8 @@
 # Preview branches run the API image's preDeploy migrate
 # (`pnpm --filter @ploutizo/db --silent migrate`) on `railway redeploy
 # --from-source`, because preview-seed does not follow production migrations.
-# Jobs that run scripts check out github.event.pull_request.base.sha (or
-# github.sha for dispatch/push) so PR-head scripts cannot run with secrets.
+# pull_request YAML and scripts come from the same merge commit. Teardown
+# still runs if detect fails, so a missing script cannot leave the auto-copy.
 name: PR Preview Database
 
 on:
@@ -83,7 +83,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
 
       - name: Decide whether to create, delete, or skip
         id: decide
@@ -116,7 +115,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
 
       - name: Mask Clerk test keys
         env:
@@ -159,6 +157,17 @@ jobs:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
         run: bash .github/scripts/list-neon-branches.sh
+
+      - name: Require Neon branch deleted before recreate
+        if: github.event_name == 'workflow_dispatch' && inputs.job == 'reprovision-pr'
+        env:
+          BRANCH_NAMES: ${{ steps.neon_list_after_delete.outputs.names }}
+        run: |
+          set -euo pipefail
+          if [[ ",${BRANCH_NAMES}," == *",${NEON_BRANCH_NAME},"* ]]; then
+            echo "Neon branch ${NEON_BRANCH_NAME} still exists after delete; refusing to reuse a production-parent branch" >&2
+            exit 1
+          fi
 
       - name: Check Neon branch cap
         id: cap
@@ -240,7 +249,9 @@ jobs:
             staging
 
       - name: Set Clerk test keys on the PR environment
-        if: steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused'
+        if: >
+          (steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused') &&
+          steps.cap.outputs.action != 'skip_cap'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
@@ -291,12 +302,16 @@ jobs:
   teardown:
     name: Delete preview environment
     needs: detect
-    if: needs.detect.outputs.decision == 'delete'
+    if: >
+      always() &&
+      needs.detect.result != 'cancelled' &&
+      needs.detect.result != 'skipped' &&
+      (needs.detect.outputs.decision == 'delete' || needs.detect.result == 'failure')
     runs-on: ubuntu-latest
     env:
-      NEON_BRANCH_NAME: preview/pr-${{ needs.detect.outputs.pr_number }}
-      RAILWAY_ENVIRONMENT_NAME: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}-${{ needs.detect.outputs.pr_number }}
-      PR_NUMBER: ${{ needs.detect.outputs.pr_number }}
+      NEON_BRANCH_NAME: preview/pr-${{ needs.detect.outputs.pr_number || github.event.pull_request.number || inputs.pr_number }}
+      RAILWAY_ENVIRONMENT_NAME: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}-${{ needs.detect.outputs.pr_number || github.event.pull_request.number || inputs.pr_number }}
+      PR_NUMBER: ${{ needs.detect.outputs.pr_number || github.event.pull_request.number || inputs.pr_number }}
     steps:
       - name: Checkout preview scripts
         uses: actions/checkout@v6
@@ -304,7 +319,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
 
       - name: Install Railway CLI
         run: npm install -g @railway/cli@5.30.1
@@ -393,11 +407,27 @@ jobs:
           CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
           CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
           DATABASE_URL: ${{ steps.seed_branch.outputs.db_url }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          BRANCH_ID: ${{ steps.seed_branch.outputs.branch_id }}
         run: |
           set -euo pipefail
           set +x
           [[ -n "$DATABASE_URL" ]] && echo "::add-mask::${DATABASE_URL}"
-          node .github/scripts/preview-lifecycle.mjs validate-seed-target --branch preview-seed
+          expected_host=$(
+            curl -sf \
+              -H "Authorization: Bearer ${NEON_API_KEY}" \
+              "https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}/endpoints" |
+              jq -r --arg id "$BRANCH_ID" '
+                [.endpoints[] | select(.branch_id == $id) | select(.type == "read_write") | .host] | first // empty
+              '
+          )
+          if [[ -z "$expected_host" ]]; then
+            echo "Seed abort: could not resolve preview-seed compute host" >&2
+            exit 1
+          fi
+          node .github/scripts/preview-lifecycle.mjs validate-seed-target \
+            --branch preview-seed \
+            --expected-host "$expected_host"
           umask 077
           {
             printf 'DATABASE_URL=%s\n' "$DATABASE_URL"

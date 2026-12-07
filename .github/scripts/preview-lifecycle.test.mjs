@@ -466,11 +466,19 @@ describe('seed target guards', () => {
     'postgresql://user:pass@ep-seed-abc.us-east-1.aws.neon.tech/ploutizo?sslmode=require';
 
   const validate = (env) =>
-    run(['validate-seed-target', '--branch', env.branch ?? 'preview-seed'], {
-      CLERK_TEST_SECRET_KEY: env.secret ?? secret,
-      CLERK_TEST_PUBLISHABLE_KEY: env.publishable ?? publishable,
-      DATABASE_URL: env.databaseUrl ?? neonUrl,
-    });
+    run(
+      [
+        'validate-seed-target',
+        '--branch',
+        env.branch ?? 'preview-seed',
+        ...(env.expectedHost ? ['--expected-host', env.expectedHost] : []),
+      ],
+      {
+        CLERK_TEST_SECRET_KEY: env.secret ?? secret,
+        CLERK_TEST_PUBLISHABLE_KEY: env.publishable ?? publishable,
+        DATABASE_URL: env.databaseUrl ?? neonUrl,
+      }
+    );
 
   it('accepts preview-seed on a Neon host with test keys', () => {
     const result = validate({});
@@ -501,6 +509,22 @@ describe('seed target guards', () => {
     assert.equal(result.status, 1);
     assert.match(result.stderr, /Live Clerk keys are not allowed/);
     assert.doesNotMatch(result.stderr, /sk_live_seed_must_not_log/);
+  });
+
+  it('accepts a DATABASE_URL host that matches preview-seed', () => {
+    const result = validate({
+      expectedHost: 'ep-seed-abc.us-east-1.aws.neon.tech',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(parse(result.stdout).ok, 'true');
+  });
+
+  it('aborts when DATABASE_URL host is not the preview-seed compute', () => {
+    const result = validate({
+      expectedHost: 'ep-production-xyz.us-east-1.aws.neon.tech',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /does not match the preview-seed compute host/);
   });
 });
 

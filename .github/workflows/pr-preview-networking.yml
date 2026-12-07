@@ -14,8 +14,8 @@
 # Ready PRs and drafts labelled `wip` get a Railway env; Clerk keys are set to
 # the test instance before any web rebuild. Close, convert-to-draft without
 # `wip`, losing `wip` on a draft, and ineligible drafts delete any Railway
-# auto-copy. Jobs that run scripts check out github.event.pull_request.base.sha
-# (or github.sha for dispatch) so PR-head scripts cannot run with secrets.
+# auto-copy. Teardown still runs if detect fails, so a missing script cannot
+# leave the staging auto-copy.
 name: PR Preview Networking
 
 on:
@@ -65,7 +65,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
 
       - name: Decide whether to create, delete, or skip
         id: decide
@@ -97,7 +96,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
 
       - name: Mask Clerk test keys
         env:
@@ -133,7 +131,9 @@ jobs:
             staging
 
       - name: Set Clerk test keys on the PR environment
-        if: steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused'
+        if: >
+          (steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused') &&
+          steps.railway.outputs.cap_action != 'skip_cap'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
@@ -148,7 +148,9 @@ jobs:
             "${{ vars.RAILWAY_WEB_SERVICE_ID }}"
 
       - name: Publish preview domains and point web at the API
-        if: steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused'
+        if: >
+          (steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused') &&
+          steps.railway.outputs.cap_action != 'skip_cap'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
@@ -161,11 +163,15 @@ jobs:
   teardown:
     name: Delete preview environment
     needs: detect
-    if: needs.detect.outputs.decision == 'delete'
+    if: >
+      always() &&
+      needs.detect.result != 'cancelled' &&
+      needs.detect.result != 'skipped' &&
+      (needs.detect.outputs.decision == 'delete' || needs.detect.result == 'failure')
     runs-on: ubuntu-latest
     env:
-      RAILWAY_ENVIRONMENT_NAME: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}-${{ needs.detect.outputs.pr_number }}
-      PR_NUMBER: ${{ needs.detect.outputs.pr_number }}
+      RAILWAY_ENVIRONMENT_NAME: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}-${{ needs.detect.outputs.pr_number || github.event.pull_request.number || inputs.pr_number }}
+      PR_NUMBER: ${{ needs.detect.outputs.pr_number || github.event.pull_request.number || inputs.pr_number }}
     steps:
       - name: Checkout preview scripts
         uses: actions/checkout@v6
@@ -173,7 +179,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
 
       - name: Install Railway CLI
         run: npm install -g @railway/cli@5.30.1

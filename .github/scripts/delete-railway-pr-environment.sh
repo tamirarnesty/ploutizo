@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Delete ploutizo-pr-{N} when present. Missing environments are success.
+# Wait briefly for Railway's async auto-copy so opened drafts without wip
+# still catch the staging copy.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -9,10 +11,26 @@ source "$script_dir/railway-env-names.sh"
 target_name="${1:?Railway environment name required}"
 project_id="${2:?Railway project ID required}"
 copy_from="${3:-staging}"
+wait_secs="${DELETE_WAIT_SECONDS:-180}"
 
 railway link -p "$project_id" -e "$copy_from" >/dev/null
 
-if ! railway_env_names | grep -Fxq "$target_name"; then
+env_present() {
+  railway_env_names | grep -Fxq "$target_name"
+}
+
+if ! env_present; then
+  echo "Waiting up to ${wait_secs}s for Railway auto-copy ${target_name}"
+  deadline=$((SECONDS + wait_secs))
+  while ((SECONDS < deadline)); do
+    sleep 5
+    if env_present; then
+      break
+    fi
+  done
+fi
+
+if ! env_present; then
   echo "Railway PR environment ${target_name} already absent"
   echo "status=absent"
   exit 0
