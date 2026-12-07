@@ -58,6 +58,18 @@ export default [
     },
   },
   {
+    files: ['src/**/*.ts'],
+    ignores: [
+      'src/**/*.test.ts',
+      'src/**/*.spec.ts',
+      'src/__tests__/**',
+      'src/**/test/**',
+    ],
+    linterOptions: {
+      noInlineConfig: true,
+    },
+  },
+  {
     files: ['src/**/*.test.ts', 'src/__tests__/**', 'src/lib/queries/scope.ts'],
     rules: {
       'ploutizo/no-inline-org-filter': 'off',
