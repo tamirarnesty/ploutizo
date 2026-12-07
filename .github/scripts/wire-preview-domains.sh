@@ -69,7 +69,7 @@ list_domains() {
   listed=$(railway domain list --json \
     --project "$project" \
     --environment "$environment" \
-    --service "$service" || true)
+    --service "$service" 2>/dev/null || true)
   if [[ -z "$listed" ]]; then
     listed='{"domains":[]}'
   fi
@@ -93,7 +93,10 @@ service_domain() {
     created=$(railway domain --port 8080 --json \
       --project "$project" \
       --environment "$environment" \
-      --service "$service")
+      --service "$service" 2>/dev/null) || {
+      echo "railway domain create failed (details redacted)" >&2
+      exit 1
+    }
     rows=$(domain_rows "$created") || exit 1
     if rows_include_host "$rows" "$expected"; then
       printf '%s\n' "$expected"
@@ -108,10 +111,13 @@ service_domain() {
   fi
 
   echo "Renaming Railway domain ${current} to ${expected}" >&2
-  railway domain update "$current" --domain "$expected" --port 8080 --json \
+  if ! railway domain update "$current" --domain "$expected" --port 8080 --json \
     --project "$project" \
     --environment "$environment" \
-    --service "$service" >&2
+    --service "$service" >/dev/null 2>/dev/null; then
+    echo "railway domain update failed (details redacted)" >&2
+    exit 1
+  fi
 
   listed=$(list_domains "$service")
   rows=$(domain_rows "$listed") || exit 1
@@ -139,14 +145,17 @@ echo "Preview API: ${api_url}"
 current=$(railway variable list --json \
   --project "$project" \
   --environment "$environment" \
-  --service "$web_service" | jq -r '.VITE_API_URL // empty')
+  --service "$web_service" 2>/dev/null | jq -r '.VITE_API_URL // empty')
 if [[ "$current" == "$api_url" ]]; then
   echo "VITE_API_URL already points at the preview API"
   exit 0
 fi
 
-printf '%s' "$api_url" | railway variable set VITE_API_URL --stdin \
+if ! printf '%s' "$api_url" | railway variable set VITE_API_URL --stdin \
   --project "$project" \
   --environment "$environment" \
-  --service "$web_service"
+  --service "$web_service" >/dev/null 2>/dev/null; then
+  echo "Failed to set VITE_API_URL (details redacted)" >&2
+  exit 1
+fi
 echo "Set VITE_API_URL and triggered a web rebuild"

@@ -141,6 +141,9 @@ jobs:
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
         run: bash .github/scripts/list-neon-branches.sh
 
+      - name: Guard Neon branch name
+        run: bash .github/scripts/assert-neon-branch.sh pr "$NEON_BRANCH_NAME"
+
       - name: Delete Neon branch for re-provision
         if: github.event_name == 'workflow_dispatch' && inputs.job == 'reprovision-pr'
         continue-on-error: true
@@ -238,6 +241,7 @@ jobs:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          RAILWAY_PR_ENV_PREFIX: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
           NEON_BRANCH_NAME: ${{ env.NEON_BRANCH_NAME }}
@@ -274,11 +278,14 @@ jobs:
           set -euo pipefail
           set +x
           [[ -n "$DATABASE_URL" ]] && echo "::add-mask::${DATABASE_URL}"
-          printf '%s' "$DATABASE_URL" | railway variable set DATABASE_URL --stdin \
+          if ! printf '%s' "$DATABASE_URL" | railway variable set DATABASE_URL --stdin \
             --project "${{ vars.RAILWAY_PROJECT_ID }}" \
             --environment "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
             --service "${{ vars.RAILWAY_API_SERVICE_ID }}" \
-            --skip-deploys
+            --skip-deploys >/dev/null 2>/dev/null; then
+            echo "Failed to set DATABASE_URL (details redacted)" >&2
+            exit 1
+          fi
 
       - name: Deploy API with preview database
         if: steps.cap.outputs.action != 'skip_cap'
@@ -289,7 +296,8 @@ jobs:
             if railway redeploy -y --from-source \
               --project "${{ vars.RAILWAY_PROJECT_ID }}" \
               --environment "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
-              --service "${{ vars.RAILWAY_API_SERVICE_ID }}"; then
+              --service "${{ vars.RAILWAY_API_SERVICE_ID }}" \
+              >/dev/null 2>/dev/null; then
               echo "API deploy triggered from source (preDeploy runs migrations)"
               exit 0
             fi
@@ -323,11 +331,15 @@ jobs:
       - name: Install Railway CLI
         run: npm install -g @railway/cli@5.30.1
 
+      - name: Guard Neon branch name
+        run: bash .github/scripts/assert-neon-branch.sh pr "$NEON_BRANCH_NAME"
+
       - name: Delete Railway PR environment
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          RAILWAY_PR_ENV_PREFIX: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}
         run: |
           bash .github/scripts/run-railway-pr-env.sh delete \
             "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
@@ -383,6 +395,9 @@ jobs:
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
         run: bash .github/scripts/list-neon-branches.sh
 
+      - name: Guard preview-seed name
+        run: bash .github/scripts/assert-neon-branch.sh seed preview-seed
+
       - name: Delete existing preview-seed
         if: contains(format(',{0},', steps.neon_list.outputs.names), ',preview-seed,')
         uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3
@@ -413,14 +428,17 @@ jobs:
           set -euo pipefail
           set +x
           [[ -n "$DATABASE_URL" ]] && echo "::add-mask::${DATABASE_URL}"
-          expected_host=$(
+          if ! expected_host=$(
             curl -sf \
               -H "Authorization: Bearer ${NEON_API_KEY}" \
               "https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}/endpoints" |
               jq -r --arg id "$BRANCH_ID" '
                 [.endpoints[] | select(.branch_id == $id) | select(.type == "read_write") | .host] | first // empty
               '
-          )
+          ); then
+            echo "Seed abort: could not resolve preview-seed endpoints (details redacted)" >&2
+            exit 1
+          fi
           if [[ -z "$expected_host" ]]; then
             echo "Seed abort: could not resolve preview-seed compute host" >&2
             exit 1

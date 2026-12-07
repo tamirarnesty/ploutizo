@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 
-const script = fileURLToPath(
-  new URL('./preview-lifecycle.mjs', import.meta.url)
-);
+const scriptsDir = fileURLToPath(new URL('.', import.meta.url));
+const script = path.join(scriptsDir, 'preview-lifecycle.mjs');
 
 const run = (args, extraEnv = {}) => {
   const env = { ...process.env, ...extraEnv };
@@ -528,6 +530,115 @@ describe('seed target guards', () => {
   });
 });
 
+describe('Railway preview environment name guards', () => {
+  const validate = (flags) =>
+    run([
+      'validate-railway-env',
+      '--name',
+      flags.name ?? '',
+      '--copy-from',
+      flags.copyFrom ?? 'staging',
+      '--prefix',
+      flags.prefix ?? 'ploutizo-pr',
+    ]);
+
+  it('accepts ploutizo-pr-<digits>', () => {
+    const result = validate({ name: 'ploutizo-pr-12' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(parse(result.stdout).ok, 'true');
+  });
+
+  it('rejects production and staging', () => {
+    for (const name of ['production', 'staging', 'Production']) {
+      const result = validate({ name });
+      assert.equal(result.status, 1, name);
+      assert.match(result.stderr, /must not be production or staging/);
+    }
+  });
+
+  it('rejects names that do not match prefix-digits', () => {
+    for (const name of [
+      'ploutizo-pr',
+      'ploutizo-pr-12a',
+      'other-pr-12',
+      'ploutizo-pr-12-extra',
+    ]) {
+      const result = validate({ name });
+      assert.equal(result.status, 1, name);
+      assert.match(result.stderr, /must match ploutizo-pr-<digits>/);
+    }
+  });
+
+  it('uses the configured prefix', () => {
+    const result = validate({
+      name: 'preview-env-7',
+      prefix: 'preview-env',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const wrong = validate({
+      name: 'ploutizo-pr-7',
+      prefix: 'preview-env',
+    });
+    assert.equal(wrong.status, 1);
+  });
+
+  it('rejects a name that equals copy-from even when it matches the prefix', () => {
+    const result = validate({
+      name: 'ploutizo-pr-12',
+      copyFrom: 'ploutizo-pr-12',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /must not match the copy-from environment/);
+  });
+});
+
+describe('Neon preview branch name guards', () => {
+  const validate = (flags) =>
+    run([
+      'validate-neon-branch',
+      '--branch',
+      flags.branch ?? '',
+      '--allow-seed',
+      flags.allowSeed ? 'true' : 'false',
+    ]);
+
+  it('accepts preview/pr-<digits>', () => {
+    const result = validate({ branch: 'preview/pr-12' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(parse(result.stdout).ok, 'true');
+  });
+
+  it('accepts preview-seed only on the recreate path', () => {
+    const seed = validate({ branch: 'preview-seed', allowSeed: true });
+    assert.equal(seed.status, 0, seed.stderr);
+    const prPath = validate({ branch: 'preview-seed' });
+    assert.equal(prPath.status, 1);
+    assert.match(prPath.stderr, /preview\/pr-<digits>/);
+  });
+
+  it('rejects production, staging, cloud-environments, and dev', () => {
+    for (const branch of [
+      'production',
+      'staging',
+      'cloud-environments',
+      'dev',
+    ]) {
+      const result = validate({ branch, allowSeed: true });
+      assert.equal(result.status, 1, branch);
+      assert.match(
+        result.stderr,
+        /must not be production, staging, cloud-environments, or dev/
+      );
+    }
+  });
+
+  it('rejects preview/pr without digits', () => {
+    const result = validate({ branch: 'preview/pr-' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /must be preview\/pr-<digits>/);
+  });
+});
+
 describe('Railway error classification', () => {
   it('treats already-exists as reusable', () => {
     const result = run([
@@ -549,5 +660,138 @@ describe('Railway error classification', () => {
       assert.equal(result.status, 0, result.stderr);
       assert.equal(parse(result.stdout).kind, 'auth');
     }
+  });
+
+  it('does not echo railway stderr that may contain secrets', () => {
+    const secret = 'postgres://user:super-secret@host/ploutizo';
+    const result = run(['classify-railway-error'], {
+      RAILWAY_STDERR: `failed ${secret}`,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stdout, /super-secret/);
+    assert.doesNotMatch(result.stderr, /super-secret/);
+    assert.doesNotMatch(result.stdout, /postgres:\/\//);
+    assert.doesNotMatch(result.stderr, /postgres:\/\//);
+  });
+});
+
+describe('Railway and Neon scripts fail closed before calling CLIs', () => {
+  const withFakeRailway = (runCase) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'preview-guard-'));
+    const marker = path.join(dir, 'called');
+    const bin = path.join(dir, 'railway');
+    writeFileSync(
+      bin,
+      `#!/usr/bin/env bash
+echo called >> ${JSON.stringify(marker)}
+echo '[]'
+exit 0
+`
+    );
+    chmodSync(bin, 0o755);
+    return runCase({
+      marker,
+      env: {
+        ...process.env,
+        PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+        DELETE_WAIT_SECONDS: '0',
+      },
+    });
+  };
+
+  const runScript = (scriptName, args, env) =>
+    spawnSync('bash', [path.join(scriptsDir, scriptName), ...args], {
+      encoding: 'utf8',
+      env,
+    });
+
+  it('delete-railway-pr-environment.sh does not call railway for forbidden names', () => {
+    for (const name of [
+      'production',
+      'staging',
+      'ploutizo-pr',
+      'other-pr-12',
+    ]) {
+      withFakeRailway(({ marker, env }) => {
+        const result = runScript(
+          'delete-railway-pr-environment.sh',
+          [name, 'project-id', 'staging'],
+          env
+        );
+        assert.notEqual(result.status, 0, name);
+        assert.equal(existsSync(marker), false, name);
+      });
+    }
+  });
+
+  it('ensure-railway-pr-environment.sh does not call railway for forbidden names', () => {
+    for (const name of ['production', 'staging', 'staging-copy']) {
+      withFakeRailway(({ marker, env }) => {
+        const result = runScript(
+          'ensure-railway-pr-environment.sh',
+          [name, 'project-id', 'staging'],
+          env
+        );
+        assert.notEqual(result.status, 0, name);
+        assert.equal(existsSync(marker), false, name);
+      });
+    }
+  });
+
+  it('delete-railway-pr-environment.sh does not call railway when the name matches copy-from', () => {
+    withFakeRailway(({ marker, env }) => {
+      const result = runScript(
+        'delete-railway-pr-environment.sh',
+        ['ploutizo-pr-12', 'project-id', 'ploutizo-pr-12'],
+        env
+      );
+      assert.notEqual(result.status, 0);
+      assert.equal(existsSync(marker), false);
+    });
+  });
+
+  it('delete-railway-pr-environment.sh calls railway for a matching PR env name', () => {
+    withFakeRailway(({ marker, env }) => {
+      const result = runScript(
+        'delete-railway-pr-environment.sh',
+        ['ploutizo-pr-12', 'project-id', 'staging'],
+        env
+      );
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(existsSync(marker), true);
+    });
+  });
+
+  it('assert-neon-branch.sh allows preview/pr digits and preview-seed on recreate', () => {
+    const prOk = runScript('assert-neon-branch.sh', ['pr', 'preview/pr-12'], {
+      ...process.env,
+    });
+    assert.equal(prOk.status, 0, prOk.stderr);
+    const seedOk = runScript(
+      'assert-neon-branch.sh',
+      ['seed', 'preview-seed'],
+      { ...process.env }
+    );
+    assert.equal(seedOk.status, 0, seedOk.stderr);
+  });
+
+  it('assert-neon-branch.sh rejects production, staging, cloud-environments, and dev', () => {
+    for (const branch of [
+      'production',
+      'staging',
+      'cloud-environments',
+      'dev',
+    ]) {
+      const result = runScript('assert-neon-branch.sh', ['seed', branch], {
+        ...process.env,
+      });
+      assert.notEqual(result.status, 0, branch);
+    }
+    const seedOnPr = runScript(
+      'assert-neon-branch.sh',
+      ['pr', 'preview-seed'],
+      { ...process.env }
+    );
+    assert.notEqual(seedOnPr.status, 0);
   });
 });

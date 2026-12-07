@@ -13,7 +13,9 @@ project_id="${2:?Railway project ID required}"
 copy_from="${3:-staging}"
 wait_secs="${DELETE_WAIT_SECONDS:-180}"
 
-railway link -p "$project_id" -e "$copy_from" >/dev/null
+railway_assert_preview_env "$target_name" "$copy_from"
+
+railway_link_quiet "$project_id" "$copy_from"
 
 env_present() {
   railway_env_names | grep -Fxq "$target_name"

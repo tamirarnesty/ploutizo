@@ -20,8 +20,8 @@ set_var() {
     --project "$project_id" \
     --environment "$environment" \
     --service "$service" \
-    --skip-deploys >/dev/null; then
-    echo "Failed to set ${name} on ${service} (value not logged)" >&2
+    --skip-deploys >/dev/null 2>/dev/null; then
+    echo "Failed to set ${name} on ${service} (details redacted)" >&2
     exit 1
   fi
 }

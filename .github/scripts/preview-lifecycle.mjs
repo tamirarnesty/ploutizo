@@ -25,6 +25,10 @@ const parseCli = (argv) => {
       cap: { type: 'string' },
       branch: { type: 'string' },
       'expected-host': { type: 'string' },
+      name: { type: 'string' },
+      prefix: { type: 'string' },
+      'copy-from': { type: 'string' },
+      'allow-seed': { type: 'string' },
       stderr: { type: 'string' },
     },
   });
@@ -225,6 +229,77 @@ export const validateSeedTarget = ({
   return { ok: true };
 };
 
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export const validateRailwayPreviewEnvName = ({
+  name,
+  prefix,
+  copyFrom,
+} = {}) => {
+  const envName = (name ?? '').trim();
+  const envPrefix = (prefix ?? '').trim() || 'ploutizo-pr';
+  const copy = (copyFrom ?? '').trim();
+  if (!envName) {
+    return { ok: false, error: 'Railway environment name is required' };
+  }
+  const lowered = envName.toLowerCase();
+  if (lowered === 'production' || lowered === 'staging') {
+    return {
+      ok: false,
+      error: 'Railway environment name must not be production or staging',
+    };
+  }
+  if (copy && envName === copy) {
+    return {
+      ok: false,
+      error:
+        'Railway environment name must not match the copy-from environment',
+    };
+  }
+  const pattern = new RegExp(`^${escapeRegExp(envPrefix)}-[0-9]+$`);
+  if (!pattern.test(envName)) {
+    return {
+      ok: false,
+      error: `Railway environment name must match ${envPrefix}-<digits>`,
+    };
+  }
+  return { ok: true };
+};
+
+const FORBIDDEN_NEON_BRANCHES = new Set([
+  'production',
+  'staging',
+  'cloud-environments',
+  'dev',
+]);
+
+export const validateNeonPreviewBranch = ({ name, allowSeed = false } = {}) => {
+  const branch = (name ?? '').trim();
+  const seedOk = allowSeed === true || allowSeed === 'true';
+  if (!branch) {
+    return { ok: false, error: 'Neon branch name is required' };
+  }
+  if (FORBIDDEN_NEON_BRANCHES.has(branch)) {
+    return {
+      ok: false,
+      error:
+        'Neon branch must not be production, staging, cloud-environments, or dev',
+    };
+  }
+  if (seedOk && branch === PREVIEW_SEED_BRANCH) {
+    return { ok: true };
+  }
+  if (/^preview\/pr-[0-9]+$/.test(branch)) {
+    return { ok: true };
+  }
+  return {
+    ok: false,
+    error: seedOk
+      ? 'Neon branch must be preview/pr-<digits> or preview-seed'
+      : 'Neon branch must be preview/pr-<digits>',
+  };
+};
+
 export const classifyRailwayError = (stderr = '') => {
   const text = String(stderr).toLowerCase();
   if (text.includes('already exists')) return 'exists';
@@ -287,6 +362,25 @@ const runValidateSeedTarget = (args) => {
   );
 };
 
+const runValidateRailwayEnv = (args) => {
+  writeValidation(
+    validateRailwayPreviewEnvName({
+      name: args.name,
+      prefix: args.prefix,
+      copyFrom: args['copy-from'],
+    })
+  );
+};
+
+const runValidateNeonBranch = (args) => {
+  writeValidation(
+    validateNeonPreviewBranch({
+      name: args.branch,
+      allowSeed: args['allow-seed'],
+    })
+  );
+};
+
 const main = () => {
   const args = parseCli(process.argv.slice(2));
   const command = args._[0];
@@ -303,12 +397,22 @@ const main = () => {
     case 'validate-seed-target':
       runValidateSeedTarget(args);
       return;
+    case 'validate-railway-env':
+      runValidateRailwayEnv(args);
+      return;
+    case 'validate-neon-branch':
+      runValidateNeonBranch(args);
+      return;
     case 'classify-railway-error':
-      writeOutput({ kind: classifyRailwayError(args.stderr ?? '') });
+      writeOutput({
+        kind: classifyRailwayError(
+          process.env.RAILWAY_STDERR || args.stderr || ''
+        ),
+      });
       return;
     default:
       console.error(
-        'Usage: preview-lifecycle.mjs <decide|validate-clerk-keys|neon-cap|validate-seed-target|classify-railway-error>'
+        'Usage: preview-lifecycle.mjs <decide|validate-clerk-keys|neon-cap|validate-seed-target|validate-railway-env|validate-neon-branch|classify-railway-error>'
       );
       process.exitCode = 1;
   }

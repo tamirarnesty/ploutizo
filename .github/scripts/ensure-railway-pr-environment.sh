@@ -14,7 +14,13 @@ copy_from="${3:-staging}"
 create_if_missing="${CREATE_IF_MISSING:-true}"
 cap_action=create
 
-railway link -p "$project_id" -e "$copy_from" >/dev/null
+railway_assert_preview_env "$target_name" "$copy_from"
+if [[ -n "${NEON_BRANCH_NAME:-}" ]]; then
+  node "$script_dir/preview-lifecycle.mjs" validate-neon-branch \
+    --branch "$NEON_BRANCH_NAME"
+fi
+
+railway_link_quiet "$project_id" "$copy_from"
 
 if [[ -n "${NEON_API_KEY:-}" && -n "${NEON_PROJECT_ID:-}" && -n "${NEON_BRANCH_NAME:-}" ]]; then
   names=$(
@@ -64,7 +70,7 @@ if [[ "$status" -eq 0 ]]; then
 fi
 
 kind=$(
-  node "$script_dir/preview-lifecycle.mjs" classify-railway-error --stderr "$stderr" |
+  RAILWAY_STDERR="$stderr" node "$script_dir/preview-lifecycle.mjs" classify-railway-error |
     awk -F= '$1=="kind" { print $2 }'
 )
 

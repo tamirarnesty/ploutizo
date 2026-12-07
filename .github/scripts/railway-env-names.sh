@@ -8,19 +8,61 @@ railway_env_json_names() {
   '
 }
 
+railway_capture_stderr() {
+  local err="$1"
+  shift
+  local status
+  set +e
+  "$@" 2>"$err"
+  status=$?
+  set -e
+  return "$status"
+}
+
 railway_env_names() {
-  railway environment list --json | railway_env_json_names
-  railway environment list --ephemeral --json | railway_env_json_names || true
+  local err json
+  err=$(mktemp)
+  if ! json=$(railway_capture_stderr "$err" railway environment list --json); then
+    railway_classify_and_fail "$(cat "$err")"
+  fi
+  rm -f "$err"
+  printf '%s' "$json" | railway_env_json_names
+
+  err=$(mktemp)
+  if json=$(railway_capture_stderr "$err" railway environment list --ephemeral --json); then
+    printf '%s' "$json" | railway_env_json_names
+  fi
+  rm -f "$err"
+}
+
+railway_link_quiet() {
+  local project_id="$1"
+  local copy_from="$2"
+  local err
+  err=$(mktemp)
+  if ! railway_capture_stderr "$err" railway link -p "$project_id" -e "$copy_from" >/dev/null; then
+    railway_classify_and_fail "$(cat "$err")"
+  fi
+  rm -f "$err"
+}
+
+railway_assert_preview_env() {
+  local name="$1"
+  local copy_from="$2"
+  node "$script_dir/preview-lifecycle.mjs" validate-railway-env \
+    --name "$name" \
+    --copy-from "$copy_from" \
+    --prefix "${RAILWAY_PR_ENV_PREFIX:-ploutizo-pr}"
 }
 
 railway_classify_and_fail() {
   local stderr="$1"
   local kind
   kind=$(
-    node "$script_dir/preview-lifecycle.mjs" classify-railway-error --stderr "$stderr" |
+    RAILWAY_STDERR="$stderr" node "$script_dir/preview-lifecycle.mjs" classify-railway-error |
       awk -F= '$1=="kind" { print $2 }'
   )
-  printf '%s\n' "$stderr" >&2
+  echo "railway CLI failed (kind=${kind:-other}; details redacted)" >&2
   echo "kind=${kind}"
   echo "status=error"
   if [[ "$kind" == "auth" ]]; then
