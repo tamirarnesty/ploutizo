@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -793,5 +801,131 @@ exit 0
       { ...process.env }
     );
     assert.notEqual(seedOnPr.status, 0);
+  });
+});
+
+describe('preview-seed bootstrap loads catalog and journal before Ada seed', () => {
+  const writeMigrations = (files) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'preview-seed-sql-'));
+    mkdirSync(path.join(dir, 'meta'));
+    for (const [name, contents] of Object.entries(files)) {
+      writeFileSync(path.join(dir, name), contents);
+    }
+    return dir;
+  };
+
+  const catalogMigration = (ids) => `CREATE TABLE "financial_institutions" (
+	"id" text PRIMARY KEY NOT NULL
+);
+--> statement-breakpoint
+INSERT INTO "financial_institutions" ("id") VALUES
+${ids.map((id) => `\t('${id}')`).join(',\n')};
+--> statement-breakpoint
+ALTER TABLE "accounts" ADD COLUMN "institution_id" text;
+`;
+
+  it('loads catalog ids from 0002 and journal hashes from the migrator rule', () => {
+    const firstSql = 'CREATE TABLE "one" ();\n';
+    const secondSql = catalogMigration(['alpha', 'td']);
+    const dir = writeMigrations({
+      '0000_one.sql': firstSql,
+      '0002_financial_institution_catalog.sql': secondSql,
+      'meta/_journal.json': JSON.stringify({
+        version: '7',
+        dialect: 'postgresql',
+        entries: [
+          {
+            idx: 0,
+            version: '7',
+            when: 11,
+            tag: '0000_one',
+            breakpoints: true,
+          },
+          {
+            idx: 2,
+            version: '7',
+            when: 22,
+            tag: '0002_financial_institution_catalog',
+            breakpoints: true,
+          },
+        ],
+      }),
+    });
+    const result = run(['preview-seed-bootstrap', '--migrations-dir', dir]);
+    assert.equal(result.status, 0, result.stderr);
+    const out = parse(result.stdout);
+    assert.equal(out.ok, 'true');
+    assert.equal(out.catalog_ids, 'alpha,td');
+    assert.equal(out.catalog_conflict, 'do_nothing');
+    assert.equal(out.load_order, 'catalog,journal');
+    assert.equal(out.journal_schema, 'drizzle');
+    assert.equal(out.journal_table, '__drizzle_migrations');
+    assert.equal(out.journal_count, '2');
+    assert.equal(
+      out.journal_hashes,
+      [
+        createHash('sha256').update(firstSql).digest('hex'),
+        createHash('sha256').update(secondSql).digest('hex'),
+      ].join(',')
+    );
+    assert.equal(out.journal_created_at, '11,22');
+  });
+
+  it('sources catalog ids from the repo 0002 file, not a copied list', () => {
+    const drizzleDir = path.join(scriptsDir, '../../packages/db/drizzle');
+    const catalogSql = readFileSync(
+      path.join(drizzleDir, '0002_financial_institution_catalog.sql'),
+      'utf8'
+    );
+    const journal = JSON.parse(
+      readFileSync(path.join(drizzleDir, 'meta/_journal.json'), 'utf8')
+    );
+    const insert = catalogSql
+      .split('--> statement-breakpoint')
+      .map((statement) => statement.trim())
+      .find((statement) =>
+        /^INSERT INTO\s+"financial_institutions"/i.test(statement)
+      );
+    const expectedIds = [...insert.matchAll(/'([^']+)'/g)].map(
+      (match) => match[1]
+    );
+    const result = run([
+      'preview-seed-bootstrap',
+      '--migrations-dir',
+      drizzleDir,
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    const out = parse(result.stdout);
+    assert.equal(out.catalog_ids, expectedIds.join(','));
+    assert.equal(out.journal_count, String(journal.entries.length));
+    assert.ok(expectedIds.includes('td'));
+  });
+
+  it('apply refuses production DATABASE_URL before opening neon', () => {
+    const dir = writeMigrations({
+      '0002_financial_institution_catalog.sql': catalogMigration(['td']),
+      'meta/_journal.json': JSON.stringify({
+        version: '7',
+        dialect: 'postgresql',
+        entries: [],
+      }),
+    });
+    const result = run(
+      [
+        'apply-preview-seed-bootstrap',
+        '--migrations-dir',
+        dir,
+        '--branch',
+        'preview-seed',
+      ],
+      {
+        DATABASE_URL:
+          'postgres://u:p@ep-production-x.c-5.us-east-1.aws.neon.tech/ploutizo',
+        CLERK_TEST_SECRET_KEY: 'sk_test_x',
+        CLERK_TEST_PUBLISHABLE_KEY: 'pk_test_x',
+      }
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /production, staging, or cloud-environments/);
   });
 });

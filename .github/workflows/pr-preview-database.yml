@@ -10,7 +10,8 @@
 #
 # Preview branches run the API image's preDeploy migrate
 # (`pnpm --filter @ploutizo/db --silent migrate`) on `railway redeploy
-# --from-source`, because preview-seed does not follow production migrations.
+# --from-source`. Recreate fills drizzle.__drizzle_migrations from this
+# repo's journal so migrate only applies files newer than preview-seed.
 # pull_request YAML and scripts come from the same merge commit. Teardown
 # still runs if detect fails, so a missing script cannot leave the auto-copy.
 name: PR Preview Database
@@ -457,6 +458,19 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Load catalog and drizzle journal
+        env:
+          DATABASE_URL: ${{ steps.seed_branch.outputs.db_url }}
+          CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
+          CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          set +x
+          [[ -n "$DATABASE_URL" ]] && echo "::add-mask::${DATABASE_URL}"
+          node .github/scripts/preview-lifecycle.mjs apply-preview-seed-bootstrap \
+            --branch preview-seed \
+            --migrations-dir packages/db/drizzle
 
       - name: Seed Ada onto preview-seed
         run: pnpm --filter api seed:cloud-environments

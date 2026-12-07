@@ -1,11 +1,19 @@
 #!/usr/bin/env node
-import { appendFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const WIP_LABEL = 'wip';
 const DEFAULT_CAP = 10;
 const PREVIEW_SEED_BRANCH = 'preview-seed';
+const CATALOG_MIGRATION = '0002_financial_institution_catalog.sql';
+const JOURNAL_SCHEMA = 'drizzle';
+const JOURNAL_TABLE = '__drizzle_migrations';
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
+const DEFAULT_MIGRATIONS_DIR = join(SCRIPT_DIR, '../../packages/db/drizzle');
 
 const parseCli = (argv) => {
   const { values, positionals } = parseArgs({
@@ -29,6 +37,7 @@ const parseCli = (argv) => {
       prefix: { type: 'string' },
       'copy-from': { type: 'string' },
       'allow-seed': { type: 'string' },
+      'migrations-dir': { type: 'string' },
       stderr: { type: 'string' },
     },
   });
@@ -300,6 +309,113 @@ export const validateNeonPreviewBranch = ({ name, allowSeed = false } = {}) => {
   };
 };
 
+const splitSqlStatements = (sql) =>
+  sql
+    .split('--> statement-breakpoint')
+    .map((statement) => statement.trim())
+    .filter(Boolean);
+
+export const catalogInsertFromMigrationSql = (sql) => {
+  const insert = splitSqlStatements(sql).find((statement) =>
+    /^INSERT INTO\s+"financial_institutions"/i.test(statement)
+  );
+  if (!insert) {
+    return {
+      ok: false,
+      error: `${CATALOG_MIGRATION} is missing an INSERT into financial_institutions`,
+    };
+  }
+  const ids = [...insert.matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  if (ids.length === 0) {
+    return {
+      ok: false,
+      error: `${CATALOG_MIGRATION} INSERT into financial_institutions has no rows`,
+    };
+  }
+  return {
+    ok: true,
+    ids,
+    insertSql: insert.replace(/;\s*$/, ''),
+  };
+};
+
+const readDrizzleJournal = (migrationsDir) => {
+  const journalPath = join(migrationsDir, 'meta/_journal.json');
+  if (!existsSync(journalPath)) {
+    return { ok: false, error: `Can't find meta/_journal.json file` };
+  }
+  const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
+  const entries = [];
+  for (const journalEntry of journal.entries ?? []) {
+    const migrationPath = join(migrationsDir, `${journalEntry.tag}.sql`);
+    if (!existsSync(migrationPath)) {
+      return {
+        ok: false,
+        error: `No file ${journalEntry.tag}.sql found in ${migrationsDir}`,
+      };
+    }
+    const query = readFileSync(migrationPath).toString();
+    entries.push({
+      tag: journalEntry.tag,
+      hash: createHash('sha256').update(query).digest('hex'),
+      createdAt: journalEntry.when,
+    });
+  }
+  return { ok: true, entries };
+};
+
+export const buildPreviewSeedBootstrap = (migrationsDir) => {
+  const dir = (migrationsDir ?? '').trim() || DEFAULT_MIGRATIONS_DIR;
+  const catalogPath = join(dir, CATALOG_MIGRATION);
+  if (!existsSync(catalogPath)) {
+    return { ok: false, error: `missing ${CATALOG_MIGRATION}` };
+  }
+  const catalog = catalogInsertFromMigrationSql(
+    readFileSync(catalogPath, 'utf8')
+  );
+  if (!catalog.ok) return catalog;
+  const journal = readDrizzleJournal(dir);
+  if (!journal.ok) return journal;
+  const catalogSql = `${catalog.insertSql}\nON CONFLICT DO NOTHING;`;
+  const values = journal.entries
+    .map((entry) => `  ('${entry.hash}', ${Number(entry.createdAt)})`)
+    .join(',\n');
+  const journalSql =
+    journal.entries.length === 0
+      ? ''
+      : `CREATE SCHEMA IF NOT EXISTS "${JOURNAL_SCHEMA}";
+CREATE TABLE IF NOT EXISTS "${JOURNAL_SCHEMA}"."${JOURNAL_TABLE}" (
+  id SERIAL PRIMARY KEY,
+  hash text NOT NULL,
+  created_at bigint
+);
+INSERT INTO "${JOURNAL_SCHEMA}"."${JOURNAL_TABLE}" ("hash", "created_at")
+SELECT v.hash, v.created_at
+FROM (VALUES
+${values}
+) AS v(hash, created_at)
+WHERE NOT EXISTS (
+  SELECT 1 FROM "${JOURNAL_SCHEMA}"."${JOURNAL_TABLE}" AS m WHERE m.hash = v.hash
+);`;
+  return {
+    ok: true,
+    catalogIds: catalog.ids,
+    catalogSql,
+    journalSchema: JOURNAL_SCHEMA,
+    journalTable: JOURNAL_TABLE,
+    journalEntries: journal.entries,
+    journalSql,
+  };
+};
+
+const loadNeonPool = async () => {
+  const requireFromDb = createRequire(
+    join(SCRIPT_DIR, '../../packages/db/package.json')
+  );
+  const neonEntry = requireFromDb.resolve('@neondatabase/serverless');
+  return import(pathToFileURL(neonEntry).href);
+};
+
 export const classifyRailwayError = (stderr = '') => {
   const text = String(stderr).toLowerCase();
   if (text.includes('already exists')) return 'exists';
@@ -381,7 +497,70 @@ const runValidateNeonBranch = (args) => {
   );
 };
 
-const main = () => {
+const bootstrapMetadata = (result) => ({
+  ok: 'true',
+  catalog_ids: result.catalogIds.join(','),
+  journal_count: String(result.journalEntries.length),
+  journal_schema: result.journalSchema,
+  journal_table: result.journalTable,
+  journal_hashes: result.journalEntries.map((entry) => entry.hash).join(','),
+  journal_created_at: result.journalEntries
+    .map((entry) => String(entry.createdAt))
+    .join(','),
+  load_order: 'catalog,journal',
+  catalog_conflict: 'do_nothing',
+});
+
+const runPreviewSeedBootstrap = (args) => {
+  const result = buildPreviewSeedBootstrap(args['migrations-dir']);
+  if (!result.ok) {
+    failWith({ ok: 'false' }, result.error);
+    return;
+  }
+  writeOutput(bootstrapMetadata(result));
+};
+
+const runApplyPreviewSeedBootstrap = async (args) => {
+  const branch = args.branch || PREVIEW_SEED_BRANCH;
+  const neonBranch = validateNeonPreviewBranch({
+    name: branch,
+    allowSeed: true,
+  });
+  if (!neonBranch.ok) {
+    failWith({ ok: 'false' }, neonBranch.error);
+    return;
+  }
+  const target = validateSeedTarget({
+    secretKey: process.env.CLERK_TEST_SECRET_KEY,
+    publishableKey: process.env.CLERK_TEST_PUBLISHABLE_KEY,
+    databaseUrl: process.env.DATABASE_URL,
+    branchName: branch,
+    expectedHost: args['expected-host'],
+  });
+  if (!target.ok) {
+    failWith({ ok: 'false' }, target.error);
+    return;
+  }
+  const result = buildPreviewSeedBootstrap(args['migrations-dir']);
+  if (!result.ok) {
+    failWith({ ok: 'false' }, result.error);
+    return;
+  }
+  const { Pool, neonConfig } = await loadNeonPool();
+  neonConfig.webSocketConstructor = globalThis.WebSocket;
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    await pool.query(result.catalogSql);
+    if (result.journalSql) {
+      await pool.query(result.journalSql);
+    }
+  } finally {
+    await pool.end();
+  }
+  writeOutput(bootstrapMetadata(result));
+};
+
+const main = async () => {
   const args = parseCli(process.argv.slice(2));
   const command = args._[0];
   switch (command) {
@@ -403,6 +582,12 @@ const main = () => {
     case 'validate-neon-branch':
       runValidateNeonBranch(args);
       return;
+    case 'preview-seed-bootstrap':
+      runPreviewSeedBootstrap(args);
+      return;
+    case 'apply-preview-seed-bootstrap':
+      await runApplyPreviewSeedBootstrap(args);
+      return;
     case 'classify-railway-error':
       writeOutput({
         kind: classifyRailwayError(
@@ -412,7 +597,7 @@ const main = () => {
       return;
     default:
       console.error(
-        'Usage: preview-lifecycle.mjs <decide|validate-clerk-keys|neon-cap|validate-seed-target|validate-railway-env|validate-neon-branch|classify-railway-error>'
+        'Usage: preview-lifecycle.mjs <decide|validate-clerk-keys|neon-cap|validate-seed-target|validate-railway-env|validate-neon-branch|preview-seed-bootstrap|apply-preview-seed-bootstrap|classify-railway-error>'
       );
       process.exitCode = 1;
   }
@@ -422,5 +607,5 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  main();
+  await main();
 }
