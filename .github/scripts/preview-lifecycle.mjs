@@ -38,6 +38,7 @@ const parseCli = (argv) => {
       'copy-from': { type: 'string' },
       'allow-seed': { type: 'string' },
       'migrations-dir': { type: 'string' },
+      'dry-run': { type: 'boolean' },
       stderr: { type: 'string' },
     },
   });
@@ -408,12 +409,31 @@ WHERE NOT EXISTS (
   };
 };
 
-const loadNeonPool = async () => {
-  const requireFromDb = createRequire(
-    join(SCRIPT_DIR, '../../packages/db/package.json')
-  );
-  const neonEntry = requireFromDb.resolve('@neondatabase/serverless');
-  return import(pathToFileURL(neonEntry).href);
+const requireFromDb = createRequire(
+  join(SCRIPT_DIR, '../../packages/db/package.json')
+);
+
+export const neonDriverFromModule = (mod) => {
+  const ns =
+    mod?.default && (mod.default.Pool || mod.default.neonConfig)
+      ? mod.default
+      : mod;
+  const Pool = ns?.Pool;
+  const neonConfig = ns?.neonConfig;
+  if (typeof Pool !== 'function' || neonConfig == null) {
+    return {
+      ok: false,
+      error: 'Could not load @neondatabase/serverless Pool',
+    };
+  }
+  return { ok: true, Pool, neonConfig };
+};
+
+// pnpm isolates @neondatabase/serverless under packages/db. Its "require"
+// export is CJS index.js: require() yields named Pool/neonConfig; import() of
+// that same path yields { default: exports }, so a named neonConfig is undefined.
+export const loadNeonPool = () => {
+  return neonDriverFromModule(requireFromDb('@neondatabase/serverless'));
 };
 
 export const classifyRailwayError = (stderr = '') => {
@@ -546,8 +566,21 @@ const runApplyPreviewSeedBootstrap = async (args) => {
     failWith({ ok: 'false' }, result.error);
     return;
   }
-  const { Pool, neonConfig } = await loadNeonPool();
+  const driver = loadNeonPool();
+  if (!driver.ok) {
+    failWith({ ok: 'false' }, driver.error);
+    return;
+  }
+  const { Pool, neonConfig } = driver;
   neonConfig.webSocketConstructor = globalThis.WebSocket;
+  if (args['dry-run']) {
+    writeOutput({
+      ...bootstrapMetadata(result),
+      neon_pool: 'ok',
+      dry_run: 'true',
+    });
+    return;
+  }
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
   try {
     await pool.query(result.catalogSql);

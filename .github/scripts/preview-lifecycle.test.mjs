@@ -9,20 +9,32 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it } from 'node:test';
+import {
+  buildPreviewSeedBootstrap,
+  loadNeonPool,
+  neonDriverFromModule,
+} from './preview-lifecycle.mjs';
 
 const scriptsDir = fileURLToPath(new URL('.', import.meta.url));
 const script = path.join(scriptsDir, 'preview-lifecycle.mjs');
+const repoRoot = path.resolve(scriptsDir, '../..');
+const dbPackageJson = path.join(repoRoot, 'packages/db/package.json');
+const requireFromDb = createRequire(dbPackageJson);
+const workflowMigrationsDir = 'packages/db/drizzle';
+const drizzleDir = path.join(repoRoot, workflowMigrationsDir);
 
-const run = (args, extraEnv = {}) => {
+const run = (args, extraEnv = {}, options = {}) => {
   const env = { ...process.env, ...extraEnv };
   delete env.GITHUB_OUTPUT;
   return spawnSync(process.execPath, [script, ...args], {
     encoding: 'utf8',
     env,
+    cwd: options.cwd,
   });
 };
 
@@ -872,7 +884,6 @@ ALTER TABLE "accounts" ADD COLUMN "institution_id" text;
   });
 
   it('sources catalog ids from the repo 0002 file, not a copied list', () => {
-    const drizzleDir = path.join(scriptsDir, '../../packages/db/drizzle');
     const catalogSql = readFileSync(
       path.join(drizzleDir, '0002_financial_institution_catalog.sql'),
       'utf8'
@@ -927,5 +938,117 @@ ALTER TABLE "accounts" ADD COLUMN "institution_id" text;
     );
     assert.equal(result.status, 1);
     assert.match(result.stderr, /production, staging, or cloud-environments/);
+  });
+});
+
+describe('recreate-preview-seed loads real neon, drizzle, and workflow files', () => {
+  const previewSeedUrl =
+    'postgres://u:p@ep-autumn-bread-xxxx.c-5.us-east-1.aws.neon.tech/neondb';
+  const clerkEnv = {
+    DATABASE_URL: previewSeedUrl,
+    CLERK_TEST_SECRET_KEY: 'sk_test_x',
+    CLERK_TEST_PUBLISHABLE_KEY: 'pk_test_x',
+  };
+
+  it('loadNeonPool returns the real Pool constructor and settable neonConfig', () => {
+    assert.equal(typeof globalThis.WebSocket, 'function');
+    const driver = loadNeonPool();
+    assert.equal(driver.ok, true, driver.error);
+    assert.equal(typeof driver.Pool, 'function');
+    assert.ok(driver.Pool.prototype);
+    assert.ok(driver.neonConfig);
+    driver.neonConfig.webSocketConstructor = globalThis.WebSocket;
+    assert.equal(driver.neonConfig.webSocketConstructor, globalThis.WebSocket);
+  });
+
+  it('require() of CJS neon has named neonConfig; import() of that path does not', async () => {
+    const resolved = requireFromDb.resolve('@neondatabase/serverless');
+    assert.match(resolved, /@neondatabase\/serverless\/index\.js$/);
+    const cjs = requireFromDb(resolved);
+    assert.equal(typeof cjs.Pool, 'function');
+    assert.ok(cjs.neonConfig);
+    const imported = await import(pathToFileURL(resolved).href);
+    assert.equal(imported.neonConfig, undefined);
+    assert.equal(typeof imported.default.neonConfig, 'function');
+    const unwrapped = neonDriverFromModule(imported);
+    assert.equal(unwrapped.ok, true, unwrapped.error);
+    assert.equal(typeof unwrapped.Pool, 'function');
+    assert.ok(unwrapped.neonConfig);
+    const esm = await import(
+      pathToFileURL(resolved.replace(/index\.js$/, 'index.mjs')).href
+    );
+    assert.equal(typeof esm.Pool, 'function');
+    assert.ok(esm.neonConfig);
+  });
+
+  it('reads 0002 and _journal.json from the workflow working-directory paths', () => {
+    const catalogPath = path.join(
+      workflowMigrationsDir,
+      '0002_financial_institution_catalog.sql'
+    );
+    const journalPath = path.join(workflowMigrationsDir, 'meta/_journal.json');
+    const catalog = readFileSync(path.join(repoRoot, catalogPath));
+    const journal = JSON.parse(
+      readFileSync(path.join(repoRoot, journalPath), 'utf8')
+    );
+    assert.match(catalog.toString(), /INSERT INTO\s+"financial_institutions"/);
+    assert.ok(Array.isArray(journal.entries));
+    assert.ok(journal.entries.length > 0);
+    const result = run(
+      ['preview-seed-bootstrap', '--migrations-dir', workflowMigrationsDir],
+      {},
+      { cwd: repoRoot }
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const out = parse(result.stdout);
+    assert.equal(out.ok, 'true');
+    assert.equal(out.journal_count, String(journal.entries.length));
+    assert.match(out.catalog_ids, /\btd\b/);
+  });
+
+  it('journal hashes match drizzle-orm/migrator sha256 of each SQL file', () => {
+    const { readMigrationFiles } = requireFromDb('drizzle-orm/migrator');
+    assert.equal(typeof readMigrationFiles, 'function');
+    const drizzleMigrations = readMigrationFiles({
+      migrationsFolder: drizzleDir,
+    });
+    const ours = buildPreviewSeedBootstrap(drizzleDir);
+    assert.equal(ours.ok, true, ours.error);
+    assert.equal(ours.journalEntries.length, drizzleMigrations.length);
+    assert.ok(drizzleMigrations.length > 0);
+    for (const [index, entry] of ours.journalEntries.entries()) {
+      const query = readFileSync(
+        path.join(drizzleDir, `${entry.tag}.sql`)
+      ).toString();
+      assert.equal(
+        entry.hash,
+        createHash('sha256').update(query).digest('hex')
+      );
+      assert.equal(entry.hash, drizzleMigrations[index].hash);
+      assert.equal(entry.createdAt, drizzleMigrations[index].folderMillis);
+    }
+  });
+
+  it('apply --dry-run binds neon and reads workflow files without opening a pool', () => {
+    const result = run(
+      [
+        'apply-preview-seed-bootstrap',
+        '--branch',
+        'preview-seed',
+        '--migrations-dir',
+        workflowMigrationsDir,
+        '--dry-run',
+      ],
+      clerkEnv,
+      { cwd: repoRoot }
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const out = parse(result.stdout);
+    assert.equal(out.ok, 'true');
+    assert.equal(out.dry_run, 'true');
+    assert.equal(out.neon_pool, 'ok');
+    assert.equal(out.load_order, 'catalog,journal');
+    assert.match(out.catalog_ids, /\btd\b/);
+    assert.ok(Number(out.journal_count) > 0);
   });
 });
