@@ -49,13 +49,7 @@ export const TransactionDateField = ({
             disabledDates={lastAvailable ? { after: lastAvailable } : undefined}
           />
           {field.state.meta.errors.length > 0 ? (
-            <FieldError
-              errors={
-                field.state.meta.errors as unknown as {
-                  message?: string;
-                }[]
-              }
-            />
+            <FieldError errors={field.state.meta.errors} />
           ) : null}
         </Field>
       )}
