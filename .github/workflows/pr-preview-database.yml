@@ -4,13 +4,15 @@
 # Ready PRs, and drafts labelled `wip`, get `ploutizo-pr-{N}` copied from
 # staging. Clerk keys are replaced with the test instance, and DATABASE_URL
 # points at `preview/pr-{N}` (a child of durable schema-only `preview-seed`).
-# Drafts without `wip` get nothing. Close, convert-to-draft without `wip`, and
-# losing `wip` on a draft delete the Railway env and the Neon branch.
+# Drafts without `wip` delete any Railway auto-copy from staging and do not
+# create a Neon branch. Close, convert-to-draft without `wip`, and losing
+# `wip` on a draft also delete the Railway env and the Neon branch.
 #
 # Preview branches run the API image's preDeploy migrate
 # (`pnpm --filter @ploutizo/db --silent migrate`) on `railway redeploy
 # --from-source`, because preview-seed does not follow production migrations.
-# Detect/provision check out only `.github/scripts` while holding credentials.
+# Jobs that run scripts check out github.event.pull_request.base.sha (or
+# github.sha for dispatch/push) so PR-head scripts cannot run with secrets.
 name: PR Preview Database
 
 on:
@@ -81,6 +83,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
 
       - name: Decide whether to create, delete, or skip
         id: decide
@@ -95,45 +98,7 @@ jobs:
           EVENT_LABEL: ${{ github.event.label.name }}
           HEAD_BRANCH: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-
-          draft="${PR_DRAFT:-false}"
-          state="${PR_STATE:-open}"
-          labels="${PR_LABELS:-}"
-          pr_number="${PR_NUMBER:-}"
-
-          if [[ "$EVENT_NAME" == "push" ]]; then
-            pr=$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --state open \
-              --json number,isDraft,labels --jq '.[0] // empty')
-            if [[ -z "$pr" ]]; then
-              echo "No open PR for ${HEAD_BRANCH}; skipping"
-              echo "decision=skip" >> "$GITHUB_OUTPUT"
-              echo "reason=no_open_pr" >> "$GITHUB_OUTPUT"
-              echo "pr_number=" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            pr_number=$(jq -r '.number' <<<"$pr")
-            draft=$(jq -r '.isDraft' <<<"$pr")
-            labels=$(jq -r '[.labels[].name] | join(",")' <<<"$pr")
-            state="open"
-          elif [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$pr_number" ]]; then
-            pr=$(gh api "repos/${REPO}/pulls/${pr_number}")
-            state=$(jq -r '.state' <<<"$pr")
-            draft=$(jq -r '.draft' <<<"$pr")
-            labels=$(jq -r '[.labels[].name] | join(",")' <<<"$pr")
-          fi
-
-          node .github/scripts/preview-lifecycle.mjs decide \
-            --event "$EVENT_NAME" \
-            --action "${EVENT_ACTION:-}" \
-            --draft "$draft" \
-            --labels "$labels" \
-            --event-label "${EVENT_LABEL:-}" \
-            --pr-state "$state" \
-            --pr-number "$pr_number"
-
-          echo "pr_number=${pr_number}" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/decide-preview-lifecycle.sh
 
   provision:
     name: Provision preview database
@@ -151,6 +116,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
 
       - name: Mask Clerk test keys
         env:
@@ -263,6 +229,9 @@ jobs:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_BRANCH_NAME: ${{ env.NEON_BRANCH_NAME }}
           CREATE_IF_MISSING: ${{ steps.cap.outputs.action != 'skip_cap' }}
         run: |
           bash .github/scripts/run-railway-pr-env.sh ensure \
@@ -335,6 +304,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
 
       - name: Install Railway CLI
         run: npm install -g @railway/cli@5.30.1

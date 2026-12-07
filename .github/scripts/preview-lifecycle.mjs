@@ -90,40 +90,30 @@ export const decidePreviewLifecycle = ({
     return { decision: 'fail', reason: 'missing_pr_number' };
   }
 
-  if (act === 'converted_to_draft') {
-    return wip
-      ? { decision: 'skip', reason: 'converted_to_draft_with_wip' }
-      : { decision: 'delete', reason: 'converted_to_draft_without_wip' };
-  }
-
-  if (act === 'unlabeled') {
-    if (eventLabel !== WIP_LABEL) {
-      return { decision: 'skip', reason: 'unlabeled_other' };
-    }
-    if (!draft) {
-      return { decision: 'skip', reason: 'unlabeled_wip_on_ready' };
-    }
-    return { decision: 'delete', reason: 'unlabeled_wip_on_draft' };
+  if (act === 'unlabeled' && eventLabel !== WIP_LABEL) {
+    return { decision: 'skip', reason: 'unlabeled_other' };
   }
 
   if (act === 'labeled' && eventLabel !== WIP_LABEL) {
     return { decision: 'skip', reason: 'labeled_other' };
   }
 
-  if (
-    event === 'workflow_dispatch' ||
-    act === 'labeled' ||
-    act === 'opened' ||
-    act === 'reopened' ||
-    act === 'ready_for_review' ||
-    act === 'synchronize'
-  ) {
-    return eligible
-      ? { decision: 'create', reason: reasonForCreate }
-      : { decision: 'skip', reason: 'draft_without_wip' };
+  // Railway still auto-copies staging for every PR. Ineligible PRs must
+  // delete that copy; skip would leave production DATABASE_URL and live Clerk keys.
+  if (!eligible) {
+    if (act === 'converted_to_draft') {
+      return {
+        decision: 'delete',
+        reason: 'converted_to_draft_without_wip',
+      };
+    }
+    if (act === 'unlabeled') {
+      return { decision: 'delete', reason: 'unlabeled_wip_on_draft' };
+    }
+    return { decision: 'delete', reason: 'draft_without_wip' };
   }
 
-  return { decision: 'skip', reason: 'ignored_event' };
+  return { decision: 'create', reason: reasonForCreate };
 };
 
 export const validateClerkTestKeys = ({ secretKey, publishableKey } = {}) => {

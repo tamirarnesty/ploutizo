@@ -13,7 +13,9 @@
 #
 # Ready PRs and drafts labelled `wip` get a Railway env; Clerk keys are set to
 # the test instance before any web rebuild. Close, convert-to-draft without
-# `wip`, and losing `wip` on a draft delete the env. Domain wiring is inlined.
+# `wip`, losing `wip` on a draft, and ineligible drafts delete any Railway
+# auto-copy. Jobs that run scripts check out github.event.pull_request.base.sha
+# (or github.sha for dispatch) so PR-head scripts cannot run with secrets.
 name: PR Preview Networking
 
 on:
@@ -63,6 +65,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
 
       - name: Decide whether to create, delete, or skip
         id: decide
@@ -75,34 +78,9 @@ jobs:
           PR_STATE: ${{ github.event.pull_request.state }}
           PR_LABELS: ${{ github.event.pull_request && join(github.event.pull_request.labels.*.name, ',') || '' }}
           EVENT_LABEL: ${{ github.event.label.name }}
+          HEAD_BRANCH: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-
-          draft="${PR_DRAFT:-false}"
-          state="${PR_STATE:-open}"
-          labels="${PR_LABELS:-}"
-          pr_number="${PR_NUMBER:-}"
-
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            if [[ -n "$pr_number" ]]; then
-              pr=$(gh api "repos/${REPO}/pulls/${pr_number}")
-              state=$(jq -r '.state' <<<"$pr")
-              draft=$(jq -r '.draft' <<<"$pr")
-              labels=$(jq -r '[.labels[].name] | join(",")' <<<"$pr")
-            fi
-          fi
-
-          node .github/scripts/preview-lifecycle.mjs decide \
-            --event "$EVENT_NAME" \
-            --action "${EVENT_ACTION:-}" \
-            --draft "$draft" \
-            --labels "$labels" \
-            --event-label "${EVENT_LABEL:-}" \
-            --pr-state "$state" \
-            --pr-number "$pr_number"
-
-          echo "pr_number=${pr_number}" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/decide-preview-lifecycle.sh
 
   wire:
     name: Wire preview web to preview API
@@ -119,6 +97,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
 
       - name: Mask Clerk test keys
         env:
@@ -138,31 +117,15 @@ jobs:
       - name: Install Railway CLI
         run: npm install -g @railway/cli@5.30.1
 
-      - name: List Neon branches
-        id: neon_list
-        env:
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
-        run: bash .github/scripts/list-neon-branches.sh
-
-      - name: Check Neon branch cap
-        id: cap
-        env:
-          BRANCH_NAMES: ${{ steps.neon_list.outputs.names }}
-          NEON_BRANCH_NAME: preview/pr-${{ needs.detect.outputs.pr_number }}
-        run: |
-          set -euo pipefail
-          node .github/scripts/preview-lifecycle.mjs neon-cap \
-            --branches "$BRANCH_NAMES" \
-            --target "$NEON_BRANCH_NAME"
-
       - name: Ensure Railway PR environment
         id: railway
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          CREATE_IF_MISSING: ${{ steps.cap.outputs.action != 'skip_cap' }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_BRANCH_NAME: preview/pr-${{ needs.detect.outputs.pr_number }}
         run: |
           bash .github/scripts/run-railway-pr-env.sh ensure \
             "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
@@ -188,156 +151,12 @@ jobs:
         if: steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_ENVIRONMENT_NAME: ${{ env.RAILWAY_ENVIRONMENT_NAME }}
           API_SERVICE_ID: ${{ vars.RAILWAY_API_SERVICE_ID }}
           WEB_SERVICE_ID: ${{ vars.RAILWAY_WEB_SERVICE_ID }}
           PR_NUMBER: ${{ needs.detect.outputs.pr_number }}
-        run: |
-          set -euo pipefail
-          project="${{ vars.RAILWAY_PROJECT_ID }}"
-          environment="${{ env.RAILWAY_ENVIRONMENT_NAME }}"
-
-          # `domain list --json` returns objects. Create returns a URL string,
-          # and an existing domain returns an array of URL strings.
-          domain_rows() {
-            local json="$1"
-            local parsed
-            if ! parsed=$(jq -r '
-              def strip:
-                sub("^https?://"; "") | sub("/.*$"; "") | sub("\\.$"; "");
-              def row:
-                if type == "string" then
-                  {host: strip, kind: "unknown"}
-                elif type == "object" and ((.domain | type) == "string") then
-                  {host: (.domain | strip), kind: (.type // "unknown")}
-                else
-                  empty
-                end;
-              def entries:
-                if (.domains | type) == "array" then .domains[]
-                elif (.domain | type) == "string" then .
-                else empty end;
-              entries | row | select(.host != "") | "\(.host)\t\(.kind)"
-            ' <<<"$json"); then
-              echo "Could not parse Railway domain JSON" >&2
-              return 1
-            fi
-            if [[ -n "$parsed" ]]; then
-              printf '%s\n' "$parsed"
-            fi
-          }
-
-          rows_include_host() {
-            local rows="$1"
-            local expected="$2"
-            local host kind
-            while IFS=$'\t' read -r host kind; do
-              if [[ "$host" == "$expected" ]]; then
-                return 0
-              fi
-            done <<<"$rows"
-            return 1
-          }
-
-          pick_renamable_host() {
-            local rows="$1"
-            local host kind
-            while IFS=$'\t' read -r host kind; do
-              [[ -z "$host" || "$kind" == "custom" ]] && continue
-              if [[ "$kind" == "service" || "$host" == *.up.railway.app ]]; then
-                printf '%s\n' "$host"
-                return 0
-              fi
-            done <<<"$rows"
-            return 1
-          }
-
-          list_domains() {
-            local service="$1"
-            local listed
-            listed=$(railway domain list --json \
-              --project "$project" \
-              --environment "$environment" \
-              --service "$service" || true)
-            if [[ -z "$listed" ]]; then
-              listed='{"domains":[]}'
-            fi
-            printf '%s' "$listed"
-          }
-
-          service_domain() {
-            local service="$1"
-            local expected="$2"
-            local listed created rows current
-
-            listed=$(list_domains "$service")
-            rows=$(domain_rows "$listed") || exit 1
-            if rows_include_host "$rows" "$expected"; then
-              printf '%s\n' "$expected"
-              return 0
-            fi
-
-            current=$(pick_renamable_host "$rows") || true
-            if [[ -z "$current" ]]; then
-              created=$(railway domain --port 8080 --json \
-                --project "$project" \
-                --environment "$environment" \
-                --service "$service")
-              rows=$(domain_rows "$created") || exit 1
-              if rows_include_host "$rows" "$expected"; then
-                printf '%s\n' "$expected"
-                return 0
-              fi
-              current=$(pick_renamable_host "$rows") || true
-            fi
-
-            if [[ -z "$current" ]]; then
-              echo "No Railway domain for ${service} in ${environment}; expected ${expected}" >&2
-              exit 1
-            fi
-
-            echo "Renaming Railway domain ${current} to ${expected}" >&2
-            railway domain update "$current" --domain "$expected" --port 8080 --json \
-              --project "$project" \
-              --environment "$environment" \
-              --service "$service" >&2
-
-            listed=$(list_domains "$service")
-            rows=$(domain_rows "$listed") || exit 1
-            if ! rows_include_host "$rows" "$expected"; then
-              echo "Railway domain for ${service} in ${environment} is not ${expected}" >&2
-              printf '%s\n' "$rows" >&2
-              exit 1
-            fi
-            printf '%s\n' "$expected"
-          }
-
-          if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
-            echo "PR number must be numeric" >&2
-            exit 1
-          fi
-
-          expected_api_host="api-ploutizo-pr-${PR_NUMBER}.up.railway.app"
-          expected_web_host="web-ploutizo-pr-${PR_NUMBER}.up.railway.app"
-          api_host=$(service_domain "$API_SERVICE_ID" "$expected_api_host")
-          web_host=$(service_domain "$WEB_SERVICE_ID" "$expected_web_host")
-          api_url="https://${api_host}"
-          echo "Preview web: ${web_host}"
-          echo "Preview API: ${api_url}"
-
-          current=$(railway variable list --json \
-            --project "$project" \
-            --environment "$environment" \
-            --service "$WEB_SERVICE_ID" | jq -r '.VITE_API_URL // empty')
-          if [[ "$current" == "$api_url" ]]; then
-            echo "VITE_API_URL already points at the preview API"
-            exit 0
-          fi
-
-          printf '%s' "$api_url" | railway variable set VITE_API_URL --stdin \
-            --project "$project" \
-            --environment "$environment" \
-            --service "$WEB_SERVICE_ID"
-          echo "Set VITE_API_URL and triggered a web rebuild"
+        run: bash .github/scripts/wire-preview-domains.sh
 
   teardown:
     name: Delete preview environment
@@ -354,6 +173,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
 
       - name: Install Railway CLI
         run: npm install -g @railway/cli@5.30.1

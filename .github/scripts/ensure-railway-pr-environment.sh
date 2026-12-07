@@ -20,6 +20,22 @@ if railway_env_names | grep -Fxq "$target_name"; then
   exit 0
 fi
 
+if [[ -n "${NEON_API_KEY:-}" && -n "${NEON_PROJECT_ID:-}" && -n "${NEON_BRANCH_NAME:-}" ]]; then
+  names=$(
+    GITHUB_OUTPUT= bash "$script_dir/list-neon-branches.sh" |
+      awk -F= '$1=="names" { print $2 }'
+  )
+  cap_action=$(
+    node "$script_dir/preview-lifecycle.mjs" neon-cap \
+      --branches "$names" \
+      --target "$NEON_BRANCH_NAME" |
+      awk -F= '$1=="action" { print $2 }'
+  )
+  if [[ "$cap_action" == "skip_cap" ]]; then
+    create_if_missing=false
+  fi
+fi
+
 if [[ "$create_if_missing" != "true" ]]; then
   echo "Railway PR environment ${target_name} is absent; not copying staging"
   echo "status=absent"
