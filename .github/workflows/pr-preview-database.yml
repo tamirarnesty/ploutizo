@@ -10,10 +10,12 @@
 #
 # Preview branches run the API image's preDeploy migrate
 # (`pnpm --filter @ploutizo/db --silent migrate`) on `railway redeploy
-# --from-source`. Recreate fills drizzle.__drizzle_migrations from this
-# repo's journal so migrate only applies files newer than preview-seed.
-# pull_request YAML and scripts come from the same merge commit. Teardown
-# still runs if detect fails, so a missing script cannot leave the auto-copy.
+# --from-source`. Recreate records only production's drizzle journal hashes
+# on preview-seed, then migrate applies remaining checkout files. Jobs that
+# hold Railway, Neon, or Clerk secrets check out `.github/scripts` from the
+# base ref. At the Neon branch cap the job fails and does not copy staging.
+# This workflow owns teardown (Railway then Neon). Teardown still runs if
+# detect fails, so a missing script cannot leave the auto-copy.
 name: PR Preview Database
 
 on:
@@ -113,6 +115,7 @@ jobs:
       - name: Checkout preview scripts
         uses: actions/checkout@v6
         with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
@@ -194,25 +197,26 @@ jobs:
             exit 1
           fi
 
-      - name: Comment when Neon is at the branch cap
-        if: steps.cap.outputs.action == 'skip_cap'
+      - name: Fail unless the Neon branch can be created or reused
+        if: steps.cap.outputs.action != 'create' && steps.cap.outputs.action != 'reuse'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          body="Preview database skipped: this Neon project is at the Free plan branch limit (10). Nothing was deleted, including the archived \`dev\` branch. Retry when a branch is free."
-          gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
-          echo "Posted cap comment for PR ${PR_NUMBER}"
+          echo "Neon cannot create ${NEON_BRANCH_NAME} (action=${{ steps.cap.outputs.action }}). Refusing to copy staging or keep its DATABASE_URL or Clerk keys." >&2
+          body="Preview database refused: this Neon project is at the Free plan branch limit (10). Nothing was deleted, including the archived \`dev\` branch. Retry when a branch is free. Staging auto-copy DATABASE_URL and Clerk keys are not used."
+          gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null || true
+          exit 1
 
       - name: Compute Neon branch expiration
-        if: steps.cap.outputs.action != 'skip_cap'
+        if: steps.cap.outputs.action == 'create' || steps.cap.outputs.action == 'reuse'
         id: expiration
         run: |
           echo "expires_at=$(date -u --date '+14 days' +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
 
       - name: Create Neon branch from preview-seed
-        if: steps.cap.outputs.action != 'skip_cap'
+        if: steps.cap.outputs.action == 'create' || steps.cap.outputs.action == 'reuse'
         id: neon
         uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # v6
         with:
@@ -224,7 +228,7 @@ jobs:
           expires_at: ${{ steps.expiration.outputs.expires_at }}
 
       - name: Refresh Neon branch expiration
-        if: steps.cap.outputs.action != 'skip_cap'
+        if: steps.cap.outputs.action == 'create' || steps.cap.outputs.action == 'reuse'
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: |
@@ -246,7 +250,6 @@ jobs:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
           NEON_BRANCH_NAME: ${{ env.NEON_BRANCH_NAME }}
-          CREATE_IF_MISSING: ${{ steps.cap.outputs.action != 'skip_cap' }}
         run: |
           bash .github/scripts/run-railway-pr-env.sh ensure \
             "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
@@ -254,9 +257,7 @@ jobs:
             staging
 
       - name: Set Clerk test keys on the PR environment
-        if: >
-          (steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused') &&
-          steps.cap.outputs.action != 'skip_cap'
+        if: steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
@@ -271,7 +272,7 @@ jobs:
             "${{ vars.RAILWAY_WEB_SERVICE_ID }}"
 
       - name: Set DATABASE_URL on Railway API service
-        if: steps.cap.outputs.action != 'skip_cap'
+        if: steps.cap.outputs.action == 'create' || steps.cap.outputs.action == 'reuse'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           DATABASE_URL: ${{ steps.neon.outputs.db_url_pooled }}
@@ -289,7 +290,7 @@ jobs:
           fi
 
       - name: Deploy API with preview database
-        if: steps.cap.outputs.action != 'skip_cap'
+        if: steps.cap.outputs.action == 'create' || steps.cap.outputs.action == 'reuse'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
         run: |
@@ -325,6 +326,7 @@ jobs:
       - name: Checkout preview scripts
         uses: actions/checkout@v6
         with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
@@ -347,8 +349,19 @@ jobs:
             "${{ vars.RAILWAY_PROJECT_ID }}" \
             staging
 
+      - name: List Neon branches for teardown
+        if: always()
+        id: neon_list_teardown
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+        run: bash .github/scripts/list-neon-branches.sh
+
       - name: Delete Neon branch
-        continue-on-error: true
+        if: >
+          always() &&
+          steps.neon_list_teardown.outcome == 'success' &&
+          contains(format(',{0},', steps.neon_list_teardown.outputs.names), format(',{0},', env.NEON_BRANCH_NAME))
         uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3
         with:
           project_id: ${{ vars.NEON_PROJECT_ID }}
@@ -364,6 +377,23 @@ jobs:
         uses: actions/checkout@v6
         with:
           persist-credentials: false
+
+      - name: Overlay preview scripts from the default branch
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: true
+          path: .github-scripts-trusted
+
+      - name: Use default-branch preview scripts
+        run: |
+          set -euo pipefail
+          rm -rf .github/scripts
+          mkdir -p .github
+          mv .github-scripts-trusted/.github/scripts .github/scripts
+          rm -rf .github-scripts-trusted
 
       - name: Mask Clerk test keys
         env:
@@ -459,6 +489,34 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Read production migration hashes
+        id: prod_journal
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          set -euo pipefail
+          set +x
+          branches=$(curl -sf -H "Authorization: Bearer ${NEON_API_KEY}" \
+            "https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}/branches?limit=100")
+          prod_id=$(jq -r '.branches[] | select(.name=="production") | .id' <<<"$branches")
+          if [[ -z "$prod_id" || "$prod_id" == "null" ]]; then
+            echo "Could not resolve production branch id" >&2
+            exit 1
+          fi
+          uri=$(curl -sf -H "Authorization: Bearer ${NEON_API_KEY}" \
+            "https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}/connection_uri?branch_id=${prod_id}&database_name=ploutizo&pooled=true" \
+            | jq -r '.uri // empty')
+          if [[ -z "$uri" ]]; then
+            echo "Could not resolve production connection URI" >&2
+            exit 1
+          fi
+          echo "::add-mask::${uri}"
+          hashes=$(
+            DATABASE_URL="$uri" node .github/scripts/preview-lifecycle.mjs list-applied-migrations |
+              awk -F= '$1=="hashes" { print $2 }'
+          )
+          echo "hashes=${hashes}" >> "$GITHUB_OUTPUT"
+
       - name: Load catalog and drizzle journal
         env:
           DATABASE_URL: ${{ steps.seed_branch.outputs.db_url }}
@@ -470,7 +528,17 @@ jobs:
           [[ -n "$DATABASE_URL" ]] && echo "::add-mask::${DATABASE_URL}"
           node .github/scripts/preview-lifecycle.mjs apply-preview-seed-bootstrap \
             --branch preview-seed \
-            --migrations-dir packages/db/drizzle
+            --migrations-dir packages/db/drizzle \
+            --applied-hashes "${{ steps.prod_journal.outputs.hashes }}"
+
+      - name: Apply remaining checkout migrations on preview-seed
+        env:
+          DATABASE_URL: ${{ steps.seed_branch.outputs.db_url }}
+        run: |
+          set -euo pipefail
+          set +x
+          [[ -n "$DATABASE_URL" ]] && echo "::add-mask::${DATABASE_URL}"
+          pnpm --filter @ploutizo/db --silent migrate
 
       - name: Seed Ada onto preview-seed
         run: pnpm --filter api seed:cloud-environments

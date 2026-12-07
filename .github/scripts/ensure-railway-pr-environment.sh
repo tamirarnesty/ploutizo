@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Create ploutizo-pr-{N} from staging, or reuse it when Railway already made one.
 # CREATE_IF_MISSING=false reuses an existing env and does not copy staging.
-# At the Neon branch cap, cap_action=skip_cap so callers do not wire a staging copy.
+# At the Neon branch cap the script exits non-zero and does not copy staging.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -33,8 +33,11 @@ if [[ -n "${NEON_API_KEY:-}" && -n "${NEON_PROJECT_ID:-}" && -n "${NEON_BRANCH_N
       --target "$NEON_BRANCH_NAME" |
       awk -F= '$1=="action" { print $2 }'
   )
-  if [[ "$cap_action" == "skip_cap" ]]; then
-    create_if_missing=false
+  if [[ "$cap_action" == "skip_cap" || "$cap_action" == "fail_cap" ]]; then
+    echo "Neon cannot create ${NEON_BRANCH_NAME} (action=${cap_action}). Refusing to copy staging or keep its DATABASE_URL or Clerk keys." >&2
+    echo "status=error"
+    echo "cap_action=${cap_action}"
+    exit 1
   fi
 fi
 
@@ -43,7 +46,7 @@ write_status() {
   echo "cap_action=${cap_action}"
 }
 
-if railway_env_names | grep -Fxq "$target_name"; then
+if railway_env_has "$target_name"; then
   echo "Reusing Railway PR environment: ${target_name}"
   write_status reused
   exit 0

@@ -12,10 +12,11 @@
 # VITE_API_URL unless both services are on those hostnames.
 #
 # Ready PRs and drafts labelled `wip` get a Railway env; Clerk keys are set to
-# the test instance before any web rebuild. Close, convert-to-draft without
-# `wip`, losing `wip` on a draft, and ineligible drafts delete any Railway
-# auto-copy. Teardown still runs if detect fails, so a missing script cannot
-# leave the staging auto-copy.
+# the test instance before any web rebuild. Domains are published only after
+# Provision preview database succeeded for this head. Jobs that hold Railway,
+# Neon, or Clerk secrets check out `.github/scripts` from the base ref. Close,
+# convert-to-draft without `wip`, losing `wip` on a draft, and ineligible
+# drafts are torn down by PR Preview Database (this workflow does not delete).
 name: PR Preview Networking
 
 on:
@@ -44,6 +45,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
   pull-requests: write
 
 jobs:
@@ -93,6 +95,7 @@ jobs:
       - name: Checkout preview scripts
         uses: actions/checkout@v6
         with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: true
@@ -111,6 +114,13 @@ jobs:
           CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
           CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
         run: node .github/scripts/preview-lifecycle.mjs validate-clerk-keys
+
+      - name: Require database provision succeeded for this head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REPO: ${{ github.repository }}
+        run: node .github/scripts/preview-lifecycle.mjs wait-preview-database --head "$HEAD_SHA" --repo "$REPO"
 
       - name: Install Railway CLI
         run: npm install -g @railway/cli@5.30.1
@@ -131,10 +141,14 @@ jobs:
             "${{ vars.RAILWAY_PROJECT_ID }}" \
             staging
 
+      - name: Fail unless the Neon branch can be created or reused
+        if: steps.railway.outputs.cap_action != 'create' && steps.railway.outputs.cap_action != 'reuse'
+        run: |
+          echo "Neon cannot create preview/pr-${PR_NUMBER} (action=${{ steps.railway.outputs.cap_action }}). Refusing to copy staging or keep its DATABASE_URL or Clerk keys." >&2
+          exit 1
+
       - name: Set Clerk test keys on the PR environment
-        if: >
-          (steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused') &&
-          steps.railway.outputs.cap_action != 'skip_cap'
+        if: steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           CLERK_TEST_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
@@ -149,9 +163,7 @@ jobs:
             "${{ vars.RAILWAY_WEB_SERVICE_ID }}"
 
       - name: Publish preview domains and point web at the API
-        if: >
-          (steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused') &&
-          steps.railway.outputs.cap_action != 'skip_cap'
+        if: steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
@@ -159,39 +171,5 @@ jobs:
           API_SERVICE_ID: ${{ vars.RAILWAY_API_SERVICE_ID }}
           WEB_SERVICE_ID: ${{ vars.RAILWAY_WEB_SERVICE_ID }}
           PR_NUMBER: ${{ needs.detect.outputs.pr_number }}
+          CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
         run: bash .github/scripts/wire-preview-domains.sh
-
-  teardown:
-    name: Delete preview environment
-    needs: detect
-    if: >
-      always() &&
-      needs.detect.result != 'cancelled' &&
-      needs.detect.result != 'skipped' &&
-      (needs.detect.outputs.decision == 'delete' || needs.detect.result == 'failure')
-    runs-on: ubuntu-latest
-    env:
-      RAILWAY_ENVIRONMENT_NAME: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}-${{ needs.detect.outputs.pr_number || github.event.pull_request.number || inputs.pr_number }}
-      PR_NUMBER: ${{ needs.detect.outputs.pr_number || github.event.pull_request.number || inputs.pr_number }}
-    steps:
-      - name: Checkout preview scripts
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-          sparse-checkout: .github/scripts
-          sparse-checkout-cone-mode: true
-
-      - name: Install Railway CLI
-        run: npm install -g @railway/cli@5.30.1
-
-      - name: Delete Railway PR environment
-        env:
-          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          RAILWAY_PR_ENV_PREFIX: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}
-        run: |
-          bash .github/scripts/run-railway-pr-env.sh delete \
-            "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
-            "${{ vars.RAILWAY_PROJECT_ID }}" \
-            staging

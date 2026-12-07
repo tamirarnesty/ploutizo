@@ -142,20 +142,49 @@ api_url="https://${api_host}"
 echo "Preview web: ${web_host}"
 echo "Preview API: ${api_url}"
 
-current=$(railway variable list --json \
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+if ! current_json=$(railway variable list --json \
   --project "$project" \
   --environment "$environment" \
-  --service "$web_service" 2>/dev/null | jq -r '.VITE_API_URL // empty')
-if [[ "$current" == "$api_url" ]]; then
-  echo "VITE_API_URL already points at the preview API"
+  --service "$web_service" 2>/dev/null); then
+  echo "Failed to list web variables (details redacted)" >&2
+  exit 1
+fi
+current=$(jq -r '.VITE_API_URL // empty' <<<"$current_json")
+current_clerk=$(jq -r '.VITE_CLERK_PUBLISHABLE_KEY // empty' <<<"$current_json")
+expected_clerk="${CLERK_TEST_PUBLISHABLE_KEY:-}"
+rebuild=$(
+  node "$script_dir/preview-lifecycle.mjs" preview-web-rebuild \
+    --current-api "$current" \
+    --expected-api "$api_url" \
+    --current-clerk "$current_clerk" \
+    --expected-clerk "$expected_clerk" |
+    awk -F= '$1=="rebuild" { print $2 }'
+)
+
+if [[ "$rebuild" != "true" ]]; then
+  echo "Preview web already points at the preview API with current Clerk keys"
   exit 0
 fi
 
-if ! printf '%s' "$api_url" | railway variable set VITE_API_URL --stdin \
-  --project "$project" \
-  --environment "$environment" \
-  --service "$web_service" >/dev/null 2>/dev/null; then
-  echo "Failed to set VITE_API_URL (details redacted)" >&2
-  exit 1
+if [[ "$current" != "$api_url" ]]; then
+  if ! printf '%s' "$api_url" | railway variable set VITE_API_URL --stdin \
+    --project "$project" \
+    --environment "$environment" \
+    --service "$web_service" >/dev/null 2>/dev/null; then
+    echo "Failed to set VITE_API_URL (details redacted)" >&2
+    exit 1
+  fi
+  echo "Set VITE_API_URL and triggered a web rebuild"
 fi
-echo "Set VITE_API_URL and triggered a web rebuild"
+
+if [[ "$current_clerk" != "$expected_clerk" && "$current" == "$api_url" ]]; then
+  if ! railway redeploy -y \
+    --project "$project" \
+    --environment "$environment" \
+    --service "$web_service" >/dev/null 2>/dev/null; then
+    echo "Failed to rebuild web after Clerk key rotation (details redacted)" >&2
+    exit 1
+  fi
+  echo "Triggered a web rebuild after Clerk key rotation"
+fi

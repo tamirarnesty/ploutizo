@@ -18,7 +18,7 @@ railway_assert_preview_env "$target_name" "$copy_from"
 railway_link_quiet "$project_id" "$copy_from"
 
 env_present() {
-  railway_env_names | grep -Fxq "$target_name"
+  railway_env_has "$target_name"
 }
 
 if ! env_present; then

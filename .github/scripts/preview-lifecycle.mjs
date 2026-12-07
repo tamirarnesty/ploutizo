@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -40,6 +41,14 @@ const parseCli = (argv) => {
       'migrations-dir': { type: 'string' },
       'dry-run': { type: 'boolean' },
       stderr: { type: 'string' },
+      'applied-hashes': { type: 'string' },
+      head: { type: 'string' },
+      repo: { type: 'string' },
+      timeout: { type: 'string' },
+      'current-api': { type: 'string' },
+      'expected-api': { type: 'string' },
+      'current-clerk': { type: 'string' },
+      'expected-clerk': { type: 'string' },
     },
   });
   return { ...values, _: positionals };
@@ -175,7 +184,7 @@ export const decideNeonBranchCreate = ({
     return { action: 'reuse', count };
   }
   if (count >= cap) {
-    return { action: 'skip_cap', count };
+    return { action: 'fail_cap', count };
   }
   return { action: 'create', count };
 };
@@ -424,26 +433,12 @@ const readDrizzleJournal = (migrationsDir) => {
   return { ok: true, entries };
 };
 
-export const buildPreviewSeedBootstrap = (migrationsDir) => {
-  const dir = (migrationsDir ?? '').trim() || DEFAULT_MIGRATIONS_DIR;
-  const catalogPath = join(dir, CATALOG_MIGRATION);
-  if (!existsSync(catalogPath)) {
-    return { ok: false, error: `missing ${CATALOG_MIGRATION}` };
-  }
-  const catalog = catalogInsertFromMigrationSql(
-    readFileSync(catalogPath, 'utf8')
-  );
-  if (!catalog.ok) return catalog;
-  const journal = readDrizzleJournal(dir);
-  if (!journal.ok) return journal;
-  const catalogSql = `${catalog.insertSql}\nON CONFLICT DO NOTHING;`;
-  const values = journal.entries
+const journalInsertSql = (entries) => {
+  if (entries.length === 0) return '';
+  const values = entries
     .map((entry) => `  ('${entry.hash}', ${Number(entry.createdAt)})`)
     .join(',\n');
-  const journalSql =
-    journal.entries.length === 0
-      ? ''
-      : `CREATE SCHEMA IF NOT EXISTS "${JOURNAL_SCHEMA}";
+  return `CREATE SCHEMA IF NOT EXISTS "${JOURNAL_SCHEMA}";
 CREATE TABLE IF NOT EXISTS "${JOURNAL_SCHEMA}"."${JOURNAL_TABLE}" (
   id SERIAL PRIMARY KEY,
   hash text NOT NULL,
@@ -457,16 +452,108 @@ ${values}
 WHERE NOT EXISTS (
   SELECT 1 FROM "${JOURNAL_SCHEMA}"."${JOURNAL_TABLE}" AS m WHERE m.hash = v.hash
 );`;
+};
+
+export const buildPreviewSeedBootstrap = (migrationsDir, options = {}) => {
+  const dir = (migrationsDir ?? '').trim() || DEFAULT_MIGRATIONS_DIR;
+  const catalogPath = join(dir, CATALOG_MIGRATION);
+  if (!existsSync(catalogPath)) {
+    return { ok: false, error: `missing ${CATALOG_MIGRATION}` };
+  }
+  const catalog = catalogInsertFromMigrationSql(
+    readFileSync(catalogPath, 'utf8')
+  );
+  if (!catalog.ok) return catalog;
+  const journal = readDrizzleJournal(dir);
+  if (!journal.ok) return journal;
+  const catalogSql = `${catalog.insertSql}\nON CONFLICT DO NOTHING;`;
+  const filterHashes = options.appliedHashes;
+  const recorded =
+    filterHashes === undefined
+      ? journal.entries
+      : journal.entries.filter((entry) => filterHashes.includes(entry.hash));
+  const pending =
+    filterHashes === undefined
+      ? []
+      : journal.entries.filter((entry) => !filterHashes.includes(entry.hash));
   return {
     ok: true,
     catalogIds: catalog.ids,
     catalogSql,
     journalSchema: JOURNAL_SCHEMA,
     journalTable: JOURNAL_TABLE,
-    journalEntries: journal.entries,
-    journalSql,
+    journalEntries: recorded,
+    pendingEntries: pending,
+    journalSql: journalInsertSql(recorded),
   };
 };
+
+export const appliedHashesFromRows = (rows) => [
+  ...new Set(
+    (rows ?? []).map((row) => String(row?.hash ?? '').trim()).filter(Boolean)
+  ),
+];
+
+const PROVISION_JOB = 'Provision preview database';
+
+export const previewDatabaseProvisionState = ({
+  headSha,
+  runs = [],
+  jobsByRunId = {},
+} = {}) => {
+  const sha = (headSha ?? '').trim();
+  if (!sha) {
+    return { status: 'error', error: 'missing head sha' };
+  }
+  const matching = runs
+    .filter((run) => (run.headSha ?? run.head_sha) === sha)
+    .sort((a, b) =>
+      String(b.createdAt ?? b.created_at ?? '').localeCompare(
+        String(a.createdAt ?? a.created_at ?? '')
+      )
+    );
+  if (matching.length === 0) {
+    return { status: 'waiting' };
+  }
+  const latest = matching[0];
+  const runId = latest.databaseId ?? latest.id;
+  const jobs = jobsByRunId[runId] ?? latest.jobs ?? [];
+  const provision = jobs.find((job) => job.name === PROVISION_JOB);
+  if (!provision) {
+    return { status: 'waiting' };
+  }
+  const conclusion = provision.conclusion;
+  if (conclusion === 'success') {
+    return { status: 'ready' };
+  }
+  if (
+    conclusion === 'failure' ||
+    conclusion === 'cancelled' ||
+    conclusion === 'timed_out' ||
+    conclusion === 'startup_failure'
+  ) {
+    return {
+      status: 'error',
+      error: `database provision ${conclusion} for this head`,
+    };
+  }
+  if (conclusion === 'skipped') {
+    return {
+      status: 'error',
+      error: 'database provision did not run for this head',
+    };
+  }
+  return { status: 'waiting' };
+};
+
+export const previewWebNeedsRebuild = ({
+  currentApiUrl,
+  expectedApiUrl,
+  currentClerkKey,
+  expectedClerkKey,
+} = {}) =>
+  (currentApiUrl ?? '') !== (expectedApiUrl ?? '') ||
+  (currentClerkKey ?? '') !== (expectedClerkKey ?? '');
 
 const requireFromDb = createRequire(
   join(SCRIPT_DIR, '../../packages/db/package.json')
@@ -543,6 +630,12 @@ const runNeonCap = (args) => {
     action: result.action,
     count: String(result.count),
   });
+  if (result.action === 'fail_cap' || result.action === 'skip_cap') {
+    console.error(
+      `Neon cannot create ${args.target} (action=${result.action}). Refusing to copy staging or keep its DATABASE_URL or Clerk keys.`
+    );
+    process.exitCode = 1;
+  }
 };
 
 const runValidateSeedTarget = (args) => {
@@ -586,6 +679,10 @@ const bootstrapMetadata = (result) => ({
   journal_created_at: result.journalEntries
     .map((entry) => String(entry.createdAt))
     .join(','),
+  pending_count: String((result.pendingEntries ?? []).length),
+  pending_tags: (result.pendingEntries ?? [])
+    .map((entry) => entry.tag)
+    .join(','),
   load_order: 'catalog,journal',
   catalog_conflict: 'do_nothing',
 });
@@ -620,7 +717,16 @@ const runApplyPreviewSeedBootstrap = async (args) => {
     failWith({ ok: 'false' }, target.error);
     return;
   }
-  const result = buildPreviewSeedBootstrap(args['migrations-dir']);
+  if (!Object.prototype.hasOwnProperty.call(args, 'applied-hashes')) {
+    failWith(
+      { ok: 'false' },
+      'apply-preview-seed-bootstrap requires --applied-hashes from production journal'
+    );
+    return;
+  }
+  const result = buildPreviewSeedBootstrap(args['migrations-dir'], {
+    appliedHashes: splitList(args['applied-hashes']),
+  });
   if (!result.ok) {
     failWith({ ok: 'false' }, result.error);
     return;
@@ -675,6 +781,137 @@ const runApplyPreviewSeedBootstrap = async (args) => {
   }
 };
 
+const ghJson = (ghArgs) => {
+  const result = spawnSync('gh', ghArgs, { encoding: 'utf8' });
+  if (result.status !== 0) {
+    return { ok: false, error: 'gh failed (details redacted)' };
+  }
+  try {
+    return { ok: true, value: JSON.parse(result.stdout) };
+  } catch {
+    return { ok: false, error: 'gh output was not JSON' };
+  }
+};
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const runWaitPreviewDatabase = async (args) => {
+  const headSha = args.head || process.env.HEAD_SHA || '';
+  const repo = args.repo || process.env.REPO || '';
+  const timeoutMs = Number(
+    args.timeout || process.env.WAIT_TIMEOUT_MS || 900_000
+  );
+  if (!headSha || !repo) {
+    failWith(
+      { ok: 'false' },
+      'wait-preview-database requires --head and --repo'
+    );
+    return;
+  }
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const listed = ghJson([
+      'run',
+      'list',
+      '--repo',
+      repo,
+      '--workflow',
+      'pr-preview-database.yml',
+      '--json',
+      'databaseId,headSha,status,conclusion,createdAt',
+      '--limit',
+      '50',
+    ]);
+    if (!listed.ok) {
+      failWith({ ok: 'false' }, listed.error);
+      return;
+    }
+    const runs = listed.value;
+    const jobsByRunId = {};
+    for (const run of runs.filter((item) => item.headSha === headSha)) {
+      const viewed = ghJson([
+        'run',
+        'view',
+        String(run.databaseId),
+        '--repo',
+        repo,
+        '--json',
+        'jobs',
+      ]);
+      if (!viewed.ok) {
+        failWith({ ok: 'false' }, viewed.error);
+        return;
+      }
+      jobsByRunId[run.databaseId] = viewed.value.jobs ?? [];
+    }
+    const state = previewDatabaseProvisionState({
+      headSha,
+      runs,
+      jobsByRunId,
+    });
+    if (state.status === 'ready') {
+      writeOutput({ ok: 'true' });
+      return;
+    }
+    if (state.status === 'error') {
+      failWith({ ok: 'false' }, state.error);
+      return;
+    }
+    await sleep(10_000);
+  }
+  failWith(
+    { ok: 'false' },
+    'Timed out waiting for database provision for this head'
+  );
+};
+
+const runPreviewWebRebuild = (args) => {
+  const rebuild = previewWebNeedsRebuild({
+    currentApiUrl: args['current-api'],
+    expectedApiUrl: args['expected-api'],
+    currentClerkKey: args['current-clerk'] ?? process.env.CURRENT_CLERK_KEY,
+    expectedClerkKey:
+      args['expected-clerk'] ?? process.env.CLERK_TEST_PUBLISHABLE_KEY,
+  });
+  writeOutput({ rebuild: rebuild ? 'true' : 'false' });
+};
+
+const runListAppliedMigrations = async () => {
+  if (!process.env.DATABASE_URL) {
+    failWith(
+      { hashes: '' },
+      'DATABASE_URL is required to list applied migrations'
+    );
+    return;
+  }
+  const driver = loadNeonPool();
+  if (!driver.ok) {
+    failWith({ hashes: '' }, driver.error);
+    return;
+  }
+  const { Pool, neonConfig } = driver;
+  neonConfig.webSocketConstructor = globalThis.WebSocket;
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    const result = await pool.query(
+      `SELECT hash FROM "${JOURNAL_SCHEMA}"."${JOURNAL_TABLE}"`
+    );
+    writeOutput({ hashes: appliedHashesFromRows(result.rows).join(',') });
+  } catch (error) {
+    const message = String(error?.message ?? error);
+    if (/does not exist|undefined_table/i.test(message)) {
+      writeOutput({ hashes: '' });
+      return;
+    }
+    failWith(
+      { hashes: '' },
+      'Failed to list applied migrations (details redacted)'
+    );
+  } finally {
+    await pool.end();
+  }
+};
+
 const main = async () => {
   const args = parseCli(process.argv.slice(2));
   const command = args._[0];
@@ -703,6 +940,15 @@ const main = async () => {
     case 'apply-preview-seed-bootstrap':
       await runApplyPreviewSeedBootstrap(args);
       return;
+    case 'list-applied-migrations':
+      await runListAppliedMigrations();
+      return;
+    case 'wait-preview-database':
+      await runWaitPreviewDatabase(args);
+      return;
+    case 'preview-web-rebuild':
+      runPreviewWebRebuild(args);
+      return;
     case 'classify-railway-error':
       writeOutput({
         kind: classifyRailwayError(
@@ -712,7 +958,7 @@ const main = async () => {
       return;
     default:
       console.error(
-        'Usage: preview-lifecycle.mjs <decide|validate-clerk-keys|neon-cap|validate-seed-target|validate-railway-env|validate-neon-branch|preview-seed-bootstrap|apply-preview-seed-bootstrap|classify-railway-error>'
+        'Usage: preview-lifecycle.mjs <decide|validate-clerk-keys|neon-cap|validate-seed-target|validate-railway-env|validate-neon-branch|preview-seed-bootstrap|apply-preview-seed-bootstrap|list-applied-migrations|wait-preview-database|preview-web-rebuild|classify-railway-error>'
       );
       process.exitCode = 1;
   }

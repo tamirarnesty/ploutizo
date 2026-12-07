@@ -29,10 +29,24 @@ railway_env_names() {
   printf '%s' "$json" | railway_env_json_names
 
   err=$(mktemp)
-  if json=$(railway_capture_stderr "$err" railway environment list --ephemeral --json); then
-    printf '%s' "$json" | railway_env_json_names
+  if ! json=$(railway_capture_stderr "$err" railway environment list --ephemeral --json); then
+    railway_classify_and_fail "$(cat "$err")"
   fi
   rm -f "$err"
+  printf '%s' "$json" | railway_env_json_names
+}
+
+railway_env_has() {
+  local target="$1"
+  local names found
+  names=$(mktemp)
+  railway_env_names >"$names"
+  set +e
+  grep -Fxq "$target" "$names"
+  found=$?
+  set -e
+  rm -f "$names"
+  return "$found"
 }
 
 railway_link_quiet() {

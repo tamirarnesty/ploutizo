@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it } from 'node:test';
 import {
+  appliedHashesFromRows,
   buildPreviewSeedBootstrap,
   catalogInsertFromMigrationSql,
   catalogInsertSql,
@@ -22,6 +23,8 @@ import {
   loadInstitutionNames,
   loadNeonPool,
   neonDriverFromModule,
+  previewDatabaseProvisionState,
+  previewWebNeedsRebuild,
 } from './preview-lifecycle.mjs';
 
 const scriptsDir = fileURLToPath(new URL('.', import.meta.url));
@@ -444,7 +447,7 @@ describe('Neon branch cap', () => {
     assert.equal(output.count, '8');
   });
 
-  it('skips create at 10 branches, comments, and does not delete', () => {
+  it('fails at 10 branches and does not skip to a staging copy', () => {
     const names = [
       'production',
       'staging',
@@ -458,10 +461,14 @@ describe('Neon branch cap', () => {
       'preview/pr-5',
     ];
     const result = cap(names, 'preview/pr-12');
-    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.status, 1, result.stderr);
     const output = parse(result.stdout);
-    assert.equal(output.action, 'skip_cap');
+    assert.equal(output.action, 'fail_cap');
     assert.equal(output.count, '10');
+    assert.match(
+      result.stderr,
+      /Refusing to copy staging or keep its DATABASE_URL or Clerk keys/
+    );
   });
 
   it('reuses an existing preview branch even at the cap', () => {
@@ -786,6 +793,110 @@ exit 0
     });
   });
 
+  it('a failed Railway environment listing exits non-zero instead of treating the env as absent', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'preview-list-fail-'));
+    const bin = path.join(dir, 'railway');
+    writeFileSync(
+      bin,
+      `#!/usr/bin/env bash
+if [[ " $* " == *" --ephemeral "* ]]; then
+  echo 'rate limited' >&2
+  exit 1
+fi
+echo '[]'
+exit 0
+`
+    );
+    chmodSync(bin, 0o755);
+    const result = runScript(
+      'delete-railway-pr-environment.sh',
+      ['ploutizo-pr-12', 'project-id', 'staging'],
+      {
+        ...process.env,
+        PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+        DELETE_WAIT_SECONDS: '0',
+      }
+    );
+    assert.notEqual(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stdout, /already absent/);
+    assert.match(result.stderr, /railway CLI failed/);
+  });
+
+  it('ensure-railway-pr-environment.sh exits non-zero at the Neon branch cap', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'preview-cap-fail-'));
+    writeFileSync(
+      path.join(dir, 'railway'),
+      `#!/usr/bin/env bash
+echo '[]'
+exit 0
+`
+    );
+    writeFileSync(
+      path.join(dir, 'curl'),
+      `#!/usr/bin/env bash
+echo '{"branches":[{"name":"production"},{"name":"staging"},{"name":"dev"},{"name":"cloud-environments"},{"name":"preview-seed"},{"name":"preview/pr-1"},{"name":"preview/pr-2"},{"name":"preview/pr-3"},{"name":"preview/pr-4"},{"name":"preview/pr-5"}]}'
+exit 0
+`
+    );
+    chmodSync(path.join(dir, 'railway'), 0o755);
+    chmodSync(path.join(dir, 'curl'), 0o755);
+    const result = runScript(
+      'ensure-railway-pr-environment.sh',
+      ['ploutizo-pr-12', 'project-id', 'staging'],
+      {
+        ...process.env,
+        PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+        NEON_API_KEY: 'test-key',
+        NEON_PROJECT_ID: 'test-project',
+        NEON_BRANCH_NAME: 'preview/pr-12',
+      }
+    );
+    assert.notEqual(result.status, 0, result.stderr);
+    assert.match(
+      result.stderr,
+      /Refusing to copy staging or keep its DATABASE_URL or Clerk keys/
+    );
+    assert.doesNotMatch(result.stdout, /status=absent/);
+    assert.doesNotMatch(result.stdout, /not copying staging/);
+  });
+
+  it('wire-preview-domains.sh rebuilds web when Clerk keys rotate and VITE_API_URL is already set', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'preview-wire-'));
+    const log = path.join(dir, 'log');
+    writeFileSync(
+      path.join(dir, 'railway'),
+      `#!/usr/bin/env bash
+printf '%s\\n' "$*" >> ${JSON.stringify(log)}
+if [[ "$*" == *"domain list"* ]]; then
+  echo '{"domains":[{"domain":"api-ploutizo-pr-12.up.railway.app","type":"service"},{"domain":"web-ploutizo-pr-12.up.railway.app","type":"service"}]}'
+  exit 0
+fi
+if [[ "$*" == *"variable list"* ]]; then
+  echo '{"VITE_API_URL":"https://api-ploutizo-pr-12.up.railway.app","VITE_CLERK_PUBLISHABLE_KEY":"pk_test_old"}'
+  exit 0
+fi
+exit 0
+`
+    );
+    chmodSync(path.join(dir, 'railway'), 0o755);
+    const result = runScript('wire-preview-domains.sh', [], {
+      ...process.env,
+      PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+      RAILWAY_PROJECT_ID: 'project-id',
+      RAILWAY_ENVIRONMENT_NAME: 'ploutizo-pr-12',
+      API_SERVICE_ID: 'api-service',
+      WEB_SERVICE_ID: 'web-service',
+      PR_NUMBER: '12',
+      CLERK_TEST_PUBLISHABLE_KEY: 'pk_test_new',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const logged = readFileSync(log, 'utf8');
+    assert.match(logged, /redeploy/);
+    assert.doesNotMatch(logged, /variable set/);
+    assert.doesNotMatch(result.stdout, /pk_test_/);
+    assert.doesNotMatch(result.stderr, /pk_test_/);
+  });
+
   it('assert-neon-branch.sh allows preview/pr digits and preview-seed on recreate', () => {
     const prOk = runScript('assert-neon-branch.sh', ['pr', 'preview/pr-12'], {
       ...process.env,
@@ -1034,6 +1145,13 @@ describe('recreate-preview-seed loads real neon, drizzle, and workflow files', (
   });
 
   it('apply --dry-run binds neon and reads workflow files without opening a pool', () => {
+    const planned = run(
+      ['preview-seed-bootstrap', '--migrations-dir', workflowMigrationsDir],
+      {},
+      { cwd: repoRoot }
+    );
+    assert.equal(planned.status, 0, planned.stderr);
+    const hashes = parse(planned.stdout).journal_hashes;
     const result = run(
       [
         'apply-preview-seed-bootstrap',
@@ -1042,6 +1160,8 @@ describe('recreate-preview-seed loads real neon, drizzle, and workflow files', (
         '--migrations-dir',
         workflowMigrationsDir,
         '--dry-run',
+        '--applied-hashes',
+        hashes,
       ],
       clerkEnv,
       { cwd: repoRoot }
@@ -1116,5 +1236,296 @@ describe('catalog insert matches the target financial_institutions schema', () =
     for (const id of catalog.ids) {
       assert.match(insert.sql, new RegExp(`\\('${id}'\\)`));
     }
+  });
+});
+
+describe('preview-seed bootstrap records only production journal hashes', () => {
+  const writeMigrations = (files) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'preview-seed-hash-'));
+    mkdirSync(path.join(dir, 'meta'));
+    for (const [name, contents] of Object.entries(files)) {
+      writeFileSync(path.join(dir, name), contents);
+    }
+    return dir;
+  };
+
+  const catalogMigration = (ids) => `CREATE TABLE "financial_institutions" (
+	"id" text PRIMARY KEY NOT NULL
+);
+--> statement-breakpoint
+INSERT INTO "financial_institutions" ("id") VALUES
+${ids.map((id) => `\t('${id}')`).join(',\n')};
+`;
+
+  const clerkEnv = {
+    DATABASE_URL:
+      'postgres://u:p@ep-autumn-bread-xxxx.c-5.us-east-1.aws.neon.tech/neondb',
+    CLERK_TEST_SECRET_KEY: 'sk_test_x',
+    CLERK_TEST_PUBLISHABLE_KEY: 'pk_test_x',
+  };
+
+  it('seed records only prod journal hashes and leaves remaining checkout migrations pending', () => {
+    const firstSql = 'CREATE TABLE "one" ();\n';
+    const secondSql = catalogMigration(['td']);
+    const dir = writeMigrations({
+      '0000_one.sql': firstSql,
+      '0002_financial_institution_catalog.sql': secondSql,
+      'meta/_journal.json': JSON.stringify({
+        version: '7',
+        dialect: 'postgresql',
+        entries: [
+          {
+            idx: 0,
+            version: '7',
+            when: 11,
+            tag: '0000_one',
+            breakpoints: true,
+          },
+          {
+            idx: 2,
+            version: '7',
+            when: 22,
+            tag: '0002_financial_institution_catalog',
+            breakpoints: true,
+          },
+        ],
+      }),
+    });
+    const firstHash = createHash('sha256').update(firstSql).digest('hex');
+    const secondHash = createHash('sha256').update(secondSql).digest('hex');
+    const result = run(
+      [
+        'apply-preview-seed-bootstrap',
+        '--dry-run',
+        '--branch',
+        'preview-seed',
+        '--migrations-dir',
+        dir,
+        '--applied-hashes',
+        firstHash,
+      ],
+      clerkEnv
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const out = parse(result.stdout);
+    assert.equal(out.journal_count, '1');
+    assert.equal(out.journal_hashes, firstHash);
+    assert.equal(out.pending_count, '1');
+    assert.equal(out.pending_tags, '0002_financial_institution_catalog');
+    assert.doesNotMatch(out.journal_hashes, new RegExp(secondHash));
+  });
+
+  it('records no journal rows when production has applied none, so checkout migrations remain pending', () => {
+    const firstSql = 'CREATE TABLE "one" ();\n';
+    const secondSql = catalogMigration(['td']);
+    const dir = writeMigrations({
+      '0000_one.sql': firstSql,
+      '0002_financial_institution_catalog.sql': secondSql,
+      'meta/_journal.json': JSON.stringify({
+        version: '7',
+        dialect: 'postgresql',
+        entries: [
+          {
+            idx: 0,
+            version: '7',
+            when: 11,
+            tag: '0000_one',
+            breakpoints: true,
+          },
+          {
+            idx: 2,
+            version: '7',
+            when: 22,
+            tag: '0002_financial_institution_catalog',
+            breakpoints: true,
+          },
+        ],
+      }),
+    });
+    const result = run(
+      [
+        'apply-preview-seed-bootstrap',
+        '--dry-run',
+        '--branch',
+        'preview-seed',
+        '--migrations-dir',
+        dir,
+        '--applied-hashes',
+        '',
+      ],
+      clerkEnv
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const out = parse(result.stdout);
+    assert.equal(out.journal_count, '0');
+    assert.equal(out.pending_count, '2');
+    assert.match(out.pending_tags, /0000_one/);
+    assert.match(out.pending_tags, /0002_financial_institution_catalog/);
+  });
+
+  it('apply-preview-seed-bootstrap without production hashes exits non-zero', () => {
+    const dir = writeMigrations({
+      '0002_financial_institution_catalog.sql': catalogMigration(['td']),
+      'meta/_journal.json': JSON.stringify({
+        version: '7',
+        dialect: 'postgresql',
+        entries: [],
+      }),
+    });
+    const result = run(
+      [
+        'apply-preview-seed-bootstrap',
+        '--dry-run',
+        '--branch',
+        'preview-seed',
+        '--migrations-dir',
+        dir,
+      ],
+      clerkEnv
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /applied-hashes/);
+  });
+
+  it('list-applied-migrations without DATABASE_URL exits non-zero', () => {
+    const result = run(['list-applied-migrations'], { DATABASE_URL: '' });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /DATABASE_URL/);
+  });
+
+  it('reads applied hashes from journal rows and ignores blanks', () => {
+    assert.deepEqual(
+      appliedHashesFromRows([
+        { hash: 'aaa' },
+        { hash: 'bbb' },
+        { hash: 'aaa' },
+        { hash: '  ' },
+        {},
+      ]),
+      ['aaa', 'bbb']
+    );
+    assert.deepEqual(appliedHashesFromRows([]), []);
+  });
+});
+
+describe('preview database provision wait is fail-closed', () => {
+  it('is ready only after provision succeeded for this head', () => {
+    const headSha = 'abc123';
+    const ready = previewDatabaseProvisionState({
+      headSha,
+      runs: [
+        {
+          databaseId: 9,
+          headSha,
+          status: 'completed',
+          createdAt: '2026-12-07T01:00:00Z',
+        },
+      ],
+      jobsByRunId: {
+        9: [
+          { name: 'Detect preview lifecycle', conclusion: 'success' },
+          { name: 'Provision preview database', conclusion: 'success' },
+        ],
+      },
+    });
+    assert.equal(ready.status, 'ready');
+  });
+
+  it('errors when provision failed for this head even if an older run succeeded', () => {
+    const headSha = 'abc123';
+    const failed = previewDatabaseProvisionState({
+      headSha,
+      runs: [
+        {
+          databaseId: 2,
+          headSha,
+          status: 'completed',
+          createdAt: '2026-12-07T02:00:00Z',
+        },
+        {
+          databaseId: 1,
+          headSha,
+          status: 'completed',
+          createdAt: '2026-12-07T01:00:00Z',
+        },
+      ],
+      jobsByRunId: {
+        1: [{ name: 'Provision preview database', conclusion: 'success' }],
+        2: [{ name: 'Provision preview database', conclusion: 'failure' }],
+      },
+    });
+    assert.equal(failed.status, 'error');
+    assert.match(failed.error, /failure/);
+  });
+
+  it('waits when this head has no completed provision yet', () => {
+    const waiting = previewDatabaseProvisionState({
+      headSha: 'abc123',
+      runs: [
+        {
+          databaseId: 3,
+          headSha: 'other',
+          status: 'completed',
+          createdAt: '2026-12-07T01:00:00Z',
+        },
+      ],
+      jobsByRunId: {
+        3: [{ name: 'Provision preview database', conclusion: 'success' }],
+      },
+    });
+    assert.equal(waiting.status, 'waiting');
+  });
+
+  it('wait-preview-database without a head sha exits non-zero', () => {
+    const result = run(['wait-preview-database', '--repo', 'owner/repo'], {
+      HEAD_SHA: '',
+      REPO: '',
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /--head/);
+  });
+});
+
+describe('preview web rebuild follows Clerk key rotation', () => {
+  it('rebuilds when Clerk keys differ even if VITE_API_URL already matches', () => {
+    assert.equal(
+      previewWebNeedsRebuild({
+        currentApiUrl: 'https://api-ploutizo-pr-12.up.railway.app',
+        expectedApiUrl: 'https://api-ploutizo-pr-12.up.railway.app',
+        currentClerkKey: 'pk_test_old',
+        expectedClerkKey: 'pk_test_new',
+      }),
+      true
+    );
+  });
+
+  it('does not rebuild when API URL and Clerk keys already match', () => {
+    assert.equal(
+      previewWebNeedsRebuild({
+        currentApiUrl: 'https://api-ploutizo-pr-12.up.railway.app',
+        expectedApiUrl: 'https://api-ploutizo-pr-12.up.railway.app',
+        currentClerkKey: 'pk_test_same',
+        expectedClerkKey: 'pk_test_same',
+      }),
+      false
+    );
+  });
+
+  it('preview-web-rebuild reports rebuild=true without printing keys', () => {
+    const result = run([
+      'preview-web-rebuild',
+      '--current-api',
+      'https://api-ploutizo-pr-12.up.railway.app',
+      '--expected-api',
+      'https://api-ploutizo-pr-12.up.railway.app',
+      '--current-clerk',
+      'pk_test_old',
+      '--expected-clerk',
+      'pk_test_new',
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(parse(result.stdout).rebuild, 'true');
+    assert.doesNotMatch(result.stdout, /pk_test_/);
+    assert.doesNotMatch(result.stderr, /pk_test_/);
   });
 });
