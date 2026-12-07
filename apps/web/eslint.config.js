@@ -2,6 +2,7 @@
 
 import { tanstackConfig } from '@tanstack/eslint-config';
 
+import ploutizo from '../../eslint/ploutizo-plugin.mjs';
 import {
   reactDoctorRecommended,
   reactDoctorTanstackQuery,
@@ -16,13 +17,17 @@ const overlayModulePath =
   '@ploutizo\\/ui\\/components\\/(dialog|alert-dialog|sheet|popover)';
 
 export default [
-  { ignores: ['.output/**', 'dist/**', '.vinxi/**'] },
+  { ignores: ['.output/**', 'dist/**', '.vinxi/**', '**/routeTree.gen.ts'] },
   ...tanstackConfig,
   reactDoctorRecommended,
   reactDoctorTanstackStart,
   reactDoctorTanstackQuery,
   {
+    plugins: {
+      ploutizo,
+    },
     rules: {
+      'ploutizo/require-disable-reason': 'error',
       // Forbid file extensions on relative imports — use bare specifiers (e.g. './foo', not './foo.js')
       // Exception: TanStack Router auto-generates routeTree.gen — the .gen extension is intentional
       // Exception: TanStack Start server-only modules use the .server suffix
