@@ -32,17 +32,4 @@ if [[ "$status" -eq 0 ]]; then
   exit 0
 fi
 
-kind=$(
-  node "$script_dir/preview-lifecycle.mjs" classify-railway-error --stderr "$stderr" |
-    awk -F= '$1=="kind" { print $2 }'
-)
-
-printf '%s\n' "$stderr" >&2
-if [[ "$kind" == "auth" ]]; then
-  echo "kind=auth"
-  echo "status=error"
-  exit 2
-fi
-echo "kind=other"
-echo "status=error"
-exit 1
+railway_classify_and_fail "$stderr"

@@ -47,6 +47,10 @@ permissions:
 jobs:
   detect:
     name: Detect preview lifecycle
+    if: >
+      github.event_name != 'pull_request' ||
+      (github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
+      github.event.label.name == 'wip'
     runs-on: ubuntu-latest
     outputs:
       decision: ${{ steps.decide.outputs.decision }}
@@ -138,13 +142,8 @@ jobs:
         id: neon_list
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-        run: |
-          set -euo pipefail
-          json=$(curl -sf \
-            -H "Authorization: Bearer ${NEON_API_KEY}" \
-            "https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}/branches?limit=100")
-          names=$(jq -r '[.branches[].name] | join(",")' <<<"$json")
-          echo "names=${names}" >> "$GITHUB_OUTPUT"
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+        run: bash .github/scripts/list-neon-branches.sh
 
       - name: Check Neon branch cap
         id: cap
@@ -155,8 +154,7 @@ jobs:
           set -euo pipefail
           node .github/scripts/preview-lifecycle.mjs neon-cap \
             --branches "$BRANCH_NAMES" \
-            --target "$NEON_BRANCH_NAME" \
-            --cap 10
+            --target "$NEON_BRANCH_NAME"
 
       - name: Ensure Railway PR environment
         id: railway
@@ -166,27 +164,10 @@ jobs:
           REPO: ${{ github.repository }}
           CREATE_IF_MISSING: ${{ steps.cap.outputs.action != 'skip_cap' }}
         run: |
-          set -euo pipefail
-          set +e
-          output=$(
-            bash .github/scripts/ensure-railway-pr-environment.sh \
-              "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
-              "${{ vars.RAILWAY_PROJECT_ID }}" \
-              staging | tee /dev/stderr
-          )
-          status=$?
-          set -e
-          if [[ "$status" -eq 2 ]]; then
-            body="Failed to create Railway environment \`${{ env.RAILWAY_ENVIRONMENT_NAME }}\`. The \`RAILWAY_API_TOKEN\` likely needs workspace scope. This job does not fall back to the staging copy's DATABASE_URL or Clerk keys."
-            gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
-            exit 1
-          fi
-          if [[ "$status" -ne 0 ]]; then
-            echo "railway environment new failed; not falling back to staging values" >&2
-            exit 1
-          fi
-          railway_status=$(grep '^status=' <<<"$output" | tail -n1 | cut -d= -f2-)
-          echo "status=${railway_status}" >> "$GITHUB_OUTPUT"
+          bash .github/scripts/run-railway-pr-env.sh ensure \
+            "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
+            "${{ vars.RAILWAY_PROJECT_ID }}" \
+            staging
 
       - name: Set Clerk test keys on the PR environment
         if: steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused'
@@ -383,19 +364,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
-          set +e
-          bash .github/scripts/delete-railway-pr-environment.sh \
+          bash .github/scripts/run-railway-pr-env.sh delete \
             "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
             "${{ vars.RAILWAY_PROJECT_ID }}" \
             staging
-          status=$?
-          set -e
-          if [[ "$status" -eq 2 ]]; then
-            body="Failed to delete Railway environment \`${{ env.RAILWAY_ENVIRONMENT_NAME }}\`. The \`RAILWAY_API_TOKEN\` likely needs workspace scope. This job does not fall back to the staging copy's values."
-            gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
-            exit 1
-          fi
-          if [[ "$status" -ne 0 ]]; then
-            exit 1
-          fi

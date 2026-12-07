@@ -64,7 +64,11 @@ permissions:
 jobs:
   detect:
     name: Detect preview lifecycle
-    if: github.event_name != 'workflow_dispatch' || inputs.job != 'recreate-preview-seed'
+    if: >
+      (github.event_name != 'workflow_dispatch' || inputs.job != 'recreate-preview-seed') &&
+      (github.event_name != 'pull_request' ||
+       (github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
+       github.event.label.name == 'wip')
     runs-on: ubuntu-latest
     outputs:
       decision: ${{ steps.decide.outputs.decision }}
@@ -99,27 +103,25 @@ jobs:
           labels="${PR_LABELS:-}"
           pr_number="${PR_NUMBER:-}"
 
-          if [[ "$EVENT_NAME" == "workflow_dispatch" || "$EVENT_NAME" == "push" ]]; then
-            if [[ "$EVENT_NAME" == "push" ]]; then
-              pr=$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --state open \
-                --json number,isDraft,labels --jq '.[0] // empty')
-              if [[ -z "$pr" ]]; then
-                echo "No open PR for ${HEAD_BRANCH}; skipping"
-                echo "decision=skip" >> "$GITHUB_OUTPUT"
-                echo "reason=no_open_pr" >> "$GITHUB_OUTPUT"
-                echo "pr_number=" >> "$GITHUB_OUTPUT"
-                exit 0
-              fi
-              pr_number=$(jq -r '.number' <<<"$pr")
-              draft=$(jq -r '.isDraft' <<<"$pr")
-              labels=$(jq -r '[.labels[].name] | join(",")' <<<"$pr")
-              state="open"
-            elif [[ -n "$pr_number" ]]; then
-              pr=$(gh api "repos/${REPO}/pulls/${pr_number}")
-              state=$(jq -r '.state' <<<"$pr")
-              draft=$(jq -r '.draft' <<<"$pr")
-              labels=$(jq -r '[.labels[].name] | join(",")' <<<"$pr")
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            pr=$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --state open \
+              --json number,isDraft,labels --jq '.[0] // empty')
+            if [[ -z "$pr" ]]; then
+              echo "No open PR for ${HEAD_BRANCH}; skipping"
+              echo "decision=skip" >> "$GITHUB_OUTPUT"
+              echo "reason=no_open_pr" >> "$GITHUB_OUTPUT"
+              echo "pr_number=" >> "$GITHUB_OUTPUT"
+              exit 0
             fi
+            pr_number=$(jq -r '.number' <<<"$pr")
+            draft=$(jq -r '.isDraft' <<<"$pr")
+            labels=$(jq -r '[.labels[].name] | join(",")' <<<"$pr")
+            state="open"
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$pr_number" ]]; then
+            pr=$(gh api "repos/${REPO}/pulls/${pr_number}")
+            state=$(jq -r '.state' <<<"$pr")
+            draft=$(jq -r '.draft' <<<"$pr")
+            labels=$(jq -r '[.labels[].name] | join(",")' <<<"$pr")
           fi
 
           node .github/scripts/preview-lifecycle.mjs decide \
@@ -132,8 +134,6 @@ jobs:
             --pr-number "$pr_number"
 
           echo "pr_number=${pr_number}" >> "$GITHUB_OUTPUT"
-          echo "decision=$(grep '^decision=' "$GITHUB_OUTPUT" | tail -n1 | cut -d= -f2-)"
-          echo "reason=$(grep '^reason=' "$GITHUB_OUTPUT" | tail -n1 | cut -d= -f2-)"
 
   provision:
     name: Provision preview database
@@ -174,13 +174,8 @@ jobs:
         id: neon_list
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-        run: |
-          set -euo pipefail
-          json=$(curl -sf \
-            -H "Authorization: Bearer ${NEON_API_KEY}" \
-            "https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}/branches?limit=100")
-          names=$(jq -r '[.branches[].name] | join(",")' <<<"$json")
-          echo "names=${names}" >> "$GITHUB_OUTPUT"
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+        run: bash .github/scripts/list-neon-branches.sh
 
       - name: Delete Neon branch for re-provision
         if: github.event_name == 'workflow_dispatch' && inputs.job == 'reprovision-pr'
@@ -196,13 +191,8 @@ jobs:
         id: neon_list_after_delete
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-        run: |
-          set -euo pipefail
-          json=$(curl -sf \
-            -H "Authorization: Bearer ${NEON_API_KEY}" \
-            "https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}/branches?limit=100")
-          names=$(jq -r '[.branches[].name] | join(",")' <<<"$json")
-          echo "names=${names}" >> "$GITHUB_OUTPUT"
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+        run: bash .github/scripts/list-neon-branches.sh
 
       - name: Check Neon branch cap
         id: cap
@@ -212,9 +202,7 @@ jobs:
           set -euo pipefail
           node .github/scripts/preview-lifecycle.mjs neon-cap \
             --branches "$BRANCH_NAMES" \
-            --target "$NEON_BRANCH_NAME" \
-            --cap 10
-          echo "Checked cap for ${NEON_BRANCH_NAME}"
+            --target "$NEON_BRANCH_NAME"
 
       - name: Require preview-seed parent
         if: steps.cap.outputs.action == 'create'
@@ -277,27 +265,10 @@ jobs:
           REPO: ${{ github.repository }}
           CREATE_IF_MISSING: ${{ steps.cap.outputs.action != 'skip_cap' }}
         run: |
-          set -euo pipefail
-          set +e
-          output=$(
-            bash .github/scripts/ensure-railway-pr-environment.sh \
-              "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
-              "${{ vars.RAILWAY_PROJECT_ID }}" \
-              staging | tee /dev/stderr
-          )
-          status=$?
-          set -e
-          if [[ "$status" -eq 2 ]]; then
-            body="Failed to create Railway environment \`${{ env.RAILWAY_ENVIRONMENT_NAME }}\`. The \`RAILWAY_API_TOKEN\` likely needs workspace scope. This job does not fall back to the staging copy's DATABASE_URL or Clerk keys."
-            gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
-            exit 1
-          fi
-          if [[ "$status" -ne 0 ]]; then
-            echo "railway environment new failed; not falling back to staging values" >&2
-            exit 1
-          fi
-          railway_status=$(grep '^status=' <<<"$output" | tail -n1 | cut -d= -f2-)
-          echo "status=${railway_status}" >> "$GITHUB_OUTPUT"
+          bash .github/scripts/run-railway-pr-env.sh ensure \
+            "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
+            "${{ vars.RAILWAY_PROJECT_ID }}" \
+            staging
 
       - name: Set Clerk test keys on the PR environment
         if: steps.railway.outputs.status == 'created' || steps.railway.outputs.status == 'reused'
@@ -374,22 +345,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
-          set +e
-          bash .github/scripts/delete-railway-pr-environment.sh \
+          bash .github/scripts/run-railway-pr-env.sh delete \
             "${{ env.RAILWAY_ENVIRONMENT_NAME }}" \
             "${{ vars.RAILWAY_PROJECT_ID }}" \
             staging
-          status=$?
-          set -e
-          if [[ "$status" -eq 2 ]]; then
-            body="Failed to delete Railway environment \`${{ env.RAILWAY_ENVIRONMENT_NAME }}\`. The \`RAILWAY_API_TOKEN\` likely needs workspace scope. This job does not fall back to the staging copy's values."
-            gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
-            exit 1
-          fi
-          if [[ "$status" -ne 0 ]]; then
-            exit 1
-          fi
 
       - name: Delete Neon branch
         continue-on-error: true
@@ -437,21 +396,11 @@ jobs:
         id: neon_list
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-        run: |
-          set -euo pipefail
-          json=$(curl -sf \
-            -H "Authorization: Bearer ${NEON_API_KEY}" \
-            "https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}/branches?limit=100")
-          names=$(jq -r '[.branches[].name] | join(",")' <<<"$json")
-          echo "names=${names}" >> "$GITHUB_OUTPUT"
-          if [[ ",${names}," == *",preview-seed,"* ]]; then
-            echo "has_seed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_seed=false" >> "$GITHUB_OUTPUT"
-          fi
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+        run: bash .github/scripts/list-neon-branches.sh
 
       - name: Delete existing preview-seed
-        if: steps.neon_list.outputs.has_seed == 'true'
+        if: contains(format(',{0},', steps.neon_list.outputs.names), ',preview-seed,')
         uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3
         with:
           project_id: ${{ vars.NEON_PROJECT_ID }}

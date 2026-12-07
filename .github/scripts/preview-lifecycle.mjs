@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { appendFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const WIP_LABEL = 'wip';
@@ -35,10 +36,6 @@ const splitList = (value) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
-const isTruthy = (value) => value === true || value === 'true' || value === '1';
-
-const hasWip = (labels) => labels.includes(WIP_LABEL);
-
 const writeOutput = (pairs) => {
   const lines = Object.entries(pairs).map(([key, value]) => `${key}=${value}`);
   console.log(lines.join('\n'));
@@ -49,11 +46,17 @@ const writeOutput = (pairs) => {
 };
 
 const failWith = (pairs, message) => {
-  if (message) {
-    console.error(message);
-  }
+  console.error(message);
   writeOutput(pairs);
   process.exitCode = 1;
+};
+
+const writeValidation = (result) => {
+  if (!result.ok) {
+    failWith({ ok: 'false' }, result.error);
+    return;
+  }
+  writeOutput({ ok: 'true' });
 };
 
 export const decidePreviewLifecycle = ({
@@ -65,10 +68,12 @@ export const decidePreviewLifecycle = ({
   prState,
   prNumber,
 } = {}) => {
-  const draft = isTruthy(isDraft);
+  const draft = isDraft === true || isDraft === 'true';
   const state = (prState || 'open').toLowerCase();
-  const labelList = Array.isArray(labels) ? labels : splitList(labels);
-  const wip = hasWip(labelList);
+  const labelList = splitList(
+    Array.isArray(labels) ? labels.join(',') : labels
+  );
+  const wip = labelList.includes(WIP_LABEL);
   const event = eventName || 'pull_request';
   const act = action || (event === 'push' ? 'synchronize' : '');
   const eligible = !draft || wip;
@@ -81,16 +86,8 @@ export const decidePreviewLifecycle = ({
     return { decision: 'delete', reason: 'closed' };
   }
 
-  if (event === 'workflow_dispatch') {
-    if (!String(prNumber ?? '').trim()) {
-      return { decision: 'fail', reason: 'missing_pr_number' };
-    }
-    if (state !== 'open') {
-      return { decision: 'fail', reason: 'pr_not_open' };
-    }
-    return eligible
-      ? { decision: 'create', reason: reasonForCreate }
-      : { decision: 'skip', reason: 'draft_without_wip' };
+  if (event === 'workflow_dispatch' && !String(prNumber ?? '').trim()) {
+    return { decision: 'fail', reason: 'missing_pr_number' };
   }
 
   if (act === 'converted_to_draft') {
@@ -109,21 +106,17 @@ export const decidePreviewLifecycle = ({
     return { decision: 'delete', reason: 'unlabeled_wip_on_draft' };
   }
 
-  if (act === 'labeled') {
-    if (eventLabel !== WIP_LABEL) {
-      return { decision: 'skip', reason: 'labeled_other' };
-    }
-    return eligible
-      ? { decision: 'create', reason: reasonForCreate }
-      : { decision: 'skip', reason: 'draft_without_wip' };
+  if (act === 'labeled' && eventLabel !== WIP_LABEL) {
+    return { decision: 'skip', reason: 'labeled_other' };
   }
 
   if (
+    event === 'workflow_dispatch' ||
+    act === 'labeled' ||
     act === 'opened' ||
     act === 'reopened' ||
     act === 'ready_for_review' ||
-    act === 'synchronize' ||
-    event === 'push'
+    act === 'synchronize'
   ) {
     return eligible
       ? { decision: 'create', reason: reasonForCreate }
@@ -218,11 +211,11 @@ export const validateSeedTarget = ({
     };
   }
   const hostTokens = host.split(/[.-]/);
-  const looksForbidden =
+  if (
     hostTokens.includes('production') ||
     hostTokens.includes('staging') ||
-    host.includes('cloud-environments');
-  if (looksForbidden) {
+    host.includes('cloud-environments')
+  ) {
     return {
       ok: false,
       error:
@@ -262,15 +255,12 @@ const runDecide = (args) => {
 };
 
 const runValidateClerkKeys = () => {
-  const result = validateClerkTestKeys({
-    secretKey: process.env.CLERK_TEST_SECRET_KEY,
-    publishableKey: process.env.CLERK_TEST_PUBLISHABLE_KEY,
-  });
-  if (!result.ok) {
-    failWith({ ok: 'false' }, result.error);
-    return;
-  }
-  writeOutput({ ok: 'true' });
+  writeValidation(
+    validateClerkTestKeys({
+      secretKey: process.env.CLERK_TEST_SECRET_KEY,
+      publishableKey: process.env.CLERK_TEST_PUBLISHABLE_KEY,
+    })
+  );
 };
 
 const runNeonCap = (args) => {
@@ -286,21 +276,14 @@ const runNeonCap = (args) => {
 };
 
 const runValidateSeedTarget = (args) => {
-  const result = validateSeedTarget({
-    secretKey: process.env.CLERK_TEST_SECRET_KEY,
-    publishableKey: process.env.CLERK_TEST_PUBLISHABLE_KEY,
-    databaseUrl: process.env.DATABASE_URL,
-    branchName: args.branch,
-  });
-  if (!result.ok) {
-    failWith({ ok: 'false' }, result.error);
-    return;
-  }
-  writeOutput({ ok: 'true' });
-};
-
-const runClassifyRailwayError = (args) => {
-  writeOutput({ kind: classifyRailwayError(args.stderr ?? '') });
+  writeValidation(
+    validateSeedTarget({
+      secretKey: process.env.CLERK_TEST_SECRET_KEY,
+      publishableKey: process.env.CLERK_TEST_PUBLISHABLE_KEY,
+      databaseUrl: process.env.DATABASE_URL,
+      branchName: args.branch,
+    })
+  );
 };
 
 const main = () => {
@@ -320,7 +303,7 @@ const main = () => {
       runValidateSeedTarget(args);
       return;
     case 'classify-railway-error':
-      runClassifyRailwayError(args);
+      writeOutput({ kind: classifyRailwayError(args.stderr ?? '') });
       return;
     default:
       console.error(
@@ -330,16 +313,9 @@ const main = () => {
   }
 };
 
-const isDirectRun = (() => {
-  const entry = process.argv[1];
-  if (!entry) return false;
-  try {
-    return import.meta.url === new URL(`file://${entry}`).href;
-  } catch {
-    return false;
-  }
-})();
-
-if (isDirectRun) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   main();
 }

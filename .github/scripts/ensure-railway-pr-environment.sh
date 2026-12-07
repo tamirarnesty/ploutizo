@@ -51,12 +51,4 @@ if [[ "$kind" == "exists" ]]; then
   exit 0
 fi
 
-printf '%s\n' "$stderr" >&2
-if [[ "$kind" == "auth" ]]; then
-  echo "kind=auth"
-  echo "status=error"
-  exit 2
-fi
-echo "kind=other"
-echo "status=error"
-exit 1
+railway_classify_and_fail "$stderr"
