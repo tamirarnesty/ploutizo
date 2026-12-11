@@ -2,7 +2,7 @@
 
 ploutizo (Greek: "to enrich") is a personal finance tracker for households.
 
-Local setup, secrets, and quality commands: [docs/development-environment.md](docs/development-environment.md). Agent instructions: [AGENTS.md](AGENTS.md).
+Local setup: see the scripts in `package.json` and `.env.example` files. Agent instructions: [AGENTS.md](AGENTS.md).
 
 ## Adding components
 

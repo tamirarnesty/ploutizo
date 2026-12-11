@@ -5,7 +5,6 @@
 - Grow the system in layers. Start from the smallest version that works end to end. Keep components modular and concerns clearly separated.
 - Prefer established, well-maintained libraries; lean on dependencies already in the project before writing your own implementation or adding packages. Check a library's documentation and types before assuming it lacks a capability.
 - Make architectural decisions for the long term. Do not accept a stopgap meant to be replaced later.
-- Use arrow functions for components, helpers, and handlers in TypeScript/React.
 
 Domain guidance (read when a task touches the area):
 
