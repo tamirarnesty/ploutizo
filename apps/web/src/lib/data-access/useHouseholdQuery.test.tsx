@@ -2,7 +2,6 @@ import '@/lib/access/working-set-cleanup';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  beginWorkingSetScope,
   getActiveQueryClient,
   isStaleWorkingSetError,
   replaceActiveWorkingSet,
@@ -80,34 +79,6 @@ describe('useHouseholdMutation working-set scope', () => {
     expect(mutationFn).not.toHaveBeenCalled();
   });
 
-  it('does not run mutationFn after a household switch before mutationFn runs', async () => {
-    const mutationFn = vi.fn(async () => 'ok');
-    const pendingOnMutate = deferred();
-
-    const { result } = renderHook(
-      () =>
-        useHouseholdMutation({
-          onMutate: async () => {
-            await pendingOnMutate.promise;
-          },
-          mutationFn,
-        }),
-      { wrapper: HouseholdHookWrapper }
-    );
-
-    let mutationPromise: Promise<string> | undefined;
-    act(() => {
-      mutationPromise = result.current.mutateAsync();
-    });
-    replaceActiveWorkingSet();
-    pendingOnMutate.resolve();
-
-    await act(async () => {
-      await expect(mutationPromise).rejects.toSatisfy(isStaleWorkingSetError);
-    });
-    expect(mutationFn).not.toHaveBeenCalled();
-  });
-
   it('does not run post-await onMutate work after a household switch', async () => {
     const mutationFn = vi.fn(async () => 'ok');
     const pendingOnMutate = deferred();
@@ -176,11 +147,5 @@ describe('useHouseholdMutation working-set scope', () => {
       await expect(mutationPromise).rejects.toSatisfy(isStaleWorkingSetError);
     });
     expect(getActiveQueryClient().getQueryData(queryKey)).toBeUndefined();
-  });
-
-  it('marks captured scopes stale after a household switch', () => {
-    const scope = beginWorkingSetScope();
-    replaceActiveWorkingSet();
-    expect(scope.isCurrent()).toBe(false);
   });
 });

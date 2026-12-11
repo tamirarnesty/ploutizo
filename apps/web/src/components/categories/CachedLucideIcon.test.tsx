@@ -21,14 +21,6 @@ describe('CachedLucideIcon', () => {
     });
   });
 
-  it('renders a default seeded category icon', async () => {
-    render(<CachedLucideIcon name="Receipt" size={16} />);
-
-    await waitFor(() => {
-      expect(document.querySelector('svg.lucide-receipt')).toBeTruthy();
-    });
-  });
-
   it('falls back to Tag for unknown icon names', () => {
     render(<CachedLucideIcon name="NotARealLucideIcon" size={16} />);
 

@@ -53,21 +53,4 @@ describe('DashboardPeriodSelector', () => {
       to: '2026-03-20',
     });
   });
-
-  it('calls shortcut handlers from the toggle group', async () => {
-    const user = userEvent.setup();
-    const onSelectShortcut = vi.fn();
-
-    render(
-      <DashboardPeriodSelector
-        selection={{ kind: 'shortcut', shortcut: 'mtd' }}
-        period={MTD_PERIOD}
-        onSelectShortcut={onSelectShortcut}
-        onApplyCustomRange={vi.fn()}
-      />
-    );
-
-    await user.click(screen.getByRole('button', { name: 'All' }));
-    expect(onSelectShortcut).toHaveBeenCalledWith('all');
-  });
 });

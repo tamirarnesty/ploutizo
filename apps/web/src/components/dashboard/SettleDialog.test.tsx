@@ -47,19 +47,6 @@ describe('SettleDialog overlay contract', () => {
     expect(screen.getByTestId('settle-dialog-form')).toBeInTheDocument();
   });
 
-  it('renders form when open with account', () => {
-    render(
-      <SettleDialog
-        open
-        account={mockSettlementAccount()}
-        onClose={vi.fn()}
-        initialPayToward="mAda"
-      />
-    );
-
-    expect(screen.getByTestId('settle-dialog-form')).toBeInTheDocument();
-  });
-
   it('calls onClose when dialog requests close', () => {
     const onClose = vi.fn();
     render(

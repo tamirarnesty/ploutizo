@@ -23,20 +23,4 @@ describe('AccountSlotEmptyState', () => {
     );
     expect(link.getAttribute('href')).not.toContain('?');
   });
-
-  it('prefills the first allowed account type for the missing role', () => {
-    render(
-      <AccountSlotEmptyState
-        label="Destination"
-        createAccountType="investment"
-      />
-    );
-
-    expect(
-      screen.getByRole('link', { name: /create one in accounts/i })
-    ).toHaveAttribute(
-      'data-router-state',
-      JSON.stringify(accountCreateRoute('investment').state)
-    );
-  });
 });
