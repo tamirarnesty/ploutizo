@@ -80,24 +80,25 @@ const createSidebarRouter = (pathname: string) => {
   return { router, navigationAttempts };
 };
 
+type SidebarRouterHarness = ReturnType<typeof createSidebarRouter>;
+
 const renderSidebar = async (pathname = '/dashboard') => {
-  const { router, navigationAttempts } = createSidebarRouter(pathname);
-  render(<RouterProvider router={router} />);
+  const harness = createSidebarRouter(pathname);
+  render(<RouterProvider router={harness.router} />);
   await screen.findByRole('link', { name: 'Import' });
-  return { router, navigationAttempts };
+  return harness;
 };
 
-const routeSnapshot = (
-  router: ReturnType<typeof createSidebarRouter>['router'],
-  navigationAttempts: string[]
-) => ({
+const routeSnapshot = ({
+  router,
+  navigationAttempts,
+}: SidebarRouterHarness) => ({
   pathname: router.history.location.pathname,
   attempts: [...navigationAttempts],
 });
 
 const expectUnchangedRoute = (
-  router: ReturnType<typeof createSidebarRouter>['router'],
-  navigationAttempts: string[],
+  { router, navigationAttempts }: SidebarRouterHarness,
   snapshot: { pathname: string; attempts: readonly string[] }
 ) => {
   expect(router.history.location.pathname).toBe(snapshot.pathname);
@@ -105,13 +106,20 @@ const expectUnchangedRoute = (
 };
 
 const goTo = async (
-  router: ReturnType<typeof createSidebarRouter>['router'],
+  { router }: SidebarRouterHarness,
   pathname: '/dashboard' | '/import' | '/import/history'
 ) => {
   await act(async () => {
     await router.navigate({ to: pathname });
   });
 };
+
+const expectImportHistoryHidden = async () =>
+  waitFor(() => {
+    expect(
+      screen.queryByRole('link', { name: 'Import History' })
+    ).not.toBeInTheDocument();
+  });
 
 describe('AppSidebar', () => {
   beforeEach(() => {
@@ -131,8 +139,8 @@ describe('AppSidebar', () => {
 
   it('toggles Import History without navigating away from the hub landing', async () => {
     const user = userEvent.setup();
-    const { router, navigationAttempts } = await renderSidebar('/dashboard');
-    const snapshot = routeSnapshot(router, navigationAttempts);
+    const harness = await renderSidebar('/dashboard');
+    const snapshot = routeSnapshot(harness);
 
     expect(
       screen.queryByRole('link', { name: 'Import History' })
@@ -149,7 +157,7 @@ describe('AppSidebar', () => {
       'href',
       '/import'
     );
-    expectUnchangedRoute(router, navigationAttempts, snapshot);
+    expectUnchangedRoute(harness, snapshot);
   });
 
   it('opens the Import branch on an Import History deep link', async () => {
@@ -160,113 +168,81 @@ describe('AppSidebar', () => {
     ).toHaveAttribute('href', '/import/history');
   });
 
-  it('does not change route when toggling the Import submenu', async () => {
-    const user = userEvent.setup();
-    const { router, navigationAttempts } = await renderSidebar('/dashboard');
-    const snapshot = routeSnapshot(router, navigationAttempts);
-
-    await user.click(
-      await screen.findByRole('button', { name: 'Toggle Import submenu' })
-    );
-
-    expectUnchangedRoute(router, navigationAttempts, snapshot);
-    expect(
-      await screen.findByRole('link', { name: 'Import History' })
-    ).toBeInTheDocument();
-  });
-
   it('closes an expanded branch after navigating away from it', async () => {
-    const { router } = await renderSidebar('/import/history');
+    const harness = await renderSidebar('/import/history');
 
     expect(
       await screen.findByRole('link', { name: 'Import History' })
     ).toBeInTheDocument();
 
-    await goTo(router, '/dashboard');
+    await goTo(harness, '/dashboard');
 
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('link', { name: 'Import History' })
-      ).not.toBeInTheDocument();
-    });
-    expect(router.history.location.pathname).toBe('/dashboard');
+    await expectImportHistoryHidden();
+    expect(harness.router.history.location.pathname).toBe('/dashboard');
   });
 
   it('keeps a manually collapsed active submenu closed until leaving and re-entering its branch', async () => {
     const user = userEvent.setup();
-    const { router, navigationAttempts } =
-      await renderSidebar('/import/history');
+    const harness = await renderSidebar('/import/history');
 
     expect(
       await screen.findByRole('link', { name: 'Import History' })
     ).toBeInTheDocument();
 
-    const snapshot = routeSnapshot(router, navigationAttempts);
+    const snapshot = routeSnapshot(harness);
 
     await user.click(
       await screen.findByRole('button', { name: 'Toggle Import submenu' })
     );
 
-    expectUnchangedRoute(router, navigationAttempts, snapshot);
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('link', { name: 'Import History' })
-      ).not.toBeInTheDocument();
-    });
+    expectUnchangedRoute(harness, snapshot);
+    await expectImportHistoryHidden();
 
-    await goTo(router, '/import');
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('link', { name: 'Import History' })
-      ).not.toBeInTheDocument();
-    });
-    expect(router.history.location.pathname).toBe('/import');
+    await goTo(harness, '/import');
+    await expectImportHistoryHidden();
+    expect(harness.router.history.location.pathname).toBe('/import');
 
-    await goTo(router, '/dashboard');
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('link', { name: 'Import History' })
-      ).not.toBeInTheDocument();
-    });
-    expect(router.history.location.pathname).toBe('/dashboard');
+    await goTo(harness, '/dashboard');
+    await expectImportHistoryHidden();
+    expect(harness.router.history.location.pathname).toBe('/dashboard');
 
-    await goTo(router, '/import/history');
+    await goTo(harness, '/import/history');
     expect(
       await screen.findByRole('link', { name: 'Import History' })
     ).toBeInTheDocument();
-    expect(router.history.location.pathname).toBe('/import/history');
+    expect(harness.router.history.location.pathname).toBe('/import/history');
   });
 
   it('toggles the Import submenu via keyboard without changing route', async () => {
     const user = userEvent.setup();
-    const { router, navigationAttempts } = await renderSidebar('/dashboard');
+    const harness = await renderSidebar('/dashboard');
 
     const toggle = await screen.findByRole('button', {
       name: 'Toggle Import submenu',
     });
 
-    for (let step = 0; step < 20 && document.activeElement !== toggle; step++) {
+    for (
+      let tabAttempts = 0;
+      tabAttempts < 20 && document.activeElement !== toggle;
+      tabAttempts++
+    ) {
       await user.tab();
     }
     expect(toggle).toHaveFocus();
 
-    const afterFocus = routeSnapshot(router, navigationAttempts);
+    const afterFocus = routeSnapshot(harness);
 
     await user.keyboard('{Enter}');
-    expectUnchangedRoute(router, navigationAttempts, afterFocus);
+    expectUnchangedRoute(harness, afterFocus);
     expect(
       await screen.findByRole('link', { name: 'Import History' })
     ).toBeInTheDocument();
 
-    const afterOpen = routeSnapshot(router, navigationAttempts);
+    const afterOpen = routeSnapshot(harness);
 
     await user.keyboard(' ');
-    expectUnchangedRoute(router, navigationAttempts, afterOpen);
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('link', { name: 'Import History' })
-      ).not.toBeInTheDocument();
-    });
+    expectUnchangedRoute(harness, afterOpen);
+    await expectImportHistoryHidden();
   });
 
   it('keeps the collapse trigger left of the theme control', async () => {
