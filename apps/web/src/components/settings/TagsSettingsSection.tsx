@@ -15,16 +15,20 @@ import {
   ComboboxValue,
   useComboboxAnchor,
 } from '@ploutizo/ui/components/combobox';
+import type { Tag } from '@ploutizo/validators';
 import {
   useArchiveTag,
   useCreateTag,
   useGetTags,
 } from '@/lib/data-access/tags';
+import { useSettingsEntityDialog } from '@/hooks/useSettingsEntityDialog';
+import { TagDialog } from './TagDialog';
 
 export const TagsSettingsSection = () => {
   const { data: tags = [], isLoading } = useGetTags();
   const archiveTag = useArchiveTag();
   const createTag = useCreateTag();
+  const dialog = useSettingsEntityDialog<Tag>();
   const anchor = useComboboxAnchor();
 
   const form = useAppForm({
@@ -86,9 +90,28 @@ export const TagsSettingsSection = () => {
                     <ComboboxValue>
                       {(selectedValue: string[] | null) => (
                         <>
-                          {(selectedValue ?? []).map((name) => (
-                            <ComboboxChip key={name}>{name}</ComboboxChip>
-                          ))}
+                          {(selectedValue ?? []).map((name) => {
+                            const tag = tags.find((t) => t.name === name);
+                            return (
+                              <ComboboxChip key={name}>
+                                {name}
+                                {tag ? (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="xs"
+                                    className="h-auto px-1 text-muted-foreground"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      dialog.openEdit(tag);
+                                    }}
+                                  >
+                                    Edit
+                                  </Button>
+                                ) : null}
+                              </ComboboxChip>
+                            );
+                          })}
                           <ComboboxChipsInput
                             autoComplete="off"
                             placeholder={
@@ -139,6 +162,12 @@ export const TagsSettingsSection = () => {
           }}
         </form.Subscribe>
       )}
+
+      <TagDialog
+        open={dialog.open}
+        onOpenChange={dialog.onOpenChange}
+        tag={dialog.entity}
+      />
     </section>
   );
 };
