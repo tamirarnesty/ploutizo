@@ -1,9 +1,10 @@
-import type { createTagSchema } from '@ploutizo/validators';
+import type { createTagSchema, updateTagSchema } from '@ploutizo/validators';
 import { NotFoundError } from '../lib/errors';
 import {
   archiveTag,
   insertTag,
   listTags as listTagsQuery,
+  updateTag,
 } from '../lib/queries/tags';
 import type { z } from 'zod';
 
@@ -16,6 +17,16 @@ export const createTag = async (
   data: z.infer<typeof createTagSchema>
 ) => {
   return insertTag(orgId, data);
+};
+
+export const updateTagById = async (
+  id: string,
+  orgId: string,
+  data: z.infer<typeof updateTagSchema>
+) => {
+  const updated = await updateTag(id, orgId, data);
+  if (!updated) throw new NotFoundError('Tag not found.');
+  return updated;
 };
 
 export const archiveTagById = async (id: string, orgId: string) => {
