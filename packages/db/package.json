@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "migrate": "tsx scripts/migrate.ts",
-    "lint": "eslint",
+    "lint": "eslint && node scripts/check-fk-contracts.js",
     "lint:fix": "eslint --fix",
     "format": "prettier --write \"**/*.{ts,tsx,js}\" && eslint --fix",
     "format:check": "prettier --check \"**/*.{ts,tsx,js}\"",

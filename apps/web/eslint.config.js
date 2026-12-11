@@ -15,6 +15,7 @@ const overlayMockCall =
   "CallExpression[callee.object.name='vi'][callee.property.name=/^(mock|doMock)$/]";
 const overlayModulePath =
   '@ploutizo\\/ui\\/components\\/(dialog|alert-dialog|sheet|popover)';
+const nextModulePath = '^next($|\\/)';
 
 export default [
   { ignores: ['.output/**', 'dist/**', '.vinxi/**', '**/routeTree.gen.ts'] },
@@ -28,6 +29,24 @@ export default [
     },
     rules: {
       'ploutizo/require-disable-reason': 'error',
+      'no-restricted-globals': [
+        'error',
+        {
+          globals: [
+            {
+              name: 'localStorage',
+              message:
+                'Direct localStorage access. Use a typed store from src/lib/prefs so keys, serialization, and SSR behavior stay in one place.',
+            },
+            {
+              name: 'sessionStorage',
+              message:
+                'Direct sessionStorage access. Use sessionPref from src/lib/prefs for sessionStorage preferences.',
+            },
+          ],
+          checkGlobalObject: true,
+        },
+      ],
       // Forbid file extensions on relative imports — use bare specifiers (e.g. './foo', not './foo.js')
       // Exception: TanStack Router auto-generates routeTree.gen — the .gen extension is intentional
       // Exception: TanStack Start server-only modules use the .server suffix
@@ -63,6 +82,50 @@ export default [
       'func-style': ['error', 'expression'],
       'no-restricted-syntax': [
         'error',
+        {
+          selector:
+            "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name='forwardRef']",
+          message:
+            'React 19: pass ref as a regular prop. Do not use forwardRef in apps/web (shadcn files in packages/ui are exempt).',
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name='React'][callee.property.name='forwardRef']",
+          message:
+            'React 19: pass ref as a regular prop. Do not use forwardRef in apps/web (shadcn files in packages/ui are exempt).',
+        },
+        {
+          selector: 'ImportDeclaration[source.value=/^next($|\\/)/]',
+          message:
+            'This is a TanStack Start SPA, not Next.js. No RSC, server actions, React.cache, or next/* imports.',
+        },
+        {
+          selector: `ImportExpression > Literal.source[value=/^${nextModulePath}/]`,
+          message:
+            'This is a TanStack Start SPA, not Next.js. No RSC, server actions, React.cache, or next/* imports.',
+        },
+        {
+          selector: `ImportExpression > TemplateLiteral.source[expressions.length=0]:matches([quasis.0.value.cooked=/^${nextModulePath}/], [quasis.0.value.raw=/^${nextModulePath}/])`,
+          message:
+            'This is a TanStack Start SPA, not Next.js. No RSC, server actions, React.cache, or next/* imports.',
+        },
+        {
+          selector: "CallExpression[callee.name='fetch']",
+          message:
+            'Raw fetch() bypasses the validated response contracts. Use apiFetch/apiSend (src/lib/queryClient.ts) inside a data-access hook.',
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name=/^(window|globalThis|self)$/][callee.property.name='fetch']",
+          message:
+            'Raw fetch() bypasses the validated response contracts. Use apiFetch/apiSend (src/lib/queryClient.ts) inside a data-access hook.',
+        },
+        {
+          selector:
+            "CallExpression[callee.computed=true][callee.object.name=/^(window|globalThis|self)$/][callee.property.value='fetch']",
+          message:
+            'Raw fetch() bypasses the validated response contracts. Use apiFetch/apiSend (src/lib/queryClient.ts) inside a data-access hook.',
+        },
         {
           selector:
             "JSXOpeningElement[name.name='FieldError'] JSXAttribute[name.name='errors'] > JSXExpressionContainer TSAsExpression",
@@ -134,6 +197,26 @@ export default [
     files: ['src/lib/data-access/useHouseholdQuery.ts'],
     rules: {
       'no-restricted-imports': 'off',
+    },
+  },
+  {
+    // apiFetch/apiSend (queryClient) and the list-query signal fetch are the only sanctioned fetch sites.
+    // Whole-rule exemption: these files contain no JSX fields or overlay mocks for the other selectors to guard.
+    files: ['src/lib/queryClient.ts', 'src/lib/data-access/defineListQuery.ts'],
+    rules: {
+      'no-restricted-syntax': 'off',
+    },
+  },
+  {
+    // Typed storage stores (and tests that stub/assert the underlying storage) own direct access.
+    files: [
+      'src/lib/prefs/**/*.{ts,tsx}',
+      'src/test/**/*.{ts,tsx}',
+      '**/*.test.{ts,tsx}',
+      '**/*TestHarness.{ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-globals': 'off',
     },
   },
   {

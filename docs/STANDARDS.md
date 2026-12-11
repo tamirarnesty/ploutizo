@@ -2,30 +2,7 @@
 
 ## Tenant-scoped foreign keys
 
-Use database constraints to enforce tenancy whenever an org-owned table
-references another org-owned table.
-
-- A child table with `org_id` must reference an org-owned parent with a composite
-  foreign key: `(parent_id, org_id) → parent(id, org_id)`.
-- The parent must expose a unique `(id, org_id)` key for that reference.
-- Do not add a parallel single-column foreign key on `parent_id`; the composite
-  constraint already enforces existence and tenant ownership.
-- Keep the child table's standalone `org_id → orgs(id)` foreign key.
-- Add a supporting index only when it is not already covered by the leftmost
-  columns of an existing unique or non-unique index.
-
-For composite foreign keys whose referenced ID is nullable, use a
-column-specific delete action such as `ON DELETE SET NULL (parent_id)`. Never
-use bare `ON DELETE SET NULL`, which would also attempt to null the required
-`org_id` column.
-
-When a child table does not carry `org_id`, do not add it solely to force a
-composite foreign key without an explicit schema-design decision. Use
-application-level ownership checks until that relationship is migrated
-deliberately.
-
-For existing deployed tables, introduce this pattern through a forward-only
-migration; do not rewrite an already-applied migration.
+Enforced by `packages/db/scripts/check-fk-contracts.js` (runs in `@ploutizo/db` lint, outside vitest) over `packages/db/drizzle/*.sql`: composite `(parent_id, org_id) -> parent(id, org_id)` FKs, column-specific `ON DELETE SET NULL (parent_id)`, and `UNIQUE (id, org_id)` on composite-FK parents. Baseline violations are grandfathered by name in the script (shrinking list). `sql-only-constraints.test.ts` additionally pins the SQL-only FKs Drizzle cannot declare.
 
 ## UI library composition and customization
 
@@ -94,7 +71,7 @@ General workflow:
 | **Usage-site props** | Default looks need small tweaks | `className`, `labelFormatter`, `tickFormatter`, `variant`, `nameKey` |
 | **Shared config objects** | Repeated labels, colors, keys | `chartConfig`, column defs, theme tokens (`var(--color-*)`) |
 | **Library extension points** | One field or region changes | `ChartTooltipContent` `valueFormatter` (value text only) or `indicatorColor` (dot colour only); not the full-row `formatter` unless the whole row is custom |
-| **Fork `packages/ui`** | No hook exists; any feature could use it | New optional prop on a primitive; document under **Base components** in [stack-and-conventions.md](stack-and-conventions.md) |
+| **Fork `packages/ui`** | No hook exists; any feature could use it | New optional prop on a primitive; document the fork at the prop/site of change |
 | **New app component** | Orchestration only | Wire data fetching + library pieces; no reimplemented primitive UI |
 
 Read each component’s **types and upstream docs** before choosing a prop. Many

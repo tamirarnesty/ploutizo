@@ -38,7 +38,7 @@ initApiOtel();
 
 const app = new Hono<AppEnv>();
 
-// Invariant middleware order (docs/stack-and-conventions.md):
+// Invariant middleware order:
 // CORS → request telemetry → Clerk → authorized party guard → household guard
 // 1. CORS — handles preflight before Clerk so OPTIONS requests are not rejected
 app.use(

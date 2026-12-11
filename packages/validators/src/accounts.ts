@@ -146,7 +146,7 @@ export const toAccountWritePayload = (data: {
 
 export const createAccountSchema = z
   .object({
-    name: z.string().min(1, 'Account name is required.'),
+    name: z.string().trim().min(1, 'Account name is required.'),
     type: z.enum(ACCOUNT_TYPE_VALUES, { error: 'Account type is required.' }),
     institutionId: institutionIdSchema,
     lastFour: z.string().max(4).optional(),
@@ -158,7 +158,7 @@ export const createAccountSchema = z
 
 export const updateAccountSchema = z
   .object({
-    name: z.string().min(1, 'Account name is required.').optional(),
+    name: z.string().trim().min(1, 'Account name is required.').optional(),
     type: z.enum(ACCOUNT_TYPE_VALUES).optional(),
     institutionId: institutionIdSchema,
     lastFour: z.string().max(4).optional().nullable(),
@@ -173,7 +173,7 @@ export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
 
 export const accountFormFieldsSchema = z
   .object({
-    name: z.string().min(1, 'Account name is required.'),
+    name: z.string().trim().min(1, 'Account name is required.'),
     type: z.enum(ACCOUNT_TYPE_VALUES, { error: 'Account type is required.' }),
     institutionId: institutionIdSchema,
     lastFour: z.string().max(4).optional(),

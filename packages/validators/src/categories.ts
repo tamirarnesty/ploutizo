@@ -3,7 +3,7 @@ import { colourTokenSchema } from './colour-tokens';
 import { isoTimestampSchema } from './shared';
 
 export const createCategorySchema = z.object({
-  name: z.string().min(1, 'Category name is required.'),
+  name: z.string().trim().min(1, 'Category name is required.'),
   icon: z.string().optional(),
   colour: colourTokenSchema,
   sortOrder: z.number().int().optional(),
