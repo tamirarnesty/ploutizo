@@ -2,7 +2,7 @@
 
 ## Tenant-scoped foreign keys
 
-Enforced by test: `packages/db/src/__tests__/sql-only-constraints.test.ts` asserts the composite `(parent_id, org_id)` FKs and column-specific `ON DELETE SET NULL (parent_id)` actions in the migrations. New org-owned FKs must extend that test.
+Enforced by `packages/db/scripts/check-fk-contracts.js` (runs in `@ploutizo/db` lint, outside vitest) over `packages/db/drizzle/*.sql`: composite `(parent_id, org_id) -> parent(id, org_id)` FKs, column-specific `ON DELETE SET NULL (parent_id)`, and `UNIQUE (id, org_id)` on composite-FK parents. Baseline violations are grandfathered by name in the script (shrinking list). `sql-only-constraints.test.ts` additionally pins the SQL-only FKs Drizzle cannot declare.
 
 ## UI library composition and customization
 

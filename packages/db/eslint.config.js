@@ -6,7 +6,12 @@ import ploutizo from '../../eslint/ploutizo-plugin.mjs';
 
 export default [
   {
-    ignores: ['eslint.config.js', 'vitest.config.ts', 'drizzle/**'],
+    ignores: [
+      'eslint.config.js',
+      'vitest.config.ts',
+      'drizzle/**',
+      'scripts/check-fk-contracts.js',
+    ],
   },
   ...tanstackConfig,
   {
