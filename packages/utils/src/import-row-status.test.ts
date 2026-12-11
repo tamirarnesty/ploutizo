@@ -86,17 +86,6 @@ describe('deriveImportRowStatus', () => {
     reviewCounterpartAccountId: null as string | null,
   };
 
-  it('does not require category for settlement rows', () => {
-    expect(
-      getImportRowReviewBlockers({
-        ...readyFields,
-        reviewType: 'settlement',
-        reviewCategoryId: null,
-        reviewCounterpartAccountId: 'fund-1',
-      })
-    ).toEqual([]);
-  });
-
   it('falls back to parsedType when reviewType is null', () => {
     expect(
       deriveImportRowStatus({

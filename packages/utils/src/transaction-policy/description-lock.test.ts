@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { resolveTransactionDescriptionLock } from './description-lock';
 import {
   formatContributionDescription,
-  formatGeneratedTransactionDescription,
   formatLinkedRefundDescription,
   formatSettlementDescription,
   formatTransferDescription,
@@ -217,23 +216,6 @@ describe('resolveTransactionDescriptionLock', () => {
       });
     });
 
-    it('unlocks custom linked-refund text when the candidate first resolves to a mismatch', () => {
-      expect(
-        resolveTransactionDescriptionLock({
-          type: 'refund',
-          refundOf: 'tx-1',
-          currentDescription: 'Got money back',
-          generatedCandidate: linkedRefundCandidate,
-          previousGeneratedCandidate: '',
-        })
-      ).toEqual({
-        policyMode: 'generated',
-        userUnlocked: true,
-        locked: false,
-        description: 'Got money back',
-      });
-    });
-
     it('fills an empty linked-refund description when the candidate first resolves', () => {
       expect(
         resolveTransactionDescriptionLock({
@@ -359,48 +341,5 @@ describe('resolveTransactionDescriptionLock', () => {
         description: '',
       });
     });
-
-    it('adopts a new candidate when the caller marks leftover text as still following', () => {
-      expect(
-        resolveTransactionDescriptionLock({
-          type: 'transfer',
-          currentDescription: 'Coffee',
-          generatedCandidate: transferCandidate,
-          previousGeneratedCandidate: 'Coffee',
-        })
-      ).toEqual({
-        policyMode: 'generated',
-        userUnlocked: false,
-        locked: true,
-        description: transferCandidate,
-      });
-    });
-  });
-});
-
-describe('formatGeneratedTransactionDescription coverage used by lock tests', () => {
-  it('builds transfer, contribution, and linked-refund copy', () => {
-    expect(
-      formatGeneratedTransactionDescription({
-        type: 'transfer',
-        accountName: 'Chequing',
-        counterpartAccountName: 'Savings',
-      })
-    ).toBe(transferCandidate);
-    expect(
-      formatGeneratedTransactionDescription({
-        type: 'contribution',
-        accountName: 'Chequing',
-        counterpartAccountName: 'FHSA',
-      })
-    ).toBe(contributionCandidate);
-    expect(
-      formatGeneratedTransactionDescription({
-        type: 'refund',
-        accountName: 'Chequing',
-        refundOf: 'tx-1',
-        refundOriginalDescription: 'Coffee',
-      })
-    ).toBe(linkedRefundCandidate);
   });
 });

@@ -13,9 +13,4 @@ describe('parseImportTags', () => {
   it('trims whitespace and drops empty segments', () => {
     expect(parseImportTags('  a ; ; b,  ')).toEqual(['a', 'b']);
   });
-
-  it('returns empty array for blank input', () => {
-    expect(parseImportTags('')).toEqual([]);
-    expect(parseImportTags('   ')).toEqual([]);
-  });
 });

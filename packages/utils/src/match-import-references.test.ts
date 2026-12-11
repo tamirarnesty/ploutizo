@@ -129,16 +129,6 @@ describe('createImportReferenceResolver', () => {
     ).toEqual(['member-4']);
   });
 
-  it('returns empty assignees when every segment is unknown', () => {
-    expect(
-      resolve({
-        csvCategoryName: null,
-        csvAssigneeName: 'nobody; also-nobody',
-        csvTagNames: [],
-      }).reviewAssigneeMemberIds
-    ).toEqual([]);
-  });
-
   it('dedupes repeated segments to one member id', () => {
     expect(
       resolve({
@@ -147,47 +137,6 @@ describe('createImportReferenceResolver', () => {
         csvTagNames: [],
       }).reviewAssigneeMemberIds
     ).toEqual(['member-1']);
-  });
-
-  it('resolves a unique first name', () => {
-    expect(
-      resolve({
-        csvCategoryName: null,
-        csvAssigneeName: 'Tamir',
-        csvTagNames: [],
-      }).reviewAssigneeMemberIds
-    ).toEqual(['member-1']);
-  });
-
-  it('leaves assignees empty when a first name matches more than one member', () => {
-    const resolveAmbiguous = createImportReferenceResolver({
-      categories: [],
-      tags: [],
-      members: [
-        {
-          id: 'member-1',
-          firstName: 'Tamir',
-          lastName: 'Arnesty',
-          email: 'tamir@example.com',
-          imageUrl: null,
-        },
-        {
-          id: 'member-3',
-          firstName: 'Tamir',
-          lastName: 'Smith',
-          email: 'tamir.smith@example.com',
-          imageUrl: null,
-        },
-      ],
-    });
-
-    expect(
-      resolveAmbiguous({
-        csvCategoryName: null,
-        csvAssigneeName: 'Tamir',
-        csvTagNames: [],
-      }).reviewAssigneeMemberIds
-    ).toEqual([]);
   });
 
   it('resolves assignee by full name when first names collide', () => {

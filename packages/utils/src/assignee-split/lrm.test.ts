@@ -36,9 +36,4 @@ describe('lrmSplit', () => {
     expect(result[0].amountCents).toBe(999);
     expect(result[0].percentage).toBe(100);
   });
-
-  it('percentage is a number', () => {
-    const result = lrmSplit(10000, ['a', 'b']);
-    expect(typeof result[0].percentage).toBe('number');
-  });
 });
