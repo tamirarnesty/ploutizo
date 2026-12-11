@@ -24,6 +24,11 @@ describe('web eslint mechanical bans', () => {
         "import * as React from 'react';\nexport const P = React.forwardRef(() => null);"
       )
     ).toContain('no-restricted-syntax');
+    expect(
+      ruleIds(
+        "import React from 'react';\nexport const P = React.forwardRef(() => null);"
+      )
+    ).toContain('no-restricted-syntax');
   });
 
   it('bans raw fetch in all global-object forms', () => {
@@ -41,6 +46,8 @@ describe('web eslint mechanical bans', () => {
       "export const read = () => localStorage.getItem('k');",
       "export const read = () => globalThis.sessionStorage.getItem('k');",
       'export const store = sessionStorage;',
+      'export const storage = window.localStorage;',
+      'export const persist = createJSONStorage(() => localStorage);',
     ]) {
       expect(ruleIds(code)).toContain('no-restricted-globals');
     }
