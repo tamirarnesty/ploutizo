@@ -28,6 +28,8 @@ export default [
     },
     rules: {
       'ploutizo/require-disable-reason': 'error',
+      'ploutizo/no-raw-fetch': 'error',
+      'ploutizo/no-direct-storage': 'error',
       // Forbid file extensions on relative imports — use bare specifiers (e.g. './foo', not './foo.js')
       // Exception: TanStack Router auto-generates routeTree.gen — the .gen extension is intentional
       // Exception: TanStack Start server-only modules use the .server suffix
@@ -63,6 +65,17 @@ export default [
       'func-style': ['error', 'expression'],
       'no-restricted-syntax': [
         'error',
+        {
+          selector:
+            "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name='forwardRef']",
+          message:
+            'React 19: pass ref as a regular prop. Do not use forwardRef in apps/web (shadcn files in packages/ui are exempt).',
+        },
+        {
+          selector: 'ImportDeclaration[source.value=/^next($|\\/)/]',
+          message:
+            'This is a TanStack Start SPA, not Next.js. No RSC, server actions, React.cache, or next/* imports.',
+        },
         {
           selector:
             "JSXOpeningElement[name.name='FieldError'] JSXAttribute[name.name='errors'] > JSXExpressionContainer TSAsExpression",
@@ -134,6 +147,31 @@ export default [
     files: ['src/lib/data-access/useHouseholdQuery.ts'],
     rules: {
       'no-restricted-imports': 'off',
+    },
+  },
+  {
+    // apiFetch/apiSend and the list-query signal fetch are the only sanctioned fetch sites.
+    files: [
+      'src/lib/queryClient.ts',
+      'src/lib/data-access/**/*.ts',
+      'src/lib/data-access/**/*.tsx',
+    ],
+    rules: {
+      'ploutizo/no-raw-fetch': 'off',
+    },
+  },
+  {
+    // Typed storage stores (and tests that stub/assert the underlying storage) own direct access.
+    files: [
+      'src/lib/prefs/**/*.ts',
+      'src/lib/prefs/**/*.tsx',
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      '**/*TestHarness.ts',
+      '**/*TestHarness.tsx',
+    ],
+    rules: {
+      'ploutizo/no-direct-storage': 'off',
     },
   },
   {

@@ -54,10 +54,88 @@ const requireDisableReason = {
   },
 };
 
+const STORAGE_GLOBALS = new Set(['localStorage', 'sessionStorage']);
+
+const storageGlobalOf = (node) => {
+  if (node.type !== 'MemberExpression' || node.computed) return null;
+  if (node.object.type === 'Identifier' && STORAGE_GLOBALS.has(node.object.name)) {
+    return node.object.name;
+  }
+  if (
+    node.object.type === 'MemberExpression' &&
+    !node.object.computed &&
+    node.object.object.type === 'Identifier' &&
+    node.object.object.name === 'window' &&
+    node.object.property.type === 'Identifier' &&
+    STORAGE_GLOBALS.has(node.object.property.name)
+  ) {
+    return node.object.property.name;
+  }
+  return null;
+};
+
+const noDirectStorage = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'No direct localStorage/sessionStorage access; use the typed stores in src/lib/prefs',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      MemberExpression(node) {
+        const global = storageGlobalOf(node);
+        if (!global) return;
+        context.report({
+          node,
+          message: `Direct ${global} access. Use a typed store from src/lib/prefs (or sessionPref for sessionStorage) so keys, serialization, and SSR behavior stay in one place.`,
+        });
+      },
+    };
+  },
+};
+
+const noRawFetch = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'No raw fetch() in web components/hooks; go through apiFetch/apiSend in data-access hooks',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        const callee = node.callee;
+        const isBareFetch =
+          callee.type === 'Identifier' && callee.name === 'fetch';
+        const isWindowFetch =
+          callee.type === 'MemberExpression' &&
+          !callee.computed &&
+          callee.object.type === 'Identifier' &&
+          callee.object.name === 'window' &&
+          callee.property.type === 'Identifier' &&
+          callee.property.name === 'fetch';
+        if (!isBareFetch && !isWindowFetch) return;
+        context.report({
+          node,
+          message:
+            'Raw fetch() bypasses the validated response contracts. Use apiFetch/apiSend (src/lib/queryClient.ts) inside a data-access hook.',
+        });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: 'ploutizo' },
   rules: {
     'no-inline-org-filter': noInlineOrgFilter,
     'require-disable-reason': requireDisableReason,
+    'no-direct-storage': noDirectStorage,
+    'no-raw-fetch': noRawFetch,
   },
 };
