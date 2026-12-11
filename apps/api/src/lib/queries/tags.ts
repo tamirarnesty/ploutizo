@@ -26,6 +26,22 @@ export const insertTag = async (
   return row;
 };
 
+// PATCH /:id — rename tag; returns updated row or null
+export const updateTag = async (
+  id: string,
+  orgId: string,
+  data: { name: string }
+) => {
+  const rows = await db
+    .update(tags)
+    .set({ name: data.name })
+    .where(and(eq(tags.id, id), eq(tags.orgId, orgId)))
+    .returning();
+  return rows.at(0) ?? null;
+};
+
+export const renameTag = updateTag;
+
 // DELETE /:id/archive — soft-archive tag; returns updated row or null
 export const archiveTag = async (id: string, orgId: string) => {
   const rows = await db

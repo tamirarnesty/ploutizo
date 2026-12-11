@@ -12,6 +12,7 @@ import {
   toAccountWritePayload,
   updateAccountSchema,
   updateHouseholdSettingsSchema,
+  updateTagSchema,
 } from './index';
 
 const OWNER_ID = '123e4567-e89b-12d3-a456-426614174000';
@@ -430,6 +431,32 @@ describe('CategoryFormSchema', () => {
       colour: 'red-500',
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe('updateTagSchema', () => {
+  it('accepts a new name', () => {
+    const result = updateTagSchema.safeParse({ name: 'holiday' });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.name).toBe('holiday');
+    }
+  });
+
+  it('rejects missing name', () => {
+    const result = updateTagSchema.safeParse({});
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects empty name with correct message', () => {
+    const result = updateTagSchema.safeParse({ name: '' });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const nameErrors = result.error.issues.filter((i) =>
+        i.path.includes('name')
+      );
+      expect(nameErrors[0]?.message).toBe('Tag name is required.');
+    }
   });
 });
 
