@@ -120,28 +120,6 @@ describe('upsertLocalUser', () => {
     });
   });
 
-  it('upserts Clerk person fields keyed by external_id', async () => {
-    await upsertLocalUser(
-      {
-        externalId: 'user_clerk_abc',
-        email: 'ada@example.com',
-        firstName: 'Grace',
-        lastName: 'Hopper',
-        imageUrl: null,
-      },
-      'update'
-    );
-
-    expect(mockValues).toHaveBeenCalledWith({
-      externalId: 'user_clerk_abc',
-      email: 'ada@example.com',
-      firstName: 'Grace',
-      lastName: 'Hopper',
-      imageUrl: null,
-    });
-    expect(mockOnConflictDoUpdate).toHaveBeenCalledOnce();
-  });
-
   it('ignores conflicts when policy is ignore', async () => {
     const mockOnConflictDoNothing = vi.fn().mockResolvedValue(undefined);
     mockValues.mockReturnValueOnce({

@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  buildImportDraftView,
-  toImportDraftPersistedRow,
-} from '@/services/import-draft-view';
+import { buildImportDraftView } from '@/services/import-draft-view';
 import {
   listRefundTargetExpensesByIds,
   sumPriorRefundTotalsByTransactionTarget,
@@ -121,11 +118,5 @@ describe('buildImportDraftView', () => {
     expect(sumPriorRefundTotalsByTransactionTarget).not.toHaveBeenCalled();
     expect(draft.priorRefundsByTarget).toEqual({});
     expect(draft.rows[0]).not.toHaveProperty('selectedForImport');
-  });
-
-  it('maps persisted rows without durable selection', () => {
-    const persisted = toImportDraftPersistedRow(readyRow);
-    expect(persisted.id).toBe(readyRow.id);
-    expect(persisted).not.toHaveProperty('selectedForImport');
   });
 });

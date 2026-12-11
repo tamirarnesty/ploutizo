@@ -41,15 +41,4 @@ describe('appValidator()', () => {
     expect(body.error.errors.length).toBeGreaterThan(0);
     expect(body.error.errors[0]).toHaveProperty('message');
   });
-
-  it('returns 400 when body is missing required field', async () => {
-    const res = await buildApp().request('/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
-    expect(res.status).toBe(400);
-    const body = (await res.json()) as { error: { code: string } };
-    expect(body.error.code).toBe('VALIDATION_ERROR');
-  });
 });

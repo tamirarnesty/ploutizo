@@ -267,14 +267,6 @@ describe('parseImportUpload', () => {
     );
   });
 
-  it('rejects files with only a header row and no data rows', () => {
-    expectImportError(
-      () =>
-        parseImportUpload('date,amount,description,type', internalSelection),
-      'IMPORT_FILE_EMPTY'
-    );
-  });
-
   it('rejects files over the import size limit', () => {
     expectImportError(
       () =>

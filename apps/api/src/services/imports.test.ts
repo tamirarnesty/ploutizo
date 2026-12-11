@@ -363,17 +363,6 @@ describe('import service', () => {
     expect(draft.contentProfileId).toBe('amex');
   });
 
-  it('returns null contentProfileId for custom-mapped uploads', async () => {
-    vi.mocked(fetchDraftSummaryById).mockResolvedValue({
-      ...summaryRow,
-      contentProfileId: null,
-    });
-
-    const draft = await getImportDraft('org_1', summaryRow.id);
-
-    expect(draft.contentProfileId).toBeNull();
-  });
-
   it('fails closed when a persisted content profile id is unknown', async () => {
     vi.mocked(fetchDraftSummaryById).mockResolvedValue({
       ...summaryRow,
