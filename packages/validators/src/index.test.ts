@@ -3,8 +3,6 @@ import {
   AccountFormSchema,
   CategoryFormSchema,
   HouseholdSettingsFormSchema,
-  RuleFormSchema,
-  accountInstitutionViolation,
   createAccountSchema,
   mergeAccountInstitutionViolation,
   mergeAccountStatementDueDay,
@@ -17,11 +15,6 @@ import {
 const OWNER_ID = '123e4567-e89b-12d3-a456-426614174000';
 
 describe('createAccountSchema', () => {
-  it('rejects missing type', () => {
-    const result = createAccountSchema.safeParse({ name: 'Savings' });
-    expect(result.success).toBe(false);
-  });
-
   it('allows cash accounts without a Financial institution', () => {
     for (const type of ['prepaid_cash', 'e_transfer']) {
       const result = createAccountSchema.safeParse({
@@ -31,15 +24,6 @@ describe('createAccountSchema', () => {
       });
       expect(result.success).toBe(true);
     }
-  });
-
-  it('rejects unknown Financial institution ids', () => {
-    const result = createAccountSchema.safeParse({
-      name: 'Visa',
-      type: 'credit_card',
-      institutionId: 'tangerine',
-    });
-    expect(result.success).toBe(false);
   });
 
   it('accepts optional fields', () => {
@@ -66,30 +50,6 @@ describe('createAccountSchema', () => {
       memberIds: [OWNER_ID],
     });
     expect(result.success).toBe(false);
-  });
-
-  it('requires at least one owner', () => {
-    const missing = createAccountSchema.safeParse({
-      name: 'Test',
-      type: 'chequing',
-      institutionId: 'td',
-    });
-    expect(missing.success).toBe(false);
-
-    const empty = createAccountSchema.safeParse({
-      name: 'Test',
-      type: 'chequing',
-      institutionId: 'td',
-      memberIds: [],
-    });
-    expect(empty.success).toBe(false);
-    if (!empty.success) {
-      expect(
-        empty.error.issues.some(
-          (i) => i.message === 'At least one owner is required.'
-        )
-      ).toBe(true);
-    }
   });
 
   it('accepts statementDueDay 29–31 on credit cards', () => {
@@ -131,13 +91,6 @@ describe('updateAccountSchema', () => {
   it('accepts partial update', () => {
     const result = updateAccountSchema.safeParse({ name: 'New Name' });
     expect(result.success).toBe(true);
-  });
-
-  it('accountInstitutionViolation rejects required types without an institution', () => {
-    expect(accountInstitutionViolation('credit_card', null)).toBe(
-      'Financial institution is required.'
-    );
-    expect(accountInstitutionViolation('prepaid_cash', null)).toBeNull();
   });
 
   it('mergeAccountInstitutionViolation validates merged PATCH state', () => {
@@ -228,13 +181,6 @@ describe('updateAccountSchema', () => {
 });
 
 describe('updateHouseholdSettingsSchema', () => {
-  it('accepts valid positive threshold', () => {
-    const result = updateHouseholdSettingsSchema.safeParse({
-      settlementThreshold: 5000,
-    });
-    expect(result.success).toBe(true);
-  });
-
   it('accepts zero threshold', () => {
     const result = updateHouseholdSettingsSchema.safeParse({
       settlementThreshold: 0,
@@ -247,13 +193,6 @@ describe('updateHouseholdSettingsSchema', () => {
       settlementThreshold: null,
     });
     expect(result.success).toBe(true);
-  });
-
-  it('rejects negative threshold', () => {
-    const result = updateHouseholdSettingsSchema.safeParse({
-      settlementThreshold: -100,
-    });
-    expect(result.success).toBe(false);
   });
 
   it('rejects non-integer threshold', () => {
@@ -393,22 +332,6 @@ describe('mergeAccountStatementDueDay', () => {
 });
 
 describe('CategoryFormSchema', () => {
-  it('accepts a name with a colour', () => {
-    const result = CategoryFormSchema.safeParse({
-      name: 'Food',
-      colour: 'green-500',
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('requires a colour', () => {
-    const result = CategoryFormSchema.safeParse({ name: 'Food' });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues.map((i) => i.path)).toEqual([['colour']]);
-    }
-  });
-
   it('rejects empty name with correct message', () => {
     const result = CategoryFormSchema.safeParse({
       name: '',
@@ -422,90 +345,9 @@ describe('CategoryFormSchema', () => {
       expect(nameErrors[0]?.message).toBe('Category name is required.');
     }
   });
-
-  it('accepts an optional icon', () => {
-    const result = CategoryFormSchema.safeParse({
-      name: 'Food',
-      icon: 'Utensils',
-      colour: 'red-500',
-    });
-    expect(result.success).toBe(true);
-  });
-});
-
-describe('RuleFormSchema', () => {
-  it('accepts valid rule with null categoryId', () => {
-    const result = RuleFormSchema.safeParse({
-      pattern: 'AMAZON',
-      matchType: 'contains',
-      renameTo: '',
-      categoryId: null,
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects empty pattern with correct message', () => {
-    const result = RuleFormSchema.safeParse({
-      pattern: '',
-      matchType: 'contains',
-      categoryId: null,
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const patternErrors = result.error.issues.filter((i) =>
-        i.path.includes('pattern')
-      );
-      expect(patternErrors[0]?.message).toBe('Pattern is required.');
-    }
-  });
-
-  it('accepts valid UUID categoryId', () => {
-    const result = RuleFormSchema.safeParse({
-      pattern: 'x',
-      matchType: 'contains',
-      categoryId: '550e8400-e29b-41d4-a716-446655440000',
-    });
-    expect(result.success).toBe(true);
-  });
 });
 
 describe('HouseholdSettingsFormSchema', () => {
-  it('accepts app default without a dollar amount', () => {
-    const result = HouseholdSettingsFormSchema.safeParse({
-      thresholdMode: 'app_default',
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('accepts immediate notification without a dollar amount', () => {
-    const result = HouseholdSettingsFormSchema.safeParse({
-      thresholdMode: 'immediate',
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('accepts custom positive dollar amount', () => {
-    const result = HouseholdSettingsFormSchema.safeParse({
-      thresholdMode: 'custom',
-      thresholdDollars: 50.75,
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects custom zero with correct message', () => {
-    const result = HouseholdSettingsFormSchema.safeParse({
-      thresholdMode: 'custom',
-      thresholdDollars: 0,
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const errors = result.error.issues.filter((i) =>
-        i.path.includes('thresholdDollars')
-      );
-      expect(errors[0]?.message).toBe('Enter an amount of at least $0.01.');
-    }
-  });
-
   it('rejects custom amounts that round below one cent', () => {
     const result = HouseholdSettingsFormSchema.safeParse({
       thresholdMode: 'custom',

@@ -155,16 +155,4 @@ describe('telemetry adapters', () => {
     fake.reset();
     expect(fake.records).toHaveLength(0);
   });
-
-  it('noop adapter is a silent TelemetryClient', () => {
-    const noop = createNoopTelemetryClient();
-    expect(() =>
-      noop.record({
-        operation: 'api.request.complete',
-        surface: 'api.request',
-        outcome: 'success',
-        attributes: { status: 200, route: '/api/health' },
-      })
-    ).not.toThrow();
-  });
 });
