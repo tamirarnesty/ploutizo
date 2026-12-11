@@ -32,23 +32,101 @@ const sql = readdirSync(drizzleDir)
   .map((name) => readFileSync(join(drizzleDir, name), 'utf8'))
   .join('\n');
 
-const orgTables = new Set(
-  [
-    ...sql.matchAll(
-      /CREATE TABLE(?: IF NOT EXISTS)? "(\w+)" \(([\s\S]*?)\n\);/g
-    ),
-  ]
-    .filter(([, , body]) => /"org_id"/.test(body))
-    .map(([, table]) => table)
-);
-orgTables.delete('orgs');
-for (const [, table] of sql.matchAll(/DROP TABLE(?: IF EXISTS)? "(\w+)"/g)) {
-  orgTables.delete(table);
-}
+const parseCols = (raw) =>
+  raw.split(',').map((col) => col.trim().replaceAll('"', ''));
 
-const dropped = new Set(
-  [...sql.matchAll(/DROP CONSTRAINT[^"]*"(\w+)"/g)].map(([, name]) => name)
-);
+const fkRecord = (child, name, colsRaw, ref, rcolsRaw, actionRaw) => {
+  const cols = parseCols(colsRaw);
+  return {
+    child,
+    name: name ?? `${child}_${cols[0]}_fkey`,
+    cols,
+    ref,
+    rcols: parseCols(rcolsRaw),
+    action: (actionRaw ?? '').trim(),
+  };
+};
+
+const createTablePattern =
+  /CREATE TABLE(?: IF NOT EXISTS)? "(\w+)" \(([\s\S]*?)\n\);/g;
+const addFkPattern =
+  /ALTER TABLE "(\w+)" ADD CONSTRAINT "(\w+)" FOREIGN KEY \(([^)]+)\) REFERENCES (?:\"public\"\.)?"(\w+)"\(([^)]+)\)(?: ON DELETE ([^;]*?))?(?: ON UPDATE|;|-->|\s*$)/g;
+const dropConstraintPattern =
+  /ALTER TABLE "(\w+)" DROP CONSTRAINT (?:IF EXISTS )?"(\w+)"/g;
+const dropTablePattern = /DROP TABLE(?: IF EXISTS)? "(\w+)"/g;
+const inlineTableFkPattern =
+  /(?:CONSTRAINT "(\w+)" )?FOREIGN KEY \(([^)]+)\) REFERENCES (?:\"public\"\.)?"(\w+)"\(([^)]+)\)(?: ON DELETE ((?:SET (?:NULL|DEFAULT)(?:\s*\([^)]+\))?|[^,\n(]+?))(?=\s+ON UPDATE\b|[,\n]|$))?/g;
+const inlineColumnFkPattern =
+  /^[ \t]*"(\w+)"[^,\n]*?(?:CONSTRAINT "(\w+)" )?REFERENCES (?:\"public\"\.)?"(\w+)"\(([^)]+)\)(?: ON DELETE ((?:SET (?:NULL|DEFAULT)(?:\s*\([^)]+\))?|[^,\n(]+?))(?=\s+ON UPDATE\b|[,\n]|$))?/gm;
+
+const events = [];
+for (const match of sql.matchAll(createTablePattern)) {
+  events.push({
+    index: match.index,
+    kind: 'create',
+    table: match[1],
+    body: match[2],
+  });
+}
+for (const match of sql.matchAll(addFkPattern)) {
+  events.push({
+    index: match.index,
+    kind: 'addFk',
+    fk: fkRecord(match[1], match[2], match[3], match[4], match[5], match[6]),
+  });
+}
+for (const match of sql.matchAll(dropConstraintPattern)) {
+  events.push({
+    index: match.index,
+    kind: 'dropConstraint',
+    child: match[1],
+    name: match[2],
+  });
+}
+for (const match of sql.matchAll(dropTablePattern)) {
+  events.push({ index: match.index, kind: 'dropTable', table: match[1] });
+}
+events.sort((a, b) => a.index - b.index);
+
+const orgTables = new Set();
+const liveForeignKeys = new Map();
+const putFk = (fk) => liveForeignKeys.set(`${fk.child}.${fk.name}`, fk);
+
+for (const event of events) {
+  if (event.kind === 'create') {
+    if (event.table !== 'orgs' && /"org_id"/.test(event.body)) {
+      orgTables.add(event.table);
+    }
+    for (const [
+      ,
+      name,
+      colsRaw,
+      ref,
+      rcolsRaw,
+      actionRaw,
+    ] of event.body.matchAll(inlineTableFkPattern)) {
+      putFk(fkRecord(event.table, name, colsRaw, ref, rcolsRaw, actionRaw));
+    }
+    for (const [, col, name, ref, rcolsRaw, actionRaw] of event.body.matchAll(
+      inlineColumnFkPattern
+    )) {
+      putFk(fkRecord(event.table, name, col, ref, rcolsRaw, actionRaw));
+    }
+  } else if (event.kind === 'addFk') {
+    putFk(event.fk);
+  } else if (event.kind === 'dropConstraint') {
+    liveForeignKeys.delete(`${event.child}.${event.name}`);
+    GRANDFATHERED.delete(event.name);
+  } else {
+    orgTables.delete(event.table);
+    for (const [key, fk] of liveForeignKeys) {
+      if (fk.child === event.table) {
+        liveForeignKeys.delete(key);
+        GRANDFATHERED.delete(fk.name);
+      }
+    }
+  }
+}
 
 const uniqueKeys = new Map();
 // Per-table unique (id, org_id): from CREATE TABLE bodies and unique indexes.
@@ -62,21 +140,19 @@ for (const [, table] of sql.matchAll(
 )) {
   uniqueKeys.set(table, true);
 }
-const fkPattern =
-  /ALTER TABLE "(\w+)" ADD CONSTRAINT "(\w+)" FOREIGN KEY \(([^)]+)\) REFERENCES (?:\"public\"\.)?"(\w+)"\(([^)]+)\) ON DELETE ([^;]*?)(?: ON UPDATE|;|-->)/g;
 
 const violations = [];
 const compositeParents = new Set();
-for (const [, child, name, colsRaw, ref, rcolsRaw, actionRaw] of sql.matchAll(
-  fkPattern
-)) {
-  if (dropped.has(name) || GRANDFATHERED.has(name)) continue;
+for (const {
+  child,
+  name,
+  cols,
+  ref,
+  rcols,
+  action,
+} of liveForeignKeys.values()) {
+  if (GRANDFATHERED.has(name)) continue;
   if (!orgTables.has(child) || !orgTables.has(ref)) continue;
-  const cols = colsRaw.split(',').map((col) => col.trim().replaceAll('"', ''));
-  const rcols = rcolsRaw
-    .split(',')
-    .map((col) => col.trim().replaceAll('"', ''));
-  const action = actionRaw.trim();
   const composite =
     cols.length === 2 &&
     cols[1] === 'org_id' &&
