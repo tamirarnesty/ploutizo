@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Pencil } from 'lucide-react';
 import { useAppForm } from '@ploutizo/ui/components/form';
 import { Button } from '@ploutizo/ui/components/button';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
@@ -15,23 +16,31 @@ import {
   ComboboxValue,
   useComboboxAnchor,
 } from '@ploutizo/ui/components/combobox';
+import type { Tag } from '@ploutizo/validators';
 import {
   useArchiveTag,
   useCreateTag,
   useGetTags,
 } from '@/lib/data-access/tags';
+import { useSettingsEntityDialog } from '@/hooks/useSettingsEntityDialog';
+import { TagDialog } from './TagDialog';
 
 export const TagsSettingsSection = () => {
   const { data: tags = [], isLoading } = useGetTags();
   const archiveTag = useArchiveTag();
   const createTag = useCreateTag();
   const anchor = useComboboxAnchor();
+  const dialog = useSettingsEntityDialog<Tag>();
 
   const form = useAppForm({
     defaultValues: { inputValue: '' },
   });
 
   const tagNames = useMemo(() => tags.map((t) => t.name), [tags]);
+  const tagByName = useMemo(
+    () => new Map(tags.map((t) => [t.name, t] as const)),
+    [tags]
+  );
 
   return (
     <section className="flex flex-col gap-4">
@@ -87,7 +96,23 @@ export const TagsSettingsSection = () => {
                       {(selectedValue: string[] | null) => (
                         <>
                           {(selectedValue ?? []).map((name) => (
-                            <ComboboxChip key={name}>{name}</ComboboxChip>
+                            <ComboboxChip key={name}>
+                              {name}
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label={`Edit tag ${name}`}
+                                className="-ml-1 opacity-50 hover:opacity-100"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  const tag = tagByName.get(name);
+                                  if (tag) dialog.openEdit(tag);
+                                }}
+                              >
+                                <Pencil className="pointer-events-none" />
+                              </Button>
+                            </ComboboxChip>
                           ))}
                           <ComboboxChipsInput
                             autoComplete="off"
@@ -139,6 +164,12 @@ export const TagsSettingsSection = () => {
           }}
         </form.Subscribe>
       )}
+
+      <TagDialog
+        open={dialog.open}
+        onOpenChange={dialog.onOpenChange}
+        tag={dialog.entity}
+      />
     </section>
   );
 };
