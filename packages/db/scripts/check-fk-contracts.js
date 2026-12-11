@@ -50,7 +50,9 @@ const fkRecord = (child, name, colsRaw, ref, rcolsRaw, actionRaw) => {
 const createTablePattern =
   /CREATE TABLE(?: IF NOT EXISTS)? "(\w+)" \(([\s\S]*?)\n\);/g;
 const addFkPattern =
-  /ALTER TABLE "(\w+)" ADD CONSTRAINT "(\w+)" FOREIGN KEY \(([^)]+)\) REFERENCES (?:\"public\"\.)?"(\w+)"\(([^)]+)\)(?: ON DELETE ([^;]*?))?(?: ON UPDATE|;|-->|\s*$)/g;
+  /ALTER TABLE "(\w+)" ADD (?:CONSTRAINT "(\w+)" )?FOREIGN KEY \(([^)]+)\) REFERENCES (?:\"public\"\.)?"(\w+)"\(([^)]+)\)(?: ON DELETE ([^;]*?))?(?: ON UPDATE|;|-->|\s*$)/g;
+const addColumnFkPattern =
+  /ALTER TABLE "(\w+)" ADD COLUMN (?:IF NOT EXISTS )?"(\w+)"(?:(?!\b(?:CONSTRAINT|REFERENCES)\b)[^;])*?(?:CONSTRAINT "(\w+)" )?REFERENCES (?:\"public\"\.)?"(\w+)"\(([^)]+)\)(?: ON DELETE ([^;]*?))?(?: ON UPDATE|;|-->|\s*$)/g;
 const dropConstraintPattern =
   /ALTER TABLE "(\w+)" DROP CONSTRAINT (?:IF EXISTS )?"(\w+)"/g;
 const dropTablePattern = /DROP TABLE(?: IF EXISTS)? "(\w+)"/g;
@@ -75,6 +77,13 @@ for (const match of sql.matchAll(addFkPattern)) {
     fk: fkRecord(match[1], match[2], match[3], match[4], match[5], match[6]),
   });
 }
+for (const match of sql.matchAll(addColumnFkPattern)) {
+  events.push({
+    index: match.index,
+    kind: 'addFk',
+    fk: fkRecord(match[1], match[3], match[2], match[4], match[5], match[6]),
+  });
+}
 for (const match of sql.matchAll(dropConstraintPattern)) {
   events.push({
     index: match.index,
@@ -90,7 +99,11 @@ events.sort((a, b) => a.index - b.index);
 
 const orgTables = new Set();
 const liveForeignKeys = new Map();
-const putFk = (fk) => liveForeignKeys.set(`${fk.child}.${fk.name}`, fk);
+let parsedForeignKeys = 0;
+const putFk = (fk) => {
+  parsedForeignKeys += 1;
+  liveForeignKeys.set(`${fk.child}.${fk.name}`, fk);
+};
 
 for (const event of events) {
   if (event.kind === 'create') {
@@ -142,6 +155,13 @@ for (const [, table] of sql.matchAll(
 }
 
 const violations = [];
+// Every FK declaration has exactly one REFERENCES; mismatch means an unparsed form.
+const declaredForeignKeys = sql.match(/\bREFERENCES\b/g)?.length ?? 0;
+if (parsedForeignKeys !== declaredForeignKeys) {
+  violations.push(
+    `parsed ${parsedForeignKeys} foreign key(s) but found ${declaredForeignKeys} REFERENCES declaration(s); unrecognized FK syntax`
+  );
+}
 const compositeParents = new Set();
 for (const {
   child,
