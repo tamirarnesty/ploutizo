@@ -43,6 +43,14 @@ CREATE TABLE "children" (
 ALTER TABLE "children" ADD CONSTRAINT "children_parent_org_fk" FOREIGN KEY ("parent_id","org_id") REFERENCES "public"."parents"("id","org_id") ON DELETE SET NULL ("parent_id");
 `;
 
+const childTable = `
+CREATE TABLE "children" (
+	"id" text PRIMARY KEY NOT NULL,
+	"org_id" text NOT NULL,
+	"parent_id" text
+);
+`;
+
 describe('check-fk-contracts', () => {
   it('accepts composite FK with column-specific SET NULL', async () => {
     expect(await runChecker(parents + goodChild)).toBe(0);
@@ -157,5 +165,64 @@ CREATE TABLE "children" (
           'ALTER TABLE "children" DROP CONSTRAINT "children_parent_org_fk";\n'
       )
     ).toBe(0);
+  });
+
+  it('rejects unnamed ADD FOREIGN KEY single-column with ON DELETE cascade', async () => {
+    expect(
+      await runChecker(
+        parents +
+          childTable +
+          'ALTER TABLE "children" ADD FOREIGN KEY ("parent_id") REFERENCES "public"."parents"("id") ON DELETE cascade;\n'
+      )
+    ).toBe(1);
+  });
+
+  it('rejects unnamed ADD FOREIGN KEY single-column with no ON DELETE clause', async () => {
+    expect(
+      await runChecker(
+        parents +
+          childTable +
+          'ALTER TABLE "children" ADD FOREIGN KEY ("parent_id") REFERENCES "public"."parents"("id");\n'
+      )
+    ).toBe(1);
+  });
+
+  it('rejects ADD COLUMN REFERENCES single-column to an org-owned parent', async () => {
+    expect(
+      await runChecker(
+        parents +
+          childTable +
+          'ALTER TABLE "children" ADD COLUMN "other_parent_id" text REFERENCES "parents"("id");\n'
+      )
+    ).toBe(1);
+  });
+
+  it('accepts unnamed ADD FOREIGN KEY composite with column-specific SET NULL', async () => {
+    expect(
+      await runChecker(
+        parents +
+          childTable +
+          'ALTER TABLE "children" ADD FOREIGN KEY ("parent_id","org_id") REFERENCES "public"."parents"("id","org_id") ON DELETE SET NULL ("parent_id");\n'
+      )
+    ).toBe(0);
+  });
+
+  it('accepts ADD COLUMN REFERENCES to a non-org-owned parent', async () => {
+    expect(
+      await runChecker(
+        parents +
+          childTable +
+          'ALTER TABLE "children" ADD COLUMN "other_parent_id" text REFERENCES "orgs"("id");\n'
+      )
+    ).toBe(0);
+  });
+
+  it('fails closed on an unrecognized FK declaration shape', async () => {
+    expect(
+      await runChecker(
+        parents +
+          'ALTER TABLE children ADD FOREIGN KEY (parent_id) REFERENCES parents(id);\n'
+      )
+    ).toBe(1);
   });
 });
