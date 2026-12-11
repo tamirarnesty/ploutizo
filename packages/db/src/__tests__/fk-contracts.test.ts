@@ -68,4 +68,94 @@ describe('check-fk-contracts', () => {
     );
     expect(await runChecker(noUnique + goodChild)).toBe(1);
   });
+
+  it('rejects single-column FK with no ON DELETE clause', async () => {
+    const bad = goodChild.replace(
+      'FOREIGN KEY ("parent_id","org_id") REFERENCES "public"."parents"("id","org_id") ON DELETE SET NULL ("parent_id")',
+      'FOREIGN KEY ("parent_id") REFERENCES "public"."parents"("id")'
+    );
+    expect(await runChecker(parents + bad)).toBe(1);
+  });
+
+  it('rejects bad FK recreated under same name after drop', async () => {
+    const bad = goodChild.replace(
+      'FOREIGN KEY ("parent_id","org_id") REFERENCES "public"."parents"("id","org_id") ON DELETE SET NULL ("parent_id")',
+      'FOREIGN KEY ("parent_id") REFERENCES "public"."parents"("id") ON DELETE cascade'
+    );
+    expect(
+      await runChecker(
+        parents +
+          goodChild +
+          'ALTER TABLE "children" DROP CONSTRAINT "children_parent_org_fk";\n' +
+          'ALTER TABLE "children" ADD CONSTRAINT "children_parent_org_fk" ' +
+          bad.slice(bad.indexOf('FOREIGN KEY')) +
+          '\n'
+      )
+    ).toBe(1);
+  });
+
+  it('rejects inline column REFERENCES single-column FK in CREATE TABLE', async () => {
+    const child = `
+CREATE TABLE "children" (
+	"id" text PRIMARY KEY NOT NULL,
+	"org_id" text NOT NULL,
+	"parent_id" text REFERENCES "parents"("id")
+);
+`;
+    expect(await runChecker(parents + child)).toBe(1);
+  });
+
+  it('rejects inline table-level FOREIGN KEY single-column in CREATE TABLE', async () => {
+    const child = `
+CREATE TABLE "children" (
+	"id" text PRIMARY KEY NOT NULL,
+	"org_id" text NOT NULL,
+	"parent_id" text,
+	CONSTRAINT "children_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "parents"("id")
+);
+`;
+    expect(await runChecker(parents + child)).toBe(1);
+  });
+
+  it('accepts composite FK with no ON DELETE clause', async () => {
+    const good = goodChild.replace(
+      'FOREIGN KEY ("parent_id","org_id") REFERENCES "public"."parents"("id","org_id") ON DELETE SET NULL ("parent_id")',
+      'FOREIGN KEY ("parent_id","org_id") REFERENCES "public"."parents"("id","org_id")'
+    );
+    expect(await runChecker(parents + good)).toBe(0);
+  });
+
+  it('rejects bad FK recreated under a grandfathered name after drop', async () => {
+    const grandfathered = 'transactions_account_id_accounts_id_fk';
+    const good = goodChild.replace('children_parent_org_fk', grandfathered);
+    const bad = goodChild
+      .replace('children_parent_org_fk', grandfathered)
+      .replace(
+        'FOREIGN KEY ("parent_id","org_id") REFERENCES "public"."parents"("id","org_id") ON DELETE SET NULL ("parent_id")',
+        'FOREIGN KEY ("parent_id") REFERENCES "public"."parents"("id") ON DELETE cascade'
+      );
+    expect(
+      await runChecker(
+        parents +
+          good +
+          `ALTER TABLE "children" DROP CONSTRAINT "${grandfathered}";\n` +
+          bad.slice(bad.indexOf('ALTER TABLE')) +
+          '\n'
+      )
+    ).toBe(1);
+  });
+
+  it('accepts bad FK that is dropped and never recreated', async () => {
+    const bad = goodChild.replace(
+      'FOREIGN KEY ("parent_id","org_id") REFERENCES "public"."parents"("id","org_id") ON DELETE SET NULL ("parent_id")',
+      'FOREIGN KEY ("parent_id") REFERENCES "public"."parents"("id") ON DELETE cascade'
+    );
+    expect(
+      await runChecker(
+        parents +
+          bad +
+          'ALTER TABLE "children" DROP CONSTRAINT "children_parent_org_fk";\n'
+      )
+    ).toBe(0);
+  });
 });
