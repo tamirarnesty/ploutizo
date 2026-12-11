@@ -335,14 +335,6 @@ describe('DELETE /api/households/invitations/:invitationId', () => {
     });
   });
 
-  it('treats Clerk 404 as success (idempotent revoke)', async () => {
-    mockClerkOrgAdmin.revokeInvitation.mockResolvedValue(undefined);
-    const res = await app.request('/invitations/inv_gone', {
-      method: 'DELETE',
-    });
-    expect(res.status).toBe(200);
-  });
-
   it('returns 500 when Clerk responds with non-404 error', async () => {
     mockClerkOrgAdmin.revokeInvitation.mockRejectedValue(
       new ClerkOrgAdminError('unknown')

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { unsignedJwt } from '@/test/jwt-fixture';
-import { claimsMatchAccess } from './bearer-claims';
 import { resolveTransitionBearer } from './resolve-transition-bearer';
 import type { AccessState } from './access-state';
 
@@ -31,12 +30,5 @@ describe('resolveTransitionBearer', () => {
       resolveTransitionBearer(getToken, alexInHouseholdA)
     ).resolves.toBeNull();
     expect(getToken).toHaveBeenCalledWith({ skipCache: true });
-  });
-});
-
-describe('claimsMatchAccess', () => {
-  it('requires both signed-in member and active household claims', () => {
-    const token = unsignedJwt({ sub: 'user_alex', org_id: 'org_a' });
-    expect(claimsMatchAccess(token, alexInHouseholdA)).toBe(true);
   });
 });

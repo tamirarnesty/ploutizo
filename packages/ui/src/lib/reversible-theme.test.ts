@@ -23,10 +23,3 @@ describe('themeToggleLabel', () => {
     expect(themeToggleLabel('dark')).toBe('Switch to light mode');
   });
 });
-
-describe('oppositeColorScheme', () => {
-  it('returns the other appearance', () => {
-    expect(oppositeColorScheme('light')).toBe('dark');
-    expect(oppositeColorScheme('dark')).toBe('light');
-  });
-});

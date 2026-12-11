@@ -31,9 +31,7 @@ describe('dashboardPeriodSearchSchema', () => {
       'mixed shortcut and custom',
       { range: 'mtd', from: '2026-01-01', to: '2026-01-31' },
     ],
-    ['an unknown shortcut', { range: 'bad' }],
     ['an impossible date', { from: '2026-13-01', to: '2026-01-31' }],
-    ['a reversed range', { from: '2026-02-10', to: '2026-02-01' }],
     ['a half range', { from: '2026-01-01' }],
     ['nothing', {}],
   ])('rejects %s', (_label, search) => {

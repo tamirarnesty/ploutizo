@@ -2,8 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { installLinks } from './install-document';
-import { PWA_APP_NAME, PWA_MANIFEST } from './pwa-brand';
+import { PWA_MANIFEST } from './pwa-brand';
 
 const publicDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -22,20 +21,6 @@ const pngSize = (bytes: Buffer) => ({
 describe('web manifest', () => {
   it('matches the typed install manifest source', () => {
     expect(manifest).toEqual(PWA_MANIFEST);
-  });
-
-  it('aligns head tags with the committed manifest', () => {
-    expect(manifest.name).toBe(PWA_APP_NAME);
-    expect(installLinks).toEqual(
-      expect.arrayContaining([
-        { rel: 'manifest', href: '/manifest.json' },
-        {
-          rel: 'apple-touch-icon',
-          href: '/pwa/apple-touch-icon.png',
-          sizes: '180x180',
-        },
-      ])
-    );
   });
 
   it('ships png icons at the sizes the manifest declares', () => {

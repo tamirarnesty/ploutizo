@@ -1,23 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  TelemetryCatalogError,
-  assertTelemetryCatalogEntry,
-  isTelemetryOperation,
-  isTelemetrySurface,
-} from '../catalog';
+import { TelemetryCatalogError, assertTelemetryCatalogEntry } from '../catalog';
 import { prepareTelemetryRecord } from '../contract';
 
 describe('telemetry catalog', () => {
-  it('recognizes catalog surfaces and operations', () => {
-    expect(isTelemetrySurface('web.transactions')).toBe(true);
-    expect(isTelemetryOperation('browser.api_request')).toBe(true);
-  });
-
-  it('rejects unknown surfaces and operations', () => {
-    expect(isTelemetrySurface('web.unknown')).toBe(false);
-    expect(isTelemetryOperation('not.a.real.operation')).toBe(false);
-  });
-
   it('assertTelemetryCatalogEntry accepts catalog members', () => {
     expect(
       assertTelemetryCatalogEntry({

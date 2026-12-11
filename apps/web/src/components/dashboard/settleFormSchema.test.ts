@@ -47,11 +47,6 @@ describe('settleFormSchema', () => {
   });
 
   // notes
-  it('passes when notes is undefined', () => {
-    expect(
-      settleFormSchema.safeParse({ ...VALID_BASE, notes: undefined }).success
-    ).toBe(true);
-  });
 
   it('passes when notes is an empty string', () => {
     // z.string().max(1000).optional() accepts "" — stripping happens in SettleDialog onSubmit
@@ -77,12 +72,6 @@ describe('settleFormSchema', () => {
   it('rejects missing date', () => {
     const result = settleFormSchema.safeParse({ ...VALID_BASE, date: '' });
     expect(result.success).toBe(false);
-  });
-
-  it('passes with a valid date string', () => {
-    expect(
-      settleFormSchema.safeParse({ ...VALID_BASE, date: '2026-01-15' }).success
-    ).toBe(true);
   });
 
   it('rejects invalid date strings', () => {

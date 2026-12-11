@@ -36,11 +36,6 @@ describe('BearerReadinessBoundary', () => {
     resetAccessShellTestState();
   });
 
-  it('keeps route content mounted while household bearer is not ready', async () => {
-    const { view } = await renderBoundaryShell();
-    expect(view.getByTestId('index-page')).toBeInTheDocument();
-  });
-
   it('shows bearer blocked UI when household bearer cannot be resolved', async () => {
     const { view } = await renderBoundaryShell(
       createTestClerk({

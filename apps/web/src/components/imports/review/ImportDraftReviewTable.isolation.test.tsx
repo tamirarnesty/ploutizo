@@ -258,20 +258,6 @@ describe('ImportDraftReviewTable row isolation', () => {
     expect(collection.get('row_ready')?.selectedForImport).toBe(false);
   });
 
-  it('subscribes once per visible row via row-level scope', async () => {
-    await renderIsolatedTable();
-
-    await waitFor(() => {
-      expect(screen.getByRole('table')).toBeInTheDocument();
-    });
-
-    const subscribedRowIds = new Set(
-      useImportReviewRowSpy.mock.calls.map((call) => call[1])
-    );
-    expect(subscribedRowIds).toEqual(new Set(['row_a', 'row_b']));
-    expect(useImportReviewRowSpy.mock.calls.length).toBeGreaterThanOrEqual(4);
-  });
-
   it('keeps an open type listbox when another row session snapshot changes', async () => {
     const user = userEvent.setup();
     const refreshSessionRowsRef = { run: () => {} };

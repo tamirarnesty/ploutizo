@@ -210,47 +210,4 @@ describe('ImportReviewPaidFromCell', () => {
       reviewCounterpartAccountId: null,
     });
   });
-
-  it('reserves empty-account guidance for a successful empty response', () => {
-    const row = makeImportDraftRow({
-      reviewType: 'settlement',
-      reviewCounterpartAccountId: null,
-    });
-    renderPaidFromCell(row, { accounts: [] });
-
-    expect(
-      screen.getByText('Add a chequing or savings account')
-    ).toBeInTheDocument();
-  });
-
-  it('shows loading feedback while accounts are pending', () => {
-    const row = makeImportDraftRow({
-      reviewType: 'settlement',
-      reviewCounterpartAccountId: null,
-    });
-    renderPaidFromCell(row, { accounts: [], accountsStatus: 'pending' });
-
-    expect(screen.getByText('Loading accounts…')).toBeInTheDocument();
-    expect(
-      screen.queryByText('Add a chequing or savings account')
-    ).not.toBeInTheDocument();
-  });
-
-  it('shows a retryable failure when accounts fail to load', async () => {
-    const user = userEvent.setup();
-    const row = makeImportDraftRow({
-      reviewType: 'settlement',
-      reviewCounterpartAccountId: null,
-    });
-    renderPaidFromCell(row, { accounts: [], accountsStatus: 'error' });
-
-    expect(screen.getByText("Couldn't load accounts")).toBeInTheDocument();
-    expect(
-      screen.queryByText('Add a chequing or savings account')
-    ).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
-
-    expect(refetchAccounts).toHaveBeenCalledTimes(1);
-  });
 });

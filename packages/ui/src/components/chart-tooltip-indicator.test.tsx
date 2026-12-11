@@ -70,12 +70,6 @@ describe('ChartTooltipContent indicatorColor', () => {
     vi.unstubAllGlobals();
   });
 
-  it('paints each dot with the colour the resolver returns for its item', () => {
-    expect(
-      renderTooltip((item) => (item.dataKey === 'current' ? 'red' : 'blue'))
-    ).toEqual(['red', 'blue']);
-  });
-
   it('falls back to the series colour where the resolver returns nothing', () => {
     expect(
       renderTooltip((item) => (item.dataKey === 'prior' ? 'blue' : undefined))

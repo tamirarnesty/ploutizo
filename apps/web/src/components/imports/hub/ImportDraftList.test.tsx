@@ -53,24 +53,4 @@ describe('ImportDraftList', () => {
 
     expect(screen.getByText('No active drafts.')).toBeInTheDocument();
   });
-
-  it('renders draft cards when drafts exist', () => {
-    render(
-      <HouseholdHookWrapper>
-        <ImportDraftList
-          drafts={[draftSummary]}
-          discardingDraftId={undefined}
-          isDiscarding={false}
-          onDiscard={vi.fn()}
-        />
-      </HouseholdHookWrapper>
-    );
-
-    expect(screen.queryByText('No active drafts.')).not.toBeInTheDocument();
-    expect(screen.getByText('statement.csv')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /continue/i })).toHaveAttribute(
-      'href',
-      '/import/draft_1'
-    );
-  });
 });

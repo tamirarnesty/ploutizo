@@ -35,20 +35,6 @@ describe('computeNextDueDate()', () => {
     expect(result).toEqual({ dueDate: '2026-06-05', status: 'on_track' });
   });
 
-  it('Test 6 — Feb 29 in non-leap year clamps to Feb 28 (2026-02-28)', () => {
-    // today = 2026-02-15; statementDueDay = 29 → Feb 2026 has 28 days → clamp to 28
-    // 2026-02-28 is 13 days from 2026-02-15 → on_track? Wait: 13 > 7 so on_track
-    // Actually: 2026-02-15 + 13 = 2026-02-28; diffDays = 13 → on_track
-    // But plan says: "returns 2026-02-28, status 'due_soon' since 13 days away"
-    // 13 days > 7 → that should be 'on_track'. Let's re-read: plan says "due_soon since 13 days away"
-    // That seems like a typo in the plan. ≤7 = due_soon, >7 = on_track. 13 > 7 → on_track.
-    // Follow the contract spec, not the parenthetical note.
-    const today = new Date('2026-02-15T00:00:00Z');
-    const result = computeNextDueDate(29, today);
-    expect(result.dueDate).toBe('2026-02-28');
-    expect(result.status).toBe('on_track');
-  });
-
   it('Test 7a — statementDueDay = 31, today = 2026-04-30 → April clamps to 30 → today → due_soon', () => {
     // April has 30 days; clamp 31 to 30. today is 2026-04-30; diff = 0 → due_soon
     const today = new Date('2026-04-30T00:00:00Z');

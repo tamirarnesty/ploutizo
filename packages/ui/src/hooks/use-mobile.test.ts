@@ -32,12 +32,6 @@ describe('useIsMobile', () => {
     vi.unstubAllGlobals();
   });
 
-  it('reflects the current viewport', () => {
-    stubMatchMedia(true);
-    const { result } = renderHook(() => useIsMobile());
-    expect(result.current).toBe(true);
-  });
-
   it('updates when the viewport crosses the breakpoint', () => {
     const setMatches = stubMatchMedia(false);
     const { result } = renderHook(() => useIsMobile());

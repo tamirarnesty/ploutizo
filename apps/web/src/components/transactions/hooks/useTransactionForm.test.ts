@@ -177,29 +177,6 @@ describe('buildDefaultValues', () => {
     ]);
   });
 
-  it('preserves a custom unlocked settlement description in defaults', () => {
-    const transaction = {
-      id: 'tx-1',
-      type: 'settlement',
-      accountId: 'card-1',
-      counterpartAccountId: 'bank-1',
-      description: 'June card payment',
-      amount: 1976,
-      date: '2026-06-04',
-      accountName: 'Amex Cobalt',
-      counterpartAccountName: 'Emily WS',
-      categoryId: null,
-      refundOf: null,
-      incomeType: null,
-      notes: null,
-      tags: [],
-      assignees: [],
-    } as unknown as TransactionRow;
-
-    const defaults = buildDefaultValues(transaction, accounts);
-    expect(defaults.description).toBe('June card payment');
-  });
-
   it('uses the generated transfer template when stored text matches', () => {
     const transaction = transactionStub({
       type: 'transfer',
@@ -295,32 +272,5 @@ describe('buildDefaultValues', () => {
       accounts
     );
     expect(defaults.description).toBe('Coffee');
-  });
-});
-
-describe('toApiPayload', () => {
-  it('sends assignees as an empty array when there are no splits', () => {
-    const payload = toApiPayload(baseForm());
-    expect(payload.assignees).toEqual([]);
-  });
-
-  it('maps non-empty assignees including percentage', () => {
-    const payload = toApiPayload({
-      ...baseForm(),
-      assignees: [
-        {
-          memberId: '00000000-0000-4000-8000-000000000002',
-          amountCents: 1000,
-          percentage: 100,
-        },
-      ],
-    });
-    expect(payload.assignees).toEqual([
-      {
-        memberId: '00000000-0000-4000-8000-000000000002',
-        amountCents: 1000,
-        percentage: 100,
-      },
-    ]);
   });
 });

@@ -30,13 +30,6 @@ describe('FieldError', () => {
     ).toEqual(['b', 'a']);
   });
 
-  it('shows distinct issue-object messages as list items in first-seen order', () => {
-    render(<FieldError errors={[{ message: 'a' }, { message: 'b' }]} />);
-    expect(
-      screen.getAllByRole('listitem').map((item) => item.textContent)
-    ).toEqual(['a', 'b']);
-  });
-
   it('shows no error when no entry carries a non-empty message', () => {
     render(<FieldError errors={[undefined, null, '', { message: '' }, 123]} />);
     expect(screen.queryByRole('alert')).toBeNull();

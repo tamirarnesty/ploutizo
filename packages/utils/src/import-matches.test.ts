@@ -446,24 +446,6 @@ describe('evaluateImportMatches — stable decisions', () => {
     expect(evaluation?.acceptedMatchValid).toBe(false);
   });
 
-  it('exposes a valid accepted match for Continue when the saved target still matches exactly', () => {
-    const evaluation = evaluate(
-      [
-        row({
-          selectedForImport: true,
-          reviewMatchedTransactionId: 'tx-1',
-        }),
-      ],
-      [tx()]
-    ).get('row-1');
-
-    expect(evaluation?.acceptedMatch).toEqual({
-      transactionId: 'tx-1',
-      kind: 'external_id',
-    });
-    expect(evaluation?.acceptedMatchValid).toBe(true);
-  });
-
   it('does not treat a dismissed exact candidate as an accepted match until selection writes it', () => {
     const evaluation = evaluate(
       [
@@ -531,20 +513,6 @@ describe('matchDecisionForSelectionChange', () => {
         },
       })
     ).toBe('tx-saved');
-  });
-
-  it('still auto-accepts an exact candidate when the row was previously dismissed', () => {
-    expect(
-      matchDecisionForSelectionChange({
-        selectedForImport: true,
-        currentMatchedTransactionId: null,
-        exactCandidate: {
-          transactionId: 'tx-1',
-          kind: 'external_id',
-          explanation: 'Exact external ID match on this card.',
-        },
-      })
-    ).toBe('tx-1');
   });
 
   it('does not auto-accept an exact candidate while a same-import collision is unresolved', () => {

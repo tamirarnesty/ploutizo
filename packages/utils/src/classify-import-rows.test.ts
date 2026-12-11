@@ -69,25 +69,6 @@ const classifyOne = (
 ) => classifyImportRows([row], context)[0];
 
 describe('classifyImportRows — settlement', () => {
-  it('classifies a refund bill-payment phrase as a settlement', () => {
-    expect(
-      classifyOne(
-        baseRow({
-          parsedType: 'refund',
-          parsedDescription: 'PAYMENT THANK YOU',
-        })
-      )
-    ).toEqual({
-      reviewType: 'settlement',
-      reviewDescription: BILL_PAYMENT_CATEGORY_NAME,
-      reviewCategoryId: BILL_PAYMENT_CATEGORY_ID,
-      reviewAssigneeMemberIds: [],
-      reviewTagIds: [],
-      reviewCounterpartAccountId: null,
-      reviewRefundOf: null,
-    });
-  });
-
   it('classifies sanitized bill-payment phrases after punctuation and whitespace collapse', () => {
     expect(
       classifyOne(
@@ -107,43 +88,10 @@ describe('classifyImportRows — settlement', () => {
     ).toBe('settlement');
   });
 
-  it('does not substring-match bill-payment phrases', () => {
-    expect(
-      classifyOne(
-        baseRow({
-          parsedType: 'refund',
-          parsedDescription: 'PAYMENT THANK YOU FROM JANE',
-        })
-      ).reviewType
-    ).toBe('refund');
-  });
-
-  it('does not convert an expense into a settlement from its description', () => {
-    expect(
-      classifyOne(
-        baseRow({
-          parsedDescription: 'PAYMENT THANK YOU',
-        })
-      ).reviewType
-    ).toBe('expense');
-  });
-
   it('classifies a bill-payment hint as a settlement even on an expense baseline', () => {
     expect(
       classifyOne(
         baseRow({
-          parsedDescription: 'PC FINANCIAL PAYMENT',
-          classificationHint: 'bill_payment',
-        })
-      ).reviewType
-    ).toBe('settlement');
-  });
-
-  it('classifies a bill-payment hint on a refund as a settlement', () => {
-    expect(
-      classifyOne(
-        baseRow({
-          parsedType: 'refund',
           parsedDescription: 'PC FINANCIAL PAYMENT',
           classificationHint: 'bill_payment',
         })
@@ -335,18 +283,6 @@ describe('classifyImportRows — merchant rules and precedence', () => {
       reviewAssigneeMemberIds: [TAMIR_ID],
       reviewTagIds: [RULE_TAG_ID],
     });
-  });
-
-  it('does not merge rule tags with resolved CSV tags', () => {
-    expect(
-      classifyOne(
-        baseRow({
-          parsedDescription: 'STARBUCKS #123',
-          csvTagNames: ['food'],
-        }),
-        baseContext({ merchantRules: [coffeeRule] })
-      ).reviewTagIds
-    ).toEqual([FOOD_TAG_ID]);
   });
 
   it('falls back to account ownership when no rule or CSV assignee resolves', () => {

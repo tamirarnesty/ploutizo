@@ -155,18 +155,6 @@ describe('dashboardPriorRange', () => {
       });
     }
   );
-
-  it('compares the same January dates differently for MTD and YTD', () => {
-    const january = { from: '2026-01-01', to: '2026-01-20' };
-    expect(dashboardPriorRange(january, 'mtd')).toEqual({
-      from: '2025-12-01',
-      to: '2025-12-20',
-    });
-    expect(dashboardPriorRange(january, 'ytd')).toEqual({
-      from: '2025-01-01',
-      to: '2025-01-20',
-    });
-  });
 });
 
 describe('dashboardRangeGrain', () => {

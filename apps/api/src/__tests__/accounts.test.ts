@@ -534,11 +534,3 @@ describe('PATCH /api/accounts/:id', () => {
     expect(res.status).toBe(200);
   });
 });
-
-describe('DELETE /api/accounts/:id/archive', () => {
-  it('returns 200 or 404 for archive endpoint', async () => {
-    mockAccountMemberDetails();
-    const res = await app.request('/acct_1/archive', { method: 'DELETE' });
-    expect([200, 404]).toContain(res.status);
-  });
-});

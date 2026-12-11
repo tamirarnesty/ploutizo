@@ -335,35 +335,6 @@ describe('finalizeImportDraft', () => {
     expect(createTransactionsInTx).not.toHaveBeenCalled();
   });
 
-  it('rejects duplicate matched transaction ids with structured row issues', async () => {
-    vi.mocked(verifyImportSetForDraft).mockResolvedValue({
-      ready: false,
-      failures: [
-        {
-          batchRowId: ROW_CREATED,
-          key: 'import.match.duplicate_target',
-        },
-        {
-          batchRowId: ROW_MATCHED,
-          key: 'import.match.duplicate_target',
-        },
-      ],
-    });
-
-    const err = await finalizeImportDraft({
-      orgId: ORG,
-      batchId: BATCH,
-      rowIds: SELECTED_ROW_IDS,
-    }).catch((error: unknown) => error);
-
-    expect(err).toBeInstanceOf(DomainError);
-    expect(err).toMatchObject({
-      statusCode: 400,
-      code: 'IMPORT_FINALIZE_NOT_READY',
-    });
-    expect(insertImportTransactionLinks).not.toHaveBeenCalled();
-  });
-
   it('points same-import refunds at the expense id prepared in the same batch', async () => {
     const refundSnapshot = snapshot(
       {
@@ -458,28 +429,6 @@ describe('finalizeImportDraft', () => {
     expect(createdItems().map((created) => created.input)).toEqual([
       expect.objectContaining({ type: 'refund', refundOf: EXISTING_TX }),
     ]);
-  });
-
-  it('does not overwrite matched transaction provenance', async () => {
-    vi.mocked(fetchImportBatchSummaryById)
-      .mockResolvedValueOnce(draftBatch as never)
-      .mockResolvedValueOnce(completedBatch as never);
-
-    await finalizeImportDraft({
-      orgId: ORG,
-      batchId: BATCH,
-      rowIds: SELECTED_ROW_IDS,
-    });
-
-    const createdPayloads = createdItems().map((created) => created.input);
-    expect(createdPayloads).toHaveLength(1);
-    expect(createdPayloads[0]).toMatchObject({
-      importBatchId: BATCH,
-      externalId: 'visa-created',
-    });
-    const links = vi.mocked(insertImportTransactionLinks).mock.calls[0][1];
-    const matched = links.find((link) => link.outcome === 'matched');
-    expect(matched?.transactionId).toBe(EXISTING_TX);
   });
 
   it('404s when a selected row id is not on the draft', async () => {

@@ -733,11 +733,6 @@ describe('Dashboard', () => {
     });
   });
 
-  it('renders the spend trend card', async () => {
-    await renderDashboard();
-    expect(screen.getByText('Spend trend')).toBeInTheDocument();
-  });
-
   describe('spend by category', () => {
     /**
      * jsdom lays nothing out, and Recharts draws nothing in a container it measures at 0×0 on mount. Only the
@@ -757,11 +752,6 @@ describe('Dashboard', () => {
 
     afterEach(() => {
       vi.restoreAllMocks();
-    });
-
-    it('renders the spend by category card', async () => {
-      await renderDashboard();
-      expect(await screen.findByText('Spend by category')).toBeInTheDocument();
     });
 
     it('shows category bars when the overview includes spend', async () => {

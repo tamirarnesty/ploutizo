@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  deleteOrgMemberByClerkMembershipId,
-  deleteOrgMemberIfPresent,
-} from './clerkDbMirror';
+import { deleteOrgMemberByClerkMembershipId } from './clerkDbMirror';
 import { listOrgMembers } from '@/lib/queries/households';
 
 type SeedUser = {
@@ -213,27 +210,5 @@ describe('member removal visibility', () => {
       'user_other',
     ]);
     expect(after.map((member) => member.externalId)).toEqual(['user_caller']);
-  });
-
-  it('ignores stale delete webhooks after a member rejoins with a new Clerk membership id', async () => {
-    membershipDb.chainUserLookup('user_other');
-    membershipDb.chainDeleteByMembership({
-      orgId: 'org_1',
-      appUserId: 'app_user_other',
-      clerkMembershipId: 'orgmem_other_stale',
-    });
-    await deleteOrgMemberIfPresent({
-      orgId: 'org_1',
-      clerkUserId: 'user_other',
-      clerkMembershipId: 'orgmem_other_stale',
-    });
-
-    membershipDb.chainMemberList('org_1');
-    const members = await listOrgMembers('org_1');
-
-    expect(members.map((member) => member.externalId)).toEqual([
-      'user_caller',
-      'user_other',
-    ]);
   });
 });

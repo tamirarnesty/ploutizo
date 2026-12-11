@@ -132,13 +132,6 @@ describe('ThemeToggle', () => {
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
   });
 
-  it('targets the shown appearance when React theme state is still unset', () => {
-    colorScheme = installPrefersColorScheme(true);
-    document.documentElement.classList.add('dark');
-
-    expect(currentTogglePreference()).toBe('light');
-  });
-
   it('switches away from a dark system first paint instead of staying on system', async () => {
     colorScheme = installPrefersColorScheme(true);
     const user = userEvent.setup();

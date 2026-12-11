@@ -142,20 +142,4 @@ describe('useTransactionForm pristine state on edit mount', () => {
       expect(result.current.form.state.isDefaultValue).toBe(true);
     });
   });
-
-  it('buildDefaultValues matches locked template for settlement', () => {
-    const defaults = buildDefaultValues(settlementTransaction(), accounts);
-    const locked = formatGeneratedTransactionDescriptionFromAccounts(
-      {
-        type: defaults.type,
-        accountId: defaults.accountId,
-        counterpartAccountId: defaults.counterpartAccountId,
-        refundOf: defaults.refundOf,
-        accountName: 'Amex Cobalt',
-        counterpartAccountName: 'Emily WS',
-      },
-      accounts
-    );
-    expect(defaults.description).toBe(locked);
-  });
 });

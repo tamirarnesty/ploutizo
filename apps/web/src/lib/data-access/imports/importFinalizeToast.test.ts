@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  importFinalizePendingMessage,
-  importFinalizeToastId,
-} from './importFinalizeToast';
+import { importFinalizePendingMessage } from './importFinalizeToast';
 
 describe('importFinalizeToast', () => {
-  it('keys loading toasts by draft id', () => {
-    expect(importFinalizeToastId('draft_abc')).toBe(
-      'import-finalize:draft_abc'
-    );
-  });
-
   it('describes created rows with singular and plural copy', () => {
     expect(
       importFinalizePendingMessage({

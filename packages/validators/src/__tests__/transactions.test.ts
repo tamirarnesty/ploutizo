@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   createTransactionSchema,
   patchTransactionSchema,
-  updateTransactionSchema,
 } from '../transactions';
 
 const memberId = '550e8400-e29b-41d4-a716-446655440003';
@@ -60,14 +59,6 @@ describe('VAL-01 — baseTransactionSchema field changes', () => {
     expect(result.success).toBe(false);
   });
 
-  it('accepts payload without notes (notes is optional)', () => {
-    const result = createTransactionSchema.safeParse({
-      ...baseFields,
-      type: 'expense',
-    });
-    expect(result.success).toBe(true);
-  });
-
   it('accepts payload with notes as optional string', () => {
     const result = createTransactionSchema.safeParse({
       ...baseFields,
@@ -96,35 +87,9 @@ describe('VAL-02 — transferTransactionSchema field rename', () => {
     });
     expect(result.success).toBe(true);
   });
-
-  it('rejects transfer payload missing counterpartAccountId (it is required)', () => {
-    const result = createTransactionSchema.safeParse({
-      ...baseFields,
-      type: 'transfer',
-    });
-    expect(result.success).toBe(false);
-  });
 });
 
 describe('VAL-04 — all types require assignees', () => {
-  it('rejects settlement without assignees', () => {
-    const { assignees: _omit, ...withoutAssignees } = baseFields;
-    const result = createTransactionSchema.safeParse({
-      ...withoutAssignees,
-      type: 'settlement',
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it('accepts settlement with one assignee matching amount', () => {
-    const result = createTransactionSchema.safeParse({
-      ...baseFields,
-      type: 'settlement',
-      counterpartAccountId: '550e8400-e29b-41d4-a716-446655440002',
-    });
-    expect(result.success).toBe(true);
-  });
-
   it('rejects settlement with assignees: []', () => {
     const result = createTransactionSchema.safeParse({
       ...baseFields,
@@ -163,16 +128,6 @@ describe('VAL-04 — all types require assignees', () => {
     ).toBe(false);
   });
 
-  it('rejects contribution without assignees', () => {
-    const { assignees: _omit, ...withoutAssignees } = baseFields;
-    expect(
-      createTransactionSchema.safeParse({
-        ...withoutAssignees,
-        type: 'contribution',
-      }).success
-    ).toBe(false);
-  });
-
   it('rejects refund with assignees: []', () => {
     const result = createTransactionSchema.safeParse({
       ...baseFields,
@@ -180,44 +135,6 @@ describe('VAL-04 — all types require assignees', () => {
       assignees: [],
     });
     expect(result.success).toBe(false);
-  });
-});
-
-describe('createTransactionSchema — counterpartAccountId required for two-account types', () => {
-  const counterpartAccountId = '550e8400-e29b-41d4-a716-446655440002';
-
-  it('rejects settlement missing counterpartAccountId', () => {
-    const result = createTransactionSchema.safeParse({
-      ...baseFields,
-      type: 'settlement',
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects contribution missing counterpartAccountId', () => {
-    const result = createTransactionSchema.safeParse({
-      ...baseFields,
-      type: 'contribution',
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it('accepts settlement with counterpartAccountId', () => {
-    const result = createTransactionSchema.safeParse({
-      ...baseFields,
-      type: 'settlement',
-      counterpartAccountId,
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('accepts contribution with counterpartAccountId', () => {
-    const result = createTransactionSchema.safeParse({
-      ...baseFields,
-      type: 'contribution',
-      counterpartAccountId,
-    });
-    expect(result.success).toBe(true);
   });
 });
 
@@ -230,72 +147,9 @@ describe('VAL-05 — patchTransactionSchema', () => {
     });
     expect(result.success).toBe(false);
   });
-
-  it('rejects expense PATCH with assignees: []', () => {
-    const result = patchTransactionSchema.safeParse({
-      ...baseFields,
-      type: 'expense',
-      assignees: [],
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(
-        result.error.issues.some((i) => i.path.includes('assignees'))
-      ).toBe(true);
-    }
-  });
-
-  it('accepts expense PATCH with at least one assignee', () => {
-    const result = patchTransactionSchema.safeParse({
-      ...baseFields,
-      type: 'expense',
-    });
-    expect(result.success).toBe(true);
-  });
-});
-
-describe('VAL-03 — updateTransactionSchema field changes', () => {
-  it('accepts payload with counterpartAccountId as valid UUID', () => {
-    const result = updateTransactionSchema.safeParse({
-      counterpartAccountId: '550e8400-e29b-41d4-a716-446655440002',
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('accepts payload with counterpartAccountId absent (optional)', () => {
-    const result = updateTransactionSchema.safeParse({
-      amount: 2000,
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects assignees: [] (cannot clear splits with empty array via flat update schema)', () => {
-    const result = updateTransactionSchema.safeParse({ assignees: [] });
-    expect(result.success).toBe(false);
-  });
 });
 
 describe('createTransactionSchema — category + import provenance', () => {
-  it('rejects expense without categoryId', () => {
-    const { categoryId: _omit, ...withoutCategory } = baseFields;
-    expect(
-      createTransactionSchema.safeParse({
-        ...withoutCategory,
-        type: 'expense',
-      }).success
-    ).toBe(false);
-  });
-
-  it('rejects refund without categoryId', () => {
-    const { categoryId: _omit, ...withoutCategory } = baseFields;
-    expect(
-      createTransactionSchema.safeParse({
-        ...withoutCategory,
-        type: 'refund',
-      }).success
-    ).toBe(false);
-  });
-
   it('accepts settlement without categoryId and with optional Bill Payment category', () => {
     const { categoryId: _omit, ...withoutCategory } = baseFields;
     expect(

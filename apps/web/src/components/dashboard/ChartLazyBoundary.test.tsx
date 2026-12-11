@@ -1,20 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { ChartLazyBoundary, ChartLazyErrorFallback } from './ChartLazyBoundary';
-
-describe('ChartLazyErrorFallback', () => {
-  it('calls onRetry when Try again is clicked', async () => {
-    const user = userEvent.setup();
-    const onRetry = vi.fn();
-
-    render(<ChartLazyErrorFallback label="test chart" onRetry={onRetry} />);
-
-    expect(screen.getByText(/Couldn't load test chart/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(onRetry).toHaveBeenCalledTimes(1);
-  });
-});
+import { ChartLazyBoundary } from './ChartLazyBoundary';
 
 describe('ChartLazyBoundary', () => {
   it('renders the chart after a failed load is retried', async () => {

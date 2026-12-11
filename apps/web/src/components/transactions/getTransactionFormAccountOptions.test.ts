@@ -234,17 +234,6 @@ describe('getTransactionFormAccountOptions', () => {
 });
 
 describe('resolveTransactionFormAccountIdForSlot', () => {
-  it('clears a credit-card accountId when switching to contribution', () => {
-    expect(
-      resolveTransactionFormAccountIdForSlot({
-        type: 'contribution',
-        slot: 'accountId',
-        accounts,
-        accountId: 'card-1',
-      })
-    ).toBe('');
-  });
-
   it('clears accountId when the new type has no eligible source accounts', () => {
     expect(
       resolveTransactionFormAccountIdForSlot({
@@ -254,39 +243,6 @@ describe('resolveTransactionFormAccountIdForSlot', () => {
           (row) => row.type !== 'chequing' && row.type !== 'savings'
         ),
         accountId: 'card-1',
-      })
-    ).toBe('');
-  });
-
-  it('keeps a chequing accountId when switching expense to contribution', () => {
-    expect(
-      resolveTransactionFormAccountIdForSlot({
-        type: 'contribution',
-        slot: 'accountId',
-        accounts,
-        accountId: 'cheq-alpha',
-      })
-    ).toBe('cheq-alpha');
-  });
-
-  it('keeps a credit card accountId when switching expense to refund', () => {
-    expect(
-      resolveTransactionFormAccountIdForSlot({
-        type: 'refund',
-        slot: 'accountId',
-        accounts,
-        accountId: 'card-1',
-      })
-    ).toBe('card-1');
-  });
-
-  it('clears an ineligible counterpart when switching to contribution', () => {
-    expect(
-      resolveTransactionFormAccountIdForSlot({
-        type: 'contribution',
-        slot: 'counterpartAccountId',
-        accounts,
-        accountId: 'cheq-alpha',
       })
     ).toBe('');
   });

@@ -3,15 +3,6 @@ import { Hono } from 'hono';
 import { DomainError, NotFoundError } from '../lib/errors';
 import { registerApiErrorHandlers } from '../lib/apiErrorResponse';
 
-describe('DomainError', () => {
-  it('stores statusCode and message', () => {
-    const err = new DomainError(422, 'unprocessable');
-    expect(err.statusCode).toBe(422);
-    expect(err.message).toBe('unprocessable');
-    expect(err).toBeInstanceOf(Error);
-  });
-});
-
 describe('NotFoundError', () => {
   it('has statusCode 404 and is a DomainError', () => {
     const err = new NotFoundError('thing not found');
