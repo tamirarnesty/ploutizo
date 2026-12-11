@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { createAccountSchema, updateAccountSchema } from '../accounts';
 import { createCategorySchema } from '../categories';
 import { createTagSchema } from '../tags';
 
-// Regression guard from the agent-text ablation: 8 of 9 independent
-// implementations accepted whitespace-only names at the schema layer
-// (min(1) without trim), storing them verbatim or trimming to "".
 describe('name schemas trim before validating', () => {
   it('rejects whitespace-only tag names', () => {
     expect(createTagSchema.safeParse({ name: '   ' }).success).toBe(false);
@@ -28,5 +26,30 @@ describe('name schemas trim before validating', () => {
       colour: 'red-300',
     });
     expect(parsed.name).toBe('Bills');
+  });
+
+  it('rejects whitespace-only account names on create and update', () => {
+    const ownerId = '11111111-1111-4111-8111-111111111111';
+    expect(
+      createAccountSchema.safeParse({
+        name: '   ',
+        type: 'e_transfer',
+        memberIds: [ownerId],
+      }).success
+    ).toBe(false);
+    expect(updateAccountSchema.safeParse({ name: '   ' }).success).toBe(false);
+  });
+
+  it('trims padded account names on create and update', () => {
+    const ownerId = '11111111-1111-4111-8111-111111111111';
+    const created = createAccountSchema.parse({
+      name: '  Everyday  ',
+      type: 'e_transfer',
+      memberIds: [ownerId],
+    });
+    expect(created.name).toBe('Everyday');
+    expect(updateAccountSchema.parse({ name: '  Everyday  ' }).name).toBe(
+      'Everyday'
+    );
   });
 });
