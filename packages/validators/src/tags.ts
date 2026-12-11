@@ -8,6 +8,12 @@ export const createTagSchema = z.object({
 
 export type CreateTagInput = z.infer<typeof createTagSchema>;
 
+export const updateTagSchema = z.object({
+  name: z.string().trim().min(1, 'Tag name is required.'),
+});
+
+export type UpdateTagInput = z.infer<typeof updateTagSchema>;
+
 /** `GET /api/tags` row and the body of every tag write. */
 export const tagSchema = z.object({
   id: z.string(),
