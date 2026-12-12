@@ -19,17 +19,17 @@ export const assertOrgWriteReferences = async (
   const o = legacyOrgDb(orgId, tx);
   await Promise.all([
     refs.categoryId
-      ? categories.categoryExistsInOrg(o, refs.categoryId).then((ok) => {
+      ? categories.exists(o, refs.categoryId).then((ok) => {
           if (!ok) throw new NotFoundError('Category not found');
         })
       : Promise.resolve(),
     refs.tagIds && refs.tagIds.length > 0
-      ? tags.allTagsInOrg(o, refs.tagIds).then((ok) => {
+      ? tags.allInOrg(o, refs.tagIds).then((ok) => {
           if (!ok) throw new NotFoundError('Tag not found');
         })
       : Promise.resolve(),
     refs.memberIds && refs.memberIds.length > 0
-      ? orgMembers.allMembersInOrg(o, refs.memberIds).then((ok) => {
+      ? orgMembers.allInOrg(o, refs.memberIds).then((ok) => {
           if (!ok)
             throw new NotFoundError('Member not found in this household');
         })

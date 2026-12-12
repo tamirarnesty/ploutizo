@@ -12,7 +12,7 @@ import * as orgMembers from '@/data/org-members';
 import * as orgs from '@/data/orgs';
 
 export const getHousehold = async (orgId: string) => {
-  const row = await orgs.fetch(legacyOrgDb(orgId));
+  const row = await orgs.get(legacyOrgDb(orgId));
   return { name: row?.name ?? null, imageUrl: row?.imageUrl ?? null };
 };
 
@@ -88,7 +88,8 @@ export const removeMember = async (
   callerClerkId: string | null | undefined,
   orgAdmin: ClerkOrgAdminPort = clerkOrgAdmin
 ) => {
-  const member = await orgMembers.fetchWithUser(legacyOrgDb(orgId), memberId);
+  const o = legacyOrgDb(orgId);
+  const member = await orgMembers.fetchWithUser(o, memberId);
   if (!member) throw new NotFoundError('Member not found.');
 
   // Server-side self-removal guard (T-03.2.1-02-01) — preserve existing behavior
@@ -110,7 +111,7 @@ export const removeMember = async (
     throw new DomainError(500, 'An unexpected error occurred.', 'UNKNOWN');
   }
 
-  await orgMembers.remove(legacyOrgDb(orgId), memberId);
+  await orgMembers.remove(o, memberId);
   return { removed: true };
 };
 

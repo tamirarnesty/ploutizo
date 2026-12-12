@@ -39,9 +39,7 @@ const loadCounterpartAccounts = async (
   const uniqueIds = [...new Set(counterpartIds)];
   const o = legacyOrgDb(orgId, tx);
   const loadedAccounts = await Promise.all(
-    uniqueIds.map((accountId) =>
-      accounts.fetchAccountWriteReference(o, accountId, {})
-    )
+    uniqueIds.map((accountId) => accounts.fetchWriteReference(o, accountId))
   );
   const counterparts = new Map<string, accounts.AccountWriteReference>();
   for (let index = 0; index < uniqueIds.length; index++) {
@@ -122,7 +120,7 @@ export const loadImportSetFacts = async (
       tx
     ),
     orgMembers.list(o),
-    accounts.fetchAccountWriteReference(o, accountId, {}),
+    accounts.fetchWriteReference(o, accountId),
     loadCounterpartAccounts(orgId, counterpartIds, tx),
     listActiveExternalIdOwners(
       orgId,
@@ -130,8 +128,8 @@ export const loadImportSetFacts = async (
       selectedExternalIds(durableRows),
       tx
     ),
-    categories.listCategoryIdsInOrg(o, categoryIds),
-    tags.listTagIdsInOrg(o, tagIds),
+    categories.listIdsInOrg(o, categoryIds),
+    tags.listIdsInOrg(o, tagIds),
   ]);
 
   if (!targetAccount) {

@@ -8,6 +8,7 @@ import {
   getMerchantRuleById,
   getOrgMemberById,
   seedAccount,
+  seedAccountMember,
   seedCategory,
   seedMerchantRule,
   seedOrg,
@@ -32,8 +33,8 @@ let memberBId = '';
 const userIds: string[] = [];
 
 beforeAll(async () => {
-  await seedOrg(ORG_A);
-  await seedOrg(ORG_B);
+  await seedOrg(ORG_A, 'Alpha Org');
+  await seedOrg(ORG_B, 'Beta Org');
   await seedAccount(ORG_A, 'alpha-account');
   await seedAccount(ORG_A, 'archived-a', new Date());
   const accountB = await seedAccount(ORG_B, 'beta-account');
@@ -57,6 +58,7 @@ beforeAll(async () => {
   memberAId = memberA.id;
   const memberB = await seedOrgMember(ORG_B, userB.id);
   memberBId = memberB.id;
+  await seedAccountMember(accountBId, memberBId);
 });
 
 afterAll(async () => {
@@ -87,6 +89,13 @@ describe('data accounts org scoping', () => {
     const untouched = await getAccountById(accountBId);
     expect(untouched?.archivedAt).toBeNull();
     expect(untouched?.orgId).toBe(ORG_B);
+  });
+
+  it('replaceMembers and insertMembers for another org account change nothing', async () => {
+    await accounts.replaceMembers(orgA(), accountBId, []);
+    await accounts.insertMembers(orgA(), accountBId, [memberAId]);
+    const membersB = await accounts.listMembers(orgB(), accountBId);
+    expect(membersB.map((row) => row.memberId)).toEqual([memberBId]);
   });
 });
 
@@ -149,8 +158,8 @@ describe('data org settings org scoping', () => {
     const afterB = await orgs.fetchSettings(orgB());
     expect(afterB?.settlementThreshold ?? null).toBeNull();
 
-    const orgRow = await orgs.fetch(orgA());
-    expect(orgRow?.name ?? null).toBeNull();
+    expect((await orgs.get(orgA()))?.name).toBe('Alpha Org');
+    expect((await orgs.get(orgB()))?.name).toBe('Beta Org');
   });
 });
 

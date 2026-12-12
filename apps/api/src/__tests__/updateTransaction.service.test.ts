@@ -74,7 +74,7 @@ vi.mock('@/lib/queries/transactions', () => ({
 }));
 
 vi.mock('@/data/accounts', () => ({
-  fetchAccountWriteReference: vi.fn().mockResolvedValue({
+  fetchWriteReference: vi.fn().mockResolvedValue({
     id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
     type: 'chequing',
     archivedAt: null,
@@ -82,15 +82,15 @@ vi.mock('@/data/accounts', () => ({
 }));
 
 vi.mock('@/data/categories', () => ({
-  categoryExistsInOrg: vi.fn().mockResolvedValue(true),
+  exists: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock('@/data/org-members', () => ({
-  allMembersInOrg: vi.fn().mockResolvedValue(true),
+  allInOrg: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock('@/data/tags', () => ({
-  allTagsInOrg: vi.fn().mockResolvedValue(true),
+  allInOrg: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock('@/data/scope', () => ({

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccountType } from '@ploutizo/types';
 import { DomainError } from '@/lib/errors';
-import { fetchAccountWriteReference } from '@/data/accounts';
-import { categoryExistsInOrg } from '@/data/categories';
-import { allMembersInOrg } from '@/data/org-members';
+import { fetchWriteReference as fetchAccountWriteReference } from '@/data/accounts';
+import { exists as categoryExistsInOrg } from '@/data/categories';
+import { allInOrg as allMembersInOrg } from '@/data/org-members';
 import { updateTransaction } from '@/services/transactions';
 import {
   fetchTransactionById,
@@ -35,19 +35,19 @@ vi.mock('@/lib/queries/transactions', () => ({
 }));
 
 vi.mock('@/data/accounts', () => ({
-  fetchAccountWriteReference: vi.fn(),
+  fetchWriteReference: vi.fn(),
 }));
 
 vi.mock('@/data/categories', () => ({
-  categoryExistsInOrg: vi.fn(),
+  exists: vi.fn(),
 }));
 
 vi.mock('@/data/org-members', () => ({
-  allMembersInOrg: vi.fn(),
+  allInOrg: vi.fn(),
 }));
 
 vi.mock('@/data/tags', () => ({
-  allTagsInOrg: vi.fn(),
+  allInOrg: vi.fn(),
 }));
 
 vi.mock('@/data/scope', () => ({

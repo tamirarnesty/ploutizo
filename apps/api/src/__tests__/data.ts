@@ -1,5 +1,6 @@
 import { systemDb } from '@ploutizo/db/system';
 import {
+  accountMembers,
   accounts,
   categories,
   merchantRules,
@@ -8,11 +9,11 @@ import {
   tags,
   users,
 } from '@ploutizo/db/schema';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 
 /** Seeds an org row through `systemDb` (test fixture only). */
-export const seedOrg = async (orgId: string) => {
-  await systemDb.insert(orgs).values({ id: orgId }).onConflictDoNothing();
+export const seedOrg = async (orgId: string, name?: string) => {
+  await systemDb.insert(orgs).values({ id: orgId, name }).onConflictDoNothing();
 };
 
 /** Seeds a tag row through `systemDb` (test fixture only). */
@@ -107,9 +108,20 @@ export const seedUser = async (externalId: string, email: string) => {
 
 /** Deletes seeded users through `systemDb` (test fixture only). */
 export const deleteUsers = async (ids: string[]) => {
-  for (const id of ids) {
-    await systemDb.delete(users).where(eq(users.id, id));
-  }
+  if (ids.length === 0) return;
+  await systemDb.delete(users).where(inArray(users.id, ids));
+};
+
+/** Seeds an account member row through `systemDb` (test fixture only). */
+export const seedAccountMember = async (
+  accountId: string,
+  memberId: string
+) => {
+  const [row] = await systemDb
+    .insert(accountMembers)
+    .values({ accountId, memberId })
+    .returning();
+  return row;
 };
 
 /** Seeds an org member row through `systemDb` (test fixture only). */

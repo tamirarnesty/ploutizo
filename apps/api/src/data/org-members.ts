@@ -80,10 +80,7 @@ export const updateRoleByClerkMembershipId = async (
     );
 };
 
-export const orgMemberExists = async (
-  o: OrgDb,
-  memberId: string
-): Promise<boolean> => {
+export const exists = async (o: OrgDb, memberId: string): Promise<boolean> => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
     .select({ id: orgMembers.id })
@@ -94,7 +91,7 @@ export const orgMemberExists = async (
 };
 
 /** Member ids from the list that exist under the bound org. */
-export const listMemberIdsInOrg = async (
+export const listIdsInOrg = async (
   o: OrgDb,
   memberIds: readonly string[]
 ): Promise<Set<string>> => {
@@ -113,8 +110,8 @@ export const listMemberIdsInOrg = async (
 };
 
 /** True when every member id exists under the bound org. Empty list is vacuously true. */
-export const allMembersInOrg = async (
+export const allInOrg = async (
   o: OrgDb,
   memberIds: string[]
 ): Promise<boolean> =>
-  (await listMemberIdsInOrg(o, memberIds)).size === new Set(memberIds).size;
+  (await listIdsInOrg(o, memberIds)).size === new Set(memberIds).size;

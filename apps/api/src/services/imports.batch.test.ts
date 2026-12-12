@@ -12,7 +12,7 @@ import {
 } from '@/lib/queries/imports';
 import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
 import { listRefundTargetExpensesByIds } from '@/lib/queries/import-refund-targets';
-import { fetchAccountWriteReference } from '@/data/accounts';
+import { fetchWriteReference as fetchAccountWriteReference } from '@/data/accounts';
 import { list as listOrgMembers } from '@/data/org-members';
 import {
   transactionExistsInOrg,
@@ -41,7 +41,7 @@ vi.mock('@/lib/assertOrgWriteReferences', () => ({
 }));
 
 vi.mock('@/data/accounts', () => ({
-  fetchAccountWriteReference: vi.fn(),
+  fetchWriteReference: vi.fn(),
 }));
 
 vi.mock('@/data/org-members', () => ({

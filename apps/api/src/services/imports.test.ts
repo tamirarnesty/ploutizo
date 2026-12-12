@@ -26,7 +26,7 @@ import { listRefundTargetExpensesByIds } from '@/lib/queries/import-refund-targe
 import { listImportMatchTargets } from '@/lib/queries/import-match-targets';
 import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
 import {
-  fetchAccountWriteReference,
+  fetchWriteReference as fetchAccountWriteReference,
   listMemberDetails as listAccountMemberDetails,
 } from '@/data/accounts';
 import { list as listCategories } from '@/data/categories';
@@ -66,7 +66,7 @@ vi.mock('@/lib/queries/import-match-targets', () => ({
 }));
 
 vi.mock('@/data/accounts', () => ({
-  fetchAccountWriteReference: vi.fn(),
+  fetchWriteReference: vi.fn(),
   listMemberDetails: vi.fn(),
 }));
 

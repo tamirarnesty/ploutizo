@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { OrgDb } from '@ploutizo/db/org';
 
 // GET / — fetch org name and imageUrl for the bound org
-export const fetch = async (o: OrgDb) => {
+export const get = async (o: OrgDb) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
     .select({ name: orgs.name, imageUrl: orgs.imageUrl })

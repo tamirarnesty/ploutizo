@@ -45,6 +45,17 @@ export const insert = async (
   return row;
 };
 
+// GET /:id/members — verify account belongs to org (for member endpoint scope check)
+export const fetchById = async (o: OrgDb, id: string) => {
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
+    .select()
+    .from(accounts)
+    .where(accountInOrg(orgId, id, { requireActive: false }))
+    .limit(1);
+  return rows.at(0) ?? null;
+};
+
 // POST / — insert account member rows in batch
 export const insertMembers = async (
   o: OrgDb,
@@ -53,6 +64,7 @@ export const insertMembers = async (
 ) => {
   const { exec } = openOrgDb(o);
   if (memberIds.length === 0) return;
+  if (!(await fetchById(o, accountId))) return;
   await exec
     .insert(accountMembers)
     .values(memberIds.map((memberId) => ({ accountId, memberId })));
@@ -80,25 +92,11 @@ export const replaceMembers = async (
   memberIds: string[]
 ) => {
   const { exec } = openOrgDb(o);
+  if (!(await fetchById(o, accountId))) return;
   await exec
     .delete(accountMembers)
     .where(eq(accountMembers.accountId, accountId));
-  if (memberIds.length > 0) {
-    await exec
-      .insert(accountMembers)
-      .values(memberIds.map((memberId) => ({ accountId, memberId })));
-  }
-};
-
-// GET /:id/members — verify account belongs to org (for member endpoint scope check)
-export const fetchById = async (o: OrgDb, id: string) => {
-  const { exec, orgId } = openOrgDb(o);
-  const rows = await exec
-    .select()
-    .from(accounts)
-    .where(accountInOrg(orgId, id, { requireActive: false }))
-    .limit(1);
-  return rows.at(0) ?? null;
+  await insertMembers(o, accountId, memberIds);
 };
 
 // GET /:id/members — list members of an account scoped via accounts anchor
@@ -178,7 +176,7 @@ export type AccountWriteReferenceOptions = AccountInOrgOptions & {
 /**
  * Loads an org-scoped account reference for write validation.
  */
-export const fetchAccountWriteReference = async (
+export const fetchWriteReference = async (
   o: OrgDb,
   accountId: string,
   options: AccountWriteReferenceOptions = {}
@@ -198,22 +196,13 @@ export const fetchAccountWriteReference = async (
   return rows.at(0) ?? null;
 };
 
-export const accountExistsInOrg = async (
-  o: OrgDb,
-  accountId: string,
-  options?: AccountInOrgOptions
-): Promise<boolean> => {
-  const account = await fetchAccountWriteReference(o, accountId, options);
-  return account !== null;
-};
-
 /**
  * Locks org-scoped account write references (active and archived) in one
  * statement. Rows lock in id order, so concurrent writers touching
  * overlapping accounts acquire locks in the same global order and cannot
  * deadlock.
  */
-export const lockAccountWriteReferences = async (
+export const lockWriteReferences = async (
   o: OrgDb,
   accountIds: readonly string[]
 ): Promise<AccountWriteReference[]> => {

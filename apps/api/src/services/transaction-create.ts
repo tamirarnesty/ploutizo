@@ -94,21 +94,21 @@ const loadCreateFacts = async (
   const batchIds = new Set(planned.map((plan) => plan.id));
 
   const o = legacyOrgDb(orgId, tx);
-  const lockedAccounts = await accounts.lockAccountWriteReferences(
+  const lockedAccounts = await accounts.lockWriteReferences(
     o,
     distinctIds(
       refs.flatMap((ref) => [ref.accountId, ref.counterpartAccountId])
     )
   );
-  const categoryIds = await categories.listCategoryIdsInOrg(
+  const categoryIds = await categories.listIdsInOrg(
     o,
     distinctIds(refs.map((ref) => ref.categoryId))
   );
-  const tagIds = await tags.listTagIdsInOrg(
+  const tagIds = await tags.listIdsInOrg(
     o,
     distinctIds(refs.flatMap((ref) => ref.tagIds))
   );
-  const memberIds = await orgMembers.listMemberIdsInOrg(
+  const memberIds = await orgMembers.listIdsInOrg(
     o,
     distinctIds(refs.flatMap((ref) => ref.memberIds))
   );

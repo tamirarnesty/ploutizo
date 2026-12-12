@@ -7,17 +7,17 @@ import {
   applySelectionMatchDecisionsForImportSet,
   loadImportSetFacts,
 } from '@/services/import-set-facts';
-import { fetchAccountWriteReference } from '@/data/accounts';
-import { listCategoryIdsInOrg } from '@/data/categories';
+import { fetchWriteReference as fetchAccountWriteReference } from '@/data/accounts';
+import { listIdsInOrg as listCategoryIdsInOrg } from '@/data/categories';
 import { list } from '@/data/org-members';
-import { listTagIdsInOrg } from '@/data/tags';
+import { listIdsInOrg as listTagIdsInOrg } from '@/data/tags';
 
 vi.mock('@/data/accounts', () => ({
-  fetchAccountWriteReference: vi.fn(),
+  fetchWriteReference: vi.fn(),
 }));
 
 vi.mock('@/data/categories', () => ({
-  listCategoryIdsInOrg: vi.fn(),
+  listIdsInOrg: vi.fn(),
 }));
 
 vi.mock('@/data/org-members', () => ({
@@ -25,7 +25,7 @@ vi.mock('@/data/org-members', () => ({
 }));
 
 vi.mock('@/data/tags', () => ({
-  listTagIdsInOrg: vi.fn(),
+  listIdsInOrg: vi.fn(),
 }));
 
 vi.mock('@/lib/queries/import-match-targets', () => ({

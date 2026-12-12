@@ -13,7 +13,6 @@ vi.mock('@ploutizo/db', () => ({
 }));
 vi.mock('@/data/merchant-rules', () => ({
   list: vi.fn(),
-  listWithTags: vi.fn(),
   insert: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),

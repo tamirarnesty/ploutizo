@@ -73,7 +73,7 @@ vi.mock('@/data/accounts', () => ({
 }));
 
 vi.mock('@/data/org-members', () => ({
-  allMembersInOrg: vi.fn().mockResolvedValue(true),
+  allInOrg: vi.fn().mockResolvedValue(true),
 }));
 
 const app = createRouteTestApp((testApp) => {

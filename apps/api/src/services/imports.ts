@@ -148,13 +148,14 @@ export const createImportDraft = async (
   if (parsed.kind === 'mapping_required') {
     return parsed;
   }
+  const o = legacyOrgDb(orgId);
   const [members, orgCategories, orgTags, rulesWithTags, accountOwners] =
     await Promise.all([
-      orgMembers.list(legacyOrgDb(orgId)),
-      categories.list(legacyOrgDb(orgId)),
-      tags.listActive(legacyOrgDb(orgId)),
-      merchantRules.listWithTags(legacyOrgDb(orgId)),
-      accounts.listMemberDetails(legacyOrgDb(orgId), [input.accountId]),
+      orgMembers.list(o),
+      categories.list(o),
+      tags.listActive(o),
+      merchantRules.listWithTags(o),
+      accounts.listMemberDetails(o, [input.accountId]),
     ]);
   const classificationContext = {
     catalogs: {
@@ -249,20 +250,15 @@ const validateImportDraftRowPatch = async (
   );
 
   if (merged.reviewCounterpartAccountId) {
-    const funding = await accounts.fetchAccountWriteReference(
+    const funding = await accounts.fetchWriteReference(
       o,
-      merged.reviewCounterpartAccountId,
-      {}
+      merged.reviewCounterpartAccountId
     );
     if (!funding) throw new NotFoundError('Account not found');
 
     const { type } = resolveReviewedImportValues(merged);
     if (type === 'settlement') {
-      const card = await accounts.fetchAccountWriteReference(
-        o,
-        draftAccountId,
-        {}
-      );
+      const card = await accounts.fetchWriteReference(o, draftAccountId);
       if (!card) throw new NotFoundError('Account not found');
       const policy = validateTransactionAccountPolicy({
         type: 'settlement',

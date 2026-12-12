@@ -21,7 +21,7 @@ import * as orgMembers from '@/data/org-members';
 
 const assertMembersInOrg = async (orgId: string, memberIds: string[]) => {
   if (memberIds.length === 0) return;
-  const ok = await orgMembers.allMembersInOrg(legacyOrgDb(orgId), memberIds);
+  const ok = await orgMembers.allInOrg(legacyOrgDb(orgId), memberIds);
   if (!ok) throw new NotFoundError('Member not found in this household');
 };
 
@@ -92,9 +92,10 @@ export const updateAccount = async (
 };
 
 export const getAccountMembers = async (orgId: string, accountId: string) => {
-  const rows = await accounts.listMembers(legacyOrgDb(orgId), accountId);
+  const o = legacyOrgDb(orgId);
+  const rows = await accounts.listMembers(o, accountId);
   if (rows.length === 0) {
-    const account = await accounts.fetchById(legacyOrgDb(orgId), accountId);
+    const account = await accounts.fetchById(o, accountId);
     if (!account) throw new NotFoundError('Account not found.');
   }
   return rows;

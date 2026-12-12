@@ -8,13 +8,22 @@ import type { AccountType } from '@ploutizo/types';
 import type { AccountWriteReference } from '@/data/accounts';
 import { fetchImportBatchInOrg } from '@/lib/queries/imports';
 import {
-  fetchAccountWriteReference,
-  lockAccountWriteReferences,
+  fetchWriteReference as fetchAccountWriteReference,
+  lockWriteReferences as lockAccountWriteReferences,
 } from '@/data/accounts';
-import { categoryExistsInOrg, listCategoryIdsInOrg } from '@/data/categories';
-import { allMembersInOrg, listMemberIdsInOrg } from '@/data/org-members';
+import {
+  exists as categoryExistsInOrg,
+  listIdsInOrg as listCategoryIdsInOrg,
+} from '@/data/categories';
+import {
+  allInOrg as allMembersInOrg,
+  listIdsInOrg as listMemberIdsInOrg,
+} from '@/data/org-members';
 import { listTransactionIdsInOrg, transactionExistsInOrg } from '@/data/scope';
-import { allTagsInOrg, listTagIdsInOrg } from '@/data/tags';
+import {
+  allInOrg as allTagsInOrg,
+  listIdsInOrg as listTagIdsInOrg,
+} from '@/data/tags';
 
 export const ORG = 'org_a';
 export const ACCOUNT = '550e8400-e29b-41d4-a716-446655440010';
@@ -101,23 +110,23 @@ vi.mock('@/lib/queries/transactions', () => ({
 }));
 
 vi.mock('@/data/accounts', () => ({
-  fetchAccountWriteReference: vi.fn(),
-  lockAccountWriteReferences: vi.fn(),
+  fetchWriteReference: vi.fn(),
+  lockWriteReferences: vi.fn(),
 }));
 
 vi.mock('@/data/categories', () => ({
-  categoryExistsInOrg: vi.fn(),
-  listCategoryIdsInOrg: vi.fn(),
+  exists: vi.fn(),
+  listIdsInOrg: vi.fn(),
 }));
 
 vi.mock('@/data/org-members', () => ({
-  allMembersInOrg: vi.fn(),
-  listMemberIdsInOrg: vi.fn(),
+  allInOrg: vi.fn(),
+  listIdsInOrg: vi.fn(),
 }));
 
 vi.mock('@/data/tags', () => ({
-  allTagsInOrg: vi.fn(),
-  listTagIdsInOrg: vi.fn(),
+  allInOrg: vi.fn(),
+  listIdsInOrg: vi.fn(),
 }));
 
 vi.mock('@/data/scope', () => ({

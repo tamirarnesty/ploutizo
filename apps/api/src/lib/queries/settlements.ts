@@ -205,5 +205,4 @@ export const fetchAccountForSettlement = async (
 export const memberBelongsToOrg = async (
   orgId: string,
   memberId: string
-): Promise<boolean> =>
-  orgMembersData.orgMemberExists(legacyOrgDb(orgId), memberId);
+): Promise<boolean> => orgMembersData.exists(legacyOrgDb(orgId), memberId);

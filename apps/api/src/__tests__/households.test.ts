@@ -30,7 +30,7 @@ vi.mock('../lib/clerkOrgAdmin', async (importOriginal) => {
 });
 
 vi.mock('@/data/orgs', () => ({
-  fetch: vi.fn(),
+  get: vi.fn(),
   fetchSettings: vi.fn(),
   updateSettings: vi.fn(),
 }));
@@ -46,8 +46,8 @@ const app = createRouteTestApp((testApp) => {
 });
 
 beforeEach(() => {
-  vi.mocked(orgsData.fetch).mockReset();
-  vi.mocked(orgsData.fetch).mockResolvedValue({
+  vi.mocked(orgsData.get).mockReset();
+  vi.mocked(orgsData.get).mockResolvedValue({
     name: 'Smith Family',
     imageUrl: 'https://example.com/img.png',
   });
@@ -140,7 +140,7 @@ describe('GET /api/households (overview)', () => {
   });
 
   it('returns null fields when org not found', async () => {
-    vi.mocked(orgsData.fetch).mockResolvedValueOnce(null);
+    vi.mocked(orgsData.get).mockResolvedValueOnce(null);
     const res = await app.request('/');
     expect(res.status).toBe(200);
     const body = (await res.json()) as {

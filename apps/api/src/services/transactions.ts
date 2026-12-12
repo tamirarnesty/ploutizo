@@ -54,7 +54,7 @@ const loadTransactionWriteReferences = async (
   const o = legacyOrgDb(orgId, tx);
   const refs = new Map<string, TransactionWriteAccounts['account']>();
   for (const accountId of idsToLock) {
-    const loaded = await accounts.fetchAccountWriteReference(
+    const loaded = await accounts.fetchWriteReference(
       o,
       accountId,
       TRANSACTION_WRITE_ACCOUNT_REF_OPTIONS

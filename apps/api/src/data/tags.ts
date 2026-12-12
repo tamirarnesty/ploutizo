@@ -42,7 +42,7 @@ export const archive = async (o: OrgDb, id: string) => {
 };
 
 /** Tag ids from the list that exist under the bound org. */
-export const listTagIdsInOrg = async (
+export const listIdsInOrg = async (
   o: OrgDb,
   tagIds: readonly string[]
 ): Promise<Set<string>> => {
@@ -56,8 +56,5 @@ export const listTagIdsInOrg = async (
 };
 
 /** True when every tag id exists under the bound org. Empty list is vacuously true. */
-export const allTagsInOrg = async (
-  o: OrgDb,
-  tagIds: string[]
-): Promise<boolean> =>
-  (await listTagIdsInOrg(o, tagIds)).size === new Set(tagIds).size;
+export const allInOrg = async (o: OrgDb, tagIds: string[]): Promise<boolean> =>
+  (await listIdsInOrg(o, tagIds)).size === new Set(tagIds).size;

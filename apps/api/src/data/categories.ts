@@ -88,7 +88,7 @@ export const restore = async (o: OrgDb, id: string) => {
   return rows.at(0) ?? null;
 };
 
-export const categoryExistsInOrg = async (
+export const exists = async (
   o: OrgDb,
   categoryId: string
 ): Promise<boolean> => {
@@ -102,7 +102,7 @@ export const categoryExistsInOrg = async (
 };
 
 /** Category ids (active and archived) from the list that exist under the org. */
-export const listCategoryIdsInOrg = async (
+export const listIdsInOrg = async (
   o: OrgDb,
   categoryIds: readonly string[]
 ): Promise<Set<string>> => {

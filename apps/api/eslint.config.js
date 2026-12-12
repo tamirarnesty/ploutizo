@@ -94,7 +94,7 @@ export default [
               name: '@ploutizo/db/org',
               importNames: ['legacyOrgDb'],
               message:
-                'legacyOrgDb only from the shrinking services allowlist in this config.',
+                'legacyOrgDb only from the shrinking allowlist in this config (files still holding a bare org id or a raw transaction).',
             },
           ],
         },
@@ -124,7 +124,7 @@ export default [
               name: '@ploutizo/db/org',
               importNames: ['legacyOrgDb'],
               message:
-                'legacyOrgDb only from the shrinking services allowlist in this config.',
+                'legacyOrgDb only from the shrinking allowlist in this config (files still holding a bare org id or a raw transaction).',
             },
           ],
         },
@@ -156,7 +156,7 @@ export default [
               name: '@ploutizo/db/org',
               importNames: ['legacyOrgDb'],
               message:
-                'legacyOrgDb only from the shrinking services allowlist in this config.',
+                'legacyOrgDb only from the shrinking allowlist in this config (files still holding a bare org id or a raw transaction).',
             },
           ],
         },

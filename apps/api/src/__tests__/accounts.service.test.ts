@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OWNERS_REQUIRED_MESSAGE } from '@ploutizo/validators';
 import { DomainError, NotFoundError } from '@/lib/errors';
-import { allMembersInOrg } from '@/data/org-members';
+import { allInOrg as allMembersInOrg } from '@/data/org-members';
 import {
   fetchById as fetchAccountRecord,
   listMemberDetails as listAccountMemberDetails,
@@ -35,7 +35,7 @@ vi.mock('@ploutizo/db', () => ({
 }));
 
 vi.mock('@/data/org-members', () => ({
-  allMembersInOrg: vi.fn(),
+  allInOrg: vi.fn(),
 }));
 
 vi.mock('@/data/accounts', () => ({

@@ -408,11 +408,9 @@ export const counterpartAccountBelongsToOrg = async (
   tx?: Transaction
 ): Promise<boolean> =>
   Boolean(
-    await accountsData.fetchAccountWriteReference(
-      legacyOrgDb(orgId, tx),
-      accountId,
-      { requireActive: false }
-    )
+    await accountsData.fetchWriteReference(legacyOrgDb(orgId, tx), accountId, {
+      requireActive: false,
+    })
   );
 
 // Validate that a refundOf transaction ID exists in the same org (D-13)

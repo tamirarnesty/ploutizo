@@ -1,6 +1,8 @@
 /**
  * Org-scoped predicates shared by data modules.
  * Compose these instead of restating eq(table.orgId, orgId) in a data module.
+ * The transaction existence queries at the bottom stay here until
+ * transactions migrate to their own data module.
  */
 import { db } from '@ploutizo/db';
 import {

@@ -14,7 +14,6 @@ type MirrorMember = {
   role: string;
 };
 
-const mockDelete = vi.fn();
 const mockSelect = vi.fn();
 const mockInsert = vi.fn();
 const membershipRows: MirrorMember[] = [];
@@ -23,7 +22,6 @@ let lastConflictConfig: { setWhere?: unknown } | undefined;
 vi.mock('@ploutizo/db/system', () => ({
   systemDb: {
     select: (...args: unknown[]) => mockSelect(...args),
-    delete: (...args: unknown[]) => mockDelete(...args),
     insert: (...args: unknown[]) => mockInsert(...args),
   },
 }));
@@ -123,7 +121,6 @@ describe('findLocalUserIdByClerkId', () => {
 describe('deleteOrgMemberIfPresent', () => {
   beforeEach(() => {
     mockSelect.mockReset();
-    mockDelete.mockReset();
     mockDeleteByClerkMembershipId.mockReset();
     mockDeleteByClerkMembershipId.mockResolvedValue(undefined);
   });
@@ -142,7 +139,6 @@ describe('deleteOrgMemberIfPresent', () => {
       'app_user_1',
       'orgmem_1'
     );
-    expect(mockDelete).not.toHaveBeenCalled();
   });
 
   it('skips delete when the local user row is missing', async () => {
@@ -155,7 +151,6 @@ describe('deleteOrgMemberIfPresent', () => {
     });
 
     expect(mockDeleteByClerkMembershipId).not.toHaveBeenCalled();
-    expect(mockDelete).not.toHaveBeenCalled();
   });
 
   it('is safe to call again when the membership row is already gone', async () => {

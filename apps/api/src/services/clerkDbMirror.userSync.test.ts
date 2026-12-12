@@ -160,7 +160,6 @@ describe('updateOrgMemberFromMembershipJson', () => {
     await updateOrgMemberFromMembershipJson(buildMembershipJson());
 
     expect(mockUpdateRoleByClerkMembershipId).not.toHaveBeenCalled();
-    expect(mockUpdateSet).not.toHaveBeenCalled();
   });
 
   it('writes mapped role for the household membership and not a name', async () => {
