@@ -11,6 +11,7 @@ Domain guidance (read when a task touches the area):
 | Document | Purpose |
 | --- | --- |
 | [docs/STANDARDS.md](docs/STANDARDS.md) | Normative rules: tenancy FKs, UI library composition |
+| [GLOSSARY.md](GLOSSARY.md) | Shared domain vocabulary; [docs/agents/domain.md](docs/agents/domain.md) explains how to consume it |
 
 Issues are tracked in Linear. Dev servers, secrets, and test credentials: see `package.json` scripts, `lefthook.yml`, `.env.example` files, and the seed scripts.
 
