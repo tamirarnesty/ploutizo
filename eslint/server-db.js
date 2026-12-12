@@ -8,11 +8,16 @@ const serverDbMessage =
  */
 export const serverDbPatterns = [
   {
-    group: ['@ploutizo/db', '@ploutizo/db/*'],
-    message: serverDbMessage,
-  },
-  {
-    group: ['**/packages/db', '**/packages/db/**'],
+    group: [
+      '@ploutizo/db',
+      '@ploutizo/db/*',
+      '**/packages/db',
+      '**/packages/db/**',
+      // Peer-relative from a sibling package (../../db/src/...) has no
+      // `packages/db` segment for the globs above to match.
+      '**/db/src',
+      '**/db/src/**',
+    ],
     message: serverDbMessage,
   },
 ];
