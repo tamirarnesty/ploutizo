@@ -33,7 +33,7 @@ export const setImportDraftSelection = (
   for (const row of nextRows) {
     if (!rowIdSet.has(row.id)) continue;
     const decided = patches.get(row.id) ?? null;
-    collection.utils.writeUpdate({
+    void collection.utils.writeUpdate({
       ...row,
       reviewMatchedTransactionId: decided
         ? importMatchTransactionIdForDraft(draftId, decided)

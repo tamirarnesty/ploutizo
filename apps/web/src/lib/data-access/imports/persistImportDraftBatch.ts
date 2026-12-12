@@ -69,7 +69,7 @@ export const confirmPersistIntoCollection = (
   const live = collection.get(attempted.id);
 
   if (!serverRow) {
-    collection.utils.writeUpdate(live ?? attempted);
+    void collection.utils.writeUpdate(live ?? attempted);
     if (!options?.skipRederive) {
       rederiveImportDraftWorkingCopy(draftId);
     }
@@ -100,7 +100,7 @@ export const confirmPersistIntoCollection = (
 
   if (live) next.selectedForImport = live.selectedForImport;
   if (!live || replaceEqualDeep(live, next) !== live) {
-    collection.utils.writeUpdate(next);
+    void collection.utils.writeUpdate(next);
   }
   if (!options?.skipRefundFacts) {
     syncRefundTargetFacts(draftId, patch, original, server?.refundTargetFacts);
