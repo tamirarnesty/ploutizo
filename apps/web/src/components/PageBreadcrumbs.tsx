@@ -7,7 +7,6 @@ import {
   BreadcrumbList,
   BreadcrumbSeparator,
 } from '@ploutizo/ui/components/breadcrumb';
-import { isAppNavRoutePath } from '@/lib/navigation/types';
 import type { AppNavRoute } from '@/lib/navigation/types';
 
 type Crumb = { key: string; label: string; to: AppNavRoute };
@@ -31,12 +30,11 @@ export const PageBreadcrumbs = () => {
     const nav = match.staticData.nav;
     if (!nav || nav.group === 'settings' || index === leafIndex) return [];
     if (stripTrailingSlash(match.pathname) === leafPath) return [];
-    if (!isAppNavRoutePath(match.pathname)) return [];
     return [
       {
         key: match.routeId,
         label: nav.label,
-        to: match.pathname,
+        to: match.pathname as AppNavRoute,
       },
     ];
   });

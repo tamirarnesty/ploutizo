@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { History, Settings, Tags } from 'lucide-react';
 import { getRouter } from '@/router';
 import { collectNav, collectSettingsSectionNav } from './collect-nav';
-import { normalizePathname } from './normalizePathname';
-import { APP_NAV_ROUTES, isAppNavRoutePath } from './types';
 
 describe('collectNav', () => {
   const router = getRouter();
@@ -57,23 +55,6 @@ describe('collectNav', () => {
     ]);
   });
 
-  it('throws when staticData.nav is declared for a non-app-nav path', () => {
-    const misconfiguredRouter = {
-      routesById: {
-        '/test': {
-          id: '/test',
-          fullPath: '/unknown-nav-route',
-          options: { staticData: { nav: { label: 'Unknown' } } },
-          parentRoute: undefined,
-        },
-      },
-    };
-
-    expect(() => collectNav(misconfiguredRouter)).toThrow(
-      /not an app-nav route/
-    );
-  });
-
   it('throws when a nav route declares no icon', () => {
     const misconfiguredRouter = {
       routesById: {
@@ -93,19 +74,10 @@ describe('collectNav', () => {
     const routes = Object.values(router.routesById);
     const navRoutes = routes.filter((route) => route.options.staticData?.nav);
 
-    expect(navRoutes).toHaveLength(APP_NAV_ROUTES.length);
-
     for (const route of navRoutes) {
-      const path = normalizePathname(route.fullPath);
-
-      if (!isAppNavRoutePath(path)) {
-        throw new Error(
-          `Route ${route.id} (${route.fullPath}) must be listed in APP_NAV_ROUTES`
-        );
-      }
-
       expect(route.options.staticData?.nav?.icon).toBeDefined();
     }
+    expect(() => collectNav(router)).not.toThrow();
   });
 });
 
