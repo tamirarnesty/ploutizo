@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OWNERS_REQUIRED_MESSAGE } from '@ploutizo/validators';
 import { DomainError, NotFoundError } from '@/lib/errors';
-import { allMembersInOrg } from '@/data/scope';
+import { allMembersInOrg } from '@/data/org-members';
 import {
-  fetchAccountRecord,
-  listAccountMemberDetails,
-  listAccountMembers,
-  updateAccount as updateAccountQuery,
-} from '@/lib/queries/accounts';
+  fetchById as fetchAccountRecord,
+  listMemberDetails as listAccountMemberDetails,
+  listMembers as listAccountMembers,
+  update as updateAccountQuery,
+} from '@/data/accounts';
 import { createAccount, updateAccount } from '@/services/accounts';
 
 vi.mock('@ploutizo/db', () => ({
@@ -34,12 +34,12 @@ vi.mock('@ploutizo/db', () => ({
   },
 }));
 
-vi.mock('@/data/scope', () => ({
+vi.mock('@/data/org-members', () => ({
   allMembersInOrg: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/accounts', () => ({
-  fetchAccountRecord: vi.fn().mockResolvedValue({
+vi.mock('@/data/accounts', () => ({
+  fetchById: vi.fn().mockResolvedValue({
     id: 'acct_1',
     orgId: 'org_a',
     name: 'Shared',
@@ -47,7 +47,7 @@ vi.mock('@/lib/queries/accounts', () => ({
     institutionId: 'td',
     statementDueDay: null,
   }),
-  insertAccount: vi.fn().mockResolvedValue({
+  insert: vi.fn().mockResolvedValue({
     id: 'acct_new',
     orgId: 'org_a',
     name: 'Shared',
@@ -59,15 +59,15 @@ vi.mock('@/lib/queries/accounts', () => ({
     createdAt: new Date('2026-01-01T00:00:00Z'),
     updatedAt: new Date('2026-01-01T00:00:00Z'),
   }),
-  insertAccountMembers: vi.fn(),
-  listAccountMemberDetails: vi.fn().mockResolvedValue([]),
-  listAccountMembers: vi
+  insertMembers: vi.fn(),
+  listMemberDetails: vi.fn().mockResolvedValue([]),
+  listMembers: vi
     .fn()
     .mockResolvedValue([
       { id: 'am_1', accountId: 'acct_1', memberId: 'mem_1' },
     ]),
-  updateAccount: vi.fn(),
-  replaceAccountMembers: vi.fn(),
+  update: vi.fn(),
+  replaceMembers: vi.fn(),
 }));
 
 describe('accounts service — org-scoped member validation', () => {
@@ -120,11 +120,9 @@ describe('accounts service — org-scoped member validation', () => {
       statementDueDay: null,
     });
 
-    expect(listAccountMemberDetails).toHaveBeenCalledWith(
-      'org_a',
-      ['acct_new'],
-      expect.anything()
-    );
+    expect(listAccountMemberDetails).toHaveBeenCalledWith(expect.anything(), [
+      'acct_new',
+    ]);
     expect(account.owners).toEqual([
       {
         id: 'mem_1',
@@ -209,7 +207,6 @@ describe('accounts service — org-scoped member validation', () => {
 
     expect(updateAccountQuery).toHaveBeenCalledWith(
       expect.anything(),
-      'org_a',
       'acct_1',
       expect.objectContaining({
         type: 'chequing',
@@ -247,11 +244,9 @@ describe('accounts service — org-scoped member validation', () => {
       memberIds: ['mem_1'],
     });
 
-    expect(listAccountMemberDetails).toHaveBeenCalledWith(
-      'org_a',
-      ['acct_1'],
-      expect.anything()
-    );
+    expect(listAccountMemberDetails).toHaveBeenCalledWith(expect.anything(), [
+      'acct_1',
+    ]);
     expect(account.owners).toEqual([
       {
         id: 'mem_1',

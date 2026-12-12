@@ -7,7 +7,7 @@ import {
   fetchSharedParticipantIds,
   memberBelongsToOrg,
 } from '@/lib/queries/settlements';
-import { listAccountMemberDetails } from '@/lib/queries/accounts';
+import { listMemberDetails as listAccountMemberDetails } from '@/data/accounts';
 import {
   createSettlement,
   getSettlementBalances,
@@ -21,8 +21,8 @@ vi.mock('@/lib/queries/settlements', () => ({
   memberBelongsToOrg: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/accounts', () => ({
-  listAccountMemberDetails: vi.fn(),
+vi.mock('@/data/accounts', () => ({
+  listMemberDetails: vi.fn(),
 }));
 
 vi.mock('@/services/transaction-create', () => ({
@@ -204,7 +204,7 @@ describe('getSettlementBalances service', () => {
       },
     ]);
     const r = await getSettlementBalances('org_test123');
-    expect(listAccountMemberDetails).toHaveBeenCalledWith('org_test123', [
+    expect(listAccountMemberDetails).toHaveBeenCalledWith(expect.anything(), [
       'a1',
     ]);
     expect(r.accounts[0]?.account.owners).toEqual([

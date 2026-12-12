@@ -4,15 +4,21 @@ import { handleOrgMembershipDeleted } from './webhooks';
 import type { ClerkOrgAdminPort } from '@/lib/clerkOrgAdmin';
 import type { OrganizationMembershipJSON } from '@clerk/backend';
 import {
-  deleteOrgMember,
-  fetchOrgMemberWithUser,
-} from '@/lib/queries/households';
+  remove as deleteOrgMember,
+  fetchWithUser as fetchOrgMemberWithUser,
+} from '@/data/org-members';
 import { removeMember } from '@/services/households';
 
-vi.mock('@/lib/queries/households', () => ({
-  deleteOrgMember: vi.fn(),
-  fetchOrgMemberWithUser: vi.fn(),
-  listOrgMembers: vi.fn(),
+vi.mock('@/data/org-members', () => ({
+  fetchWithUser: vi.fn(),
+  list: vi.fn(),
+  remove: vi.fn(),
+}));
+
+vi.mock('@/data/orgs', () => ({
+  fetch: vi.fn(),
+  fetchSettings: vi.fn(),
+  updateSettings: vi.fn(),
 }));
 
 vi.mock('./clerkDbMirror', () => ({
@@ -53,7 +59,7 @@ describe('member removal paths', () => {
       handleOrgMembershipDeleted(membershipDeletedPayload())
     ).resolves.toBeUndefined();
 
-    expect(deleteOrgMember).toHaveBeenCalledWith('mem_1');
+    expect(deleteOrgMember).toHaveBeenCalledWith(expect.anything(), 'mem_1');
     expect(deleteOrgMemberIfPresent).toHaveBeenCalledWith({
       orgId: 'org_1',
       clerkUserId: 'user_other',

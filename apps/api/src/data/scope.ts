@@ -1,11 +1,12 @@
 /**
- * Org-scoped query predicates and ownership checks (ADR 0003).
- * Compose these in domain query modules instead of restating eq(table.orgId, orgId).
+ * Org-scoped predicates shared by data modules.
+ * Compose these instead of restating eq(table.orgId, orgId) in a data module.
  */
 import { db } from '@ploutizo/db';
 import {
   accounts,
   categories,
+  merchantRules,
   orgMembers,
   tags,
   transactionAssignees,
@@ -26,9 +27,14 @@ export const activeTransactions = (orgId: string): SQL[] => [
   isNull(transactions.deletedAt),
 ];
 
+/** Accounts for an org (active and archived). */
+export const accountsForOrg = (orgId: string): SQL[] => [
+  eq(accounts.orgId, orgId),
+];
+
 /** Active (non-archived) accounts for an org. */
 export const activeAccounts = (orgId: string): SQL[] => [
-  eq(accounts.orgId, orgId),
+  ...accountsForOrg(orgId),
   isNull(accounts.archivedAt),
 ];
 
@@ -79,6 +85,24 @@ export const activeTags = (orgId: string): SQL[] => [
 export const tagInOrg = (orgId: string, tagId: string): SQL =>
   and(eq(tags.id, tagId), eq(tags.orgId, orgId))!;
 
+/** Merchant rules for an org. */
+export const merchantRulesForOrg = (orgId: string): SQL[] => [
+  eq(merchantRules.orgId, orgId),
+];
+
+/** Predicate: merchant rule id belongs to org. */
+export const merchantRuleInOrg = (orgId: string, ruleId: string): SQL =>
+  and(eq(merchantRules.id, ruleId), eq(merchantRules.orgId, orgId))!;
+
+/** Org members for an org. */
+export const orgMembersForOrg = (orgId: string): SQL[] => [
+  eq(orgMembers.orgId, orgId),
+];
+
+/** Predicate: org member id belongs to org. */
+export const memberInOrg = (orgId: string, memberId: string): SQL =>
+  and(eq(orgMembers.id, memberId), eq(orgMembers.orgId, orgId))!;
+
 /** Settlement balance aggregates: active tx + active credit_card account + qualifying types. */
 export const settlementQualifying = (orgId: string): SQL =>
   and(
@@ -126,81 +150,6 @@ export const assigneeCountsForOrg = (orgId: string) =>
     .where(settlementQualifying(orgId))
     .groupBy(transactionAssignees.transactionId)
     .as('assignee_counts');
-
-export const orgMemberExists = async (
-  orgId: string,
-  memberId: string
-): Promise<boolean> => {
-  const rows = await db
-    .select({ id: orgMembers.id })
-    .from(orgMembers)
-    .where(and(eq(orgMembers.id, memberId), eq(orgMembers.orgId, orgId)))
-    .limit(1);
-  return rows.length > 0;
-};
-
-/** Account fields needed for saved-write policy and archive-date validation. */
-export type AccountWriteReference = {
-  id: string;
-  type: AccountType;
-  archivedAt: Date | null;
-};
-
-export type AccountWriteReferenceOptions = AccountInOrgOptions & {
-  /**
-   * Take `FOR UPDATE` on the selected snapshot. Independent of `tx` —
-   * pass `tx` to read uncommitted writes, and `forUpdate` only when this
-   * session must lock the row.
-   */
-  forUpdate?: boolean;
-};
-
-/**
- * Loads an org-scoped account reference for write validation.
- */
-export const fetchAccountWriteReference = async (
-  orgId: string,
-  accountId: string,
-  options: AccountWriteReferenceOptions = {},
-  tx?: Transaction
-): Promise<AccountWriteReference | null> => {
-  const { forUpdate = false, ...accountOptions } = options;
-  const ex = tx ?? db;
-  const query = ex
-    .select({
-      id: accounts.id,
-      type: accounts.type,
-      archivedAt: accounts.archivedAt,
-    })
-    .from(accounts)
-    .where(accountInOrg(orgId, accountId, accountOptions))
-    .limit(1);
-  const rows = await (tx && forUpdate ? query.for('update') : query);
-  return rows.at(0) ?? null;
-};
-
-export const accountExistsInOrg = async (
-  orgId: string,
-  accountId: string,
-  options?: AccountInOrgOptions
-): Promise<boolean> => {
-  const account = await fetchAccountWriteReference(orgId, accountId, options);
-  return account !== null;
-};
-
-export const categoryExistsInOrg = async (
-  orgId: string,
-  categoryId: string,
-  tx?: Transaction
-): Promise<boolean> => {
-  const ex = tx ?? db;
-  const rows = await ex
-    .select({ id: categories.id })
-    .from(categories)
-    .where(categoryInOrg(orgId, categoryId))
-    .limit(1);
-  return rows.length > 0;
-};
 
 const transactionInOrg = (
   orgId: string,
@@ -250,52 +199,6 @@ export const transactionExistsOnAccount = async (
 ): Promise<boolean> =>
   findTransactionInScope(orgId, transactionId, accountId, tx);
 
-/**
- * Locks org-scoped account write references (active and archived) in one
- * statement. Rows lock in id order, so concurrent writers touching
- * overlapping accounts acquire locks in the same global order and cannot
- * deadlock.
- */
-export const lockAccountWriteReferences = async (
-  tx: Transaction,
-  orgId: string,
-  accountIds: readonly string[]
-): Promise<AccountWriteReference[]> => {
-  if (accountIds.length === 0) return [];
-  return tx
-    .select({
-      id: accounts.id,
-      type: accounts.type,
-      archivedAt: accounts.archivedAt,
-    })
-    .from(accounts)
-    .where(
-      and(eq(accounts.orgId, orgId), inArray(accounts.id, [...accountIds]))
-    )
-    .orderBy(accounts.id)
-    .for('update');
-};
-
-/** Category ids (active and archived) from the list that exist under orgId. */
-export const listCategoryIdsInOrg = async (
-  orgId: string,
-  categoryIds: readonly string[],
-  tx?: Transaction
-): Promise<Set<string>> => {
-  if (categoryIds.length === 0) return new Set();
-  const ex = tx ?? db;
-  const rows = await ex
-    .select({ id: categories.id })
-    .from(categories)
-    .where(
-      and(
-        ...categoriesForOrg(orgId),
-        inArray(categories.id, [...new Set(categoryIds)])
-      )
-    );
-  return new Set(rows.map((row) => row.id));
-};
-
 /** Transaction ids (including soft-deleted) from the list that exist under orgId. */
 export const listTransactionIdsInOrg = async (
   orgId: string,
@@ -315,55 +218,3 @@ export const listTransactionIdsInOrg = async (
     );
   return new Set(rows.map((row) => row.id));
 };
-
-/** Tag ids from the list that exist under orgId. */
-export const listTagIdsInOrg = async (
-  orgId: string,
-  tagIds: readonly string[],
-  tx?: Transaction
-): Promise<Set<string>> => {
-  if (tagIds.length === 0) return new Set();
-  const ex = tx ?? db;
-  const rows = await ex
-    .select({ id: tags.id })
-    .from(tags)
-    .where(and(eq(tags.orgId, orgId), inArray(tags.id, [...new Set(tagIds)])));
-  return new Set(rows.map((row) => row.id));
-};
-
-/** Member ids from the list that exist under orgId. */
-export const listMemberIdsInOrg = async (
-  orgId: string,
-  memberIds: readonly string[],
-  tx?: Transaction
-): Promise<Set<string>> => {
-  if (memberIds.length === 0) return new Set();
-  const ex = tx ?? db;
-  const rows = await ex
-    .select({ id: orgMembers.id })
-    .from(orgMembers)
-    .where(
-      and(
-        eq(orgMembers.orgId, orgId),
-        inArray(orgMembers.id, [...new Set(memberIds)])
-      )
-    );
-  return new Set(rows.map((row) => row.id));
-};
-
-/** True when every tag id exists under orgId. Empty list is vacuously true. */
-export const allTagsInOrg = async (
-  orgId: string,
-  tagIds: string[],
-  tx?: Transaction
-): Promise<boolean> =>
-  (await listTagIdsInOrg(orgId, tagIds, tx)).size === new Set(tagIds).size;
-
-/** True when every member id exists under orgId. Empty list is vacuously true. */
-export const allMembersInOrg = async (
-  orgId: string,
-  memberIds: string[],
-  tx?: Transaction
-): Promise<boolean> =>
-  (await listMemberIdsInOrg(orgId, memberIds, tx)).size ===
-  new Set(memberIds).size;

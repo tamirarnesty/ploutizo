@@ -164,7 +164,23 @@ export default [
     },
   },
   {
-    files: ['src/services/imports.ts'],
+    // Temporary bridge: services still holding a bare orgId (or a raw
+    // transaction) mint a bound handle here until their own transaction
+    // blocks migrate. Data modules may not use this bridge.
+    files: [
+      'src/services/imports.ts',
+      'src/services/accounts.ts',
+      'src/services/categories.ts',
+      'src/services/merchant-rules.ts',
+      'src/services/households.ts',
+      'src/services/import-set-facts.ts',
+      'src/services/transactions.ts',
+      'src/services/transaction-create.ts',
+      'src/lib/assertOrgWriteReferences.ts',
+      'src/lib/accounts/accountResponse.ts',
+      'src/lib/queries/transactions.ts',
+      'src/lib/queries/settlements.ts',
+    ],
     linterOptions: {
       noInlineConfig: true,
     },
@@ -203,16 +219,12 @@ export default [
   {
     // Grandfathered inline org-filter sites; each follow-up migration removes its file.
     files: [
-      'src/lib/queries/accounts.ts',
-      'src/lib/queries/households.ts',
       'src/lib/queries/import-match-targets.ts',
       'src/lib/queries/import-refund-targets.ts',
       'src/lib/queries/imports.ts',
-      'src/lib/queries/merchant-rules.ts',
       'src/lib/queries/settlements.ts',
       'src/lib/queries/transactionListSearch.ts',
       'src/lib/queries/transactions.ts',
-      'src/services/clerkDbMirror.ts',
     ],
     rules: {
       'ploutizo/no-inline-org-filter': 'off',

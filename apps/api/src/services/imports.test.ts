@@ -25,12 +25,14 @@ import {
 import { listRefundTargetExpensesByIds } from '@/lib/queries/import-refund-targets';
 import { listImportMatchTargets } from '@/lib/queries/import-match-targets';
 import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
-import { listAccountMemberDetails } from '@/lib/queries/accounts';
-import { listOrgMembers } from '@/lib/queries/households';
-import { listCategories } from '@/lib/queries/categories';
-import { listMerchantRulesWithTags } from '@/lib/queries/merchant-rules';
 import {
   fetchAccountWriteReference,
+  listMemberDetails as listAccountMemberDetails,
+} from '@/data/accounts';
+import { list as listCategories } from '@/data/categories';
+import { list as listOrgMembers } from '@/data/org-members';
+import { listWithTags as listMerchantRulesWithTags } from '@/data/merchant-rules';
+import {
   transactionExistsInOrg,
   transactionExistsOnAccount,
 } from '@/data/scope';
@@ -63,20 +65,21 @@ vi.mock('@/lib/queries/import-match-targets', () => ({
   listImportMatchTargets: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/accounts', () => ({
-  listAccountMemberDetails: vi.fn(),
+vi.mock('@/data/accounts', () => ({
+  fetchAccountWriteReference: vi.fn(),
+  listMemberDetails: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/households', () => ({
-  listOrgMembers: vi.fn(),
+vi.mock('@/data/org-members', () => ({
+  list: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/categories', () => ({
-  listCategories: vi.fn(),
+vi.mock('@/data/categories', () => ({
+  list: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/merchant-rules', () => ({
-  listMerchantRulesWithTags: vi.fn(),
+vi.mock('@/data/merchant-rules', () => ({
+  listWithTags: vi.fn(),
 }));
 
 vi.mock('@/data/tags', () => ({
@@ -92,7 +95,6 @@ vi.mock('@/lib/assertOrgWriteReferences', () => ({
 }));
 
 vi.mock('@/data/scope', () => ({
-  fetchAccountWriteReference: vi.fn(),
   transactionExistsInOrg: vi.fn(),
   transactionExistsOnAccount: vi.fn(),
 }));
@@ -288,8 +290,8 @@ describe('import service', () => {
     expect(result.data.rows).toHaveLength(1);
     expect(result.data.validRowCount).toBe(1);
     expect(result.data.invalidRowCount).toBe(0);
-    expect(listMerchantRulesWithTags).toHaveBeenCalledWith('org_1');
-    expect(listAccountMemberDetails).toHaveBeenCalledWith('org_1', [
+    expect(listMerchantRulesWithTags).toHaveBeenCalledWith(expect.anything());
+    expect(listAccountMemberDetails).toHaveBeenCalledWith(expect.anything(), [
       summaryRow.accountId,
     ]);
   });

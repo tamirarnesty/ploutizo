@@ -7,12 +7,13 @@ import {
   users,
 } from '@ploutizo/db/schema';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import {
   accountInOrg,
   assigneeCountsForOrg,
-  orgMemberExists,
   settlementQualifying,
 } from '@/data/scope';
+import * as orgMembersData from '@/data/org-members';
 import {
   aggregateSettlementLedger,
   settlementLedgerPairKey,
@@ -204,4 +205,5 @@ export const fetchAccountForSettlement = async (
 export const memberBelongsToOrg = async (
   orgId: string,
   memberId: string
-): Promise<boolean> => orgMemberExists(orgId, memberId);
+): Promise<boolean> =>
+  orgMembersData.orgMemberExists(legacyOrgDb(orgId), memberId);

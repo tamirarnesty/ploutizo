@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { deleteOrgMemberByClerkMembershipId } from './clerkDbMirror';
-import { listOrgMembers } from '@/lib/queries/households';
+import { createOrgContext, withOrgDb } from '@ploutizo/db/org';
+import * as orgMembersData from '@/data/org-members';
 
 type SeedUser = {
   id: string;
@@ -154,6 +154,15 @@ vi.mock('@ploutizo/db', () => ({
   db: membershipDb.db,
 }));
 
+vi.mock('@ploutizo/db/org', () => ({
+  createOrgContext: (orgId: string) => ({ orgId }),
+  withOrgDb: (ctx: { orgId: string }) => ctx,
+  openOrgDb: (o: { orgId: string }) => ({
+    exec: membershipDb.db,
+    orgId: o.orgId,
+  }),
+}));
+
 vi.mock('@ploutizo/db/schema', () => ({
   orgMembers: membershipDb.schema.orgMembers,
   users: membershipDb.schema.users,
@@ -187,23 +196,27 @@ describe('member removal visibility', () => {
     vi.clearAllMocks();
   });
 
-  it('removes the deleted member from listOrgMembers results', async () => {
+  it('removes the deleted member from the member list results', async () => {
     membershipDb.chainMemberList('org_1');
-    const before = await listOrgMembers('org_1');
+    const before = await orgMembersData.list(
+      withOrgDb(createOrgContext('org_1'))
+    );
 
     membershipDb.chainDeleteByMembership({
       orgId: 'org_1',
       appUserId: 'app_user_other',
       clerkMembershipId: 'orgmem_other_current',
     });
-    await deleteOrgMemberByClerkMembershipId({
-      orgId: 'org_1',
-      appUserId: 'app_user_other',
-      clerkMembershipId: 'orgmem_other_current',
-    });
+    await orgMembersData.deleteByClerkMembershipId(
+      withOrgDb(createOrgContext('org_1')),
+      'app_user_other',
+      'orgmem_other_current'
+    );
 
     membershipDb.chainMemberList('org_1');
-    const after = await listOrgMembers('org_1');
+    const after = await orgMembersData.list(
+      withOrgDb(createOrgContext('org_1'))
+    );
 
     expect(before.map((member) => member.externalId)).toEqual([
       'user_caller',

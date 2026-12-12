@@ -1,7 +1,7 @@
-import { db } from '@ploutizo/db';
+import { openOrgDb } from '@ploutizo/db/org';
 import { categories } from '@ploutizo/db/schema';
-import { and } from 'drizzle-orm';
-import type { Transaction } from '@ploutizo/db';
+import { and, inArray } from 'drizzle-orm';
+import type { OrgDb } from '@ploutizo/db/org';
 import {
   activeCategories,
   categoriesForOrg,
@@ -9,13 +9,10 @@ import {
 } from '@/data/scope';
 
 // PATCH /reorder — update sortOrder for each id in sequence
-export const reorderCategories = async (
-  tx: Transaction,
-  orgId: string,
-  orderedIds: string[]
-) => {
+export const reorder = async (o: OrgDb, orderedIds: string[]) => {
+  const { exec, orgId } = openOrgDb(o);
   for (let i = 0; i < orderedIds.length; i++) {
-    await tx
+    await exec
       .update(categories)
       .set({ sortOrder: i })
       .where(categoryInOrg(orgId, orderedIds[i]));
@@ -23,14 +20,15 @@ export const reorderCategories = async (
 };
 
 // GET / — list categories for org (active only unless includeArchived)
-export const listCategories = async (
-  orgId: string,
+export const list = async (
+  o: OrgDb,
   options?: { includeArchived?: boolean }
 ) => {
+  const { exec, orgId } = openOrgDb(o);
   const conditions = options?.includeArchived
     ? categoriesForOrg(orgId)
     : activeCategories(orgId);
-  return db
+  return exec
     .select()
     .from(categories)
     .where(and(...conditions))
@@ -38,14 +36,15 @@ export const listCategories = async (
 };
 
 // POST / — insert category; returns inserted row
-export const insertCategory = async (
-  orgId: string,
+export const insert = async (
+  o: OrgDb,
   data: Omit<
     typeof categories.$inferInsert,
     'orgId' | 'id' | 'createdAt' | 'updatedAt' | 'archivedAt'
   >
 ) => {
-  const [row] = await db
+  const { exec, orgId } = openOrgDb(o);
+  const [row] = await exec
     .insert(categories)
     .values({ orgId, ...data })
     .returning();
@@ -53,12 +52,13 @@ export const insertCategory = async (
 };
 
 // PATCH /:id — update category fields; returns updated row or null
-export const updateCategory = async (
+export const update = async (
+  o: OrgDb,
   id: string,
-  orgId: string,
   data: Partial<typeof categories.$inferInsert>
 ) => {
-  const rows = await db
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .update(categories)
     .set({ ...data })
     .where(categoryInOrg(orgId, id))
@@ -67,8 +67,9 @@ export const updateCategory = async (
 };
 
 // DELETE /:id/archive — soft-archive category; returns updated row or null
-export const archiveCategory = async (id: string, orgId: string) => {
-  const rows = await db
+export const archive = async (o: OrgDb, id: string) => {
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .update(categories)
     .set({ archivedAt: new Date() })
     .where(categoryInOrg(orgId, id))
@@ -77,11 +78,44 @@ export const archiveCategory = async (id: string, orgId: string) => {
 };
 
 // PATCH /:id/restore — unarchive category; returns updated row or null
-export const restoreCategory = async (id: string, orgId: string) => {
-  const rows = await db
+export const restore = async (o: OrgDb, id: string) => {
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .update(categories)
     .set({ archivedAt: null })
     .where(categoryInOrg(orgId, id, { requireArchived: true }))
     .returning();
   return rows.at(0) ?? null;
+};
+
+export const categoryExistsInOrg = async (
+  o: OrgDb,
+  categoryId: string
+): Promise<boolean> => {
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
+    .select({ id: categories.id })
+    .from(categories)
+    .where(categoryInOrg(orgId, categoryId))
+    .limit(1);
+  return rows.length > 0;
+};
+
+/** Category ids (active and archived) from the list that exist under the org. */
+export const listCategoryIdsInOrg = async (
+  o: OrgDb,
+  categoryIds: readonly string[]
+): Promise<Set<string>> => {
+  const { exec, orgId } = openOrgDb(o);
+  if (categoryIds.length === 0) return new Set();
+  const rows = await exec
+    .select({ id: categories.id })
+    .from(categories)
+    .where(
+      and(
+        ...categoriesForOrg(orgId),
+        inArray(categories.id, [...new Set(categoryIds)])
+      )
+    );
+  return new Set(rows.map((row) => row.id));
 };

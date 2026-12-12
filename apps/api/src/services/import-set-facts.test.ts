@@ -7,20 +7,25 @@ import {
   applySelectionMatchDecisionsForImportSet,
   loadImportSetFacts,
 } from '@/services/import-set-facts';
-import {
-  fetchAccountWriteReference,
-  listCategoryIdsInOrg,
-  listTagIdsInOrg,
-} from '@/data/scope';
+import { fetchAccountWriteReference } from '@/data/accounts';
+import { listCategoryIdsInOrg } from '@/data/categories';
+import { list } from '@/data/org-members';
+import { listTagIdsInOrg } from '@/data/tags';
 
-vi.mock('@/data/scope', () => ({
+vi.mock('@/data/accounts', () => ({
   fetchAccountWriteReference: vi.fn(),
-  listCategoryIdsInOrg: vi.fn(),
-  listTagIdsInOrg: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/households', () => ({
-  listOrgMembers: vi.fn().mockResolvedValue([{ id: 'member-1' }]),
+vi.mock('@/data/categories', () => ({
+  listCategoryIdsInOrg: vi.fn(),
+}));
+
+vi.mock('@/data/org-members', () => ({
+  list: vi.fn().mockResolvedValue([{ id: 'member-1' }]),
+}));
+
+vi.mock('@/data/tags', () => ({
+  listTagIdsInOrg: vi.fn(),
 }));
 
 vi.mock('@/lib/queries/import-match-targets', () => ({
@@ -178,16 +183,16 @@ describe('loadImportSetFacts', () => {
       selectedRowIds: new Set(['row-a', 'row-b']),
     });
 
-    expect(listCategoryIdsInOrg).toHaveBeenCalledWith(
-      'org_1',
-      ['cat-1', 'cat-2'],
-      tx
-    );
-    expect(listTagIdsInOrg).toHaveBeenCalledWith(
-      'org_1',
-      ['tag-1', 'tag-2', 'tag-1'],
-      tx
-    );
+    expect(listCategoryIdsInOrg).toHaveBeenCalledWith(expect.anything(), [
+      'cat-1',
+      'cat-2',
+    ]);
+    expect(listTagIdsInOrg).toHaveBeenCalledWith(expect.anything(), [
+      'tag-1',
+      'tag-2',
+      'tag-1',
+    ]);
+    expect(list).toHaveBeenCalledWith(expect.anything());
     expect(facts.validCategoryIds).toEqual(new Set(['cat-1']));
     expect(facts.validTagIds).toEqual(new Set(['tag-1']));
     expect(

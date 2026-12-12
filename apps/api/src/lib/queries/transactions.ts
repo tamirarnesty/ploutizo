@@ -30,6 +30,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import { TRANSACTION_FILTER_SENTINELS } from '@ploutizo/types';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type { Transaction } from '@ploutizo/db';
 import type {
   DateRangeOperator,
@@ -38,11 +39,8 @@ import type {
   TransactionType,
 } from '@ploutizo/types';
 import type { SQL } from 'drizzle-orm';
-import {
-  activeTransactions,
-  fetchAccountWriteReference,
-  transactionExistsInOrg,
-} from '@/data/scope';
+import { activeTransactions, transactionExistsInOrg } from '@/data/scope';
+import * as accountsData from '@/data/accounts';
 import { searchMatchesCondition } from '@/lib/queries/transactionListSearch';
 
 // Alias for counterpart account join (D-23) — left join to accounts using counterpartAccountId FK
@@ -410,11 +408,10 @@ export const counterpartAccountBelongsToOrg = async (
   tx?: Transaction
 ): Promise<boolean> =>
   Boolean(
-    await fetchAccountWriteReference(
-      orgId,
+    await accountsData.fetchAccountWriteReference(
+      legacyOrgDb(orgId, tx),
       accountId,
-      { requireActive: false },
-      tx
+      { requireActive: false }
     )
   );
 

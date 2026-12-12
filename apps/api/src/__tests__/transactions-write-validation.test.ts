@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccountType } from '@ploutizo/types';
 import { DomainError } from '@/lib/errors';
-import {
-  allMembersInOrg,
-  categoryExistsInOrg,
-  fetchAccountWriteReference,
-} from '@/data/scope';
+import { fetchAccountWriteReference } from '@/data/accounts';
+import { categoryExistsInOrg } from '@/data/categories';
+import { allMembersInOrg } from '@/data/org-members';
 import { updateTransaction } from '@/services/transactions';
 import {
   fetchTransactionById,
@@ -36,11 +34,23 @@ vi.mock('@/lib/queries/transactions', () => ({
   restoreTransactionQuery: vi.fn(),
 }));
 
-vi.mock('@/data/scope', () => ({
+vi.mock('@/data/accounts', () => ({
   fetchAccountWriteReference: vi.fn(),
-  allMembersInOrg: vi.fn(),
-  allTagsInOrg: vi.fn(),
+}));
+
+vi.mock('@/data/categories', () => ({
   categoryExistsInOrg: vi.fn(),
+}));
+
+vi.mock('@/data/org-members', () => ({
+  allMembersInOrg: vi.fn(),
+}));
+
+vi.mock('@/data/tags', () => ({
+  allTagsInOrg: vi.fn(),
+}));
+
+vi.mock('@/data/scope', () => ({
   transactionExistsInOrg: vi.fn(),
 }));
 
@@ -61,8 +71,8 @@ const baseAssignees = [
 const mockAccountLookups = (
   refs: Record<string, ReturnType<typeof accountRef> | null>
 ) => {
-  vi.mocked(fetchAccountWriteReference).mockImplementation(
-    (_orgId, accountId) => Promise.resolve(refs[accountId] ?? null)
+  vi.mocked(fetchAccountWriteReference).mockImplementation((_o, accountId) =>
+    Promise.resolve(refs[accountId] ?? null)
   );
 };
 
@@ -110,10 +120,9 @@ describe('updateTransaction — account policy and archived dates', () => {
     );
     expect(updateTransactionScalarsQuery).not.toHaveBeenCalled();
     expect(fetchAccountWriteReference).toHaveBeenCalledWith(
-      ORG_A,
+      expect.anything(),
       ACCOUNT_A,
-      { forUpdate: true, requireActive: false },
-      mockTx
+      { forUpdate: true, requireActive: false }
     );
   });
 

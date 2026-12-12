@@ -1,14 +1,13 @@
 import { db } from '@ploutizo/db';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type { Transaction } from '@ploutizo/db';
 import type { UpdateTransactionServiceInput } from '@ploutizo/validators';
 import type { ListQueryParams } from '@/lib/queries/transactions';
 import type { TransactionWriteAccounts } from '@/services/transaction-write-planner';
 import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
 import { NotFoundError } from '@/lib/errors';
-import {
-  fetchAccountWriteReference,
-  transactionExistsInOrg,
-} from '@/data/scope';
+import { transactionExistsInOrg } from '@/data/scope';
+import * as accounts from '@/data/accounts';
 import {
   buildListQuery,
   countQuery,
@@ -52,13 +51,13 @@ const loadTransactionWriteReferences = async (
       ? [data.accountId, counterpartId].sort()
       : [data.accountId];
 
+  const o = legacyOrgDb(orgId, tx);
   const refs = new Map<string, TransactionWriteAccounts['account']>();
   for (const accountId of idsToLock) {
-    const loaded = await fetchAccountWriteReference(
-      orgId,
+    const loaded = await accounts.fetchAccountWriteReference(
+      o,
       accountId,
-      TRANSACTION_WRITE_ACCOUNT_REF_OPTIONS,
-      tx
+      TRANSACTION_WRITE_ACCOUNT_REF_OPTIONS
     );
     if (!loaded) {
       throw new NotFoundError('Account not found');

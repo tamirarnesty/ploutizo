@@ -19,7 +19,7 @@ import {
   seedOrg,
 } from '@/__tests__/transaction-write-harness';
 import { DomainError, NotFoundError } from '@/lib/errors';
-import { lockAccountWriteReferences } from '@/data/scope';
+import { lockAccountWriteReferences } from '@/data/accounts';
 import {
   createTransaction,
   createTransactionsInTx,
@@ -229,7 +229,7 @@ describe('createTransactionsInTx', () => {
     ]);
 
     expect(lockAccountWriteReferences).toHaveBeenCalledOnce();
-    expect(lockAccountWriteReferences).toHaveBeenCalledWith(tx, ORG, [
+    expect(lockAccountWriteReferences).toHaveBeenCalledWith(expect.anything(), [
       FUNDING,
       OTHER_ACCOUNT,
     ]);

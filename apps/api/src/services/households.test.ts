@@ -3,9 +3,9 @@ import type { ClerkOrgAdminPort } from '@/lib/clerkOrgAdmin';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { ClerkOrgAdminError } from '@/lib/clerkOrgAdmin';
 import {
-  deleteOrgMember,
-  fetchOrgMemberWithUser,
-} from '@/lib/queries/households';
+  remove as deleteOrgMember,
+  fetchWithUser as fetchOrgMemberWithUser,
+} from '@/data/org-members';
 import {
   inviteMember,
   listInvitations,
@@ -13,13 +13,16 @@ import {
   revokeInvitation,
 } from '@/services/households';
 
-vi.mock('@/lib/queries/households', () => ({
-  deleteOrgMember: vi.fn(),
-  fetchOrg: vi.fn(),
-  fetchOrgMemberWithUser: vi.fn(),
-  fetchOrgSettings: vi.fn(),
-  listOrgMembers: vi.fn(),
-  updateOrgSettings: vi.fn(),
+vi.mock('@/data/org-members', () => ({
+  fetchWithUser: vi.fn(),
+  list: vi.fn(),
+  remove: vi.fn(),
+}));
+
+vi.mock('@/data/orgs', () => ({
+  fetch: vi.fn(),
+  fetchSettings: vi.fn(),
+  updateSettings: vi.fn(),
 }));
 
 const createMockOrgAdmin = (): ClerkOrgAdminPort => ({
@@ -193,7 +196,7 @@ describe('removeMember', () => {
       organizationId: 'org_1',
       clerkUserId: 'user_other',
     });
-    expect(deleteOrgMember).toHaveBeenCalledWith('mem_1');
+    expect(deleteOrgMember).toHaveBeenCalledWith(expect.anything(), 'mem_1');
   });
 
   it('does not call Clerk when the caller removes themselves', async () => {

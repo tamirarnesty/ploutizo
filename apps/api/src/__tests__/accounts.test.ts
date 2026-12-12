@@ -1,219 +1,79 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { db } from '@ploutizo/db';
 import { createRouteTestApp } from './testUtils';
-import type { Mock } from 'vitest';
-import type { MockDbTransactionClient } from './testUtils';
 import { accountsRouter } from '@/routes/accounts';
+import * as accountsData from '@/data/accounts';
 
-/** `db.select` after `vi.mock('@ploutizo/db')` — use for `mockReturnValueOnce` chains. */
-type MockedAccountsDbSelect = Mock;
+type MemberDetail = {
+  accountId: string;
+  memberId: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string;
+  imageUrl: string | null;
+};
 
-const defaultSelectFrom = () => ({
-  where: vi.fn().mockReturnValue({
-    orderBy: vi.fn().mockResolvedValue([]),
-    limit: vi.fn().mockResolvedValue([]),
-  }),
-  innerJoin: vi.fn().mockReturnValue({
-    innerJoin: vi.fn().mockReturnValue({
-      innerJoin: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue([]),
-      }),
-    }),
-  }),
+const accountRow = (overrides: Record<string, unknown> = {}) => ({
+  id: 'acct_1',
+  orgId: 'org_test123',
+  name: 'Chequing',
+  type: 'chequing',
+  institutionId: null,
+  lastFour: null,
+  statementDueDay: null,
+  archivedAt: null,
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  ...overrides,
 });
 
-const resetDbSelectMock = () => {
-  (vi.mocked(db.select) as MockedAccountsDbSelect).mockReset();
-  (vi.mocked(db.select) as MockedAccountsDbSelect).mockReturnValue({
-    from: vi.fn().mockImplementation(defaultSelectFrom),
-  });
-};
-
-const mockAccountMemberDetails = (
-  members: {
-    accountId: string;
-    memberId: string;
-    firstName: string | null;
-    lastName: string | null;
-    email: string;
-    imageUrl: string | null;
-  }[] = []
-) => {
-  (vi.mocked(db.select) as MockedAccountsDbSelect).mockReturnValueOnce({
-    from: vi.fn().mockReturnValue({
-      innerJoin: vi.fn().mockReturnValue({
-        innerJoin: vi.fn().mockReturnValue({
-          innerJoin: vi.fn().mockReturnValue({
-            where: vi.fn().mockResolvedValue(members),
-          }),
-        }),
-      }),
-    }),
-  });
-};
-
 const mockExistingAccount = (overrides: Record<string, unknown> = {}) => {
-  (vi.mocked(db.select) as MockedAccountsDbSelect).mockReturnValueOnce({
-    from: vi.fn().mockReturnValue({
-      where: vi.fn().mockReturnValue({
-        limit: vi.fn().mockResolvedValue([
-          {
-            id: 'acct_1',
-            orgId: 'org_test123',
-            name: 'Chequing',
-            type: 'chequing',
-            institutionId: null,
-            lastFour: null,
-            statementDueDay: null,
-            archivedAt: null,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            ...overrides,
-          },
-        ]),
-      }),
-    }),
-  });
+  vi.mocked(accountsData.fetchById).mockResolvedValueOnce(
+    accountRow(overrides) as never
+  );
 };
 
-const mockListAccountMembers = (
-  members: {
-    id: string;
-    accountId: string;
-    memberId: string;
-  }[] = [{ id: 'am_1', accountId: 'acct_1', memberId: 'mem_1' }]
-) => {
-  (vi.mocked(db.select) as MockedAccountsDbSelect).mockReturnValueOnce({
-    from: vi.fn().mockReturnValue({
-      innerJoin: vi.fn().mockReturnValue({
-        innerJoin: vi.fn().mockReturnValue({
-          where: vi.fn().mockResolvedValue(members),
-        }),
-      }),
-    }),
-  });
+const mockAccountMemberDetails = (members: MemberDetail[] = []) => {
+  vi.mocked(accountsData.listMemberDetails).mockResolvedValueOnce(
+    members as never
+  );
 };
 
 const mockSuccessfulAccountWrite = (
   overrides: Record<string, unknown> = {},
-  members: {
-    accountId: string;
-    memberId: string;
-    firstName: string | null;
-    lastName: string | null;
-    email: string;
-    imageUrl: string | null;
-  }[] = []
+  members: MemberDetail[] = []
 ) => {
   mockExistingAccount(overrides);
-  mockListAccountMembers();
+  vi.mocked(accountsData.listMembers).mockResolvedValueOnce([
+    { id: 'am_1', accountId: 'acct_1', memberId: 'mem_1' },
+  ] as never);
   mockAccountMemberDetails(members);
 };
 
-// Mock @clerk/hono so getAuth returns a known orgId
 vi.mock('@clerk/hono', () => ({
   getAuth: vi.fn(() => ({ orgId: 'org_test123' })),
 }));
 
-// Mock @ploutizo/db so no real DB calls happen
+// Mock @ploutizo/db so service transactions never touch a real pool
 vi.mock('@ploutizo/db', () => ({
   db: {
-    select: vi.fn(),
-    insert: vi.fn().mockReturnValue({
-      values: vi.fn().mockReturnValue({
-        returning: vi.fn().mockResolvedValue([
-          {
-            id: 'acct_1',
-            orgId: 'org_test123',
-            name: 'Chequing',
-            type: 'chequing',
-            institutionId: null,
-            lastFour: null,
-            archivedAt: null,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          },
-        ]),
-      }),
-    }),
-    update: vi.fn().mockReturnValue({
-      set: vi.fn().mockReturnValue({
-        where: vi.fn().mockReturnValue({
-          returning: vi.fn().mockResolvedValue([
-            {
-              id: 'acct_1',
-              orgId: 'org_test123',
-              name: 'Chequing Updated',
-              type: 'chequing',
-              institutionId: null,
-              lastFour: null,
-              archivedAt: null,
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            },
-          ]),
-        }),
-      }),
-    }),
-    transaction: vi.fn(
-      async (fn: (tx: MockDbTransactionClient) => Promise<unknown>) => {
-        const result = await fn({
-          select: vi.mocked(db.select),
-          insert: vi.fn().mockReturnValue({
-            values: vi.fn().mockReturnValue({
-              returning: vi.fn().mockResolvedValue([
-                {
-                  id: 'acct_1',
-                  orgId: 'org_test123',
-                  name: 'Chequing',
-                  type: 'chequing',
-                  institutionId: null,
-                  lastFour: null,
-                  archivedAt: null,
-                  createdAt: new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                },
-              ]),
-            }),
-          }),
-          delete: vi
-            .fn()
-            .mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
-          update: vi.fn().mockReturnValue({
-            set: vi.fn().mockReturnValue({
-              where: vi.fn().mockReturnValue({
-                returning: vi.fn().mockResolvedValue([
-                  {
-                    id: 'acct_1',
-                    orgId: 'org_test123',
-                    name: 'Chequing Updated',
-                    type: 'chequing',
-                    institutionId: null,
-                    lastFour: null,
-                    archivedAt: null,
-                    createdAt: new Date().toISOString(),
-                    updatedAt: new Date().toISOString(),
-                  },
-                ]),
-              }),
-            }),
-          }),
-        });
-        return result;
-      }
-    ),
+    transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn({})),
   },
 }));
 
-vi.mock('@/data/scope', () => ({
-  allMembersInOrg: vi.fn().mockResolvedValue(true),
+vi.mock('@/data/accounts', () => ({
+  list: vi.fn(),
+  insert: vi.fn(),
+  insertMembers: vi.fn(),
+  update: vi.fn(),
+  replaceMembers: vi.fn(),
+  fetchById: vi.fn(),
+  listMembers: vi.fn(),
+  listMemberDetails: vi.fn(),
+  archive: vi.fn(),
 }));
 
-vi.mock('@ploutizo/db/schema', () => ({
-  accounts: {},
-  accountMembers: {},
-  orgMembers: {},
-  users: {},
+vi.mock('@/data/org-members', () => ({
+  allMembersInOrg: vi.fn().mockResolvedValue(true),
 }));
 
 const app = createRouteTestApp((testApp) => {
@@ -221,7 +81,28 @@ const app = createRouteTestApp((testApp) => {
 });
 
 beforeEach(() => {
-  resetDbSelectMock();
+  vi.mocked(accountsData.list).mockReset();
+  vi.mocked(accountsData.list).mockResolvedValue([]);
+  vi.mocked(accountsData.insert).mockReset();
+  vi.mocked(accountsData.insert).mockResolvedValue(accountRow() as never);
+  vi.mocked(accountsData.insertMembers).mockReset();
+  vi.mocked(accountsData.insertMembers).mockResolvedValue(undefined);
+  vi.mocked(accountsData.update).mockReset();
+  vi.mocked(accountsData.update).mockResolvedValue(
+    accountRow({ name: 'Chequing Updated' }) as never
+  );
+  vi.mocked(accountsData.replaceMembers).mockReset();
+  vi.mocked(accountsData.replaceMembers).mockResolvedValue(undefined);
+  vi.mocked(accountsData.fetchById).mockReset();
+  vi.mocked(accountsData.fetchById).mockResolvedValue(accountRow() as never);
+  vi.mocked(accountsData.listMembers).mockReset();
+  vi.mocked(accountsData.listMembers).mockResolvedValue([
+    { id: 'am_1', accountId: 'acct_1', memberId: 'mem_1' },
+  ] as never);
+  vi.mocked(accountsData.listMemberDetails).mockReset();
+  vi.mocked(accountsData.listMemberDetails).mockResolvedValue([] as never);
+  vi.mocked(accountsData.archive).mockReset();
+  vi.mocked(accountsData.archive).mockResolvedValue(accountRow() as never);
 });
 
 const OWNER_ID = '123e4567-e89b-12d3-a456-426614174000';
@@ -236,49 +117,19 @@ describe('GET /api/accounts', () => {
   });
 
   it('returns 200 with owners populated on shared account', async () => {
-    // Call 1: listAccountsQuery — returns one account row
-    (vi.mocked(db.select) as MockedAccountsDbSelect)
-      .mockReturnValueOnce({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            orderBy: vi.fn().mockResolvedValue([
-              {
-                id: 'acct_1',
-                orgId: 'org_test123',
-                name: 'Chequing',
-                type: 'chequing',
-                institutionId: null,
-                lastFour: null,
-                statementDueDay: 15,
-                archivedAt: null,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ]),
-          }),
-        }),
-      })
-      // Call 2: listAccountMemberDetails — returns member row for acct_1
-      .mockReturnValueOnce({
-        from: vi.fn().mockReturnValue({
-          innerJoin: vi.fn().mockReturnValue({
-            innerJoin: vi.fn().mockReturnValue({
-              innerJoin: vi.fn().mockReturnValue({
-                where: vi.fn().mockResolvedValue([
-                  {
-                    accountId: 'acct_1',
-                    memberId: 'mem_1',
-                    firstName: 'Alice',
-                    lastName: null,
-                    email: 'alice@example.com',
-                    imageUrl: 'https://img.clerk.com/alice.jpg',
-                  },
-                ]),
-              }),
-            }),
-          }),
-        }),
-      });
+    vi.mocked(accountsData.list).mockResolvedValueOnce([
+      accountRow({ statementDueDay: 15 }),
+    ] as never);
+    mockAccountMemberDetails([
+      {
+        accountId: 'acct_1',
+        memberId: 'mem_1',
+        firstName: 'Alice',
+        lastName: null,
+        email: 'alice@example.com',
+        imageUrl: 'https://img.clerk.com/alice.jpg',
+      },
+    ]);
 
     const res = await app.request('/');
     expect(res.status).toBe(200);
@@ -307,39 +158,10 @@ describe('GET /api/accounts', () => {
   });
 
   it('returns owners as [] when account has no members', async () => {
-    // Call 1: listAccountsQuery — returns personal account
-    (vi.mocked(db.select) as MockedAccountsDbSelect)
-      .mockReturnValueOnce({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            orderBy: vi.fn().mockResolvedValue([
-              {
-                id: 'acct_2',
-                orgId: 'org_test123',
-                name: 'Personal',
-                type: 'chequing',
-                institutionId: null,
-                lastFour: null,
-                archivedAt: null,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ]),
-          }),
-        }),
-      })
-      // Call 2: listAccountMemberDetails — returns empty (no members)
-      .mockReturnValueOnce({
-        from: vi.fn().mockReturnValue({
-          innerJoin: vi.fn().mockReturnValue({
-            innerJoin: vi.fn().mockReturnValue({
-              innerJoin: vi.fn().mockReturnValue({
-                where: vi.fn().mockResolvedValue([]),
-              }),
-            }),
-          }),
-        }),
-      });
+    vi.mocked(accountsData.list).mockResolvedValueOnce([
+      accountRow({ id: 'acct_2', name: 'Personal' }),
+    ] as never);
+    mockAccountMemberDetails([]);
 
     const res = await app.request('/');
     const body = (await res.json()) as { data: { owners: unknown[] }[] };

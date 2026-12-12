@@ -36,15 +36,14 @@ import {
   lockImportDraftBatch,
   updateImportDraftRowQuery,
 } from '@/lib/queries/imports';
-import { listAccountMemberDetails } from '@/lib/queries/accounts';
-import { listCategories } from '@/lib/queries/categories';
-import { listOrgMembers } from '@/lib/queries/households';
-import { listMerchantRulesWithTags } from '@/lib/queries/merchant-rules';
 import {
-  fetchAccountWriteReference,
   transactionExistsInOrg,
   transactionExistsOnAccount,
 } from '@/data/scope';
+import * as accounts from '@/data/accounts';
+import * as categories from '@/data/categories';
+import * as merchantRules from '@/data/merchant-rules';
+import * as orgMembers from '@/data/org-members';
 import * as tags from '@/data/tags';
 import { parseImportUpload } from '@/lib/imports/parse';
 import { toImportTargetAccount } from '@/lib/accounts/accountResponse';
@@ -149,21 +148,21 @@ export const createImportDraft = async (
   if (parsed.kind === 'mapping_required') {
     return parsed;
   }
-  const [orgMembers, orgCategories, orgTags, merchantRules, accountOwners] =
+  const [members, orgCategories, orgTags, rulesWithTags, accountOwners] =
     await Promise.all([
-      listOrgMembers(orgId),
-      listCategories(orgId),
+      orgMembers.list(legacyOrgDb(orgId)),
+      categories.list(legacyOrgDb(orgId)),
       tags.listActive(legacyOrgDb(orgId)),
-      listMerchantRulesWithTags(orgId),
-      listAccountMemberDetails(orgId, [input.accountId]),
+      merchantRules.listWithTags(legacyOrgDb(orgId)),
+      accounts.listMemberDetails(legacyOrgDb(orgId), [input.accountId]),
     ]);
   const classificationContext = {
     catalogs: {
       categories: orgCategories,
       tags: orgTags,
-      members: orgMembers,
+      members,
     },
-    merchantRules,
+    merchantRules: rulesWithTags,
     accountOwnerMemberIds: accountOwners.map((owner) => owner.memberId),
   };
   const classifyRow = createImportRowClassifier(classificationContext);
@@ -237,6 +236,7 @@ const validateImportDraftRowPatch = async (
   input: UpdateImportDraftRowInput
 ) => {
   const merged = { ...existing, ...input };
+  const o = legacyOrgDb(orgId, tx);
 
   await assertOrgWriteReferences(
     orgId,
@@ -249,21 +249,19 @@ const validateImportDraftRowPatch = async (
   );
 
   if (merged.reviewCounterpartAccountId) {
-    const funding = await fetchAccountWriteReference(
-      orgId,
+    const funding = await accounts.fetchAccountWriteReference(
+      o,
       merged.reviewCounterpartAccountId,
-      {},
-      tx
+      {}
     );
     if (!funding) throw new NotFoundError('Account not found');
 
     const { type } = resolveReviewedImportValues(merged);
     if (type === 'settlement') {
-      const card = await fetchAccountWriteReference(
-        orgId,
+      const card = await accounts.fetchAccountWriteReference(
+        o,
         draftAccountId,
-        {},
-        tx
+        {}
       );
       if (!card) throw new NotFoundError('Account not found');
       const policy = validateTransactionAccountPolicy({

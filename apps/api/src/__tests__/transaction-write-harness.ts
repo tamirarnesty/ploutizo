@@ -5,20 +5,16 @@ import {
   transactions,
 } from '@ploutizo/db/schema';
 import type { AccountType } from '@ploutizo/types';
-import type { AccountWriteReference } from '@/data/scope';
+import type { AccountWriteReference } from '@/data/accounts';
 import { fetchImportBatchInOrg } from '@/lib/queries/imports';
 import {
-  allMembersInOrg,
-  allTagsInOrg,
-  categoryExistsInOrg,
   fetchAccountWriteReference,
-  listCategoryIdsInOrg,
-  listMemberIdsInOrg,
-  listTagIdsInOrg,
-  listTransactionIdsInOrg,
   lockAccountWriteReferences,
-  transactionExistsInOrg,
-} from '@/data/scope';
+} from '@/data/accounts';
+import { categoryExistsInOrg, listCategoryIdsInOrg } from '@/data/categories';
+import { allMembersInOrg, listMemberIdsInOrg } from '@/data/org-members';
+import { listTransactionIdsInOrg, transactionExistsInOrg } from '@/data/scope';
+import { allTagsInOrg, listTagIdsInOrg } from '@/data/tags';
 
 export const ORG = 'org_a';
 export const ACCOUNT = '550e8400-e29b-41d4-a716-446655440010';
@@ -104,16 +100,28 @@ vi.mock('@/lib/queries/transactions', () => ({
   restoreTransactionQuery: vi.fn(),
 }));
 
-vi.mock('@/data/scope', () => ({
+vi.mock('@/data/accounts', () => ({
   fetchAccountWriteReference: vi.fn(),
-  transactionExistsInOrg: vi.fn(),
-  allMembersInOrg: vi.fn(),
-  allTagsInOrg: vi.fn(),
-  categoryExistsInOrg: vi.fn(),
   lockAccountWriteReferences: vi.fn(),
+}));
+
+vi.mock('@/data/categories', () => ({
+  categoryExistsInOrg: vi.fn(),
   listCategoryIdsInOrg: vi.fn(),
+}));
+
+vi.mock('@/data/org-members', () => ({
+  allMembersInOrg: vi.fn(),
   listMemberIdsInOrg: vi.fn(),
+}));
+
+vi.mock('@/data/tags', () => ({
+  allTagsInOrg: vi.fn(),
   listTagIdsInOrg: vi.fn(),
+}));
+
+vi.mock('@/data/scope', () => ({
+  transactionExistsInOrg: vi.fn(),
   listTransactionIdsInOrg: vi.fn(),
 }));
 
@@ -147,14 +155,14 @@ export const seedOrg = (state: OrgState) => {
   );
   const inOrg =
     (ids: string[] = []) =>
-    (_orgId: string, requested: readonly string[]) =>
+    (_o: unknown, requested: readonly string[]) =>
       Promise.resolve(new Set(requested.filter((id) => ids.includes(id))));
   const allInOrg =
     (ids: string[] = []) =>
-    (_orgId: string, requested: string[]) =>
+    (_o: unknown, requested: string[]) =>
       Promise.resolve(requested.every((id) => ids.includes(id)));
 
-  vi.mocked(lockAccountWriteReferences).mockImplementation((_tx, _orgId, ids) =>
+  vi.mocked(lockAccountWriteReferences).mockImplementation((_o, ids) =>
     Promise.resolve(
       ids.flatMap((id) => {
         const account = accounts.get(id);
@@ -172,13 +180,13 @@ export const seedOrg = (state: OrgState) => {
     Promise.resolve(state.importBatchIds?.includes(id) ? { id } : null)
   );
 
-  vi.mocked(fetchAccountWriteReference).mockImplementation((_orgId, id) =>
+  vi.mocked(fetchAccountWriteReference).mockImplementation((_o, id) =>
     Promise.resolve(accounts.get(id) ?? null)
   );
   vi.mocked(transactionExistsInOrg).mockImplementation((_orgId, id) =>
     Promise.resolve(Boolean(state.transactionIds?.includes(id)))
   );
-  vi.mocked(categoryExistsInOrg).mockImplementation((_orgId, id) =>
+  vi.mocked(categoryExistsInOrg).mockImplementation((_o, id) =>
     Promise.resolve(Boolean(state.categoryIds?.includes(id)))
   );
   vi.mocked(allTagsInOrg).mockImplementation(allInOrg(state.tagIds));
@@ -202,7 +210,7 @@ const queriedWithIds = (
 export const roundTrips = () => ({
   accountLocks: queriedWithIds(
     vi.mocked(lockAccountWriteReferences).mock.calls,
-    2
+    1
   ),
   categories: queriedWithIds(vi.mocked(listCategoryIdsInOrg).mock.calls, 1),
   tags: queriedWithIds(vi.mocked(listTagIdsInOrg).mock.calls, 1),

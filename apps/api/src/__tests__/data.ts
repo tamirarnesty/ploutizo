@@ -1,5 +1,13 @@
 import { systemDb } from '@ploutizo/db/system';
-import { orgs, tags } from '@ploutizo/db/schema';
+import {
+  accounts,
+  categories,
+  merchantRules,
+  orgMembers,
+  orgs,
+  tags,
+  users,
+} from '@ploutizo/db/schema';
 import { eq } from 'drizzle-orm';
 
 /** Seeds an org row through `systemDb` (test fixture only). */
@@ -26,8 +34,108 @@ export const getTagById = async (id: string) => {
   return rows.at(0) ?? null;
 };
 
-/** Deletes an org and its tags through `systemDb` (test fixture only). */
+/** Seeds an account row through `systemDb` (test fixture only). */
+export const seedAccount = async (
+  orgId: string,
+  name: string,
+  archivedAt: Date | null = null
+) => {
+  const [row] = await systemDb
+    .insert(accounts)
+    .values({ orgId, name, type: 'chequing', archivedAt })
+    .returning();
+  return row;
+};
+
+/** Reads one account by id through `systemDb` (test fixture only). */
+export const getAccountById = async (id: string) => {
+  const rows = await systemDb
+    .select()
+    .from(accounts)
+    .where(eq(accounts.id, id));
+  return rows.at(0) ?? null;
+};
+
+/** Seeds a category row through `systemDb` (test fixture only). */
+export const seedCategory = async (
+  orgId: string,
+  name: string,
+  archivedAt: Date | null = null
+) => {
+  const [row] = await systemDb
+    .insert(categories)
+    .values({ orgId, name, colour: 'green-500', archivedAt })
+    .returning();
+  return row;
+};
+
+/** Reads one category by id through `systemDb` (test fixture only). */
+export const getCategoryById = async (id: string) => {
+  const rows = await systemDb
+    .select()
+    .from(categories)
+    .where(eq(categories.id, id));
+  return rows.at(0) ?? null;
+};
+
+/** Seeds a merchant rule row through `systemDb` (test fixture only). */
+export const seedMerchantRule = async (orgId: string, pattern: string) => {
+  const [row] = await systemDb
+    .insert(merchantRules)
+    .values({ orgId, pattern, matchType: 'contains' })
+    .returning();
+  return row;
+};
+
+/** Reads one merchant rule by id through `systemDb` (test fixture only). */
+export const getMerchantRuleById = async (id: string) => {
+  const rows = await systemDb
+    .select()
+    .from(merchantRules)
+    .where(eq(merchantRules.id, id));
+  return rows.at(0) ?? null;
+};
+
+/** Seeds a user row through `systemDb` (test fixture only). */
+export const seedUser = async (externalId: string, email: string) => {
+  const [row] = await systemDb
+    .insert(users)
+    .values({ externalId, email, firstName: 'Test', lastName: 'User' })
+    .returning();
+  return row;
+};
+
+/** Deletes seeded users through `systemDb` (test fixture only). */
+export const deleteUsers = async (ids: string[]) => {
+  for (const id of ids) {
+    await systemDb.delete(users).where(eq(users.id, id));
+  }
+};
+
+/** Seeds an org member row through `systemDb` (test fixture only). */
+export const seedOrgMember = async (orgId: string, userId: string) => {
+  const [row] = await systemDb
+    .insert(orgMembers)
+    .values({ orgId, userId })
+    .returning();
+  return row;
+};
+
+/** Reads one org member by id through `systemDb` (test fixture only). */
+export const getOrgMemberById = async (id: string) => {
+  const rows = await systemDb
+    .select()
+    .from(orgMembers)
+    .where(eq(orgMembers.id, id));
+  return rows.at(0) ?? null;
+};
+
+/** Deletes an org and its org-scoped rows through `systemDb` (test fixture only). */
 export const deleteOrg = async (orgId: string) => {
   await systemDb.delete(tags).where(eq(tags.orgId, orgId));
+  await systemDb.delete(merchantRules).where(eq(merchantRules.orgId, orgId));
+  await systemDb.delete(categories).where(eq(categories.orgId, orgId));
+  await systemDb.delete(accounts).where(eq(accounts.orgId, orgId));
+  await systemDb.delete(orgMembers).where(eq(orgMembers.orgId, orgId));
   await systemDb.delete(orgs).where(eq(orgs.id, orgId));
 };

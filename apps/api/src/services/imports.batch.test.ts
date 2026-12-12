@@ -12,12 +12,12 @@ import {
 } from '@/lib/queries/imports';
 import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
 import { listRefundTargetExpensesByIds } from '@/lib/queries/import-refund-targets';
+import { fetchAccountWriteReference } from '@/data/accounts';
+import { list as listOrgMembers } from '@/data/org-members';
 import {
-  fetchAccountWriteReference,
   transactionExistsInOrg,
   transactionExistsOnAccount,
 } from '@/data/scope';
-import { listOrgMembers } from '@/lib/queries/households';
 
 vi.mock('@ploutizo/db', () => ({
   db: { transaction: vi.fn() },
@@ -40,14 +40,17 @@ vi.mock('@/lib/assertOrgWriteReferences', () => ({
   assertOrgWriteReferences: vi.fn(),
 }));
 
-vi.mock('@/data/scope', () => ({
+vi.mock('@/data/accounts', () => ({
   fetchAccountWriteReference: vi.fn(),
-  transactionExistsInOrg: vi.fn(),
-  transactionExistsOnAccount: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/households', () => ({
-  listOrgMembers: vi.fn(),
+vi.mock('@/data/org-members', () => ({
+  list: vi.fn(),
+}));
+
+vi.mock('@/data/scope', () => ({
+  transactionExistsInOrg: vi.fn(),
+  transactionExistsOnAccount: vi.fn(),
 }));
 
 const summaryRow = {

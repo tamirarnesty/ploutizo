@@ -20,12 +20,19 @@ const mockInsert = vi.fn();
 const membershipRows: MirrorMember[] = [];
 let lastConflictConfig: { setWhere?: unknown } | undefined;
 
-vi.mock('@ploutizo/db', () => ({
-  db: {
+vi.mock('@ploutizo/db/system', () => ({
+  systemDb: {
     select: (...args: unknown[]) => mockSelect(...args),
     delete: (...args: unknown[]) => mockDelete(...args),
     insert: (...args: unknown[]) => mockInsert(...args),
   },
+}));
+
+const mockDeleteByClerkMembershipId = vi.hoisted(() => vi.fn());
+
+vi.mock('@/data/org-members', () => ({
+  deleteByClerkMembershipId: mockDeleteByClerkMembershipId,
+  updateRoleByClerkMembershipId: vi.fn(),
 }));
 
 vi.mock('@ploutizo/db/schema', () => ({
@@ -44,12 +51,6 @@ const chainSelect = (rows: unknown[]) => {
   const from = vi.fn().mockReturnValue({ where });
   mockSelect.mockReturnValue({ from });
   return { limit, where, from };
-};
-
-const chainDelete = () => {
-  const where = vi.fn().mockResolvedValue(undefined);
-  mockDelete.mockReturnValue({ where });
-  return { where };
 };
 
 const chainInsert = () => {
@@ -123,11 +124,12 @@ describe('deleteOrgMemberIfPresent', () => {
   beforeEach(() => {
     mockSelect.mockReset();
     mockDelete.mockReset();
+    mockDeleteByClerkMembershipId.mockReset();
+    mockDeleteByClerkMembershipId.mockResolvedValue(undefined);
   });
 
   it('deletes org_members when the local user exists', async () => {
     chainSelect([{ id: 'app_user_1' }]);
-    const deleteChain = chainDelete();
 
     await deleteOrgMemberIfPresent({
       orgId: 'org_1',
@@ -135,8 +137,12 @@ describe('deleteOrgMemberIfPresent', () => {
       clerkMembershipId: 'orgmem_1',
     });
 
-    expect(deleteChain.where).toHaveBeenCalled();
-    expect(mockDelete).toHaveBeenCalled();
+    expect(mockDeleteByClerkMembershipId).toHaveBeenCalledWith(
+      expect.anything(),
+      'app_user_1',
+      'orgmem_1'
+    );
+    expect(mockDelete).not.toHaveBeenCalled();
   });
 
   it('skips delete when the local user row is missing', async () => {
@@ -148,25 +154,26 @@ describe('deleteOrgMemberIfPresent', () => {
       clerkMembershipId: 'orgmem_1',
     });
 
+    expect(mockDeleteByClerkMembershipId).not.toHaveBeenCalled();
     expect(mockDelete).not.toHaveBeenCalled();
   });
 
   it('is safe to call again when the membership row is already gone', async () => {
     chainSelect([{ id: 'app_user_1' }]);
-    chainDelete();
 
     await deleteOrgMemberIfPresent({
       orgId: 'org_1',
       clerkUserId: 'user_clerk_1',
       clerkMembershipId: 'orgmem_1',
     });
+    chainSelect([{ id: 'app_user_1' }]);
     await deleteOrgMemberIfPresent({
       orgId: 'org_1',
       clerkUserId: 'user_clerk_1',
       clerkMembershipId: 'orgmem_1',
     });
 
-    expect(mockDelete).toHaveBeenCalledTimes(2);
+    expect(mockDeleteByClerkMembershipId).toHaveBeenCalledTimes(2);
   });
 });
 
