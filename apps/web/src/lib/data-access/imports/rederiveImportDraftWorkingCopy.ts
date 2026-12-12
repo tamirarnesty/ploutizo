@@ -66,7 +66,7 @@ const applyEvaluationsToCollection = (
     ) {
       continue;
     }
-    collection.utils.writeUpdate({
+    void collection.utils.writeUpdate({
       ...row,
       status: evaluation.status,
       invalidReason: evaluation.invalidReason,

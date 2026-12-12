@@ -80,6 +80,9 @@ export default [
       ],
       // Prefer const arrow functions over function declarations
       'func-style': ['error', 'expression'],
+      // No unmarked floating promises: await them, or mark intentional
+      // fire-and-forget with `void` (e.g. void form.handleSubmit()).
+      '@typescript-eslint/no-floating-promises': 'error',
       'no-restricted-syntax': [
         'error',
         {

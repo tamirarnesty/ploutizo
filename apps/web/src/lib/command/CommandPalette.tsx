@@ -33,9 +33,9 @@ export const CommandPalette = () => {
   const runCommand = useCallback(
     (command: CommandDefinition) => {
       if (command.type === 'nav') {
-        navigate({ to: command.to });
+        void navigate({ to: command.to });
       } else {
-        navigate(importDraftReviewRoute(command.draftId));
+        void navigate(importDraftReviewRoute(command.draftId));
       }
       setOpen(false);
     },

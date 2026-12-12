@@ -45,12 +45,12 @@ export const usePageSizeStore = create<PageSizeState>()(
 );
 
 if (typeof window !== 'undefined') {
-  usePageSizeStore.persist.rehydrate();
+  void usePageSizeStore.persist.rehydrate();
 
   const pageSizeStorageKeys = new Set<string>(PAGE_SIZE_STORAGE_KEYS);
   window.addEventListener('storage', (event) => {
     if (event.key !== null && pageSizeStorageKeys.has(event.key)) {
-      usePageSizeStore.persist.rehydrate();
+      void usePageSizeStore.persist.rehydrate();
     }
   });
 }

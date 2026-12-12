@@ -34,7 +34,7 @@ describe('pageSizeStore', () => {
 
   const loadStore = async () => {
     const mod = await import('./pageSizeStore');
-    mod.usePageSizeStore.persist.rehydrate();
+    await mod.usePageSizeStore.persist.rehydrate();
     return mod;
   };
 

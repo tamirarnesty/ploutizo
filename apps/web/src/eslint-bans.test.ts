@@ -59,6 +59,12 @@ describe('web eslint mechanical bans', () => {
     );
   });
 
+  it('bans floating promises', () => {
+    expect(
+      ruleIds('export const go = () => { Promise.resolve(1); };')
+    ).toContain('@typescript-eslint/no-floating-promises');
+  });
+
   it('allows the sanctioned fetch site in queryClient', () => {
     expect(
       ruleIds(
