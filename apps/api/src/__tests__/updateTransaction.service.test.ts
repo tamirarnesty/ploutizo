@@ -198,7 +198,7 @@ describe('updateTransaction — PATCH split-sum validation', () => {
   });
 
   it('throws NotFoundError when transaction is not found before validation', async () => {
-    vi.mocked(fetchTransactionById).mockResolvedValueOnce(null);
+    vi.mocked(fetchTransactionById).mockResolvedValueOnce(null as never);
 
     await expect(
       updateTransaction(ORG_ID, TXN_ID, expensePayload)

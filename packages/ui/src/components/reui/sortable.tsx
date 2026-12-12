@@ -1,3 +1,4 @@
+import * as React from 'react';
 import {
   Children,
   cloneElement,
@@ -35,7 +36,6 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { createPortal } from 'react-dom';
-import type * as React from 'react';
 import type {
   DragEndEvent,
   DragStartEvent,

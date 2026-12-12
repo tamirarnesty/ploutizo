@@ -39,7 +39,7 @@ export const mockSettlementAccount = (): SettlementAccountRow => ({
     },
   ],
   dueDate: '2026-05-31',
-  status: 'on_track',
+  status: 'on_track' as SettlementStatus,
 });
 
 export const mockAccount = (): Account => ({

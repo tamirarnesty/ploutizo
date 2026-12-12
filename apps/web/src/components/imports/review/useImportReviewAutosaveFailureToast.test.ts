@@ -17,7 +17,7 @@ vi.mock('@ploutizo/ui/components/sonner-api', () => ({
 
 /** A controllable Review persistence status feed. */
 const feed = vi.hoisted(() => ({
-  status: 'idle',
+  status: 'idle' as ReviewPersistenceStatus,
   listeners: new Set<() => void>(),
 }));
 

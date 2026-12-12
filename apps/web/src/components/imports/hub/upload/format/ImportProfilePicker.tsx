@@ -32,7 +32,7 @@ export const ImportProfilePicker = ({
           <Select
             value={field.state.value}
             onValueChange={(value) => {
-              if (value) field.handleChange(value);
+              if (value) field.handleChange(value as FormatChoice);
             }}
           >
             <SelectTrigger id="import-format">

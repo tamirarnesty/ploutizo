@@ -1,5 +1,6 @@
+import * as React from 'react';
+
 import { cn } from '@ploutizo/ui/lib/utils';
-import type * as React from 'react';
 
 export type TextAs =
   'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'span' | 'div' | 'label';

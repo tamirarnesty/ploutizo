@@ -64,11 +64,12 @@ const membershipDeletedEvent = (): WebhookEvent =>
 
 const membershipCreatedPayload = (
   createdAt: number = 2_000
-): OrganizationMembershipJSON => ({
-  ...membershipDeletedPayload(),
-  id: 'orgmem_new',
-  created_at: createdAt,
-});
+): OrganizationMembershipJSON =>
+  ({
+    ...membershipDeletedPayload(),
+    id: 'orgmem_new',
+    created_at: createdAt,
+  }) as unknown as OrganizationMembershipJSON;
 
 const expectMembershipDeleted = () => {
   expect(deleteOrgMemberIfPresent).toHaveBeenCalledWith({

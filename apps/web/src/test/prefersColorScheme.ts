@@ -26,7 +26,7 @@ export const installPrefersColorScheme = (initialDark: boolean) => {
       listener: EventListenerOrEventListenerObject
     ) => {
       if (typeof listener === 'function') {
-        listeners.add(listener);
+        listeners.add(listener as ColorSchemeListener);
       }
     },
     removeEventListener: (
@@ -34,7 +34,7 @@ export const installPrefersColorScheme = (initialDark: boolean) => {
       listener: EventListenerOrEventListenerObject
     ) => {
       if (typeof listener === 'function') {
-        listeners.delete(listener);
+        listeners.delete(listener as ColorSchemeListener);
       }
     },
     dispatchEvent: () => true,

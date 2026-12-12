@@ -55,7 +55,9 @@ export const AccountInstitutionField = ({
                 value={field.state.value ?? OPTIONAL_INSTITUTION_SELECT_VALUE}
                 onValueChange={(value) =>
                   field.handleChange(
-                    value === OPTIONAL_INSTITUTION_SELECT_VALUE ? null : value
+                    value === OPTIONAL_INSTITUTION_SELECT_VALUE
+                      ? null
+                      : (value as FinancialInstitutionId)
                   )
                 }
               >

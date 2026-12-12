@@ -56,17 +56,18 @@ export const mockSettlementAccountRow = (): SettlementAccountRow => ({
 
 export const mockFundingAccount = (
   overrides: Partial<Account> & Pick<Account, 'id' | 'name' | 'type'>
-): Account => ({
-  orgId: 'org',
-  institutionId: null,
-  lastFour: null,
-  statementDueDay: null,
-  archivedAt: null,
-  createdAt: '',
-  updatedAt: '',
-  owners: [],
-  ...overrides,
-});
+): Account =>
+  ({
+    orgId: 'org',
+    institutionId: null,
+    lastFour: null,
+    statementDueDay: null,
+    archivedAt: null,
+    createdAt: '',
+    updatedAt: '',
+    owners: [],
+    ...overrides,
+  }) as Account;
 
 export const defaultSettlementSourceAccounts: Account[] = [
   mockFundingAccount({

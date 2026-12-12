@@ -7,17 +7,18 @@ import {
 
 const account = (
   overrides: Partial<Account> & Pick<Account, 'id' | 'name' | 'type'>
-): Account => ({
-  orgId: 'org-1',
-  institutionId: null,
-  lastFour: null,
-  statementDueDay: null,
-  archivedAt: null,
-  createdAt: '',
-  updatedAt: '',
-  owners: [],
-  ...overrides,
-});
+): Account =>
+  ({
+    orgId: 'org-1',
+    institutionId: null,
+    lastFour: null,
+    statementDueDay: null,
+    archivedAt: null,
+    createdAt: '',
+    updatedAt: '',
+    owners: [],
+    ...overrides,
+  }) as Account;
 
 const accounts: Account[] = [
   account({ id: 'inv-1', name: 'FHSA', type: 'investment' }),

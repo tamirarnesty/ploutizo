@@ -890,7 +890,9 @@ const DataGridProvider = <TData extends object>({
     // TData invariant, so a `DataGridContextProps<any>` context cannot accept a
     // `DataGridContextProps<TData>` value structurally. The erasure happens
     // here and is undone by the TData generic on each consumer component.
-    <DataGridContext.Provider value={value}>
+    <DataGridContext.Provider
+      value={value as unknown as DataGridContextProps<TData>}
+    >
       {children}
     </DataGridContext.Provider>
   );

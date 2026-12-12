@@ -94,6 +94,6 @@ export const legacyOrgDb = (
   orgId: string,
   exec?: Transaction
 ): OrgDb | OrgTx => {
-  if (exec) return open({ exec, orgId, closed: false });
+  if (exec) return open({ exec, orgId, closed: false }) as OrgTx;
   return open({ exec: db, orgId, closed: false });
 };
