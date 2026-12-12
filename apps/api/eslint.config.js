@@ -80,6 +80,12 @@ export default [
             },
             {
               name: '@ploutizo/db/org',
+              importNames: ['createOrgContext'],
+              message:
+                'createOrgContext only from middleware/householdGuard.ts, services/webhooks.ts, services/clerkDbMirror.ts, or tests.',
+            },
+            {
+              name: '@ploutizo/db/org',
               importNames: ['openOrgDb'],
               message: 'openOrgDb only from src/data/**.',
             },
@@ -141,6 +147,12 @@ export default [
             },
             {
               name: '@ploutizo/db/org',
+              importNames: ['createOrgContext'],
+              message:
+                'createOrgContext only from middleware/householdGuard.ts, services/webhooks.ts, services/clerkDbMirror.ts, or tests.',
+            },
+            {
+              name: '@ploutizo/db/org',
               importNames: ['legacyOrgDb'],
               message:
                 'legacyOrgDb only from the shrinking services allowlist in this config.',
@@ -164,6 +176,12 @@ export default [
               name: '@ploutizo/db/system',
               message:
                 'systemDb only from middleware/householdGuard.ts, services/webhooks.ts, services/clerkDbMirror.ts, or tests.',
+            },
+            {
+              name: '@ploutizo/db/org',
+              importNames: ['createOrgContext'],
+              message:
+                'createOrgContext only from middleware/householdGuard.ts, services/webhooks.ts, services/clerkDbMirror.ts, or tests.',
             },
             {
               name: '@ploutizo/db/org',

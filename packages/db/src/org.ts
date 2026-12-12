@@ -9,6 +9,11 @@ declare const orgBrand: unique symbol;
  * Org-bound capability minted once per request by the API from the
  * authenticated principal's active household. Constructible only via
  * `createOrgContext` — the brand symbol is not exported.
+ *
+ * Org scope travels on this handle and the `OrgDb`/`OrgTx` handles minted
+ * from it, instead of a bare `orgId` string threaded through services and
+ * helpers (the older convention this replaces for new code). Each data
+ * function binds the org itself by opening its handle.
  */
 export type OrgContext = {
   readonly [orgBrand]: true;
@@ -20,10 +25,12 @@ declare const orgDbBrand: unique symbol;
 /** Opaque org-bound database handle. Open it with `openOrgDb` inside data modules only. */
 export type OrgDb = { readonly [orgDbBrand]: true };
 
-/** `OrgDb` bound to an open transaction (see `withOrgTx`). */
-export type OrgTx = OrgDb & { readonly inTransaction: true };
+declare const orgTxBrand: unique symbol;
 
-type OrgDbRecord = { exec: DbClient; orgId: string };
+/** `OrgDb` bound to an open transaction (see `withOrgTx`). Valid only inside its callback. */
+export type OrgTx = OrgDb & { readonly [orgTxBrand]: true };
+
+type OrgDbRecord = { exec: DbClient; orgId: string; closed: boolean };
 
 const records = new WeakMap<object, OrgDbRecord>();
 
@@ -40,17 +47,25 @@ export const createOrgContext = (orgId: string): OrgContext => {
 
 /** Org-bound handle over the shared pool, outside any transaction. */
 export const withOrgDb = (ctx: OrgContext): OrgDb => {
-  return open({ exec: db, orgId: ctx.orgId });
+  return open({ exec: db, orgId: ctx.orgId, closed: false });
 };
 
-/** Runs `fn` inside one transaction; every `OrgTx` use in `fn` shares it. */
+/**
+ * Runs `fn` inside one transaction; every `OrgTx` use in `fn` shares it.
+ * The handle is closed when `fn` settles — using it afterwards throws.
+ */
 export const withOrgTx = async <T>(
   ctx: OrgContext,
   fn: (o: OrgTx) => Promise<T>
 ): Promise<T> => {
   return db.transaction(async (tx) => {
-    const o = open({ exec: tx, orgId: ctx.orgId }) as OrgTx;
-    return fn(o);
+    const record: OrgDbRecord = { exec: tx, orgId: ctx.orgId, closed: false };
+    const o = open(record) as OrgTx;
+    try {
+      return await fn(o);
+    } finally {
+      record.closed = true;
+    }
   });
 };
 
@@ -63,6 +78,11 @@ export const openOrgDb = (o: OrgDb): { exec: DbClient; orgId: string } => {
   if (!record) {
     throw new Error('OrgDb handle was not created by this module.');
   }
+  if (record.closed) {
+    throw new Error(
+      'OrgTx used after its transaction finished; handles are valid only inside the withOrgTx callback.'
+    );
+  }
   return record;
 };
 
@@ -74,6 +94,6 @@ export const legacyOrgDb = (
   orgId: string,
   exec?: Transaction
 ): OrgDb | OrgTx => {
-  if (exec) return open({ exec, orgId }) as OrgTx;
-  return open({ exec: db, orgId });
+  if (exec) return open({ exec, orgId, closed: false }) as OrgTx;
+  return open({ exec: db, orgId, closed: false });
 };
