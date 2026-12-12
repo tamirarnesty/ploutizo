@@ -1,7 +1,4 @@
-import {
-  GENERIC_POSITIONAL_IMPORT_PROFILE_COLUMN_LABELS,
-  IMPORT_CUSTOM_MAPPING_DATE_FORMATS,
-} from '@ploutizo/types';
+import { GENERIC_POSITIONAL_IMPORT_PROFILE_COLUMN_LABELS } from '@ploutizo/types';
 import type {
   GenericPositionalImportProfileId,
   ImportAmountSemantics,
@@ -114,5 +111,3 @@ export const getPreviewColumnLabels = (
     GENERIC_POSITIONAL_IMPORT_PROFILE_COLUMN_LABELS[formatChoice];
   return columns.map((column, index) => profileLabels[index] ?? column);
 };
-
-export { IMPORT_CUSTOM_MAPPING_DATE_FORMATS };

@@ -17,7 +17,7 @@ import {
 import { cn } from '@ploutizo/ui/lib/utils';
 import { formatCurrency } from '@ploutizo/utils/currency';
 import { useDataGrid } from '@ploutizo/ui/components/reui/data-grid/data-grid';
-import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import type { TransactionRow } from '@ploutizo/validators';
 import { CachedLucideIcon } from '@/components/categories/CachedLucideIcon';
 import { colourTokenBadgeStyle } from '@/components/colour/colour-token-style';

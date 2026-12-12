@@ -5,7 +5,7 @@ import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { Text } from '@ploutizo/ui/components/text';
 import { cn } from '@ploutizo/ui/lib/utils';
 import { memberFullLabel } from '@ploutizo/utils';
-import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import type { TransactionRow } from '@ploutizo/validators';
 import { columnHeaderIcon } from '@/components/data-grid/columnHeaderIcon';
 import { TRANSACTION_COLUMN_SIZES } from '@/lib/prefs/transactionColumnLayout';

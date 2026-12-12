@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { DataGridColumnHeader } from '@ploutizo/ui/components/reui/data-grid/data-grid-column-header';
-import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import type { CardBalanceRowViewModel } from '@/components/dashboard/card-balances/buildCardBalanceViewModels';
 import type { CardBalancesSettleClickHandler } from '@/components/dashboard/card-balances/types';
 import { CardBalancesActionCell } from '@/components/dashboard/card-balances/CardBalancesActionCell';

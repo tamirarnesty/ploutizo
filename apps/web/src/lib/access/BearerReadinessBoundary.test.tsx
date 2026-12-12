@@ -2,8 +2,8 @@ import { waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { householdJwt } from '@/test/jwt-fixture';
 import { AppAuthShell } from '@/app/AppAuthShell';
+import { createTestClerk } from '@/test/clerk-browser-fixture';
 import {
-  createTestClerk,
   renderAccessShellTree,
   resetAccessShellTestState,
 } from '@/test/access-shell-harness';

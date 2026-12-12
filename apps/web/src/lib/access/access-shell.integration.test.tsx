@@ -5,13 +5,13 @@ import { AccessRouterRoot } from '@/app/AccessRouterRoot';
 import { AppAuthShell } from '@/app/AppAuthShell';
 import { BearerReadinessBoundary } from '@/lib/access/BearerReadinessBoundary';
 import { getAccessRouterContext } from '@/lib/access/access-router-context-store';
+import { createTestClerk } from '@/test/clerk-browser-fixture';
 import {
-  createAccessTestRouter,
-  createTestClerk,
   renderAccessShell,
   renderAccessShellTree,
   resetAccessShellTestState,
 } from '@/test/access-shell-harness';
+import { createAccessTestRouter } from '@/test/router-test-utils';
 import type { ReactNode } from 'react';
 
 const householdAJwt = householdJwt('user_a', 'org_a');

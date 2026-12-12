@@ -1,7 +1,7 @@
 import { ChevronsUpDownIcon } from 'lucide-react';
 import { useDataGrid } from '@ploutizo/ui/components/reui/data-grid/data-grid';
 import { DataGridColumnHeader } from '@ploutizo/ui/components/reui/data-grid/data-grid-column-header';
-import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import type { Column } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 

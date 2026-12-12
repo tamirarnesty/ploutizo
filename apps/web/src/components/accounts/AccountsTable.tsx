@@ -14,7 +14,7 @@ import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { Text } from '@ploutizo/ui/components/text';
 import { getFinancialInstitutionName } from '@ploutizo/types';
 import { memberFullLabel } from '@ploutizo/utils';
-import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import type { Account } from '@ploutizo/validators';
 import { getAccountTypeLabel } from '@/components/accounts/accountTypes';
 import {

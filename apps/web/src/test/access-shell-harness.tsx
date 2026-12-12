@@ -6,7 +6,6 @@ import { resetAccessRouterContextStoreForTests } from '@/lib/access/access-route
 import { resetBearerStateForTests } from '@/lib/access/working-set';
 import { resetWorkingSetRegistryForTests } from '@/lib/access/working-set-registry';
 import {
-  createTestClerk,
   installClerkSignedOutFixture,
   resetClerkBrowserFixture,
 } from '@/test/clerk-browser-fixture';
@@ -93,11 +92,4 @@ export const renderAccessShellTree = async (options?: {
   const view = render(<AccessRouterRoot router={router} />);
 
   return { router, view };
-};
-
-export {
-  createAccessTestRouter,
-  createTestClerk,
-  installClerkSignedOutFixture,
-  renderWithAccessRouter,
 };

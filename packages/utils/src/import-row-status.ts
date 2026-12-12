@@ -6,8 +6,6 @@ import type {
 import { toImportTransactionType } from './import-coercion';
 import { resolveReviewedImportValues } from './reviewed-import-values';
 
-export type { ImportRowReviewBlocker };
-
 export interface ImportRowStructuralFields {
   reviewDate: string | null;
   reviewAmount: number | null;

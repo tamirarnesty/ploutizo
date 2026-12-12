@@ -1,7 +1,7 @@
 'use no memo';
 
 import type { ReactElement } from 'react';
-import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
 import type { Table } from '@tanstack/react-table';
 import { getColumnHeaderLabel } from '@/components/reui/data-grid/data-grid-cells';
 import { useDataGrid } from '@/components/reui/data-grid/data-grid';

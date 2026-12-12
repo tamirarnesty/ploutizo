@@ -46,10 +46,8 @@ import { createPortal } from 'react-dom';
 
 import { GripHorizontalIcon } from 'lucide-react';
 import type { Cell, Header, Row } from '@tanstack/react-table';
-import type {
-  DataGridFeatures,
-  DataGridTableInstance,
-} from '@/components/reui/data-grid/data-grid';
+import type { DataGridTableInstance } from '@/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
 import type { CSSProperties, ReactNode } from 'react';
 import { Button } from '@/components/button';
 import {

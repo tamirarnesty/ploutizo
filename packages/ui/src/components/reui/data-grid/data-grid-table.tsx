@@ -22,10 +22,10 @@ import type {
 } from 'react';
 import type {
   DataGridAutoSizeController,
-  DataGridFeatures,
   DataGridLayoutProps,
   DataGridTableInstance,
 } from '@/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
 import type { Cell, Column, Header, Row } from '@tanstack/react-table';
 import type { DataGridTablePinnedBoundary } from '@/components/reui/data-grid/data-grid-table-layout';
 import {

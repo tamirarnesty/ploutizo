@@ -35,8 +35,6 @@ import {
   mergeDataGridI18n,
 } from '@/components/reui/data-grid/data-grid-i18n';
 
-export type { DataGridFeatures };
-
 /**
  * Per-column write contract for the spreadsheet operations (paste, fill,
  * clear, cut). Presence marks the column writable; every write still flows

@@ -10,7 +10,7 @@ import {
   isTransactionType,
 } from '@ploutizo/types';
 import type { DateRangeOperator, TransactionType } from '@ploutizo/types';
-import type { ListQueryParams } from '@/services/transactions';
+import type { ListQueryParams } from '@/lib/queries/transactions';
 import type { AppEnv } from '@/types';
 import { DomainError } from '@/lib/errors';
 import { appValidator } from '@/lib/validator';

@@ -10,7 +10,7 @@ import {
   updateTransaction,
 } from '../services/transactions';
 import { createRouteTestApp } from './testUtils';
-import type { ListQueryParams } from '../services/transactions';
+import type { ListQueryParams } from '../lib/queries/transactions';
 import type { MockDbTransactionClient } from './testUtils';
 
 // Re-import mocked service functions so per-test overrides work

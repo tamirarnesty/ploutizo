@@ -5,10 +5,8 @@ import {
 } from '@ploutizo/ui/components/reui/data-grid/data-grid';
 import { DataGridScrollArea } from '@ploutizo/ui/components/reui/data-grid/data-grid-scroll-area';
 import { DataGridTable } from '@ploutizo/ui/components/reui/data-grid/data-grid-table';
-import type {
-  DataGridFeatures,
-  DataGridProps,
-} from '@ploutizo/ui/components/reui/data-grid/data-grid';
+import type { DataGridProps } from '@ploutizo/ui/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import { DashboardLiveCard } from '@/components/dashboard/DashboardLiveCard';
 import { dashboardLiveCardErrorMessage } from '@/components/dashboard/dashboardLiveCardErrorMessage';
 import { PAGINATED_DATA_GRID_SCROLL_ORIENTATION } from '@/components/data-grid/dataGridSharedLayout';

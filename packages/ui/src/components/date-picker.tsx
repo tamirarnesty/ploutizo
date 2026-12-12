@@ -12,8 +12,6 @@ import { Calendar } from '@/components/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/popover';
 import { cn } from '@/lib/utils';
 
-export type { DatePickerDisabledDates };
-
 export type DatePickerProps = {
   /** ISO date string (`yyyy-MM-dd`). */
   value?: string;
