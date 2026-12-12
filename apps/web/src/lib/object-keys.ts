@@ -1,7 +1,6 @@
 /**
- * Typed `Object.keys` — the single sanctioned `Object.keys(...) as (keyof T)[]`
- * cast seam. Casts at call sites are banned by the `no-restricted-syntax`
- * selector in `apps/web/eslint.config.js`; this file is its exemption.
+ * Typed `Object.keys`. Prefer an exported typed const list (e.g.
+ * `PAGE_SIZE_SCOPE_IDS`) when the keys are known statically.
  */
 export const objectKeys = <T extends object>(value: T): (keyof T)[] =>
   Object.keys(value) as (keyof T)[];

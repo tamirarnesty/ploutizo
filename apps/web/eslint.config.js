@@ -137,12 +137,6 @@ export default [
             'Do not cast FieldError errors — FieldError accepts readonly unknown[] directly (pass errors={field.state.meta.errors}).',
         },
         {
-          selector:
-            "TSAsExpression > CallExpression[callee.object.name='Object'][callee.property.name='keys']",
-          message:
-            'Do not cast Object.keys(...) at the call site — use objectKeys from src/lib/object-keys (the single sanctioned cast seam), or iterate an exported typed const list (e.g. PAGE_SIZE_SCOPE_IDS).',
-        },
-        {
           selector: `${overlayMockCall} > Literal.arguments:first-child[value=/^${overlayModulePath}$/]`,
           message: overlayMockMessage,
         },
@@ -217,14 +211,6 @@ export default [
     // apiFetch/apiSend (queryClient) and the list-query signal fetch are the only sanctioned fetch sites.
     // Whole-rule exemption: these files contain no JSX fields or overlay mocks for the other selectors to guard.
     files: ['src/lib/queryClient.ts', 'src/lib/data-access/defineListQuery.ts'],
-    rules: {
-      'no-restricted-syntax': 'off',
-    },
-  },
-  {
-    // objectKeys is the single sanctioned Object.keys cast seam.
-    // Whole-rule exemption: this helper contains no JSX fields, fetch calls, or overlay mocks for the other selectors to guard.
-    files: ['src/lib/object-keys.ts'],
     rules: {
       'no-restricted-syntax': 'off',
     },
