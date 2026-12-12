@@ -138,11 +138,7 @@ const HouseholdSettingsFormFields = ({
           {(field) => (
             <RadioGroup
               value={field.state.value}
-              onValueChange={(next) => {
-                if (next !== null) {
-                  field.handleChange(next as SettlementThresholdMode);
-                }
-              }}
+              onValueChange={(next) => field.handleChange(next)}
               className="grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]"
             >
               <ThresholdModeOption

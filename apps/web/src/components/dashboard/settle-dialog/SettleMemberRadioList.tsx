@@ -75,9 +75,7 @@ export const SettleMemberRadioList = ({
   return (
     <RadioGroup
       value={value}
-      onValueChange={(next) => {
-        if (next !== null) onValueChange(next as PayToward);
-      }}
+      onValueChange={(next) => onValueChange(next)}
       className="gap-2"
     >
       {sortedMembers.map((m) => (

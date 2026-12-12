@@ -24,8 +24,10 @@ import {
   useUpdateMerchantRule,
 } from '@/lib/data-access/merchant-rules';
 import { useGetCategories } from '@/lib/data-access/categories';
-import { MATCH_TYPE_LABELS } from './merchant-rule-labels';
-import type { MerchantRuleMatchType } from './merchant-rule-labels';
+import {
+  MATCH_TYPE_LABELS,
+  isMerchantRuleMatchType,
+} from './merchant-rule-labels';
 
 interface RuleFormProps {
   rule: MerchantRule | null;
@@ -78,16 +80,14 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
               <FieldLabel>Match type</FieldLabel>
               <Select
                 value={field.state.value}
-                onValueChange={(v) =>
-                  field.handleChange(v as MerchantRule['matchType'])
-                }
+                onValueChange={(v) => {
+                  if (v) field.handleChange(v);
+                }}
               >
                 <SelectTrigger className="w-full">
                   <SelectValue>
                     {(v: string) =>
-                      v in MATCH_TYPE_LABELS
-                        ? MATCH_TYPE_LABELS[v as MerchantRuleMatchType]
-                        : v
+                      isMerchantRuleMatchType(v) ? MATCH_TYPE_LABELS[v] : v
                     }
                   </SelectValue>
                 </SelectTrigger>

@@ -10,7 +10,6 @@ import {
 import { IMPORT_CONTENT_PROFILE_LABELS } from '@ploutizo/types';
 import type { ImportContentProfileId } from '@ploutizo/types';
 import { CUSTOM_FORMAT_CHOICE } from '../importFormatChoice';
-import type { FormatChoice } from '../importFormatChoice';
 import type { ImportFormatFormApi } from './importFormatForm';
 
 type ImportProfilePickerProps = {
@@ -32,7 +31,7 @@ export const ImportProfilePicker = ({
           <Select
             value={field.state.value}
             onValueChange={(value) => {
-              if (value) field.handleChange(value as FormatChoice);
+              if (value) field.handleChange(value);
             }}
           >
             <SelectTrigger id="import-format">

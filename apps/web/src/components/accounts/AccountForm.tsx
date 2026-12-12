@@ -21,12 +21,7 @@ import { LoadingButton } from '@ploutizo/ui/components/loading-button';
 import { Archive } from 'lucide-react';
 import { accountFormFieldsSchema } from '@ploutizo/validators';
 import type { AccountType } from '@ploutizo/types';
-import type {
-  Account,
-  AccountFormValues,
-  AccountMember,
-  OrgMember,
-} from '@ploutizo/validators';
+import type { Account, AccountMember, OrgMember } from '@ploutizo/validators';
 import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
 import { DirtyNotifier } from '@/components/DirtyNotifier';
 import { FormSubmitError } from '@/components/FormSubmitError';
@@ -165,9 +160,9 @@ const AccountFormInner = ({
                 <FieldLabel htmlFor="account-type">Account type</FieldLabel>
                 <Select
                   value={field.state.value}
-                  onValueChange={(v) =>
-                    field.handleChange(v as AccountFormValues['type'])
-                  }
+                  onValueChange={(v) => {
+                    if (v) field.handleChange(v);
+                  }}
                 >
                   <SelectTrigger id="account-type">
                     <SelectValue>
