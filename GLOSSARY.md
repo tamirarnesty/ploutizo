@@ -7,7 +7,7 @@ Ploutizo tracks household money across members, accounts, and transactions. Sett
 ### Household identity
 
 **Household**:
-The group that owns accounts, transactions, and members. A **household member** belongs to a household. Identity is the Clerk organization id.
+The group that owns accounts, transactions, and members. A **household member** belongs to a household. Identity is the Clerk organization id. Identifiers named `Org*` and `orgId` in API and database code are the accepted code names for the household.
 _Avoid_: Org, organisation (as the product name), tenant, workspace
 
 **Household member**:
@@ -36,7 +36,19 @@ _Avoid_: Session cache, identity-scoped query keys, hot-swap
 
 **Household principal**:
 The verified **signed-in member** and **active household** for an interactive household request. Derived only from verified identity claims. Future capabilities or role attach here; they are not a second identity.
-_Avoid_: Tenant context, org context, request user, treating a client-supplied household id as identity
+_Avoid_: Tenant context, request user, treating a client-supplied household id as identity. See **Org context**.
+
+**Org context** (code name `OrgContext`):
+The org-bound capability the API mints once per request from the **household principal's** active household. Data modules need it to read or write household data. It carries no identity; the principal stays the identity.
+_Avoid_: Tenant context, treating it as an identity
+
+**OrgDb** / **OrgTx**:
+Opaque org-bound database / transaction handles passed into data modules, opened only inside `apps/api/src/data/**`. An **OrgTx** is valid only inside its `withOrgTx` callback.
+_Avoid_: Passing a bare org id to a data module, opening either handle outside `apps/api/src/data/**`
+
+**systemDb**:
+Privileged unscoped database handle for cross-household and global tables (`orgs`, `users`, webhooks, Clerk mirror, seeds, test fixtures). Never passed into data modules.
+_Avoid_: Using it for household-scoped reads or writes
 
 ### Settlement domain
 

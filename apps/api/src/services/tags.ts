@@ -1,25 +1,22 @@
+import type { OrgDb } from '@ploutizo/db/org';
 import type { createTagSchema } from '@ploutizo/validators';
 import { NotFoundError } from '../lib/errors';
-import {
-  archiveTag,
-  insertTag,
-  listTags as listTagsQuery,
-} from '../lib/queries/tags';
 import type { z } from 'zod';
+import * as tags from '@/data/tags';
 
-export const listTags = async (orgId: string) => {
-  return listTagsQuery(orgId);
+export const listTags = async (o: OrgDb) => {
+  return tags.listActive(o);
 };
 
 export const createTag = async (
-  orgId: string,
+  o: OrgDb,
   data: z.infer<typeof createTagSchema>
 ) => {
-  return insertTag(orgId, data);
+  return tags.insert(o, data);
 };
 
-export const archiveTagById = async (id: string, orgId: string) => {
-  const updated = await archiveTag(id, orgId);
+export const archiveTagById = async (o: OrgDb, id: string) => {
+  const updated = await tags.archive(o, id);
   if (!updated) throw new NotFoundError('Tag not found.');
   return updated;
 };
