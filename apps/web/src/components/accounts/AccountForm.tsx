@@ -165,9 +165,9 @@ const AccountFormInner = ({
                 <FieldLabel htmlFor="account-type">Account type</FieldLabel>
                 <Select
                   value={field.state.value}
-                  onValueChange={(v) =>
-                    field.handleChange(v as AccountFormValues['type'])
-                  }
+                  onValueChange={(v) => {
+                    if (v) field.handleChange(v);
+                  }}
                 >
                   <SelectTrigger id="account-type">
                     <SelectValue>

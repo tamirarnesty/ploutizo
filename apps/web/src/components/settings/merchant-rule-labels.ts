@@ -9,3 +9,7 @@ export const MATCH_TYPE_LABELS: Record<MerchantRuleMatchType, string> = {
   ends_with: 'Ends with',
   regex: 'Regex',
 };
+
+export const isMerchantRuleMatchType = (
+  value: string
+): value is MerchantRuleMatchType => value in MATCH_TYPE_LABELS;

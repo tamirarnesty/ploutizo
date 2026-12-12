@@ -133,6 +133,18 @@ export default [
             'Do not cast FieldError errors — FieldError accepts readonly unknown[] directly (pass errors={field.state.meta.errors}).',
         },
         {
+          selector:
+            "JSXAttribute[name.name='onValueChange'] TSAsExpression:not([typeAnnotation.typeName.name='const'])",
+          message:
+            'Do not cast Select/RadioGroup/ToggleGroup onValueChange values — the primitives are generic: pass a typed `value` so the handler param is inferred, guard null (`if (v) field.handleChange(v)`), and use singleSelectToggle with a type guard for toggle groups, instead of asserting `v as Enum`.',
+        },
+        {
+          selector:
+            "JSXElement:has(> JSXOpeningElement[name.name='SelectValue']) > JSXExpressionContainer TSAsExpression",
+          message:
+            'Do not cast SelectValue render values — narrow with a type guard (e.g. isMerchantRuleMatchType in merchant-rule-labels) instead of `v as Enum`.',
+        },
+        {
           selector: `${overlayMockCall} > Literal.arguments:first-child[value=/^${overlayModulePath}$/]`,
           message: overlayMockMessage,
         },

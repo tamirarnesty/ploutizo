@@ -85,9 +85,9 @@ const TypeSelectField = ({
         <Select
           items={TRANSACTION_TYPE_ITEMS}
           value={field.state.value}
-          onValueChange={(v) =>
-            field.handleChange(v as TransactionFormValues['type'])
-          }
+          onValueChange={(v) => {
+            if (v) field.handleChange(v);
+          }}
         >
           <SelectTrigger id="tx-type" autoFocus>
             {/* autoFocus: type is the primary purpose of opening the sheet (per web-design-guidelines) */}
