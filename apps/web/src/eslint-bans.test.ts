@@ -59,6 +59,17 @@ describe('web eslint mechanical bans', () => {
     );
   });
 
+  it('bans @ploutizo/db imports in all forms', () => {
+    for (const code of [
+      "import { db } from '@ploutizo/db';",
+      "import type { Database } from '@ploutizo/db/schema';",
+      "export const load = () => import('@ploutizo/db');",
+      "vi.mock('@ploutizo/db', () => ({}));",
+    ]) {
+      expect(ruleIds(code)).toContain('ploutizo/no-server-db-import');
+    }
+  });
+
   it('allows the sanctioned fetch site in queryClient', () => {
     expect(
       ruleIds(

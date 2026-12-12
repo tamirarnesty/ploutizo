@@ -1,5 +1,5 @@
-// @ploutizo/db — database client and schema
-// IMPORTANT: This package is imported by apps/api ONLY — never by apps/web
+// @ploutizo/db — database client and schema (server-only; apps/api imports it,
+// browser/shared packages are banned by the ploutizo/no-server-db-import lint)
 export {
   closeDb,
   db,
