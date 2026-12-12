@@ -58,7 +58,7 @@
     "@tanstack/react-form-devtools": "^0.2.35",
     "@tanstack/react-hotkeys-devtools": "^0.11.0",
     "@tanstack/react-query-devtools": "^5.108.7",
-    "@tanstack/react-router-devtools": "^1.167.2",
+    "@tanstack/react-router-devtools": "^1.167.5",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
