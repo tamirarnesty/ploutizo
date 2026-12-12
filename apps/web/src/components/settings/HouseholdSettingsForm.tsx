@@ -130,7 +130,7 @@ const HouseholdSettingsFormFields = ({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        form.handleSubmit();
+        void form.handleSubmit();
       }}
     >
       <div className="flex max-w-xl flex-col gap-4">

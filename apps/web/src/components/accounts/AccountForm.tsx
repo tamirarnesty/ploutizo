@@ -113,7 +113,7 @@ const AccountFormInner = ({
       className="flex flex-1 flex-col overflow-hidden"
       onSubmit={(e) => {
         e.preventDefault();
-        form.handleSubmit();
+        void form.handleSubmit();
       }}
     >
       {/* Compare to default values, not isDirty — programmatic value sync can

@@ -105,7 +105,7 @@ const SettleDialogFormContent = ({
       onSubmit={(e) => {
         e.preventDefault();
         flushPendingInputs();
-        form.handleSubmit();
+        void form.handleSubmit();
       }}
     >
       <SettleDialogSummary account={account} />
