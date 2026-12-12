@@ -1,5 +1,4 @@
 import type { CommandGroupDefinition, NavCommand } from '@/lib/command/types';
-import { navIcons } from '@/lib/navigation/nav-icons';
 import type {
   NavGroup,
   NavPlacement,
@@ -63,12 +62,19 @@ const resolveNavRoute = (route: NavRoute): ResolvedNavRoute | null => {
     );
   }
 
+  const { icon } = nav as Partial<RouteNavStaticData>;
+  if (!icon) {
+    throw new Error(
+      `Route "${route.id}" (${route.fullPath}) declares staticData.nav without an icon. Add icon to the nav staticData in its route file.`
+    );
+  }
+
   return {
     routeId: route.id,
     parentRouteId: route.parentRoute?.id,
     to,
     nav,
-    icon: navIcons[to],
+    icon,
     sidebar: nav.sidebar ?? true,
     searchable: nav.searchable ?? true,
     group: nav.group ?? 'navigation',

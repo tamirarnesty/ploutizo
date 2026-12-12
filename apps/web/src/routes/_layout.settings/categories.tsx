@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { Tags } from 'lucide-react';
 import { isHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
 import { CategoriesSettings } from '@/components/settings/CategoriesSettings';
 import { categoriesQueryOptions } from '@/lib/data-access/categories';
@@ -8,6 +9,7 @@ export const Route = createFileRoute('/_layout/settings/categories')({
   staticData: {
     nav: {
       label: 'Categories & Tags',
+      icon: Tags,
       keywords: ['settings', 'categories', 'tags'],
       group: 'settings',
       sidebar: false,

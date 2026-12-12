@@ -2,19 +2,6 @@ import type { LucideIcon } from 'lucide-react';
 
 import type { FileRouteTypes } from '../../routeTree.gen';
 
-type NavigableRoutePath = Extract<
-  FileRouteTypes['to'],
-  | '/dashboard'
-  | '/transactions'
-  | '/import'
-  | '/import/history'
-  | '/accounts'
-  | '/settings'
-  | '/settings/categories'
-  | '/settings/merchant-rules'
-  | '/settings/household'
->;
-
 /** Canonical list of app-navigable route paths (sidebar, command palette, section tabs). */
 export const APP_NAV_ROUTES = [
   '/dashboard',
@@ -26,7 +13,7 @@ export const APP_NAV_ROUTES = [
   '/settings/categories',
   '/settings/merchant-rules',
   '/settings/household',
-] as const satisfies readonly NavigableRoutePath[];
+] as const satisfies readonly FileRouteTypes['to'][];
 
 /** Top-level and command-palette navigable routes (typed against the generated route tree). */
 export type AppNavRoute = (typeof APP_NAV_ROUTES)[number];

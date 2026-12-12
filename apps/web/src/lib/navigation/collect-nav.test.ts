@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { History, Settings, Tags } from 'lucide-react';
 import { getRouter } from '@/router';
 import { collectNav, collectSettingsSectionNav } from './collect-nav';
-import { navIcons } from './nav-icons';
 import { normalizePathname } from './normalizePathname';
 import { APP_NAV_ROUTES, isAppNavRoutePath } from './types';
 
@@ -74,6 +74,21 @@ describe('collectNav', () => {
     );
   });
 
+  it('throws when a nav route declares no icon', () => {
+    const misconfiguredRouter = {
+      routesById: {
+        '/test': {
+          id: '/test',
+          fullPath: '/dashboard',
+          options: { staticData: { nav: { label: 'Dashboard' } } },
+          parentRoute: undefined,
+        },
+      },
+    };
+
+    expect(() => collectNav(misconfiguredRouter)).toThrow(/without an icon/);
+  });
+
   it('resolves every route in the tree that declares staticData.nav', () => {
     const routes = Object.values(router.routesById);
     const navRoutes = routes.filter((route) => route.options.staticData?.nav);
@@ -89,7 +104,7 @@ describe('collectNav', () => {
         );
       }
 
-      expect(navIcons[path]).toBeDefined();
+      expect(route.options.staticData?.nav?.icon).toBeDefined();
     }
   });
 });
@@ -115,6 +130,7 @@ describe('collectSettingsSectionNav', () => {
             staticData: {
               nav: {
                 label: 'Categories & Tags',
+                icon: Tags,
                 group: 'navigation',
                 sidebar: false,
                 order: 1,
@@ -130,6 +146,7 @@ describe('collectSettingsSectionNav', () => {
             staticData: {
               nav: {
                 label: 'Settings',
+                icon: Settings,
                 group: 'settings',
                 placement: 'footer',
               },
@@ -144,6 +161,7 @@ describe('collectSettingsSectionNav', () => {
             staticData: {
               nav: {
                 label: 'Import History',
+                icon: History,
                 group: 'settings',
                 sidebar: false,
                 order: 2,
