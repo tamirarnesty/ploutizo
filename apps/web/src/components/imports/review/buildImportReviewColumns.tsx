@@ -21,7 +21,7 @@ import {
   TooltipTrigger,
 } from '@ploutizo/ui/components/tooltip';
 import { createContext, useContext } from 'react';
-import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import { columnHeaderIcon } from '@/components/data-grid/columnHeaderIcon';
 import { ImportDraftReviewRowDetails } from './ImportDraftReviewRowDetails';
 import {

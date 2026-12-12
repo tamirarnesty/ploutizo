@@ -20,6 +20,7 @@ export default [
     },
     rules: {
       'ploutizo/require-disable-reason': 'error',
+      'ploutizo/no-import-then-export': 'error',
       // Forbid file extensions on relative imports — use bare specifiers (e.g. './foo', not './foo.js')
       'import/extensions': ['error', 'never'],
       // Enforce T[] over Array<T>

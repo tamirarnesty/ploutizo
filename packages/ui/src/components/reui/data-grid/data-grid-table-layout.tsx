@@ -1,10 +1,8 @@
 import { flexRender } from '@tanstack/react-table';
 import type { CSSProperties } from 'react';
 import type { Column, Header, Row } from '@tanstack/react-table';
-import type {
-  DataGridFeatures,
-  DataGridTableInstance,
-} from '@/components/reui/data-grid/data-grid';
+import type { DataGridTableInstance } from '@/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
 import { getDataGridHeaderSpans } from '@/components/reui/data-grid/data-grid-cells';
 
 export type DataGridTablePinnedBoundary = 'top' | 'bottom';

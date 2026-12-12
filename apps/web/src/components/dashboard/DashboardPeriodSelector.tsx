@@ -14,8 +14,8 @@ import {
   DateRangePickerCancel,
   DateRangePickerContent,
   DateRangePickerFooter,
-  DateRangePickerTrigger,
 } from '@ploutizo/ui/components/date-range-picker';
+import { PopoverTrigger } from '@ploutizo/ui/components/popover';
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -93,7 +93,7 @@ export const DashboardPeriodSelector = ({
           })
         }
       >
-        <DateRangePickerTrigger
+        <PopoverTrigger
           render={
             <Button
               type="button"

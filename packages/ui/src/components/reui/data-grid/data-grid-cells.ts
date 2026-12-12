@@ -1,9 +1,7 @@
 import { cn } from 'cn';
 import { type Cell, type Column, type RowData } from '@tanstack/react-table';
-import {
-  type DataGridFeatures,
-  type DataGridTableInstance,
-} from '@/components/reui/data-grid/data-grid';
+import { type DataGridTableInstance } from '@/components/reui/data-grid/data-grid';
+import { type DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
 
 /** Label for headers / column visibility: `meta.headerTitle`, string `columnDef.header`, or `column.id`. */
 export const getColumnHeaderLabel = <TData extends RowData, TValue>(

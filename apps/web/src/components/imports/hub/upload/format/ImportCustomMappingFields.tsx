@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ploutizo/ui/components/select';
-import { IMPORT_CUSTOM_MAPPING_DATE_FORMATS } from '../importFormatChoice';
+import { IMPORT_CUSTOM_MAPPING_DATE_FORMATS } from '@ploutizo/types';
 import { ImportColumnSelect } from './ImportColumnSelect';
 import { ImportDebitCreditAmountFields } from './ImportDebitCreditAmountFields';
 import { ImportSignedAmountFields } from './ImportSignedAmountFields';

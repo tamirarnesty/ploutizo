@@ -28,8 +28,6 @@ import {
   runTransactionWrite,
 } from '@/services/transaction-write-planner';
 
-export type { ListQueryParams };
-
 const TRANSACTION_WRITE_ACCOUNT_REF_OPTIONS = {
   requireActive: false,
   forUpdate: true,

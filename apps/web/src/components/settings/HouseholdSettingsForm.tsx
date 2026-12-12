@@ -21,7 +21,7 @@ import {
   settlementThresholdDollarsFromCents,
   settlementThresholdModeFromCents,
 } from '@ploutizo/utils/settlement-threshold';
-import type { SettlementThresholdMode } from '@ploutizo/utils/settlement-threshold';
+import type { SettlementThresholdMode } from '@ploutizo/types';
 import type { HouseholdSettingsForm as HouseholdSettingsFormType } from '@ploutizo/validators';
 import {
   schemaSubmitValidator,

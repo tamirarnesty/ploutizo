@@ -1,11 +1,7 @@
-import { SETTLEMENT_THRESHOLD_MODE_VALUES } from '@ploutizo/types';
 import type { SettlementThresholdMode } from '@ploutizo/types';
 import { centsToDollars, dollarsToCents } from './currency';
 
 export const DEFAULT_SETTLEMENT_THRESHOLD_CENTS = 5000;
-
-export { SETTLEMENT_THRESHOLD_MODE_VALUES };
-export type { SettlementThresholdMode };
 
 export const settlementThresholdModeFromCents = (
   settlementThreshold: number | null | undefined

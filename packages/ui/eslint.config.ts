@@ -17,6 +17,7 @@ export default [
     rules: {
       'ploutizo/require-disable-reason': 'error',
       'no-restricted-imports': ['error', { patterns: serverDbPatterns }],
+      'ploutizo/no-import-then-export': 'error',
       'import/consistent-type-specifier-style': ['error', 'prefer-inline'],
       'import/extensions': ['error', 'never'],
       '@typescript-eslint/array-type': ['error', { default: 'array' }],

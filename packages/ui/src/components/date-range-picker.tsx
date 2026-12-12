@@ -6,7 +6,7 @@ import { type DateRange } from 'react-day-picker';
 import { type ComponentProps, type ReactNode } from 'react';
 import { Button } from '@/components/button';
 import { Calendar } from '@/components/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/popover';
+import { Popover, PopoverContent } from '@/components/popover';
 import { cn } from '@/lib/utils';
 
 /** Inclusive bounds; callers convert to and from however they store dates. */
@@ -97,8 +97,6 @@ export const DateRangePicker = ({
     </DateRangePickerContext>
   );
 };
-
-export const DateRangePickerTrigger = PopoverTrigger;
 
 export const DateRangePickerContent = ({
   className,

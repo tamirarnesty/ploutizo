@@ -1,8 +1,6 @@
 import { db } from './client';
 import type { DbClient, Transaction } from './client';
 
-export type { DbClient };
-
 declare const orgBrand: unique symbol;
 
 /**

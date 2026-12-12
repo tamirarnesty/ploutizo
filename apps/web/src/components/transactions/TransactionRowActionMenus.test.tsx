@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
 import type { TransactionRow } from '@ploutizo/validators';
-import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import { mockTransactionRow } from '@/test/overlayFixtures';
 import { buildColumns } from './TransactionColumns';
 import { TransactionRowActionsDropdown } from './TransactionRowActionMenus';

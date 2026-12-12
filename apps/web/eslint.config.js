@@ -30,6 +30,7 @@ export default [
     },
     rules: {
       'ploutizo/require-disable-reason': 'error',
+      'ploutizo/no-import-then-export': 'error',
       'no-restricted-globals': [
         'error',
         {

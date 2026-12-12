@@ -21,8 +21,6 @@ import {
   importHistoryQueryKey,
 } from './queryKeys';
 
-export { importFinalizeMutationKey };
-
 export type FinalizeImportVariables = {
   rowIds: string[];
   counts: ImportOutcomeCounts;

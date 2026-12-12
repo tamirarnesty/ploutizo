@@ -1,4 +1,8 @@
-import type { ImportRowStatus, MatchTargetFact } from '@ploutizo/types';
+import type {
+  ImportRowReviewBlocker,
+  ImportRowStatus,
+  MatchTargetFact,
+} from '@ploutizo/types';
 import {
   evaluateImportRow,
   formatImportRowStructuralInvalidReason,
@@ -11,7 +15,6 @@ import {
   suggestImportRefundLink,
 } from './import-refund-links';
 import { evaluateImportMatches } from './import-matches';
-import type { ImportRowReviewBlocker } from './import-row-status';
 import type {
   EvaluateImportRefundLinksOptions,
   ImportRefundLinkDraftRow,

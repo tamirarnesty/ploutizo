@@ -6,10 +6,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { cn } from 'cn';
 import type { CSSProperties, ReactNode } from 'react';
-import type {
-  DataGridFeatures,
-  DataGridTableInstance,
-} from '@/components/reui/data-grid/data-grid';
+import type { DataGridTableInstance } from '@/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
 import type { Column, Row } from '@tanstack/react-table';
 import type {
   VirtualItem,

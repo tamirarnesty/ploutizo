@@ -18,10 +18,8 @@ import {
   Settings2Icon,
 } from 'lucide-react';
 import type { HTMLAttributes, ReactNode, Ref } from 'react';
-import type {
-  DataGridFeatures,
-  DataGridTableInstance,
-} from '@/components/reui/data-grid/data-grid';
+import type { DataGridTableInstance } from '@/components/reui/data-grid/data-grid';
+import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
 import type { Column } from '@tanstack/react-table';
 import {
   getColumnHeaderLabel,

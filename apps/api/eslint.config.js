@@ -49,6 +49,7 @@ export default [
       // Prefer const arrow functions over function declarations
       'func-style': ['error', 'expression'],
       'ploutizo/require-disable-reason': 'error',
+      'ploutizo/no-import-then-export': 'error',
     },
   },
   {
