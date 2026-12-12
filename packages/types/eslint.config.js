@@ -3,6 +3,7 @@
 import { tanstackConfig } from '@tanstack/eslint-config';
 
 import ploutizo from '../../eslint/ploutizo-plugin.mjs';
+import { serverDbPatterns } from '../../eslint/server-db.js';
 
 export default [
   {
@@ -15,6 +16,7 @@ export default [
     },
     rules: {
       'ploutizo/require-disable-reason': 'error',
+      'no-restricted-imports': ['error', { patterns: serverDbPatterns }],
       // Forbid file extensions on relative imports — use bare specifiers (e.g. './foo', not './foo.js')
       'import/extensions': ['error', 'never'],
       // Enforce T[] over Array<T>
