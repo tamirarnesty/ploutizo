@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createOrgContext, withOrgDb, withOrgTx } from '@ploutizo/db/org';
+import type { OrgTx } from '@ploutizo/db/org';
 import { deleteOrg, getTagById, seedOrg, seedTag } from './data';
 import * as tags from '@/data/tags';
 
@@ -61,5 +62,31 @@ describe('data/tags org scoping', () => {
     const rows = await tags.listActive(withOrgDb(ctx));
     expect(rows.map((row) => row.name)).not.toContain('tx-one');
     expect(rows.map((row) => row.name)).not.toContain('tx-two');
+  });
+
+  it('two writes inside one withOrgTx persist after commit', async () => {
+    const ctx = createOrgContext(ORG_A);
+    await withOrgTx(ctx, async (o) => {
+      await tags.insert(o, { name: 'tx-commit-one', colour: null });
+      await tags.insert(o, { name: 'tx-commit-two', colour: null });
+    });
+
+    const rows = await tags.listActive(withOrgDb(ctx));
+    const names = rows.map((row) => row.name);
+    expect(names).toContain('tx-commit-one');
+    expect(names).toContain('tx-commit-two');
+  });
+
+  it('an OrgTx used after its callback returns throws', async () => {
+    const ctx = createOrgContext(ORG_A);
+    let escaped: OrgTx | undefined;
+    await withOrgTx(ctx, (o) => {
+      escaped = o;
+      return Promise.resolve();
+    });
+
+    await expect(tags.listActive(escaped!)).rejects.toThrow(
+      'OrgTx used after its transaction finished'
+    );
   });
 });
