@@ -2,6 +2,7 @@ import { tanstackConfig } from '@tanstack/eslint-config';
 
 import ploutizo from '../../eslint/ploutizo-plugin.mjs';
 import { reactDoctorRecommended } from '../../eslint/react-doctor.js';
+import { serverDbPatterns } from '../../eslint/server-db.js';
 
 export default [
   {
@@ -15,7 +16,7 @@ export default [
     },
     rules: {
       'ploutizo/require-disable-reason': 'error',
-      'ploutizo/no-server-db-import': 'error',
+      'no-restricted-imports': ['error', { patterns: serverDbPatterns }],
       'import/consistent-type-specifier-style': ['error', 'prefer-inline'],
       'import/extensions': ['error', 'never'],
       '@typescript-eslint/array-type': ['error', { default: 'array' }],

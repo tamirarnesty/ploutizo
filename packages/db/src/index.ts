@@ -1,5 +1,6 @@
-// @ploutizo/db — database client and schema (server-only; apps/api imports it,
-// browser/shared packages are banned by the ploutizo/no-server-db-import lint)
+// @ploutizo/db — database client and schema (server-only: apps/api imports it;
+// apps/web and browser/shared packages are banned from importing it by the
+// no-restricted-imports patterns in eslint/server-db.js)
 export {
   closeDb,
   db,
