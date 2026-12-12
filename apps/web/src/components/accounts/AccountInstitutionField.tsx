@@ -12,7 +12,6 @@ import {
   FINANCIAL_INSTITUTIONS,
   accountRequiresFinancialInstitution,
 } from '@ploutizo/types';
-import type { FinancialInstitutionId } from '@ploutizo/types';
 import type { AccountFormValues } from '@ploutizo/validators';
 import type { AccountFormInstance } from './useAccountForm';
 
