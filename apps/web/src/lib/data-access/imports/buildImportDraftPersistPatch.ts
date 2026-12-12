@@ -23,4 +23,4 @@ export const buildImportDraftRowPersistPatch = ({
     ...(buildDirtyRowPatchFromBaseline(baselines, live) ?? {}),
     ...(patchFromLiveKeys(live, failedKeys) ?? {}),
     ...(changedPatch ?? {}),
-  } as UpdateImportDraftRowInput);
+  });

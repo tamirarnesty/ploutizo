@@ -71,10 +71,7 @@ const TypeSelectField = ({
           },
         });
         for (const [field, next] of Object.entries(patch)) {
-          form.setFieldValue(
-            field as keyof TransactionFormValues,
-            next as never
-          );
+          form.setFieldValue(field as keyof TransactionFormValues, next);
         }
       },
     }}

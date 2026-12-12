@@ -53,7 +53,7 @@ vi.mock('@/lib/data-access/imports/useImportReviewSession', () => ({
 const continueMocks = vi.hoisted(() => ({
   continueImport: vi.fn(),
   isPending: false,
-  error: null as unknown,
+  error: null,
   reset: vi.fn(),
 }));
 

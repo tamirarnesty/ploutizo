@@ -61,7 +61,7 @@ const makeAccount = (): SettlementAccountRow => ({
     },
   ],
   dueDate: '2026-05-31',
-  status: 'on_track' as SettlementStatus,
+  status: 'on_track',
 });
 
 const makeRow = () => buildCardBalanceViewModels([makeAccount()], [])[0];

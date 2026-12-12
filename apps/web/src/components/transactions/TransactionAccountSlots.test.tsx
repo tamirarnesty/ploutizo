@@ -11,18 +11,17 @@ import type { TransactionFormInstance } from './hooks/useTransactionForm';
 
 const account = (
   overrides: Partial<Account> & Pick<Account, 'id' | 'name' | 'type'>
-): Account =>
-  ({
-    orgId: 'org-1',
-    institutionId: null,
-    lastFour: null,
-    statementDueDay: null,
-    archivedAt: null,
-    createdAt: '',
-    updatedAt: '',
-    owners: [],
-    ...overrides,
-  }) as Account;
+): Account => ({
+  orgId: 'org-1',
+  institutionId: null,
+  lastFour: null,
+  statementDueDay: null,
+  archivedAt: null,
+  createdAt: '',
+  updatedAt: '',
+  owners: [],
+  ...overrides,
+});
 
 const SlotsHarness = ({
   type,

@@ -98,7 +98,7 @@ vi.mock('@/lib/data-access/household', () => ({
 const continueMocks = vi.hoisted(() => ({
   continueImport: vi.fn(),
   isPending: false,
-  error: null as unknown,
+  error: null,
   reset: vi.fn(),
 }));
 
@@ -141,7 +141,7 @@ vi.mock('@/hooks/persistedPageSize', () => ({
 }));
 
 const autosaveStatusMock = vi.hoisted(() => ({
-  current: 'idle' as 'idle' | 'saving' | 'saved' | 'failed',
+  current: 'idle',
 }));
 
 const reviewRowsById = vi.hoisted(() => new Map<string, ImportReviewRow>());

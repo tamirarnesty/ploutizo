@@ -11,7 +11,7 @@ describe('getApiBaseUrl', () => {
     vi.stubEnv('VITE_API_URL', 'http://localhost:8080');
     vi.stubGlobal('window', {
       location: { hostname: '172.20.10.9' },
-    } as Window);
+    });
 
     const { getApiBaseUrl } = await import('./api-base-url');
     expect(getApiBaseUrl()).toBe('http://172.20.10.9:8080');
@@ -21,7 +21,7 @@ describe('getApiBaseUrl', () => {
     vi.stubEnv('VITE_API_URL', 'http://localhost:8080');
     vi.stubGlobal('window', {
       location: { hostname: 'localhost' },
-    } as Window);
+    });
 
     const { getApiBaseUrl } = await import('./api-base-url');
     expect(getApiBaseUrl()).toBe('http://localhost:8080');
@@ -31,7 +31,7 @@ describe('getApiBaseUrl', () => {
     vi.stubEnv('VITE_API_URL', 'http://localhost:8080');
     vi.stubGlobal('window', {
       location: { hostname: '10.0.0.5' },
-    } as Window);
+    });
 
     const { getApiBaseUrl } = await import('./api-base-url');
     expect(getApiBaseUrl()).toBe('http://10.0.0.5:8080');
@@ -41,7 +41,7 @@ describe('getApiBaseUrl', () => {
     vi.stubEnv('VITE_API_URL', 'http://localhost:8080');
     vi.stubGlobal('window', {
       location: { hostname: '10.evil.com' },
-    } as Window);
+    });
 
     const { getApiBaseUrl } = await import('./api-base-url');
     expect(getApiBaseUrl()).toBe('http://localhost:8080');
@@ -51,7 +51,7 @@ describe('getApiBaseUrl', () => {
     vi.stubEnv('VITE_API_URL', 'https://api.ploutizo.app');
     vi.stubGlobal('window', {
       location: { hostname: '172.20.10.9' },
-    } as Window);
+    });
 
     const { getApiBaseUrl } = await import('./api-base-url');
     expect(getApiBaseUrl()).toBe('https://api.ploutizo.app');
@@ -61,7 +61,7 @@ describe('getApiBaseUrl', () => {
     vi.stubEnv('VITE_API_URL', 'http://127.0.0.1:8080');
     vi.stubGlobal('window', {
       location: { hostname: '192.168.1.10' },
-    } as Window);
+    });
 
     const { getApiBaseUrl } = await import('./api-base-url');
     expect(getApiBaseUrl()).toBe('http://192.168.1.10:8080');
@@ -71,7 +71,7 @@ describe('getApiBaseUrl', () => {
     vi.stubEnv('VITE_API_URL', 'https://api.ploutizo.app');
     vi.stubGlobal('window', {
       location: { hostname: 'web-ploutizo-pr-223.up.railway.app' },
-    } as Window);
+    });
 
     const { getApiBaseUrl } = await import('./api-base-url');
     expect(getApiBaseUrl()).toBe('https://api-ploutizo-pr-223.up.railway.app');
@@ -81,7 +81,7 @@ describe('getApiBaseUrl', () => {
     vi.stubEnv('VITE_API_URL', 'https://api.ploutizo.app');
     vi.stubGlobal('window', {
       location: { hostname: 'ploutizo.app' },
-    } as Window);
+    });
 
     const { getApiBaseUrl } = await import('./api-base-url');
     expect(getApiBaseUrl()).toBe('https://api.ploutizo.app');

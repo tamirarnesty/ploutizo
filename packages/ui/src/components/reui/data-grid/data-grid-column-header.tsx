@@ -199,11 +199,7 @@ const buildDataGridColumnHeaderMenuItems = <TData extends object, TValue>({
     leftNeighbour,
     moveBeside,
     rightNeighbour,
-  } = getDataGridColumnMovePlan(
-    column,
-    table as unknown as DataGridTableInstance<TData>,
-    isPinned
-  );
+  } = getDataGridColumnMovePlan(column, table, isPinned);
   const items: ReactNode[] = [];
   let hasPreviousSection = false;
 

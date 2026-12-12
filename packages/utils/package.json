@@ -14,14 +14,14 @@
   "dependencies": {
     "@ploutizo/types": "workspace:*",
     "date-fns": "^4.4.0",
-    "re2js": "^2.9.0"
+    "re2js": "^2.11.0"
   },
   "devDependencies": {
     "@tanstack/eslint-config": "^0.4.0",
-    "@types/node": "^26.6.5",
-    "eslint": "^10.13.0",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "exports": {
     ".": "./src/index.ts",

@@ -5,16 +5,15 @@ import { computeCreditCardMemberRollup } from './creditCardMemberRollup';
 const row = (
   overrides: Partial<SettlementAccountRow> &
     Pick<SettlementAccountRow, 'account'>
-): SettlementAccountRow =>
-  ({
-    totalBalanceCents: 0,
-    sharedBalanceCents: 0,
-    sharedParticipantIds: [],
-    members: [],
-    dueDate: null,
-    status: null,
-    ...overrides,
-  }) as SettlementAccountRow;
+): SettlementAccountRow => ({
+  totalBalanceCents: 0,
+  sharedBalanceCents: 0,
+  sharedParticipantIds: [],
+  members: [],
+  dueDate: null,
+  status: null,
+  ...overrides,
+});
 
 describe('computeCreditCardMemberRollup', () => {
   it('returns empty rollup when there are no credit cards', () => {

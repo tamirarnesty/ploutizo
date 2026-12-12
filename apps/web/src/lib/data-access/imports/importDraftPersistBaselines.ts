@@ -60,7 +60,5 @@ export const buildDirtyRowPatchFromBaseline = (
     }
   }
 
-  return Object.keys(patch).length > 0
-    ? (patch as UpdateImportDraftRowInput)
-    : null;
+  return Object.keys(patch).length > 0 ? patch : null;
 };

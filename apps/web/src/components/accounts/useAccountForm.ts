@@ -55,7 +55,7 @@ export const useAccountForm = ({
         : currentMemberId
           ? [currentMemberId]
           : [],
-    } as AccountFormValues,
+    },
     validate: schemaSubmitValidator(accountFormFieldsSchema),
     toPayload: (value) => {
       const result = AccountFormSchema.safeParse(value);

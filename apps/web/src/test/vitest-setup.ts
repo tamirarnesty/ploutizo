@@ -57,7 +57,7 @@ if (typeof ResizeObserver === 'undefined') {
     disconnect() {}
     observe() {}
     unobserve() {}
-  } as unknown as typeof ResizeObserver;
+  };
 }
 
 /** Base UI ScrollArea reads animation state from the viewport in jsdom. */

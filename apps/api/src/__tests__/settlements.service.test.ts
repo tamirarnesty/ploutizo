@@ -427,7 +427,7 @@ describe('createSettlement — notes forwarding (Phase 4.2 extension)', () => {
 
   it('forwards notes onto createTransaction payload when provided', async () => {
     vi.mocked(fetchAccountForSettlement)
-      .mockResolvedValueOnce(accountFixture as never)
+      .mockResolvedValueOnce(accountFixture)
       .mockResolvedValueOnce({
         id: counterpartAccountId,
         name: 'RBC Chequing',
@@ -452,7 +452,7 @@ describe('createSettlement — notes forwarding (Phase 4.2 extension)', () => {
 
   it('omits notes from createTransaction payload when not provided', async () => {
     vi.mocked(fetchAccountForSettlement)
-      .mockResolvedValueOnce(accountFixture as never)
+      .mockResolvedValueOnce(accountFixture)
       .mockResolvedValueOnce({
         id: counterpartAccountId,
         name: 'RBC Chequing',

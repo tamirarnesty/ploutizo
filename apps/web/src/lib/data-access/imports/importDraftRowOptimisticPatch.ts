@@ -34,9 +34,7 @@ export const toValidatorPatch = (
       patch[key] = changes[key];
     }
   }
-  return Object.keys(patch).length > 0
-    ? (patch as UpdateImportDraftRowInput)
-    : null;
+  return Object.keys(patch).length > 0 ? patch : null;
 };
 
 export const patchFromLiveKeys = (
@@ -49,7 +47,7 @@ export const patchFromLiveKeys = (
       changes[key] = live[key as keyof ImportReviewRow];
     }
   }
-  return toValidatorPatch(changes as Partial<ImportReviewRow>);
+  return toValidatorPatch(changes);
 };
 
 export const applyOptimisticRowPatch = (

@@ -6,7 +6,7 @@ const walkErrorCauses = (
   let current: unknown = error;
   while (current && typeof current === 'object') {
     if (visit(current as Record<string, unknown>)) return true;
-    current = 'cause' in current ? (current as { cause: unknown }).cause : null;
+    current = 'cause' in current ? current.cause : null;
   }
   return false;
 };

@@ -4,18 +4,17 @@ import { getTransactionFormTypeChangePatch } from './getTransactionFormTypeChang
 
 const account = (
   overrides: Partial<Account> & Pick<Account, 'id' | 'name' | 'type'>
-): Account =>
-  ({
-    orgId: 'org-1',
-    institutionId: null,
-    lastFour: null,
-    statementDueDay: null,
-    archivedAt: null,
-    createdAt: '',
-    updatedAt: '',
-    owners: [],
-    ...overrides,
-  }) as Account;
+): Account => ({
+  orgId: 'org-1',
+  institutionId: null,
+  lastFour: null,
+  statementDueDay: null,
+  archivedAt: null,
+  createdAt: '',
+  updatedAt: '',
+  owners: [],
+  ...overrides,
+});
 
 const accounts: Account[] = [
   account({ id: 'card-1', name: 'Visa', type: 'credit_card' }),

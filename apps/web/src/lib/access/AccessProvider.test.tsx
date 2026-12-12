@@ -17,8 +17,8 @@ import type { AccessState } from './access-state';
 import type { ReactNode } from 'react';
 
 const authState = vi.hoisted(() => ({
-  isLoaded: false as boolean,
-  isSignedIn: false as boolean,
+  isLoaded: false,
+  isSignedIn: false,
   userId: undefined as string | null | undefined,
   orgId: undefined as string | null | undefined,
   getToken: (_options?: { skipCache?: boolean }) =>
