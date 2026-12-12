@@ -68,6 +68,22 @@ describe('web eslint mechanical bans', () => {
     ).not.toContain('no-restricted-syntax');
   });
 
+  it('bans casts in onValueChange handlers', () => {
+    expect(
+      ruleIds(
+        'export const P = () => <div onValueChange={(v) => v as string} />;'
+      )
+    ).toContain('no-restricted-syntax');
+  });
+
+  it('bans casts in SelectValue render props', () => {
+    expect(
+      ruleIds(
+        'export const P = () => <SelectValue>{(v: string) => v as string}</SelectValue>;'
+      )
+    ).toContain('no-restricted-syntax');
+  });
+
   it('allows storage access inside lib/prefs', () => {
     expect(
       ruleIds(

@@ -8,8 +8,16 @@ import { lrmSplit } from '@ploutizo/utils/assignee-split';
 import { formatCurrency } from '@ploutizo/utils/currency';
 import { memberFullLabel } from '@ploutizo/utils';
 import type { OrgMember } from '@ploutizo/validators';
+import { singleSelectToggle } from '@/lib/single-select-toggle';
 import { AssigneeRow } from './AssigneeRow';
 import type { AssigneeFormRow } from './types';
+
+const SPLIT_MODES = ['percent', 'dollar'] as const;
+
+type SplitMode = (typeof SPLIT_MODES)[number];
+
+const isSplitMode = (value: string): value is SplitMode =>
+  (SPLIT_MODES as readonly string[]).includes(value);
 
 interface SplitSectionProps {
   value: AssigneeFormRow[];
@@ -24,7 +32,7 @@ export const SplitSection = ({
   amountCents,
   orgMembers,
 }: SplitSectionProps) => {
-  const [mode, setMode] = useState<'percent' | 'dollar'>('percent');
+  const [mode, setMode] = useState<SplitMode>('percent');
 
   const handleRemove = useCallback(
     (memberId: string) => {
@@ -111,10 +119,7 @@ export const SplitSection = ({
         <Text variant="label">Split</Text>
         <ToggleGroup
           value={[mode]}
-          onValueChange={(v) => {
-            const last = v[v.length - 1];
-            if (last) setMode(last as 'percent' | 'dollar');
-          }}
+          onValueChange={singleSelectToggle(isSplitMode, setMode)}
           variant="outline"
         >
           <ToggleGroupItem value="percent" className="h-7 px-2.5 text-xs">
