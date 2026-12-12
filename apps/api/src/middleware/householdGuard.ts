@@ -1,6 +1,7 @@
 import { createMiddleware } from 'hono/factory';
 import { getAuth } from '@clerk/hono';
-import { db } from '@ploutizo/db';
+import { createOrgContext } from '@ploutizo/db/org';
+import { systemDb } from '@ploutizo/db/system';
 import { ensureOrgSeeded } from '@ploutizo/db/seeds';
 import { orgs } from '@ploutizo/db/schema';
 import { ensureCallerSyncedToOrg } from '../services/clerkMembershipSync';
@@ -60,7 +61,7 @@ export const householdGuard = () =>
       });
     }
     if (!touchedOrgBootstrap.has(orgId)) {
-      await db.insert(orgs).values({ id: orgId }).onConflictDoNothing();
+      await systemDb.insert(orgs).values({ id: orgId }).onConflictDoNothing();
       await ensureOrgSeeded(orgId);
       rememberBounded(touchedOrgBootstrap, orgId, MAX_TOUCHED_BOOTSTRAP_ORGS);
     }
@@ -85,6 +86,7 @@ export const householdGuard = () =>
         });
       }
     }
+    c.set('org', createOrgContext(orgId));
     c.set('principal', {
       signedInMemberId: userId,
       activeHouseholdId: orgId,

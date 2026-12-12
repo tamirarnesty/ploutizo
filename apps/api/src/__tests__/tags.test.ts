@@ -1,46 +1,44 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { tagsRouter } from '../routes/tags';
 import { createRouteTestApp } from './testUtils';
+import * as tagsData from '@/data/tags';
 
 vi.mock('@clerk/hono', () => ({
   getAuth: vi.fn(() => ({ orgId: 'org_test123' })),
 }));
-vi.mock('@ploutizo/db', () => ({
-  db: {
-    select: vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi
-          .fn()
-          .mockReturnValue({ orderBy: vi.fn().mockResolvedValue([]) }),
-      }),
-    }),
-    insert: vi.fn().mockReturnValue({
-      values: vi.fn().mockReturnValue({
-        returning: vi.fn().mockResolvedValue([
-          {
-            id: 'tag_1',
-            orgId: 'org_test123',
-            name: 'vacation',
-            colour: null,
-            archivedAt: null,
-            createdAt: new Date().toISOString(),
-          },
-        ]),
-      }),
-    }),
-    update: vi.fn().mockReturnValue({
-      set: vi.fn().mockReturnValue({
-        where: vi
-          .fn()
-          .mockReturnValue({ returning: vi.fn().mockResolvedValue([{}]) }),
-      }),
-    }),
-  },
+
+vi.mock('@/data/tags', () => ({
+  listActive: vi.fn(),
+  insert: vi.fn(),
+  archive: vi.fn(),
 }));
-vi.mock('@ploutizo/db/schema', () => ({ tags: {} }));
 
 const app = createRouteTestApp((testApp) => {
   testApp.route('/', tagsRouter);
+});
+
+const tagRow = {
+  id: 'tag_1',
+  orgId: 'org_test123',
+  name: 'vacation',
+  colour: null,
+  archivedAt: null,
+  createdAt: new Date(),
+};
+
+beforeEach(() => {
+  vi.mocked(tagsData.listActive).mockResolvedValue([tagRow]);
+  vi.mocked(tagsData.insert).mockResolvedValue(tagRow);
+  vi.mocked(tagsData.archive).mockResolvedValue(tagRow);
+});
+
+describe('GET /api/tags', () => {
+  it('returns 200 with active tags', async () => {
+    const res = await app.request('/');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: { name: string }[] };
+    expect(body.data.map((row) => row.name)).toEqual(['vacation']);
+  });
 });
 
 describe('POST /api/tags', () => {
@@ -61,5 +59,22 @@ describe('POST /api/tags', () => {
       body: JSON.stringify({}),
     });
     expect(res.status).toBe(400);
+  });
+});
+
+describe('DELETE /api/tags/:id/archive', () => {
+  it('returns 200 with archived tag', async () => {
+    const res = await app.request('/tag_1/archive', { method: 'DELETE' });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: { id: string } };
+    expect(body.data.id).toBe('tag_1');
+  });
+
+  it('returns 404 when the tag is not in the org', async () => {
+    vi.mocked(tagsData.archive).mockResolvedValue(null);
+    const res = await app.request('/tag_missing/archive', {
+      method: 'DELETE',
+    });
+    expect(res.status).toBe(404);
   });
 });
