@@ -128,11 +128,12 @@ export const seedAccountMember = async (
 export const seedOrgMember = async (
   orgId: string,
   userId: string,
-  clerkMembershipId?: string
+  clerkMembershipId?: string,
+  role?: typeof orgMembers.$inferInsert.role
 ) => {
   const [row] = await systemDb
     .insert(orgMembers)
-    .values({ orgId, userId, externalId: clerkMembershipId })
+    .values({ orgId, userId, externalId: clerkMembershipId, role })
     .returning();
   return row;
 };

@@ -124,8 +124,20 @@ describe('data accounts org scoping', () => {
 
   it('linking another org member to a caller account changes nothing', async () => {
     await accounts.insertMembers(orgA(), accountAId, [memberBId]);
-    await accounts.replaceMembers(orgA(), accountAId, [memberAId, memberBId]);
     expect(await accounts.listMembers(orgA(), accountAId)).toEqual([]);
+
+    await accounts.insertMembers(orgA(), accountAId, [memberAId]);
+    const linkedA = await accounts.listMembers(orgA(), accountAId);
+    expect(linkedA.map((row) => row.memberId)).toEqual([memberAId]);
+
+    await accounts.replaceMembers(orgA(), accountAId, [memberBId]);
+    const afterForeignOnly = await accounts.listMembers(orgA(), accountAId);
+    expect(afterForeignOnly.map((row) => row.memberId)).toEqual([memberAId]);
+
+    await accounts.replaceMembers(orgA(), accountAId, [memberAId, memberBId]);
+    const afterMixed = await accounts.listMembers(orgA(), accountAId);
+    expect(afterMixed.map((row) => row.memberId)).toEqual([memberAId]);
+
     const membersB = await accounts.listMembers(orgB(), accountBId);
     expect(membersB.map((row) => row.memberId)).toEqual([memberBId]);
   });
@@ -249,7 +261,8 @@ describe('data org members org scoping', () => {
     );
     userIds.push(userB2.id);
     const clerkId = `orgmem_plo159_b_${suffix}`;
-    const extraMember = await seedOrgMember(ORG_B, userB2.id, clerkId);
+    const extraMember = await seedOrgMember(ORG_B, userB2.id, clerkId, 'admin');
+    expect((await getOrgMemberById(extraMember.id))?.role).toBe('admin');
 
     await orgMembers.updateRoleByClerkMembershipId(
       orgA(),
