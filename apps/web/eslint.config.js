@@ -29,6 +29,7 @@ export default [
     },
     rules: {
       'ploutizo/require-disable-reason': 'error',
+      'ploutizo/no-server-db-import': 'error',
       'no-restricted-globals': [
         'error',
         {

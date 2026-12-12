@@ -54,10 +54,67 @@ const requireDisableReason = {
   },
 };
 
+const SERVER_DB_SOURCE = /^@ploutizo\/db(\/|$)/;
+
+const staticStringValue = (node) => {
+  if (node?.type === 'Literal' && typeof node.value === 'string') {
+    return node.value;
+  }
+  if (
+    node?.type === 'TemplateLiteral' &&
+    node.expressions.length === 0 &&
+    node.quasis.length === 1
+  ) {
+    return node.quasis[0].value.cooked;
+  }
+  return undefined;
+};
+
+const noServerDbImport = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        '@ploutizo/db is server-only (apps/api); never import it from browser or shared packages',
+    },
+    schema: [],
+  },
+  create(context) {
+    const message =
+      '@ploutizo/db is server-only (apps/api) — it pulls Drizzle schema and the Postgres client into anything that imports it. Import shared types and contracts from @ploutizo/types or @ploutizo/validators instead.';
+    const check = (source, node) => {
+      const value = staticStringValue(source);
+      if (value !== undefined && SERVER_DB_SOURCE.test(value)) {
+        context.report({ node, message });
+      }
+    };
+    return {
+      ImportDeclaration(node) {
+        check(node.source, node);
+      },
+      ImportExpression(node) {
+        check(node.source, node);
+      },
+      TSImportEqualsDeclaration(node) {
+        check(node.moduleReference?.expression, node);
+      },
+      CallExpression(node) {
+        if (
+          node.callee?.object?.name === 'vi' &&
+          /^(mock|doMock)$/.test(node.callee.property?.name ?? '')
+        ) {
+          check(node.arguments[0], node);
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: 'ploutizo' },
   rules: {
     'no-inline-org-filter': noInlineOrgFilter,
     'require-disable-reason': requireDisableReason,
+    'no-server-db-import': noServerDbImport,
   },
 };
