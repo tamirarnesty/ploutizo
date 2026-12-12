@@ -1,5 +1,6 @@
 import {
   PAGE_SIZE_SCOPES,
+  PAGE_SIZE_SCOPE_IDS,
   isAllowedPageSize,
   parseStoredPageSize,
 } from './pageSizeConfig';
@@ -12,7 +13,7 @@ type PersistedPageSizes = {
 
 const readPageSizes = (): Record<PageSizeScope, number> => {
   const pageSizes = {} as Record<PageSizeScope, number>;
-  for (const scope of Object.keys(PAGE_SIZE_SCOPES) as PageSizeScope[]) {
+  for (const scope of PAGE_SIZE_SCOPE_IDS) {
     const { storageKey } = PAGE_SIZE_SCOPES[scope];
     pageSizes[scope] = parseStoredPageSize(
       scope,
@@ -40,7 +41,7 @@ export const createPerKeyLocalStorage = (): StateStorage => ({
     const pageSizes = parsed.state?.pageSizes;
     if (!pageSizes) return;
 
-    for (const scope of Object.keys(PAGE_SIZE_SCOPES) as PageSizeScope[]) {
+    for (const scope of PAGE_SIZE_SCOPE_IDS) {
       const size = pageSizes[scope];
       if (!isAllowedPageSize(scope, size)) continue;
 
@@ -54,7 +55,7 @@ export const createPerKeyLocalStorage = (): StateStorage => ({
   },
 
   removeItem: () => {
-    for (const scope of Object.keys(PAGE_SIZE_SCOPES) as PageSizeScope[]) {
+    for (const scope of PAGE_SIZE_SCOPE_IDS) {
       localStorage.removeItem(PAGE_SIZE_SCOPES[scope].storageKey);
     }
   },

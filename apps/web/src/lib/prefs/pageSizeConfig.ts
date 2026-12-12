@@ -1,3 +1,5 @@
+import { objectKeys } from '@/lib/object-keys';
+
 export const TABLE_PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100] as const;
 export const CARD_BALANCES_PAGE_SIZE_OPTIONS = [3, 5, 10] as const;
 export const IMPORT_REVIEW_PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
@@ -43,9 +45,11 @@ export const PAGE_SIZE_SCOPES = {
 
 export type PageSizeScope = keyof typeof PAGE_SIZE_SCOPES;
 
-export const PAGE_SIZE_STORAGE_KEYS = (
-  Object.keys(PAGE_SIZE_SCOPES) as PageSizeScope[]
-).map((scope) => PAGE_SIZE_SCOPES[scope].storageKey);
+export const PAGE_SIZE_SCOPE_IDS = objectKeys(PAGE_SIZE_SCOPES);
+
+export const PAGE_SIZE_STORAGE_KEYS = PAGE_SIZE_SCOPE_IDS.map(
+  (scope) => PAGE_SIZE_SCOPES[scope].storageKey
+);
 
 export const isAllowedPageSize = (
   scope: PageSizeScope,

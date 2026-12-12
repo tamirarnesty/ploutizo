@@ -6,6 +6,7 @@ import type {
 } from '@ploutizo/validators';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type { WorkingSetScope } from '@/lib/access/working-set-registry';
+import { objectKeys } from '@/lib/object-keys';
 import { fetchUpdateImportDraftRows } from './fetchUpdateImportDraftRows';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
 import { rederiveImportDraftWorkingCopy } from './rederiveImportDraftWorkingCopy';
@@ -21,9 +22,6 @@ export interface ImportDraftRowPersistAttempt {
   attempted: ImportReviewRow;
   original?: ImportReviewRow;
 }
-
-const patchKeys = (patch: UpdateImportDraftRowInput) =>
-  Object.keys(patch) as (keyof UpdateImportDraftRowInput)[];
 
 const fieldValuesEqual = (left: unknown, right: unknown) =>
   replaceEqualDeep(left, right) === left;
@@ -76,7 +74,7 @@ export const confirmPersistIntoCollection = (
     return;
   }
 
-  const keys = patchKeys(patch);
+  const keys = objectKeys(patch);
   const preferLive =
     live !== undefined &&
     keys.some((key) => isLiveNewerField(live, attempted, original, key));

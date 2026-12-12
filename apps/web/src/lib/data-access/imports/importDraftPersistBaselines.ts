@@ -34,8 +34,8 @@ export const advancePersistBaselineFromPatch = (
   const current = baselines.get(rowId);
   if (!current) return;
   const next = { ...current };
-  for (const key of Object.keys(patch) as (keyof UpdateImportDraftRowInput)[]) {
-    if ((REVIEW_PATCH_KEYS as readonly string[]).includes(key)) {
+  for (const key of REVIEW_PATCH_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(patch, key)) {
       next[key] = patch[key];
     }
   }
