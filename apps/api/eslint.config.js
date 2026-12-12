@@ -195,7 +195,7 @@ export default [
     },
   },
   {
-    files: ['src/**/*.test.ts', 'src/__tests__/**', 'src/lib/queries/scope.ts'],
+    files: ['src/**/*.test.ts', 'src/__tests__/**', 'src/data/scope.ts'],
     rules: {
       'ploutizo/no-inline-org-filter': 'off',
     },

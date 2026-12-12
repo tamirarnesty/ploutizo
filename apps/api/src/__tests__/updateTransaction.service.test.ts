@@ -73,7 +73,7 @@ vi.mock('@/lib/queries/transactions', () => ({
   refundOfExists: vi.fn().mockResolvedValue(true),
 }));
 
-vi.mock('@/lib/queries/scope', () => ({
+vi.mock('@/data/scope', () => ({
   fetchAccountWriteReference: vi.fn().mockResolvedValue({
     id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
     type: 'chequing',

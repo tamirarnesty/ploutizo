@@ -33,7 +33,7 @@ import {
   fetchAccountWriteReference,
   transactionExistsInOrg,
   transactionExistsOnAccount,
-} from '@/lib/queries/scope';
+} from '@/data/scope';
 import * as tagsData from '@/data/tags';
 
 vi.mock('@ploutizo/db', () => ({
@@ -91,7 +91,7 @@ vi.mock('@/lib/assertOrgWriteReferences', () => ({
   assertOrgWriteReferences: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/scope', () => ({
+vi.mock('@/data/scope', () => ({
   fetchAccountWriteReference: vi.fn(),
   transactionExistsInOrg: vi.fn(),
   transactionExistsOnAccount: vi.fn(),

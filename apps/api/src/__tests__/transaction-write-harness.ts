@@ -5,7 +5,7 @@ import {
   transactions,
 } from '@ploutizo/db/schema';
 import type { AccountType } from '@ploutizo/types';
-import type { AccountWriteReference } from '@/lib/queries/scope';
+import type { AccountWriteReference } from '@/data/scope';
 import { fetchImportBatchInOrg } from '@/lib/queries/imports';
 import {
   allMembersInOrg,
@@ -18,7 +18,7 @@ import {
   listTransactionIdsInOrg,
   lockAccountWriteReferences,
   transactionExistsInOrg,
-} from '@/lib/queries/scope';
+} from '@/data/scope';
 
 export const ORG = 'org_a';
 export const ACCOUNT = '550e8400-e29b-41d4-a716-446655440010';
@@ -104,7 +104,7 @@ vi.mock('@/lib/queries/transactions', () => ({
   restoreTransactionQuery: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/scope', () => ({
+vi.mock('@/data/scope', () => ({
   fetchAccountWriteReference: vi.fn(),
   transactionExistsInOrg: vi.fn(),
   allMembersInOrg: vi.fn(),

@@ -4,7 +4,7 @@ import {
   allMembersInOrg,
   allTagsInOrg,
   categoryExistsInOrg,
-} from '@/lib/queries/scope';
+} from '@/data/scope';
 
 export interface OrgWriteReferences {
   categoryId?: string | null;

@@ -205,7 +205,7 @@ vi.mock('@ploutizo/db', () => ({
   },
 }));
 
-vi.mock('@/lib/queries/scope', () => ({
+vi.mock('@/data/scope', () => ({
   allMembersInOrg: vi.fn().mockResolvedValue(true),
 }));
 

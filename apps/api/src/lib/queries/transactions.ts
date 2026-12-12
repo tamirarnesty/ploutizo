@@ -42,7 +42,7 @@ import {
   activeTransactions,
   fetchAccountWriteReference,
   transactionExistsInOrg,
-} from '@/lib/queries/scope';
+} from '@/data/scope';
 import { searchMatchesCondition } from '@/lib/queries/transactionListSearch';
 
 // Alias for counterpart account join (D-23) — left join to accounts using counterpartAccountId FK

@@ -5,7 +5,7 @@ import {
   allMembersInOrg,
   categoryExistsInOrg,
   fetchAccountWriteReference,
-} from '@/lib/queries/scope';
+} from '@/data/scope';
 import { updateTransaction } from '@/services/transactions';
 import {
   fetchTransactionById,
@@ -36,7 +36,7 @@ vi.mock('@/lib/queries/transactions', () => ({
   restoreTransactionQuery: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/scope', () => ({
+vi.mock('@/data/scope', () => ({
   fetchAccountWriteReference: vi.fn(),
   allMembersInOrg: vi.fn(),
   allTagsInOrg: vi.fn(),

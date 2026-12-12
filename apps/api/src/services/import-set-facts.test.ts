@@ -11,9 +11,9 @@ import {
   fetchAccountWriteReference,
   listCategoryIdsInOrg,
   listTagIdsInOrg,
-} from '@/lib/queries/scope';
+} from '@/data/scope';
 
-vi.mock('@/lib/queries/scope', () => ({
+vi.mock('@/data/scope', () => ({
   fetchAccountWriteReference: vi.fn(),
   listCategoryIdsInOrg: vi.fn(),
   listTagIdsInOrg: vi.fn(),

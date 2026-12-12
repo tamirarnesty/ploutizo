@@ -7,14 +7,14 @@ import type { ImportSetFacts } from '@ploutizo/utils/import-set-verification';
 import type { Transaction } from '@ploutizo/db';
 import type { MatchTargetFact } from '@ploutizo/types';
 import type { ImportDraftRowRecord } from '@/lib/queries/imports';
-import type { AccountWriteReference } from '@/lib/queries/scope';
+import type { AccountWriteReference } from '@/data/scope';
 import { DomainError } from '@/lib/errors';
 import { listOrgMembers } from '@/lib/queries/households';
 import {
   fetchAccountWriteReference,
   listCategoryIdsInOrg,
   listTagIdsInOrg,
-} from '@/lib/queries/scope';
+} from '@/data/scope';
 import {
   listActiveExternalIdOwners,
   listImportMatchTargets,

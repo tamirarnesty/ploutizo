@@ -8,7 +8,7 @@ import { NotFoundError } from '@/lib/errors';
 import {
   fetchAccountWriteReference,
   transactionExistsInOrg,
-} from '@/lib/queries/scope';
+} from '@/data/scope';
 import {
   buildListQuery,
   countQuery,

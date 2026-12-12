@@ -6,7 +6,7 @@ import {
 } from '@ploutizo/db/schema';
 import type { Transaction } from '@ploutizo/db';
 import type { CreateTransactionInput } from '@ploutizo/validators';
-import type { AccountWriteReference } from '@/lib/queries/scope';
+import type { AccountWriteReference } from '@/data/scope';
 import { NotFoundError } from '@/lib/errors';
 import { fetchImportBatchInOrg } from '@/lib/queries/imports';
 import {
@@ -15,7 +15,7 @@ import {
   listTagIdsInOrg,
   listTransactionIdsInOrg,
   lockAccountWriteReferences,
-} from '@/lib/queries/scope';
+} from '@/data/scope';
 import {
   assertArchivedAccountAvailability,
   assertTransactionAccountPolicy,

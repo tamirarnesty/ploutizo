@@ -6,7 +6,7 @@ import {
   activeCategories,
   categoriesForOrg,
   categoryInOrg,
-} from '@/lib/queries/scope';
+} from '@/data/scope';
 
 // PATCH /reorder — update sortOrder for each id in sequence
 export const reorderCategories = async (

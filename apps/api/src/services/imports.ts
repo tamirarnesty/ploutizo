@@ -44,7 +44,7 @@ import {
   fetchAccountWriteReference,
   transactionExistsInOrg,
   transactionExistsOnAccount,
-} from '@/lib/queries/scope';
+} from '@/data/scope';
 import * as tags from '@/data/tags';
 import { parseImportUpload } from '@/lib/imports/parse';
 import { toImportTargetAccount } from '@/lib/accounts/accountResponse';

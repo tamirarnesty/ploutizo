@@ -12,7 +12,7 @@ import {
   assigneeCountsForOrg,
   orgMemberExists,
   settlementQualifying,
-} from '@/lib/queries/scope';
+} from '@/data/scope';
 import {
   aggregateSettlementLedger,
   settlementLedgerPairKey,

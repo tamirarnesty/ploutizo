@@ -2,7 +2,7 @@ import { openOrgDb } from '@ploutizo/db/org';
 import { tags } from '@ploutizo/db/schema';
 import { and } from 'drizzle-orm';
 import type { OrgDb } from '@ploutizo/db/org';
-import { activeTags, tagInOrg } from '@/lib/queries/scope';
+import { activeTags, tagInOrg } from '@/data/scope';
 
 // GET / — list active tags for the org
 export const listActive = async (o: OrgDb) => {

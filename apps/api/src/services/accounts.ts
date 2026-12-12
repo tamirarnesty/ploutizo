@@ -15,7 +15,7 @@ import {
   buildAccountFromMemberRows,
   buildAccounts,
 } from '@/lib/accounts/accountResponse';
-import { allMembersInOrg } from '@/lib/queries/scope';
+import { allMembersInOrg } from '@/data/scope';
 import {
   archiveAccount,
   fetchAccountRecord,

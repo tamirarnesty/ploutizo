@@ -19,7 +19,7 @@ import {
   seedOrg,
 } from '@/__tests__/transaction-write-harness';
 import { DomainError, NotFoundError } from '@/lib/errors';
-import { lockAccountWriteReferences } from '@/lib/queries/scope';
+import { lockAccountWriteReferences } from '@/data/scope';
 import {
   createTransaction,
   createTransactionsInTx,
