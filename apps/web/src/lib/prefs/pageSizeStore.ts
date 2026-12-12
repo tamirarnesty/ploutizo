@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import {
   PAGE_SIZE_SCOPES,
+  PAGE_SIZE_SCOPE_IDS,
   PAGE_SIZE_STORAGE_KEYS,
   getDefaultPageSize,
   isAllowedPageSize,
@@ -17,7 +18,7 @@ type PageSizeState = {
 
 const buildDefaultPageSizes = (): Record<PageSizeScope, number> => {
   const pageSizes = {} as Record<PageSizeScope, number>;
-  for (const scope of Object.keys(PAGE_SIZE_SCOPES) as PageSizeScope[]) {
+  for (const scope of PAGE_SIZE_SCOPE_IDS) {
     pageSizes[scope] = getDefaultPageSize(scope);
   }
   return pageSizes;
