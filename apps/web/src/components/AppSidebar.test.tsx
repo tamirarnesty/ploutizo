@@ -7,6 +7,7 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
+import { FileUp, History, LayoutDashboard } from 'lucide-react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SidebarProvider } from '@ploutizo/ui/components/sidebar';
 import { fireModKey } from '@/test/keyboard';
@@ -41,6 +42,7 @@ const createSidebarRouter = (pathname: string) => {
     staticData: {
       nav: {
         label: 'Dashboard',
+        icon: LayoutDashboard,
         order: 0,
       },
     },
@@ -52,6 +54,7 @@ const createSidebarRouter = (pathname: string) => {
     staticData: {
       nav: {
         label: 'Import',
+        icon: FileUp,
         order: 2,
       },
     },
@@ -63,6 +66,7 @@ const createSidebarRouter = (pathname: string) => {
     staticData: {
       nav: {
         label: 'Import History',
+        icon: History,
         order: 0,
       },
     },

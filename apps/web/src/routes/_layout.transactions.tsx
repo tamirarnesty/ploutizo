@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { Wallet } from 'lucide-react';
 import type { RouterContext } from '@/router';
 import { isHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
 import { accountsQueryOptions } from '@/lib/data-access/accounts';
@@ -45,6 +46,7 @@ export const Route = createFileRoute('/_layout/transactions')({
   staticData: {
     nav: {
       label: 'Transactions',
+      icon: Wallet,
       keywords: ['tx', 'list'],
       order: 1,
     },

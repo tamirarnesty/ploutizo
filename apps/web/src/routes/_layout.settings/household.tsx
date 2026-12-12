@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { Users } from 'lucide-react';
 import { isHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
 import { HouseholdSettings } from '@/components/settings/HouseholdSettings';
 import {
@@ -12,6 +13,7 @@ export const Route = createFileRoute('/_layout/settings/household')({
   staticData: {
     nav: {
       label: 'Household',
+      icon: Users,
       keywords: ['settings', 'members', 'household'],
       group: 'settings',
       sidebar: false,

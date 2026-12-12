@@ -3,6 +3,7 @@ import {
   redirect,
   retainSearchParams,
 } from '@tanstack/react-router';
+import { LayoutDashboard } from 'lucide-react';
 import {
   DEFAULT_DASHBOARD_PERIOD,
   dashboardSearchFromSelection,
@@ -24,6 +25,7 @@ export const Route = createFileRoute('/_layout/dashboard')({
   staticData: {
     nav: {
       label: 'Dashboard',
+      icon: LayoutDashboard,
       keywords: ['home', 'overview'],
       order: 0,
     },

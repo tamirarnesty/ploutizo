@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { History, Settings, Tags } from 'lucide-react';
 import { getRouter } from '@/router';
 import { collectNav, collectSettingsSectionNav } from './collect-nav';
-import { navIcons } from './nav-icons';
-import { normalizePathname } from './normalizePathname';
-import { APP_NAV_ROUTES, isAppNavRoutePath } from './types';
 
 describe('collectNav', () => {
   const router = getRouter();
@@ -57,40 +55,29 @@ describe('collectNav', () => {
     ]);
   });
 
-  it('throws when staticData.nav is declared for a non-app-nav path', () => {
+  it('throws when a nav route declares no icon', () => {
     const misconfiguredRouter = {
       routesById: {
         '/test': {
           id: '/test',
-          fullPath: '/unknown-nav-route',
-          options: { staticData: { nav: { label: 'Unknown' } } },
+          fullPath: '/dashboard',
+          options: { staticData: { nav: { label: 'Dashboard' } } },
           parentRoute: undefined,
         },
       },
     };
 
-    expect(() => collectNav(misconfiguredRouter)).toThrow(
-      /not an app-nav route/
-    );
+    expect(() => collectNav(misconfiguredRouter)).toThrow(/without an icon/);
   });
 
   it('resolves every route in the tree that declares staticData.nav', () => {
     const routes = Object.values(router.routesById);
     const navRoutes = routes.filter((route) => route.options.staticData?.nav);
 
-    expect(navRoutes).toHaveLength(APP_NAV_ROUTES.length);
-
     for (const route of navRoutes) {
-      const path = normalizePathname(route.fullPath);
-
-      if (!isAppNavRoutePath(path)) {
-        throw new Error(
-          `Route ${route.id} (${route.fullPath}) must be listed in APP_NAV_ROUTES`
-        );
-      }
-
-      expect(navIcons[path]).toBeDefined();
+      expect(route.options.staticData?.nav?.icon).toBeDefined();
     }
+    expect(() => collectNav(router)).not.toThrow();
   });
 });
 
@@ -115,6 +102,7 @@ describe('collectSettingsSectionNav', () => {
             staticData: {
               nav: {
                 label: 'Categories & Tags',
+                icon: Tags,
                 group: 'navigation',
                 sidebar: false,
                 order: 1,
@@ -130,6 +118,7 @@ describe('collectSettingsSectionNav', () => {
             staticData: {
               nav: {
                 label: 'Settings',
+                icon: Settings,
                 group: 'settings',
                 placement: 'footer',
               },
@@ -144,6 +133,7 @@ describe('collectSettingsSectionNav', () => {
             staticData: {
               nav: {
                 label: 'Import History',
+                icon: History,
                 group: 'settings',
                 sidebar: false,
                 order: 2,
