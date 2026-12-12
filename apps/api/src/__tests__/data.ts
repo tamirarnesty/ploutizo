@@ -125,10 +125,14 @@ export const seedAccountMember = async (
 };
 
 /** Seeds an org member row through `systemDb` (test fixture only). */
-export const seedOrgMember = async (orgId: string, userId: string) => {
+export const seedOrgMember = async (
+  orgId: string,
+  userId: string,
+  clerkMembershipId?: string
+) => {
   const [row] = await systemDb
     .insert(orgMembers)
-    .values({ orgId, userId })
+    .values({ orgId, userId, externalId: clerkMembershipId })
     .returning();
   return row;
 };

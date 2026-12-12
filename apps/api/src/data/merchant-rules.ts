@@ -83,7 +83,9 @@ export const insert = async (
 export const update = async (
   o: OrgDb,
   id: string,
-  data: Partial<typeof merchantRules.$inferInsert>
+  data: Partial<
+    Omit<typeof merchantRules.$inferInsert, 'orgId' | 'id' | 'createdAt'>
+  >
 ) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec

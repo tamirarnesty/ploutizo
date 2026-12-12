@@ -25,9 +25,13 @@ const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 const ORG_A = `org_plo159_a_${suffix}`;
 const ORG_B = `org_plo159_b_${suffix}`;
 
+let accountAId = '';
 let accountBId = '';
+let archivedCategoryBId = '';
 let categoryBId = '';
+let categoryB2Id = '';
 let ruleBId = '';
+let ruleB2Id = '';
 let memberAId = '';
 let memberBId = '';
 const userIds: string[] = [];
@@ -35,16 +39,27 @@ const userIds: string[] = [];
 beforeAll(async () => {
   await seedOrg(ORG_A, 'Alpha Org');
   await seedOrg(ORG_B, 'Beta Org');
-  await seedAccount(ORG_A, 'alpha-account');
+  const accountA = await seedAccount(ORG_A, 'alpha-account');
+  accountAId = accountA.id;
   await seedAccount(ORG_A, 'archived-a', new Date());
   const accountB = await seedAccount(ORG_B, 'beta-account');
   accountBId = accountB.id;
   await seedCategory(ORG_A, 'alpha-category');
   const categoryB = await seedCategory(ORG_B, 'beta-category');
   categoryBId = categoryB.id;
+  const categoryB2 = await seedCategory(ORG_B, 'beta-category-2');
+  categoryB2Id = categoryB2.id;
+  const archivedCategoryB = await seedCategory(
+    ORG_B,
+    'beta-archived',
+    new Date()
+  );
+  archivedCategoryBId = archivedCategoryB.id;
   await seedMerchantRule(ORG_A, 'ALPHA');
   const ruleB = await seedMerchantRule(ORG_B, 'BETA');
   ruleBId = ruleB.id;
+  const ruleB2 = await seedMerchantRule(ORG_B, 'BETA2');
+  ruleB2Id = ruleB2.id;
   const userA = await seedUser(
     `user_plo159_a_${suffix}`,
     `a-${suffix}@example.com`
@@ -97,6 +112,23 @@ describe('data accounts org scoping', () => {
     const membersB = await accounts.listMembers(orgB(), accountBId);
     expect(membersB.map((row) => row.memberId)).toEqual([memberBId]);
   });
+
+  it('update for another org account changes nothing', async () => {
+    expect(
+      await accounts.update(orgA(), accountBId, { name: 'hijacked' })
+    ).toBeNull();
+    const untouched = await getAccountById(accountBId);
+    expect(untouched?.name).toBe('beta-account');
+    expect(untouched?.orgId).toBe(ORG_B);
+  });
+
+  it('linking another org member to a caller account changes nothing', async () => {
+    await accounts.insertMembers(orgA(), accountAId, [memberBId]);
+    await accounts.replaceMembers(orgA(), accountAId, [memberAId, memberBId]);
+    expect(await accounts.listMembers(orgA(), accountAId)).toEqual([]);
+    const membersB = await accounts.listMembers(orgB(), accountBId);
+    expect(membersB.map((row) => row.memberId)).toEqual([memberBId]);
+  });
 });
 
 describe('data categories org scoping', () => {
@@ -119,6 +151,22 @@ describe('data categories org scoping', () => {
     expect(untouched?.name).toBe('beta-category');
     expect(untouched?.archivedAt).toBeNull();
   });
+
+  it('restore for another org archived category changes nothing', async () => {
+    expect(await categories.restore(orgA(), archivedCategoryBId)).toBeNull();
+    expect(
+      (await getCategoryById(archivedCategoryBId))?.archivedAt
+    ).not.toBeNull();
+    const restored = await categories.restore(orgB(), archivedCategoryBId);
+    expect(restored?.archivedAt).toBeNull();
+  });
+
+  it('reorder for another org categories changes nothing', async () => {
+    await categories.reorder(orgB(), [categoryB2Id, categoryBId]);
+    await categories.reorder(orgA(), [categoryBId]);
+    expect((await getCategoryById(categoryBId))?.sortOrder).toBe(1);
+    expect((await getCategoryById(categoryB2Id))?.sortOrder).toBe(0);
+  });
 });
 
 describe('data merchant rules org scoping', () => {
@@ -139,6 +187,13 @@ describe('data merchant rules org scoping', () => {
     expect(await merchantRules.remove(orgA(), ruleBId)).toBeNull();
     const untouched = await getMerchantRuleById(ruleBId);
     expect(untouched?.pattern).toBe('BETA');
+  });
+
+  it('reorder for another org rules changes nothing', async () => {
+    await merchantRules.reorder(orgB(), [ruleB2Id, ruleBId]);
+    await merchantRules.reorder(orgA(), [ruleBId]);
+    expect((await getMerchantRuleById(ruleBId))?.priority).toBe(1);
+    expect((await getMerchantRuleById(ruleB2Id))?.priority).toBe(0);
   });
 });
 
@@ -185,5 +240,36 @@ describe('data org members org scoping', () => {
     expect(await getOrgMemberById(memberAId)).toBeNull();
     const rowsB = await orgMembers.list(orgB());
     expect(rowsB.map((row) => row.id)).toEqual([memberBId]);
+  });
+
+  it('clerk membership statements bound to another org change nothing', async () => {
+    const userB2 = await seedUser(
+      `user_plo159_b2_${suffix}`,
+      `b2-${suffix}@example.com`
+    );
+    userIds.push(userB2.id);
+    const clerkId = `orgmem_plo159_b_${suffix}`;
+    const extraMember = await seedOrgMember(ORG_B, userB2.id, clerkId);
+
+    await orgMembers.updateRoleByClerkMembershipId(
+      orgA(),
+      userB2.id,
+      clerkId,
+      'admin'
+    );
+    await orgMembers.deleteByClerkMembershipId(orgA(), userB2.id, clerkId);
+    const untouched = await getOrgMemberById(extraMember.id);
+    expect(untouched?.orgId).toBe(ORG_B);
+    expect(untouched?.role).toBe('admin');
+
+    await orgMembers.updateRoleByClerkMembershipId(
+      orgB(),
+      userB2.id,
+      clerkId,
+      'admin'
+    );
+    expect(await getOrgMemberById(extraMember.id)).not.toBeNull();
+    await orgMembers.deleteByClerkMembershipId(orgB(), userB2.id, clerkId);
+    expect(await getOrgMemberById(extraMember.id)).toBeNull();
   });
 });

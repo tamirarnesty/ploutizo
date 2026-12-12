@@ -9,6 +9,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { OrgDb } from '@ploutizo/db/org';
 import type { AccountType } from '@ploutizo/types';
 import type { AccountInOrgOptions } from '@/data/scope';
+import { allInOrg } from '@/data/org-members';
 import {
   accountInOrg,
   accountsForOrg,
@@ -65,6 +66,7 @@ export const insertMembers = async (
   const { exec } = openOrgDb(o);
   if (memberIds.length === 0) return;
   if (!(await fetchById(o, accountId))) return;
+  if (!(await allInOrg(o, memberIds))) return;
   await exec
     .insert(accountMembers)
     .values(memberIds.map((memberId) => ({ accountId, memberId })));
@@ -74,7 +76,9 @@ export const insertMembers = async (
 export const update = async (
   o: OrgDb,
   id: string,
-  data: Partial<typeof accounts.$inferInsert>
+  data: Partial<
+    Omit<typeof accounts.$inferInsert, 'orgId' | 'id' | 'createdAt'>
+  >
 ) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
@@ -93,6 +97,7 @@ export const replaceMembers = async (
 ) => {
   const { exec } = openOrgDb(o);
   if (!(await fetchById(o, accountId))) return;
+  if (!(await allInOrg(o, memberIds))) return;
   await exec
     .delete(accountMembers)
     .where(eq(accountMembers.accountId, accountId));

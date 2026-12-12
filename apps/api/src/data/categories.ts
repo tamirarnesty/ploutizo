@@ -55,7 +55,9 @@ export const insert = async (
 export const update = async (
   o: OrgDb,
   id: string,
-  data: Partial<typeof categories.$inferInsert>
+  data: Partial<
+    Omit<typeof categories.$inferInsert, 'orgId' | 'id' | 'createdAt'>
+  >
 ) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
