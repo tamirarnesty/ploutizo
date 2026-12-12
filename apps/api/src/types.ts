@@ -1,3 +1,4 @@
+import type { OrgContext } from '@ploutizo/db/org';
 import type { RequestTelemetryVariables } from './telemetry/requestContext';
 
 export type HouseholdPrincipal = {
@@ -10,5 +11,6 @@ export type HouseholdPrincipal = {
 export type AppEnv = {
   Variables: {
     principal: HouseholdPrincipal;
+    org: OrgContext;
   } & RequestTelemetryVariables;
 };
