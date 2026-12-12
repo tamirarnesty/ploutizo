@@ -59,6 +59,20 @@ describe('web eslint mechanical bans', () => {
     );
   });
 
+  it('bans Object.keys casts outside the objectKeys seam', () => {
+    expect(
+      ruleIds(
+        'export const k = (o: Record<string, number>) => Object.keys(o) as string[];'
+      )
+    ).toContain('no-restricted-syntax');
+    expect(
+      ruleIds(
+        'export const k = (o: Record<string, number>) => Object.keys(o) as string[];',
+        'src/lib/object-keys.ts'
+      )
+    ).not.toContain('no-restricted-syntax');
+  });
+
   it('allows the sanctioned fetch site in queryClient', () => {
     expect(
       ruleIds(

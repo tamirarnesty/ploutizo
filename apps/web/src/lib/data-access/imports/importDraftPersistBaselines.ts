@@ -1,6 +1,7 @@
 import { replaceEqualDeep } from '@tanstack/react-query';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
+import { objectKeys } from '@/lib/object-keys';
 import { REVIEW_PATCH_KEYS } from './importDraftRowOptimisticPatch';
 
 type BaselineFields = Record<(typeof REVIEW_PATCH_KEYS)[number], unknown>;
@@ -34,7 +35,7 @@ export const advancePersistBaselineFromPatch = (
   const current = baselines.get(rowId);
   if (!current) return;
   const next = { ...current };
-  for (const key of Object.keys(patch) as (keyof UpdateImportDraftRowInput)[]) {
+  for (const key of objectKeys(patch)) {
     if ((REVIEW_PATCH_KEYS as readonly string[]).includes(key)) {
       next[key] = patch[key];
     }

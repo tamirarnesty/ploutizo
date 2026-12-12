@@ -1,6 +1,6 @@
 import { getTransactionTypePolicy } from '@ploutizo/utils/transaction-policy';
 import { dollarsToCents } from '@ploutizo/utils/currency';
-import type { TransactionScalarField } from '@ploutizo/utils/transaction-policy';
+import { objectKeys } from '@/lib/object-keys';
 import type { TransactionFormValues } from './types';
 
 const optionalFormValue = (value: string): string | undefined =>
@@ -41,9 +41,7 @@ export const toTransactionApiPayload = (
     if (slotValue) payload[slot.field] = slotValue;
   }
 
-  for (const field of Object.keys(
-    policy.scalarFields
-  ) as TransactionScalarField[]) {
+  for (const field of objectKeys(policy.scalarFields)) {
     if (field === 'notes') continue;
     const fieldValue = optionalFormValue(value[field]);
     if (fieldValue) payload[field] = fieldValue;
