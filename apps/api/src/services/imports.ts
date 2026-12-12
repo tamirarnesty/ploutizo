@@ -3,6 +3,7 @@ import { INTERNAL_IMPORT_EXAMPLE_CSV } from '@ploutizo/types';
 import { createImportRowClassifier } from '@ploutizo/utils';
 import { resolveReviewedImportValues } from '@ploutizo/utils/reviewed-import-values';
 import { validateTransactionAccountPolicy } from '@ploutizo/utils/transaction-policy';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type { Transaction } from '@ploutizo/db';
 import type {
   BatchUpdateImportDraftRowsInput,
@@ -44,7 +45,7 @@ import {
   transactionExistsInOrg,
   transactionExistsOnAccount,
 } from '@/lib/queries/scope';
-import { listTags } from '@/lib/queries/tags';
+import * as tags from '@/data/tags';
 import { parseImportUpload } from '@/lib/imports/parse';
 import { toImportTargetAccount } from '@/lib/accounts/accountResponse';
 import { toImportDraftSummary } from '@/services/import-batch-mappers';
@@ -152,7 +153,7 @@ export const createImportDraft = async (
     await Promise.all([
       listOrgMembers(orgId),
       listCategories(orgId),
-      listTags(orgId),
+      tags.listActive(legacyOrgDb(orgId)),
       listMerchantRulesWithTags(orgId),
       listAccountMemberDetails(orgId, [input.accountId]),
     ]);

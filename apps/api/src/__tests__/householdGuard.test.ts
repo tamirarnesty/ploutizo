@@ -17,10 +17,10 @@ const { mockOnConflictDoNothing } = vi.hoisted(() => ({
   mockOnConflictDoNothing: vi.fn().mockResolvedValue(undefined),
 }));
 
-// Mock @ploutizo/db so the upsert guard doesn't make real DB calls.
+// Mock @ploutizo/db/system so the upsert guard doesn't make real DB calls.
 // onConflictDoNothing() is the terminal call in the chain.
-vi.mock('@ploutizo/db', () => ({
-  db: {
+vi.mock('@ploutizo/db/system', () => ({
+  systemDb: {
     insert: vi.fn().mockReturnValue({
       values: vi.fn().mockReturnValue({
         onConflictDoNothing: mockOnConflictDoNothing,
@@ -180,6 +180,53 @@ describe('householdGuard()', () => {
       signedInMemberId: 'user_context_test',
       activeHouseholdId: 'org_context_test',
     });
+  });
+
+  it('sets org context on every authenticated request', async () => {
+    const seen: (string | undefined)[] = [];
+    const app = new Hono();
+    app.use('*', householdGuard());
+    app.get('/', (c) => {
+      const org = c.get('org' as never) as { orgId: string } | undefined;
+      seen.push(org?.orgId);
+      return c.json({ orgId: org?.orgId ?? null });
+    });
+
+    vi.mocked(getAuth).mockReturnValue({
+      userId: 'user_org_ctx_a',
+      orgId: 'org_ctx_a',
+    } as never);
+    const first = await app.request('/');
+    expect(first.status).toBe(200);
+    await expect(first.json()).resolves.toEqual({ orgId: 'org_ctx_a' });
+
+    vi.mocked(getAuth).mockReturnValue({
+      userId: 'user_org_ctx_b',
+      orgId: 'org_ctx_b',
+    } as never);
+    const second = await app.request('/');
+    expect(second.status).toBe(200);
+    await expect(second.json()).resolves.toEqual({ orgId: 'org_ctx_b' });
+
+    expect(seen).toEqual(['org_ctx_a', 'org_ctx_b']);
+  });
+
+  it('does not call next or set org when the active household is missing', async () => {
+    let handlerCalled = false;
+    const app = new Hono();
+    app.use('*', householdGuard());
+    app.get('/', (c) => {
+      handlerCalled = true;
+      return c.json({ ok: true });
+    });
+
+    vi.mocked(getAuth).mockReturnValue({
+      userId: 'user_no_household',
+      orgId: undefined,
+    } as never);
+    const res = await app.request('/');
+    expect(res.status).toBe(401);
+    expect(handlerCalled).toBe(false);
   });
 
   it('runs ensureCallerSyncedToOrg for each distinct user in the same org', async () => {

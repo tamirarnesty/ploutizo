@@ -68,6 +68,112 @@ export default [
     linterOptions: {
       noInlineConfig: true,
     },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@ploutizo/db/system',
+              message:
+                'systemDb only from middleware/householdGuard.ts, services/webhooks.ts, services/clerkDbMirror.ts, or tests.',
+            },
+            {
+              name: '@ploutizo/db/org',
+              importNames: ['openOrgDb'],
+              message: 'openOrgDb only from src/data/**.',
+            },
+            {
+              name: '@ploutizo/db/org',
+              importNames: ['legacyOrgDb'],
+              message:
+                'legacyOrgDb only from the shrinking services allowlist in this config.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'src/middleware/householdGuard.ts',
+      'src/services/webhooks.ts',
+      'src/services/clerkDbMirror.ts',
+    ],
+    linterOptions: {
+      noInlineConfig: true,
+    },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@ploutizo/db/org',
+              importNames: ['openOrgDb'],
+              message: 'openOrgDb only from src/data/**.',
+            },
+            {
+              name: '@ploutizo/db/org',
+              importNames: ['legacyOrgDb'],
+              message:
+                'legacyOrgDb only from the shrinking services allowlist in this config.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/data/**'],
+    linterOptions: {
+      noInlineConfig: true,
+    },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@ploutizo/db/system',
+              message:
+                'systemDb only from middleware/householdGuard.ts, services/webhooks.ts, services/clerkDbMirror.ts, or tests.',
+            },
+            {
+              name: '@ploutizo/db/org',
+              importNames: ['legacyOrgDb'],
+              message:
+                'legacyOrgDb only from the shrinking services allowlist in this config.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/services/imports.ts'],
+    linterOptions: {
+      noInlineConfig: true,
+    },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@ploutizo/db/system',
+              message:
+                'systemDb only from middleware/householdGuard.ts, services/webhooks.ts, services/clerkDbMirror.ts, or tests.',
+            },
+            {
+              name: '@ploutizo/db/org',
+              importNames: ['openOrgDb'],
+              message: 'openOrgDb only from src/data/**.',
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     files: ['src/**/*.test.ts', 'src/__tests__/**', 'src/lib/queries/scope.ts'],
@@ -85,7 +191,6 @@ export default [
       'src/lib/queries/imports.ts',
       'src/lib/queries/merchant-rules.ts',
       'src/lib/queries/settlements.ts',
-      'src/lib/queries/tags.ts',
       'src/lib/queries/transactionListSearch.ts',
       'src/lib/queries/transactions.ts',
       'src/services/clerkDbMirror.ts',

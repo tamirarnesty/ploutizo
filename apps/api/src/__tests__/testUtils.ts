@@ -1,4 +1,5 @@
 import { Hono as HonoConstructor } from 'hono';
+import { createOrgContext } from '@ploutizo/db/org';
 import { registerApiErrorHandlers } from '../lib/apiErrorResponse';
 import type { Mock } from 'vitest';
 import type { Hono } from 'hono';
@@ -25,6 +26,7 @@ export const createRouteTestApp = (
   const app = new HonoConstructor<AppEnv>();
   app.use('*', async (c, next) => {
     c.set('principal', principal);
+    c.set('org', createOrgContext(principal.activeHouseholdId));
     await next();
   });
   configure(app);
