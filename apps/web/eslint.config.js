@@ -8,6 +8,7 @@ import {
   reactDoctorTanstackQuery,
   reactDoctorTanstackStart,
 } from '../../eslint/react-doctor.js';
+import { serverDbPatterns } from '../../eslint/server-db.js';
 
 const overlayMockMessage =
   'Do not mock Base UI overlay primitives (dialog, alert-dialog, sheet, popover) — hand-rolled stubs hide trigger, backdrop, and close-animation regressions. Render the real @ploutizo/ui primitive instead.';
@@ -80,6 +81,9 @@ export default [
       ],
       // Prefer const arrow functions over function declarations
       'func-style': ['error', 'expression'],
+      // No unmarked floating promises: await them, or mark intentional
+      // fire-and-forget with `void` (e.g. void form.handleSubmit()).
+      '@typescript-eslint/no-floating-promises': 'error',
       'no-restricted-syntax': [
         'error',
         {
@@ -177,6 +181,7 @@ export default [
                 'Clerk server auth() is not isomorphic. Use getHouseholdBearer from lib/access.',
             },
           ],
+          patterns: serverDbPatterns,
         },
       ],
     },
@@ -184,7 +189,8 @@ export default [
   {
     files: ['src/start.ts', 'src/lib/access/resolve.server.ts'],
     rules: {
-      'no-restricted-imports': 'off',
+      // Clerk server auth is sanctioned here; the server-only db ban is not.
+      'no-restricted-imports': ['error', { patterns: serverDbPatterns }],
     },
   },
   {
@@ -201,6 +207,7 @@ export default [
                 'Use useHouseholdQuery, useHouseholdInfiniteQuery, or useHouseholdMutation from useHouseholdQuery.ts.',
             },
           ],
+          patterns: serverDbPatterns,
         },
       ],
     },
@@ -208,7 +215,8 @@ export default [
   {
     files: ['src/lib/data-access/useHouseholdQuery.ts'],
     rules: {
-      'no-restricted-imports': 'off',
+      // Direct react-query use is sanctioned here; the db ban still applies.
+      'no-restricted-imports': ['error', { patterns: serverDbPatterns }],
     },
   },
   {

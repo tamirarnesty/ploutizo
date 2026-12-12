@@ -81,7 +81,7 @@ export const ImportUploadIdleStep = () => {
       className="rounded-md border border-border p-4"
       onSubmit={(event) => {
         event.preventDefault();
-        form.handleSubmit();
+        void form.handleSubmit();
       }}
     >
       <div className="grid gap-4 lg:grid-cols-[minmax(220px,1fr)_minmax(220px,1fr)_auto] lg:items-end">

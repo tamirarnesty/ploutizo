@@ -34,7 +34,7 @@ import {
   transactionExistsInOrg,
   transactionExistsOnAccount,
 } from '@/lib/queries/scope';
-import { listTags } from '@/lib/queries/tags';
+import * as tagsData from '@/data/tags';
 
 vi.mock('@ploutizo/db', () => ({
   db: {
@@ -79,8 +79,12 @@ vi.mock('@/lib/queries/merchant-rules', () => ({
   listMerchantRulesWithTags: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/tags', () => ({
-  listTags: vi.fn(),
+vi.mock('@/data/tags', () => ({
+  listActive: vi.fn(),
+}));
+
+vi.mock('@ploutizo/db/org', () => ({
+  legacyOrgDb: vi.fn((orgId: string) => ({ orgId })),
 }));
 
 vi.mock('@/lib/assertOrgWriteReferences', () => ({
@@ -184,7 +188,7 @@ describe('import service', () => {
         createdAt: new Date('2026-01-01T00:00:00Z'),
       },
     ]);
-    vi.mocked(listTags).mockResolvedValue([]);
+    vi.mocked(tagsData.listActive).mockResolvedValue([]);
     vi.mocked(listMerchantRulesWithTags).mockResolvedValue([]);
     vi.mocked(listAccountMemberDetails).mockResolvedValue([]);
     vi.mocked(assertOrgWriteReferences).mockResolvedValue(undefined);

@@ -66,6 +66,19 @@ export const categoryInOrg = (
   return and(...parts)!;
 };
 
+/** Tags for an org (active and archived). */
+export const tagsForOrg = (orgId: string): SQL[] => [eq(tags.orgId, orgId)];
+
+/** Active (non-archived) tags for an org. */
+export const activeTags = (orgId: string): SQL[] => [
+  ...tagsForOrg(orgId),
+  isNull(tags.archivedAt),
+];
+
+/** Predicate: tag id belongs to org. */
+export const tagInOrg = (orgId: string, tagId: string): SQL =>
+  and(eq(tags.id, tagId), eq(tags.orgId, orgId))!;
+
 /** Settlement balance aggregates: active tx + active credit_card account + qualifying types. */
 export const settlementQualifying = (orgId: string): SQL =>
   and(

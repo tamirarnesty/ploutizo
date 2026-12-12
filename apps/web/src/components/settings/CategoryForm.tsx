@@ -62,7 +62,7 @@ export const CategoryForm = ({ category, onClose }: CategoryFormProps) => {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        form.handleSubmit();
+        void form.handleSubmit();
       }}
     >
       <FieldGroup>
