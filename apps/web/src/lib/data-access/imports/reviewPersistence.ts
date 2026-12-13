@@ -406,6 +406,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
       };
       do {
         drainDirty = false;
+        // eslint-disable-next-line react-doctor/async-await-in-loop -- serial drain preserves patch ordering; concurrent sends would break last-write sequencing
         await drainOnce();
       } while (takeDirty() && !isReleased());
     })()

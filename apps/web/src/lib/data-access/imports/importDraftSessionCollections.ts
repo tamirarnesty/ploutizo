@@ -296,7 +296,15 @@ const releaseSessionCollection = async (
   retentionSubscriptions.get(key)?.unsubscribe();
   retentionSubscriptions.delete(key);
   if (collection.subscriberCount > 0) {
-    await waitForSubscribersToClear(collection);
+    // Mounted subscribers (for example the finalize page's meta live query)
+    // unmount only after the caller navigates, and navigation waits on this
+    // release. Finish cleanup in the background once they clear instead of
+    // blocking the caller forever.
+    void (async () => {
+      await waitForSubscribersToClear(collection);
+      await collection.cleanup();
+    })().catch(() => undefined);
+    return;
   }
   await collection.cleanup();
 };

@@ -21,6 +21,7 @@ import {
   getImportDraftMatchFactsCollection,
   getImportDraftMetaCollection,
   getImportDraftRefundFactsCollection,
+  releaseImportDraftSessionCollections,
   upsertImportDraftSelectionEntry,
 } from './importDraftSessionCollections';
 
@@ -104,6 +105,23 @@ describe('import draft session collections', () => {
     );
     expect(collection.get('tx_1')).toBeUndefined();
     expect(collection.get('tx_2')?.amount).toBe(1000);
+  });
+
+  it('releases without blocking while a subscriber is still mounted', async () => {
+    const draft = draftWithFacts(['tx_1']);
+    applyImportDraftSnapshot(draft.id, draft);
+    const meta = getImportDraftMetaCollection(draft.id);
+    // Simulates the finalize page's live meta subscription, which unmounts
+    // only after navigation that itself waits on release.
+    const mounted = meta.subscribeChanges(() => undefined);
+
+    await releaseImportDraftSessionCollections(draft.id);
+
+    expect(getImportDraftMetaCollection(draft.id)).not.toBe(meta);
+    mounted.unsubscribe();
+    await vi.waitFor(() => {
+      expect(meta.status).toBe('cleaned-up');
+    });
   });
 
   it('returns no evaluation context before the first snapshot', () => {
