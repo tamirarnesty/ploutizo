@@ -80,4 +80,31 @@ describe('useOptimisticListMutation', () => {
     expect(qc.getQueryData(activeKey)).toEqual(activeBefore);
     expect(qc.getQueryData(allKey)).toEqual(allBefore);
   });
+
+  it('still invalidates on settle when no cache entry exists to paint into', async () => {
+    const qc = getActiveQueryClient();
+    const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
+
+    const { result } = renderHook(
+      () =>
+        useOptimisticListMutation<Item, string, string>({
+          queryKey: ['items'],
+          mutationFn: async () => 'ok',
+          updateCache: (items, id) =>
+            items.map((item) =>
+              item.id === id ? { ...item, name: 'New' } : item
+            ),
+        }),
+      { wrapper: HouseholdHookWrapper }
+    );
+
+    await act(async () => {
+      await result.current.mutateAsync('1');
+    });
+
+    expect(qc.getQueriesData({ queryKey: ['items'] })).toEqual([]);
+    expect(invalidateSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ queryKey: ['items'] })
+    );
+  });
 });

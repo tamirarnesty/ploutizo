@@ -34,5 +34,10 @@ export const useUpdateHouseholdSettings = () => {
         data
       );
     },
+    onSettled: () => {
+      void qc.invalidateQueries({
+        queryKey: householdSettingsQueryOptions.queryKey,
+      });
+    },
   });
 };

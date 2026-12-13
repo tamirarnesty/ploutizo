@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { accountSchema, dataEnvelope } from '@ploutizo/validators';
 import type { Account } from '@ploutizo/validators';
 import { invalidateImportTargetsQuery } from '@/lib/data-access/imports/invalidateImportTargetsQuery';
-import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
+import { useOptimisticListMutation } from '@/lib/data-access/optimisticListMutation';
 import { apiFetch } from '@/lib/queryClient';
 import { accountsQueryRootKey } from './useGetAccounts';
 
@@ -27,11 +27,9 @@ export const createAccount = async (
 
 export const useCreateAccount = () => {
   const qc = useQueryClient();
-  return useHouseholdMutation({
+  return useOptimisticListMutation<Account, CreateAccountBody, Account>({
+    queryKey: accountsQueryRootKey,
     mutationFn: createAccount,
-    onMutate: async () => {
-      await qc.cancelQueries({ queryKey: accountsQueryRootKey });
-    },
     onSuccess: (created) => {
       qc.setQueriesData<Account[]>(
         { queryKey: accountsQueryRootKey },
