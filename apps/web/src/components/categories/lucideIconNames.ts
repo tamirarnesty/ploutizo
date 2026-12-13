@@ -22,9 +22,6 @@ export const toLucideIconName = (kebabName: string): IconName | null =>
 export const isKnownLucideIcon = (pascalName: string): boolean =>
   KEBAB_ICON_NAMES.has(pascalToKebab(pascalName));
 
-export const isKnownLucideKebabIcon = (kebabName: string): boolean =>
-  KEBAB_ICON_NAMES.has(kebabName);
-
 export const filterLucideKebabIconNames = (query: string): IconName[] => {
   const trimmed = query.trim();
   if (!trimmed) return iconNames;
