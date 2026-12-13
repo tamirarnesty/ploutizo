@@ -4,7 +4,7 @@ import { createImportRowClassifier } from '@ploutizo/utils';
 import { resolveReviewedImportValues } from '@ploutizo/utils/reviewed-import-values';
 import { validateTransactionAccountPolicy } from '@ploutizo/utils/transaction-policy';
 import { legacyOrgDb } from '@ploutizo/db/org';
-import type { Transaction } from '@ploutizo/db';
+import type { MatchTargetFact } from '@ploutizo/types';
 import type {
   BatchUpdateImportDraftRowsInput,
   BatchUpdateImportDraftRowsResult,
@@ -14,10 +14,7 @@ import type {
   ImportDraftPersistedRow,
   ImportDraftSummary,
   ImportTargetAccount,
-  UpdateImportDraftRowInput,
 } from '@ploutizo/validators';
-import type { ImportDraftRowRecord } from '@/lib/queries/imports';
-import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { isUniqueViolation } from '@/lib/isUniqueViolation';
 import {
@@ -34,20 +31,18 @@ import {
   listDraftRowsForBatches,
   listImportTargetAccounts,
   lockImportDraftBatch,
-  updateImportDraftRowQuery,
+  updateImportDraftRowsQuery,
 } from '@/lib/queries/imports';
+import { listTransactionIdsInOrg } from '@/data/transactions';
 import {
-  transactionExistsInOrg,
-  transactionExistsOnAccount,
-} from '@/data/transactions';
-import {
-  fetchAccountWriteReference,
   listAccountMemberDetails,
+  listAccountWriteReferences,
 } from '@/data/accounts';
-import { listOrgCategories } from '@/data/categories';
+import { listCategoryIdsInOrg, listOrgCategories } from '@/data/categories';
 import { listMerchantRulesWithTags } from '@/data/merchant-rules';
-import { listOrgMembers } from '@/data/org-members';
-import { listActiveTags } from '@/data/tags';
+import { listOrgMemberIdsInOrg, listOrgMembers } from '@/data/org-members';
+import { listActiveTags, listTagIdsInOrg } from '@/data/tags';
+import { listImportMatchTargets } from '@/lib/queries/import-match-targets';
 import { parseImportUpload } from '@/lib/imports/parse';
 import { toImportTargetAccount } from '@/lib/accounts/accountResponse';
 import { toImportDraftSummary } from '@/services/import-batch-mappers';
@@ -60,20 +55,6 @@ import {
   toImportDraftPersistedRow,
   withLiveImportReviewCounts,
 } from '@/services/import-draft-view';
-
-const requireMatchTargetOnDraftAccount = async (
-  orgId: string,
-  transactionId: string,
-  accountId: string,
-  tx?: Transaction
-) => {
-  const ok = await transactionExistsOnAccount(
-    legacyOrgDb(orgId, tx),
-    transactionId,
-    accountId
-  );
-  if (!ok) throw new NotFoundError('Transaction not found');
-};
 
 export const listImportTargets = async (
   orgId: string
@@ -230,79 +211,13 @@ export const discardImportDraft = async (orgId: string, draftId: string) => {
   return row;
 };
 
-const validateImportDraftRowPatch = async (
-  tx: Transaction,
-  orgId: string,
-  existing: ImportDraftRowRecord,
-  draftRowIds: ReadonlySet<string>,
-  draftAccountId: string,
-  input: UpdateImportDraftRowInput
-) => {
-  const merged = { ...existing, ...input };
-  const o = legacyOrgDb(orgId, tx);
-
-  await assertOrgWriteReferences(
-    orgId,
-    {
-      categoryId: merged.reviewCategoryId ?? null,
-      tagIds: merged.reviewTagIds,
-      memberIds: merged.reviewAssigneeMemberIds,
-    },
-    tx
-  );
-
-  if (merged.reviewCounterpartAccountId) {
-    const funding = await fetchAccountWriteReference(
-      o,
-      merged.reviewCounterpartAccountId
-    );
-    if (!funding) throw new NotFoundError('Account not found');
-
-    const { type } = resolveReviewedImportValues(merged);
-    if (type === 'settlement') {
-      const card = await fetchAccountWriteReference(o, draftAccountId);
-      if (!card) throw new NotFoundError('Account not found');
-      const policy = validateTransactionAccountPolicy({
-        type: 'settlement',
-        account: card,
-        counterpartAccount: funding,
-      });
-      if (!policy.valid) {
-        throw new DomainError(
-          400,
-          policy.violations.map((v) => v.message).join(' '),
-          'TRANSACTION_ACCOUNT_POLICY_VIOLATION'
-        );
-      }
-    }
-  }
-
-  if (merged.reviewRefundOf) {
-    const ok = await transactionExistsInOrg(
-      legacyOrgDb(orgId, tx),
-      merged.reviewRefundOf
-    );
-    if (!ok) throw new NotFoundError('Transaction not found');
-  }
-
-  if (input.reviewMatchedTransactionId) {
-    await requireMatchTargetOnDraftAccount(
-      orgId,
-      input.reviewMatchedTransactionId,
-      draftAccountId,
-      tx
-    );
-  }
-
-  if (
-    input.reviewRefundOfBatchRowId &&
-    !draftRowIds.has(input.reviewRefundOfBatchRowId)
-  ) {
-    throw new NotFoundError('Import draft row not found.');
-  }
-};
-
-/** Load, validate, write, and read refund facts under the draft lock so Continue/Finalize never interleave. */
+/**
+ * Load, validate, write, and read refund facts under the draft lock so
+ * Continue/Finalize never interleave. Referenced categories, tags,
+ * members, accounts, and transactions preload once for the whole batch;
+ * per-row validation then runs in memory in input order, preserving the
+ * previous error precedence and messages.
+ */
 export const updateImportDraftRows = async (
   orgId: string,
   draftId: string,
@@ -330,32 +245,145 @@ export const updateImportDraftRows = async (
       await listAllDraftRowIdsForDraft(orgId, draftId, tx)
     );
 
-    for (const { id, ...patch } of input.rows) {
+    const entries = input.rows.map(({ id, ...patch }) => {
       const existing = existingById.get(id);
       if (!existing) throw new NotFoundError('Import draft row not found.');
-      await validateImportDraftRowPatch(
-        tx,
-        orgId,
-        existing,
-        draftRowIds,
-        draft.accountId,
-        patch
-      );
+      const merged = { ...existing, ...patch };
+      return {
+        id,
+        patch,
+        merged,
+        reviewedType: merged.reviewCounterpartAccountId
+          ? resolveReviewedImportValues(merged).type
+          : null,
+      };
+    });
+
+    const presentIds = (values: readonly (string | null | undefined)[]) => [
+      ...new Set(values.filter((value): value is string => Boolean(value))),
+    ];
+    const categoryIds = presentIds(
+      entries.map((entry) => entry.merged.reviewCategoryId)
+    );
+    const tagIds = presentIds(
+      entries.flatMap((entry) => entry.merged.reviewTagIds)
+    );
+    const memberIds = presentIds(
+      entries.flatMap((entry) => entry.merged.reviewAssigneeMemberIds)
+    );
+    const counterpartIds = presentIds(
+      entries.map((entry) => entry.merged.reviewCounterpartAccountId)
+    );
+    const accountIds = entries.some(
+      (entry) => entry.reviewedType === 'settlement'
+    )
+      ? presentIds([...counterpartIds, draft.accountId])
+      : counterpartIds;
+    const refundOfIds = presentIds(
+      entries.map((entry) => entry.merged.reviewRefundOf)
+    );
+    const matchTargetIds = presentIds(
+      entries.map((entry) => entry.patch.reviewMatchedTransactionId)
+    );
+
+    const o = legacyOrgDb(orgId, tx);
+    const [
+      categoryIdSet,
+      tagIdSet,
+      memberIdSet,
+      accountRefs,
+      refundTransactionIds,
+      matchTargets,
+    ] = await Promise.all([
+      listCategoryIdsInOrg(o, categoryIds),
+      listTagIdsInOrg(o, tagIds),
+      listOrgMemberIdsInOrg(o, memberIds),
+      listAccountWriteReferences(o, accountIds),
+      listTransactionIdsInOrg(o, refundOfIds),
+      matchTargetIds.length > 0
+        ? listImportMatchTargets(
+            orgId,
+            draft.accountId,
+            { extraIds: matchTargetIds },
+            tx
+          )
+        : Promise.resolve(new Map<string, MatchTargetFact>()),
+    ]);
+    const accountById = new Map(accountRefs.map((ref) => [ref.id, ref]));
+
+    for (const entry of entries) {
+      const { merged, patch } = entry;
+      if (
+        merged.reviewCategoryId &&
+        !categoryIdSet.has(merged.reviewCategoryId)
+      ) {
+        throw new NotFoundError('Category not found');
+      }
+      if (merged.reviewTagIds.some((id) => !tagIdSet.has(id))) {
+        throw new NotFoundError('Tag not found');
+      }
+      if (merged.reviewAssigneeMemberIds.some((id) => !memberIdSet.has(id))) {
+        throw new NotFoundError('Member not found in this household');
+      }
+      if (merged.reviewCounterpartAccountId) {
+        const funding = accountById.get(merged.reviewCounterpartAccountId);
+        if (!funding) throw new NotFoundError('Account not found');
+        if (entry.reviewedType === 'settlement') {
+          const card = accountById.get(draft.accountId);
+          if (!card) throw new NotFoundError('Account not found');
+          const policy = validateTransactionAccountPolicy({
+            type: 'settlement',
+            account: card,
+            counterpartAccount: funding,
+          });
+          if (!policy.valid) {
+            throw new DomainError(
+              400,
+              policy.violations.map((v) => v.message).join(' '),
+              'TRANSACTION_ACCOUNT_POLICY_VIOLATION'
+            );
+          }
+        }
+      }
+      if (
+        merged.reviewRefundOf &&
+        !refundTransactionIds.has(merged.reviewRefundOf)
+      ) {
+        throw new NotFoundError('Transaction not found');
+      }
+      if (patch.reviewMatchedTransactionId) {
+        const target = matchTargets.get(patch.reviewMatchedTransactionId);
+        if (!target || target.accountId !== draft.accountId) {
+          throw new NotFoundError('Transaction not found');
+        }
+      }
+      if (
+        patch.reviewRefundOfBatchRowId &&
+        !draftRowIds.has(patch.reviewRefundOfBatchRowId)
+      ) {
+        throw new NotFoundError('Import draft row not found.');
+      }
     }
 
+    const updatedRows = await updateImportDraftRowsQuery(
+      orgId,
+      entries.map(({ id, patch }) => ({ id, patch })),
+      tx
+    );
+    const updatedById = new Map(updatedRows.map((row) => [row.id, row]));
     const rows: ImportDraftPersistedRow[] = [];
-    for (const { id, ...patch } of input.rows) {
-      const next = await updateImportDraftRowQuery(orgId, id, patch, tx);
+    for (const { id } of entries) {
+      const next = updatedById.get(id);
       if (!next) throw new NotFoundError('Import draft row not found.');
       rows.push(toImportDraftPersistedRow(next));
     }
 
-    const refundOfIds = collectReviewRefundOfIds(input.rows);
-    if (refundOfIds.length === 0) return { rows };
+    const refundOfIdsToLoad = collectReviewRefundOfIds(input.rows);
+    if (refundOfIdsToLoad.length === 0) return { rows };
 
     const expenses = await listRefundTargetExpensesByIds(
       orgId,
-      refundOfIds,
+      refundOfIdsToLoad,
       tx
     );
     return {

@@ -12,6 +12,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { DbClient, Transaction } from '@ploutizo/db';
+import type { SQL } from 'drizzle-orm';
 
 const IMPORT_SUMMARY_COLUMNS = {
   id: importBatches.id,
@@ -293,18 +294,72 @@ export const discardImportDraftQuery = async (
   return rows.at(0) ?? null;
 };
 
-export const updateImportDraftRowQuery = async (
+export interface ImportDraftRowPatchEntry {
+  id: string;
+  patch: Partial<typeof importBatchRows.$inferInsert>;
+}
+
+const PATCHABLE_ROW_COLUMNS = [
+  ['reviewDate', importBatchRows.reviewDate],
+  ['reviewAmount', importBatchRows.reviewAmount],
+  ['reviewType', importBatchRows.reviewType],
+  ['reviewDescription', importBatchRows.reviewDescription],
+  ['reviewCategoryId', importBatchRows.reviewCategoryId],
+  ['reviewAssigneeMemberIds', importBatchRows.reviewAssigneeMemberIds],
+  ['reviewCounterpartAccountId', importBatchRows.reviewCounterpartAccountId],
+  ['reviewRefundOf', importBatchRows.reviewRefundOf],
+  ['reviewRefundOfBatchRowId', importBatchRows.reviewRefundOfBatchRowId],
+  ['reviewRefundLinkHint', importBatchRows.reviewRefundLinkHint],
+  ['reviewMatchedTransactionId', importBatchRows.reviewMatchedTransactionId],
+  ['reviewMatchDismissed', importBatchRows.reviewMatchDismissed],
+  ['reviewNotes', importBatchRows.reviewNotes],
+  ['reviewTagIds', importBatchRows.reviewTagIds],
+] as const;
+
+const JSONB_PATCH_FIELDS: ReadonlySet<string> = new Set([
+  'reviewAssigneeMemberIds',
+  'reviewTagIds',
+]);
+
+/**
+ * Apply every row patch in one UPDATE. Each patched column becomes a
+ * CASE over row id, so rows keep values for fields their patch omits —
+ * the same semantics as one UPDATE per row, without the round-trips.
+ */
+export const updateImportDraftRowsQuery = async (
   orgId: string,
-  rowId: string,
-  values: Partial<typeof importBatchRows.$inferInsert>,
+  entries: readonly ImportDraftRowPatchEntry[],
   client: DbClient = db
 ) => {
-  const rows = await client
+  const setValues: Partial<
+    Record<(typeof PATCHABLE_ROW_COLUMNS)[number][0], SQL>
+  > & { updatedAt: Date } = { updatedAt: new Date() };
+
+  for (const [field, column] of PATCHABLE_ROW_COLUMNS) {
+    const whens = entries
+      .filter((entry) => Object.hasOwn(entry.patch, field))
+      .map((entry) => {
+        const value = entry.patch[field];
+        const param =
+          value != null && JSONB_PATCH_FIELDS.has(field)
+            ? JSON.stringify(value)
+            : value;
+        return sql`when ${entry.id} then ${param}`;
+      });
+    if (whens.length === 0) continue;
+    setValues[field] =
+      sql`case ${column} ${sql.join(whens, sql.raw(' '))} else ${column} end`;
+  }
+
+  return client
     .update(importBatchRows)
-    .set({ ...values, updatedAt: new Date() })
+    .set(setValues)
     .where(
       and(
-        eq(importBatchRows.id, rowId),
+        inArray(
+          importBatchRows.id,
+          entries.map((entry) => entry.id)
+        ),
         eq(importBatchRows.orgId, orgId),
         exists(
           db
@@ -321,7 +376,6 @@ export const updateImportDraftRowQuery = async (
       )
     )
     .returning();
-  return rows.at(0) ?? null;
 };
 
 /** Advisory lock for Continue/Finalize on one import draft. */

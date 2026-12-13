@@ -210,6 +210,31 @@ export const fetchAccountWriteReference = async (
 };
 
 /**
+ * Batched fetchAccountWriteReference with the same semantics (active,
+ * org-scoped). Returns found references in no particular order.
+ */
+export const listAccountWriteReferences = async (
+  o: OrgDb,
+  accountIds: readonly string[]
+): Promise<AccountWriteReference[]> => {
+  const { exec, orgId } = openOrgDb(o);
+  if (accountIds.length === 0) return [];
+  return exec
+    .select({
+      id: accounts.id,
+      type: accounts.type,
+      archivedAt: accounts.archivedAt,
+    })
+    .from(accounts)
+    .where(
+      and(
+        ...activeAccounts(orgId),
+        inArray(accounts.id, [...new Set(accountIds)])
+      )
+    );
+};
+
+/**
  * Locks org-scoped account write references (active and archived) in one
  * statement. Rows lock in id order, so concurrent writers touching
  * overlapping accounts acquire locks in the same global order and cannot

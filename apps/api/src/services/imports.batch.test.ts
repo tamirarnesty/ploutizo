@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@ploutizo/db';
-import { fetchAccountWriteReference } from '@/data/accounts';
-import { listOrgMembers } from '@/data/org-members';
+import { listAccountWriteReferences } from '@/data/accounts';
+import { listCategoryIdsInOrg } from '@/data/categories';
+import { listOrgMemberIdsInOrg, listOrgMembers } from '@/data/org-members';
+import { listTagIdsInOrg } from '@/data/tags';
+import { listTransactionIdsInOrg } from '@/data/transactions';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { updateImportDraftRows } from '@/services/imports';
 import {
@@ -10,15 +13,10 @@ import {
   listDraftRows,
   listDraftRowsByIds,
   lockImportDraftBatch,
-  updateImportDraftRowQuery,
+  updateImportDraftRowsQuery,
 } from '@/lib/queries/imports';
-import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
+import { listImportMatchTargets } from '@/lib/queries/import-match-targets';
 import { listRefundTargetExpensesByIds } from '@/lib/queries/import-refund-targets';
-
-import {
-  transactionExistsInOrg,
-  transactionExistsOnAccount,
-} from '@/data/transactions';
 
 vi.mock('@ploutizo/db', () => ({
   db: { transaction: vi.fn() },
@@ -30,28 +28,36 @@ vi.mock('@/lib/queries/imports', () => ({
   listDraftRows: vi.fn(),
   listDraftRowsByIds: vi.fn(),
   lockImportDraftBatch: vi.fn(),
-  updateImportDraftRowQuery: vi.fn(),
+  updateImportDraftRowsQuery: vi.fn(),
 }));
 
 vi.mock('@/lib/queries/import-refund-targets', () => ({
   listRefundTargetExpensesByIds: vi.fn(),
 }));
 
-vi.mock('@/lib/assertOrgWriteReferences', () => ({
-  assertOrgWriteReferences: vi.fn(),
+vi.mock('@/lib/queries/import-match-targets', () => ({
+  listImportMatchTargets: vi.fn(),
 }));
 
 vi.mock('@/data/accounts', () => ({
-  fetchAccountWriteReference: vi.fn(),
+  listAccountWriteReferences: vi.fn(),
+}));
+
+vi.mock('@/data/categories', () => ({
+  listCategoryIdsInOrg: vi.fn(),
+}));
+
+vi.mock('@/data/tags', () => ({
+  listTagIdsInOrg: vi.fn(),
 }));
 
 vi.mock('@/data/org-members', () => ({
   listOrgMembers: vi.fn(),
+  listOrgMemberIdsInOrg: vi.fn(),
 }));
 
 vi.mock('@/data/transactions', () => ({
-  transactionExistsInOrg: vi.fn(),
-  transactionExistsOnAccount: vi.fn(),
+  listTransactionIdsInOrg: vi.fn(),
 }));
 
 const summaryRow = {
@@ -121,13 +127,44 @@ describe('updateImportDraftRows', () => {
     vi.mocked(listAllDraftRowIdsForDraft).mockResolvedValue([draftRow.id]);
     vi.mocked(listRefundTargetExpensesByIds).mockResolvedValue(new Map());
     vi.mocked(listOrgMembers).mockResolvedValue([]);
-    vi.mocked(transactionExistsInOrg).mockResolvedValue(true);
-    vi.mocked(transactionExistsOnAccount).mockResolvedValue(true);
-    vi.mocked(fetchAccountWriteReference).mockResolvedValue({
-      id: summaryRow.accountId,
-      type: 'credit_card',
-      archivedAt: null,
-    });
+    vi.mocked(listCategoryIdsInOrg).mockResolvedValue(
+      new Set([draftRow.reviewCategoryId])
+    );
+    vi.mocked(listTagIdsInOrg).mockResolvedValue(
+      new Set(draftRow.reviewTagIds)
+    );
+    vi.mocked(listOrgMemberIdsInOrg).mockResolvedValue(
+      new Set(draftRow.reviewAssigneeMemberIds)
+    );
+    vi.mocked(listAccountWriteReferences).mockResolvedValue([
+      {
+        id: summaryRow.accountId,
+        type: 'credit_card',
+        archivedAt: null,
+      },
+    ]);
+    vi.mocked(listTransactionIdsInOrg).mockImplementation(
+      async (_orgId, ids) => new Set(ids)
+    );
+    vi.mocked(listImportMatchTargets).mockImplementation(
+      async (_orgId, _accountId, input) =>
+        new Map(
+          (input?.extraIds ?? []).map((id) => [
+            id,
+            {
+              id,
+              accountId: summaryRow.accountId,
+              type: 'expense',
+              date: '2026-05-02',
+              amount: 4218,
+              description: 'Coffee',
+              rawDescription: null,
+              externalId: null,
+              deleted: false,
+            },
+          ])
+        )
+    );
   });
 
   it('persists multiple row patches in one transaction', async () => {
@@ -138,9 +175,10 @@ describe('updateImportDraftRows', () => {
       draftRow.id,
       rowB.id,
     ]);
-    vi.mocked(updateImportDraftRowQuery)
-      .mockResolvedValueOnce({ ...draftRow, reviewNotes: 'a' })
-      .mockResolvedValueOnce({ ...rowB, reviewNotes: 'b' });
+    vi.mocked(updateImportDraftRowsQuery).mockResolvedValue([
+      { ...draftRow, reviewNotes: 'a' },
+      { ...rowB, reviewNotes: 'b' },
+    ]);
 
     const result = await updateImportDraftRows('org_1', summaryRow.id, {
       rows: [
@@ -154,9 +192,16 @@ describe('updateImportDraftRows', () => {
       'org_1',
       summaryRow.id
     );
-    expect(updateImportDraftRowQuery).toHaveBeenCalledTimes(2);
-    expect(result.rows).toHaveLength(2);
-    expect(assertOrgWriteReferences).toHaveBeenCalled();
+    expect(updateImportDraftRowsQuery).toHaveBeenCalledTimes(1);
+    expect(updateImportDraftRowsQuery).toHaveBeenCalledWith(
+      'org_1',
+      [
+        { id: draftRow.id, patch: { reviewNotes: 'a' } },
+        { id: rowB.id, patch: { reviewNotes: 'b' } },
+      ],
+      {}
+    );
+    expect(result.rows.map((row) => row.reviewNotes)).toEqual(['a', 'b']);
   });
 
   it('404s when a row id is not on the draft', async () => {
@@ -167,11 +212,29 @@ describe('updateImportDraftRows', () => {
         ],
       })
     ).rejects.toBeInstanceOf(NotFoundError);
-    expect(updateImportDraftRowQuery).not.toHaveBeenCalled();
+    expect(updateImportDraftRowsQuery).not.toHaveBeenCalled();
   });
 
   it('rejects a cross-account match without persisting', async () => {
-    vi.mocked(transactionExistsOnAccount).mockResolvedValue(false);
+    const matchTargetId = '66666666-6666-4666-8666-666666666666';
+    vi.mocked(listImportMatchTargets).mockResolvedValue(
+      new Map([
+        [
+          matchTargetId,
+          {
+            id: matchTargetId,
+            accountId: '88888888-8888-4888-8888-888888888888',
+            type: 'expense',
+            date: '2026-05-02',
+            amount: 4218,
+            description: 'Coffee',
+            rawDescription: null,
+            externalId: null,
+            deleted: false,
+          },
+        ],
+      ])
+    );
 
     await expect(
       updateImportDraftRows('org_1', summaryRow.id, {
@@ -184,15 +247,17 @@ describe('updateImportDraftRows', () => {
       })
     ).rejects.toBeInstanceOf(NotFoundError);
 
-    expect(updateImportDraftRowQuery).not.toHaveBeenCalled();
+    expect(updateImportDraftRowsQuery).not.toHaveBeenCalled();
   });
 
   it('returns refundTargetFacts when reviewRefundOf is patched', async () => {
     const refundTargetId = '77777777-7777-4777-8777-777777777777';
-    vi.mocked(updateImportDraftRowQuery).mockResolvedValue({
-      ...draftRow,
-      reviewRefundOf: refundTargetId,
-    });
+    vi.mocked(updateImportDraftRowsQuery).mockResolvedValue([
+      {
+        ...draftRow,
+        reviewRefundOf: refundTargetId,
+      },
+    ]);
     vi.mocked(listRefundTargetExpensesByIds).mockResolvedValue(
       new Map([
         [
@@ -239,9 +304,9 @@ describe('updateImportDraftRows', () => {
       draftRow.id,
       rowB.id,
     ]);
-    vi.mocked(updateImportDraftRowQuery)
-      .mockResolvedValueOnce({ ...draftRow, reviewNotes: 'a' })
-      .mockRejectedValueOnce(new Error('persist failed'));
+    vi.mocked(updateImportDraftRowsQuery).mockRejectedValueOnce(
+      new Error('persist failed')
+    );
 
     await expect(
       updateImportDraftRows('org_1', summaryRow.id, {
@@ -253,7 +318,7 @@ describe('updateImportDraftRows', () => {
     ).rejects.toThrow('persist failed');
 
     expect(db.transaction).toHaveBeenCalledTimes(1);
-    expect(updateImportDraftRowQuery).toHaveBeenCalledTimes(2);
+    expect(updateImportDraftRowsQuery).toHaveBeenCalledTimes(1);
   });
 
   it('loads and validates rows only after taking the draft lock', async () => {
@@ -266,10 +331,11 @@ describe('updateImportDraftRows', () => {
       return [draftRow];
     });
     vi.mocked(listAllDraftRowIdsForDraft).mockResolvedValue([draftRow.id]);
-    vi.mocked(assertOrgWriteReferences).mockImplementation(async () => {
+    vi.mocked(listCategoryIdsInOrg).mockImplementation(async () => {
       order.push('validate');
+      return new Set([draftRow.reviewCategoryId]);
     });
-    vi.mocked(updateImportDraftRowQuery).mockResolvedValue(draftRow);
+    vi.mocked(updateImportDraftRowsQuery).mockResolvedValue([draftRow]);
 
     await updateImportDraftRows('org_1', summaryRow.id, {
       rows: [{ id: draftRow.id, reviewNotes: 'a' }],
@@ -282,10 +348,12 @@ describe('updateImportDraftRows', () => {
     const tx = { id: 'tx' };
     vi.mocked(db.transaction).mockImplementation(async (fn) => fn(tx as never));
     const refundTargetId = '77777777-7777-4777-8777-777777777777';
-    vi.mocked(updateImportDraftRowQuery).mockResolvedValue({
-      ...draftRow,
-      reviewRefundOf: refundTargetId,
-    });
+    vi.mocked(updateImportDraftRowsQuery).mockResolvedValue([
+      {
+        ...draftRow,
+        reviewRefundOf: refundTargetId,
+      },
+    ]);
 
     await updateImportDraftRows('org_1', summaryRow.id, {
       rows: [{ id: draftRow.id, reviewRefundOf: refundTargetId }],
@@ -310,6 +378,6 @@ describe('updateImportDraftRows', () => {
       })
     ).rejects.toBeInstanceOf(NotFoundError);
 
-    expect(updateImportDraftRowQuery).not.toHaveBeenCalled();
+    expect(updateImportDraftRowsQuery).not.toHaveBeenCalled();
   });
 });
