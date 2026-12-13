@@ -15,25 +15,16 @@ export const useDeleteTransaction = () => {
         method: 'DELETE',
       }),
 
-    onMutate: async (_id: string): Promise<{ snapshots: Snapshot }> => {
-      // Cancel any in-flight refetches so they don't overwrite the optimistic update
+    onMutate: async (id: string): Promise<{ snapshots: Snapshot }> => {
       await qc.cancelQueries({ queryKey: transactionsQueryKey });
 
-      // Snapshot every currently-cached transactions page/filter combo
       const snapshots = qc.getQueriesData<TransactionListResponse>({
         queryKey: transactionsQueryKey,
       }) as Snapshot;
 
-      return { snapshots };
-      // NOTE: setQueriesData moved to onSuccess so row disappears after toast/close
-    },
-
-    onSuccess: (_data, id) => {
-      // Remove the deleted row from all list caches after toast and sheet close have fired
       qc.setQueriesData<TransactionListResponse>(
         { queryKey: transactionsQueryKey },
         (old) => {
-          // Skip detail queries (TransactionRow shape) — only update list responses
           if (!old || !Array.isArray(old.data)) return old;
           return {
             ...old,
@@ -42,6 +33,8 @@ export const useDeleteTransaction = () => {
           };
         }
       );
+
+      return { snapshots };
     },
 
     onError: (_err, _id, context) => {
