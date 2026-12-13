@@ -60,9 +60,14 @@ describe('resolveImportContinueRowIds', () => {
   });
 
   it('falls back to rendered rows when the collection is empty', () => {
-    expect(resolveImportContinueRows(draft.id, draft.rows)).toEqual(draft.rows);
-    expect(resolveImportContinueRowIds(draft.id, draft.rows)).toEqual([
-      'row_selected',
-    ]);
+    // Unseeded draft: creating the collection starts a fetch that cannot
+    // materialize rows synchronously, so the fallback path is exercised.
+    vi.mocked(fetchImportDraft).mockRejectedValue(new Error('offline'));
+    expect(resolveImportContinueRows('draft_never_loaded', draft.rows)).toEqual(
+      draft.rows
+    );
+    expect(
+      resolveImportContinueRowIds('draft_never_loaded', draft.rows)
+    ).toEqual(['row_selected']);
   });
 });

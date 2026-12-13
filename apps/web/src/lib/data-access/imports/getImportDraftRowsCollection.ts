@@ -37,6 +37,10 @@ type ImportDraftRowsCollection = ReturnType<
 >;
 
 const importDraftRowsCollections = new Map<string, ImportDraftRowsCollection>();
+// The RC collection lifecycle idle-GCs unsubscribed collections. One
+// retention subscription per collection keeps the warm working copy until
+// manual release unsubscribes it.
+const retentionSubscriptions = new Map<string, { unsubscribe: () => void }>();
 const pendingIdleCleanups = new Map<string, Promise<void>>();
 
 const waitForRowsCollectionSubscribersToClear = (
@@ -69,6 +73,10 @@ export const getImportDraftRowsCollection = (
 
   const collection = createImportDraftRowsCollection(draftId);
   importDraftRowsCollections.set(draftId, collection);
+  retentionSubscriptions.set(
+    draftId,
+    collection.subscribeChanges(() => undefined)
+  );
   return collection;
 };
 
@@ -94,6 +102,8 @@ export const releaseImportDraftRowsCollection = async (draftId: string) => {
     return;
   }
   importDraftRowsCollections.delete(draftId);
+  retentionSubscriptions.get(draftId)?.unsubscribe();
+  retentionSubscriptions.delete(draftId);
 
   const subscribersAtRelease = collection.subscriberCount;
   const releasePromise = (async () => {
