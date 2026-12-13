@@ -9,7 +9,7 @@ import {
   replaceTags,
   restoreTransactionQuery,
   updateTransactionScalarsQuery,
-} from '@/lib/queries/transactions';
+} from '@/data/transactions';
 
 const TXN_ID = '550e8400-e29b-41d4-a716-446655440010';
 const ORG_ID = 'org_test123';
@@ -62,7 +62,7 @@ vi.mock('@ploutizo/db', () => ({
   },
 }));
 
-vi.mock('@/lib/queries/transactions', () => ({
+vi.mock('@/data/transactions', () => ({
   fetchTransactionById: vi.fn(),
   enrichTransactions: vi.fn(),
   updateTransactionScalarsQuery: vi.fn(),

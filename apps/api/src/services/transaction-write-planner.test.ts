@@ -8,7 +8,7 @@ import { DomainError } from '@/lib/errors';
 import {
   counterpartAccountBelongsToOrg,
   refundOfExists,
-} from '@/lib/queries/transactions';
+} from '@/data/transactions';
 import {
   assertTransactionWriteOrgRefs,
   assigneeRowsForPatchSplitSum,
@@ -17,7 +17,7 @@ import {
   typeSpecificNullsForWrite,
 } from '@/services/transaction-write-planner';
 
-vi.mock('@/lib/queries/transactions', () => ({
+vi.mock('@/data/transactions', () => ({
   counterpartAccountBelongsToOrg: vi.fn(),
   refundOfExists: vi.fn(),
 }));

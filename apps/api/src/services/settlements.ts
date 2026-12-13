@@ -7,7 +7,7 @@ import type {
   SettlementAccountRow,
   SettlementMemberRow,
 } from '@ploutizo/validators';
-import type { SettlementBalanceRow } from '@/lib/queries/settlements';
+import type { SettlementBalanceRow } from '@/data/settlements';
 import { fetchOwnersByAccountId } from '@/lib/accounts/accountResponse';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import {
@@ -15,7 +15,7 @@ import {
   fetchSettlementBalances,
   fetchSharedParticipantIds,
   memberBelongsToOrg,
-} from '@/lib/queries/settlements';
+} from '@/data/settlements';
 import { computeNextDueDate } from '@/lib/settlement-due-date';
 import { createTransaction } from '@/services/transaction-create';
 

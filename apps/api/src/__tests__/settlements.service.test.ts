@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SettlementBalanceRow } from '@/lib/queries/settlements';
+import type { SettlementBalanceRow } from '@/data/settlements';
 import { listAccountMemberDetails } from '@/data/accounts';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import {
@@ -7,7 +7,7 @@ import {
   fetchSettlementBalances,
   fetchSharedParticipantIds,
   memberBelongsToOrg,
-} from '@/lib/queries/settlements';
+} from '@/data/settlements';
 
 import {
   createSettlement,
@@ -15,7 +15,7 @@ import {
 } from '@/services/settlements';
 import { createTransaction } from '@/services/transaction-create';
 
-vi.mock('@/lib/queries/settlements', () => ({
+vi.mock('@/data/settlements', () => ({
   fetchSettlementBalances: vi.fn(),
   fetchAccountForSettlement: vi.fn(),
   fetchSharedParticipantIds: vi.fn(),

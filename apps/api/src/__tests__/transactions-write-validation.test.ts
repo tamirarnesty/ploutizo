@@ -9,7 +9,7 @@ import { updateTransaction } from '@/services/transactions';
 import {
   fetchTransactionById,
   updateTransactionScalarsQuery,
-} from '@/lib/queries/transactions';
+} from '@/data/transactions';
 
 const mockTx = {};
 
@@ -21,7 +21,7 @@ vi.mock('@ploutizo/db', () => ({
   },
 }));
 
-vi.mock('@/lib/queries/transactions', () => ({
+vi.mock('@/data/transactions', () => ({
   enrichTransactions: vi.fn(),
   fetchTransactionById: vi.fn(),
   updateTransactionScalarsQuery: vi.fn(),

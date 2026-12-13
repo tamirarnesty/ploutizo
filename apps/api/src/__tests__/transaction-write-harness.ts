@@ -88,7 +88,7 @@ vi.mock('@ploutizo/db', () => ({
   },
 }));
 
-vi.mock('@/lib/queries/transactions', () => ({
+vi.mock('@/data/transactions', () => ({
   enrichTransactions: vi.fn(),
   fetchTransactionById: vi.fn(),
   updateTransactionScalarsQuery: vi.fn(),

@@ -41,7 +41,7 @@ import type {
 import type { SQL } from 'drizzle-orm';
 import { activeTransactions, transactionExistsInOrg } from '@/data/scope';
 import { fetchAccountWriteReference } from '@/data/accounts';
-import { searchMatchesCondition } from '@/lib/queries/transactionListSearch';
+import { searchMatchesCondition } from '@/data/transaction-list-search';
 
 // Alias for counterpart account join (D-23) — left join to accounts using counterpartAccountId FK
 const counterpartAccounts = alias(accounts, 'counterpart_accounts');

@@ -2,7 +2,7 @@ import { db } from '@ploutizo/db';
 import { legacyOrgDb } from '@ploutizo/db/org';
 import type { Transaction } from '@ploutizo/db';
 import type { UpdateTransactionServiceInput } from '@ploutizo/validators';
-import type { ListQueryParams } from '@/lib/queries/transactions';
+import type { ListQueryParams } from '@/data/transactions';
 import type { TransactionWriteAccounts } from '@/services/transaction-write-planner';
 import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
 import { NotFoundError } from '@/lib/errors';
@@ -18,7 +18,7 @@ import {
   restoreTransactionQuery,
   softDeleteTransactionQuery,
   updateTransactionScalarsQuery,
-} from '@/lib/queries/transactions';
+} from '@/data/transactions';
 import {
   assertArchivedAccountAvailability,
   assertTransactionAccountPolicy,

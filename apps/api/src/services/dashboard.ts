@@ -17,7 +17,7 @@ import {
   fetchNetSpendByBucket,
   fetchNetSpendByCategory,
   fetchSpendDateBounds,
-} from '@/lib/queries/dashboard';
+} from '@/data/dashboard';
 import { buildOverviewCategories } from '@/services/dashboard-categories';
 
 const fetchAmountsByBucket = async (

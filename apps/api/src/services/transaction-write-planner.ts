@@ -27,7 +27,7 @@ import { isExternalIdUniqueViolation } from '@/lib/isUniqueViolation';
 import {
   counterpartAccountBelongsToOrg,
   refundOfExists,
-} from '@/lib/queries/transactions';
+} from '@/data/transactions';
 
 export type TransactionWriteAccounts = {
   account: AccountWriteReference;

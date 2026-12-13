@@ -17,7 +17,7 @@ import {
 import {
   fetchTransactionById,
   updateTransactionScalarsQuery,
-} from '@/lib/queries/transactions';
+} from '@/data/transactions';
 import { createTransaction } from '@/services/transaction-create';
 import { updateTransaction } from '@/services/transactions';
 
