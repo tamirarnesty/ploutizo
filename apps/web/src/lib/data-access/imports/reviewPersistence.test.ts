@@ -292,6 +292,119 @@ describe('Review persistence', () => {
       await expect(flushed).resolves.toEqual({ ok: false });
     });
 
+    it('waits for both overlapping saves when the newer save is queued behind the older one', async () => {
+      const collection = await loadCollection();
+      let resolveFirst!: (value: BatchUpdateImportDraftRowsResult) => void;
+      let rejectFirst!: (error: Error) => void;
+      const firstSave = new Promise<BatchUpdateImportDraftRowsResult>(
+        (resolve, reject) => {
+          resolveFirst = resolve;
+          rejectFirst = reject;
+        }
+      );
+      let resolveSecond!: (value: BatchUpdateImportDraftRowsResult) => void;
+      const secondSave = new Promise<BatchUpdateImportDraftRowsResult>(
+        (resolve) => {
+          resolveSecond = resolve;
+        }
+      );
+      vi.mocked(fetchUpdateImportDraftRows)
+        .mockImplementationOnce(() => firstSave)
+        .mockImplementationOnce(() => secondSave);
+
+      vi.useFakeTimers();
+      const persistence = getReviewPersistence(draftId);
+      persistence.edit('row_1', { reviewDescription: 'first field' });
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(1);
+
+      persistence.edit('row_1', { reviewNotes: 'second field' });
+      let flushSettled = false;
+      const flushed = persistence.flush().then((result) => {
+        flushSettled = true;
+        return result;
+      });
+
+      // The newer save is committed but its persist is queued behind the older one.
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(1);
+      expect(flushSettled).toBe(false);
+
+      rejectFirst(new Error('network'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(2);
+      expect(flushSettled).toBe(false);
+
+      resolveSecond(
+        savedRow({
+          reviewNotes: 'second field',
+          updatedAt: '2026-05-20T12:00:03.000Z',
+        })
+      );
+      await expect(flushed).resolves.toEqual({ ok: false });
+
+      expect(flushSettled).toBe(true);
+      expect(persistence.getSnapshot()).toMatchObject({
+        status: 'failed',
+        failedRowIds: ['row_1'],
+      });
+      expect(persistence.getSnapshot().failedFieldKeys.get('row_1')).toEqual([
+        'reviewDescription',
+      ]);
+      expect(collection.get('row_1')?.reviewDescription).toBe('first field');
+      expect(collection.get('row_1')?.reviewNotes).toBe('second field');
+    });
+
+    it('keeps a failed field when the older save succeeded before it', async () => {
+      const collection = await loadCollection();
+      let resolveFirst!: (value: BatchUpdateImportDraftRowsResult) => void;
+      const firstSave = new Promise<BatchUpdateImportDraftRowsResult>(
+        (resolve) => {
+          resolveFirst = resolve;
+        }
+      );
+      let rejectSecond!: (error: Error) => void;
+      const secondSave = new Promise<BatchUpdateImportDraftRowsResult>(
+        (_resolve, reject) => {
+          rejectSecond = reject;
+        }
+      );
+      vi.mocked(fetchUpdateImportDraftRows)
+        .mockImplementationOnce(() => firstSave)
+        .mockImplementationOnce(() => secondSave);
+
+      vi.useFakeTimers();
+      const persistence = getReviewPersistence(draftId);
+      persistence.edit('row_1', { reviewDescription: 'first field' });
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(1);
+
+      persistence.edit('row_1', { reviewNotes: 'second field' });
+      const flushed = persistence.flush();
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(1);
+
+      resolveFirst(
+        savedRow({
+          reviewDescription: 'first field',
+          updatedAt: '2026-05-20T12:00:04.000Z',
+        })
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(2);
+
+      rejectSecond(new Error('network'));
+      await expect(flushed).resolves.toEqual({ ok: false });
+
+      expect(persistence.getSnapshot()).toMatchObject({
+        status: 'failed',
+        failedRowIds: ['row_1'],
+      });
+      expect(persistence.getSnapshot().failedFieldKeys.get('row_1')).toEqual([
+        'reviewNotes',
+      ]);
+      expect(collection.get('row_1')?.reviewDescription).toBe('first field');
+      expect(collection.get('row_1')?.reviewNotes).toBe('second field');
+    });
+
     it('resolves ok immediately when there is nothing to save', async () => {
       await loadCollection();
       await expect(getReviewPersistence(draftId).flush()).resolves.toEqual({

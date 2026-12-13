@@ -411,7 +411,8 @@ describe('useImportReviewSession', () => {
       await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
     });
 
-    expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(2);
+    // The newer save is committed but queued behind the older persist.
+    expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(1);
     expect(
       result.current.rows.find((row) => row.id === 'row_ready')
         ?.reviewDescription
@@ -421,6 +422,8 @@ describe('useImportReviewSession', () => {
       rejectFirst?.(new Error('stale network'));
       await firstPersist.catch(() => undefined);
     });
+
+    expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(2);
 
     expect(
       result.current.rows.find((row) => row.id === 'row_ready')

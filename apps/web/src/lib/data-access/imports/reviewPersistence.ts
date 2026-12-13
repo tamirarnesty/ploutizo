@@ -155,7 +155,9 @@ export const confirmPersistIntoCollection = (
   const preferLive =
     live !== undefined &&
     keys.some((key) => isLiveNewerField(live, attempted, original, key));
-  const next: ImportReviewRow = { ...(preferLive ? live : attempted) };
+  // Base the write on the live row so concurrent edits to fields outside
+  // this patch survive a slower save landing afterwards.
+  const next: ImportReviewRow = { ...(live ?? attempted) };
 
   for (const key of keys) {
     Object.assign(next, {
@@ -204,6 +206,9 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
   let released = false;
   let hasSaved = false;
   let persistInFlight = 0;
+  // Saves for one draft run sequentially. Patches carry absolute field
+  // values, so a slower older save must never land after a newer one.
+  let persistChain: Promise<unknown> = Promise.resolve();
   let latestTx: Transaction<ImportReviewRow> | null = null;
   let persistScope: WorkingSetScope | null = null;
   let dirtyController: AbortController | undefined;
@@ -268,7 +273,8 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
   const clearFailedKeys = (rowId: string, succeededKeys: readonly string[]) => {
     const existing = failedFieldKeys.get(rowId);
     if (!existing) return;
-    const remaining = existing.filter((key) => !succeededKeys.includes(key));
+    const succeeded = new Set(succeededKeys);
+    const remaining = existing.filter((key) => !succeeded.has(key));
     if (remaining.length === 0) failedFieldKeys.delete(rowId);
     else failedFieldKeys.set(rowId, remaining);
   };
@@ -284,10 +290,23 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     }
   };
 
-  const runPersist = async (
+  const runPersist = (
     attempts: readonly PersistAttempt[],
     scope: WorkingSetScope
   ): Promise<boolean> => {
+    const task = persistChain.then(
+      () => runPersistNow(attempts, scope),
+      () => runPersistNow(attempts, scope)
+    );
+    persistChain = task.catch(() => undefined);
+    return task;
+  };
+
+  const runPersistNow = async (
+    attempts: readonly PersistAttempt[],
+    scope: WorkingSetScope
+  ): Promise<boolean> => {
+    if (released) return false;
     const collection = getImportDraftRowsCollection(draftId);
     const nonEmpty = attempts.filter(
       (entry) => Object.keys(entry.patch).length > 0
