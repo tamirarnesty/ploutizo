@@ -5,7 +5,3 @@ export const priorRefundsByTargetToRecord = (
   if (!map) return {};
   return Object.fromEntries(map);
 };
-
-export const priorRefundsByTargetFromRecord = (
-  record: Record<string, number> | undefined
-): Map<string, number> => new Map(Object.entries(record ?? {}));

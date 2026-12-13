@@ -130,7 +130,7 @@ export type UpdateTransactionServiceInput =
       : Omit<U, ProvenanceKey>
     : never;
 
-/** Reject explicit `assignees: []` — same rule as updateTransactionSchema (cannot clear splits via empty array). */
+/** Reject explicit `assignees: []` — cannot clear splits via empty array. */
 const rejectEmptyAssigneesArray = (
   data: { assignees?: unknown[] },
   ctx: z.RefinementCtx
@@ -155,24 +155,6 @@ export const patchTransactionSchema = z
     patchContributionTransactionSchema,
   ])
   .superRefine(rejectEmptyAssigneesArray);
-
-export const updateTransactionSchema = baseTransactionFieldsSchema
-  .partial()
-  .extend({
-    // type is immutable after creation — not included in update schema
-    categoryId: z.string().uuid().optional(),
-    refundOf: z.string().uuid().optional(),
-    incomeType: z.enum(INCOME_TYPE_VALUES).optional(),
-    // counterpartAccountId replaces toAccountId + settledAccountId (D-08)
-    counterpartAccountId: z.string().uuid().optional(),
-    // Override partial assignees: [] would otherwise clear splits while bypassing .min(1) on create variants.
-    assignees: requiredAssigneesSchema.optional(),
-  });
-export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
-
-// TransactionFormSchema — for TanStack Form in Phase 3.4 (type field present as discriminated union)
-export const TransactionFormSchema = createTransactionSchema;
-export type TransactionForm = z.infer<typeof TransactionFormSchema>;
 
 // ---------------------------------------------------------------------------
 // Responses

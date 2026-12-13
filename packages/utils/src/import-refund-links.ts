@@ -330,22 +330,3 @@ export const suggestImportRefundLink = (
   }
   return best.suggestion;
 };
-
-export const inheritRefundLinkFields = (
-  evaluation: ImportRefundLinkEvaluation
-): {
-  reviewCategoryId: string | null;
-  reviewAssigneeMemberIds: string[];
-} | null => {
-  if (!evaluation.linked || !evaluation.valid) return null;
-  if (
-    !evaluation.inheritedCategoryId &&
-    evaluation.inheritedAssigneeMemberIds.length === 0
-  ) {
-    return null;
-  }
-  return {
-    reviewCategoryId: evaluation.inheritedCategoryId,
-    reviewAssigneeMemberIds: evaluation.inheritedAssigneeMemberIds,
-  };
-};
