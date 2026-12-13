@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '@ploutizo/db';
 import {
@@ -17,6 +17,7 @@ import { transactionsRouter } from '../routes/transactions';
 import { createRouteTestApp } from './testUtils';
 
 const ORG_ID = `org_txn_list_${crypto.randomUUID()}`;
+const createdUserIds: string[] = [];
 
 const app = createRouteTestApp(
   (testApp) => {
@@ -72,6 +73,7 @@ describe('GET /transactions — search', () => {
         lastName: 'Assignee',
       })
       .returning({ id: users.id });
+    createdUserIds.push(user.id);
     const [member] = await db
       .insert(orgMembers)
       .values({ orgId: ORG_ID, userId: user.id })
@@ -133,6 +135,7 @@ describe('GET /transactions — search', () => {
 
   afterAll(async () => {
     await db.delete(orgs).where(eq(orgs.id, ORG_ID));
+    await db.delete(users).where(inArray(users.id, createdUserIds));
   });
 
   it('TXN-LIST-SEARCH-01: search total spans the full filtered set, not the page', async () => {
@@ -218,6 +221,7 @@ describe('GET /transactions — multi-select filters', () => {
         },
       ])
       .returning({ id: users.id });
+    createdUserIds.push(user1.id, user2.id);
     const [member1, member2] = await db
       .insert(orgMembers)
       .values([
@@ -280,6 +284,7 @@ describe('GET /transactions — multi-select filters', () => {
 
   afterAll(async () => {
     await db.delete(orgs).where(eq(orgs.id, ORG_ID));
+    await db.delete(users).where(inArray(users.id, createdUserIds));
   });
 
   const missId = () => crypto.randomUUID();

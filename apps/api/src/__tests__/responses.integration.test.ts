@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '@ploutizo/db';
 import {
@@ -22,6 +22,7 @@ import { transactionsRouter } from '../routes/transactions';
 import { createRouteTestApp } from './testUtils';
 
 const ORG_ID = `org_responses_${crypto.randomUUID()}`;
+const createdUserIds: string[] = [];
 
 const app = createRouteTestApp(
   (testApp) => {
@@ -60,6 +61,7 @@ describe('web response schemas against the real API output', () => {
         email: `${crypto.randomUUID()}@example.test`,
       })
       .returning({ id: users.id });
+    createdUserIds.push(user.id);
     const [member] = await db
       .insert(orgMembers)
       .values({ orgId: ORG_ID, userId: user.id })
@@ -79,6 +81,7 @@ describe('web response schemas against the real API output', () => {
 
   afterAll(async () => {
     await db.delete(orgs).where(eq(orgs.id, ORG_ID));
+    await db.delete(users).where(inArray(users.id, createdUserIds));
   });
 
   it('parses a transaction list page with a split, category and tag', async () => {
@@ -112,6 +115,7 @@ describe('web response schemas against the real API output', () => {
         email: `${crypto.randomUUID()}@example.test`,
       })
       .returning({ id: users.id });
+    createdUserIds.push(user.id);
     const [otherMember] = await db
       .insert(orgMembers)
       .values({ orgId: ORG_ID, userId: user.id })
