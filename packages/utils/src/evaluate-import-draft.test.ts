@@ -3,6 +3,7 @@ import {
   buildImportDraftRowViews,
   evaluateImportDraft,
   evaluateImportDraftRow,
+  evaluateImportDraftRowStatus,
   toImportDraftEvaluationContext,
 } from './evaluate-import-draft';
 import type { ImportDraftDurableRow } from './evaluate-import-draft';
@@ -178,5 +179,157 @@ describe('evaluateImportDraft — matching', () => {
     expect(result.status).toBe('needs_review');
     expect(result.blockers).toContain('match');
     expect(result.match?.issues).toContain('advisory_unresolved');
+  });
+});
+
+describe('evaluateImportDraftRowStatus', () => {
+  const completeExpense = (
+    overrides: Partial<ImportDraftDurableRow> = {}
+  ): ImportDraftDurableRow => ({
+    ...baseRow,
+    reviewType: 'expense',
+    parsedType: 'expense',
+    reviewRefundOf: null,
+    reviewRefundOfBatchRowId: null,
+    externalId: null,
+    ...overrides,
+  });
+
+  const expectSingleRowMatchesFull = (
+    rows: ImportDraftDurableRow[],
+    options: Parameters<typeof evaluateImportDraft>[1]
+  ) => {
+    const evaluations = evaluateImportDraft(rows, options);
+    for (const row of rows) {
+      const full = evaluations.get(row.id)!;
+      expect(evaluateImportDraftRowStatus(row.id, rows, options)).toEqual({
+        status: full.status,
+        invalidReason: full.invalidReason,
+      });
+    }
+    return evaluations;
+  };
+
+  it('keeps an otherwise complete colliding row in needs_review', () => {
+    const rows = [
+      completeExpense({
+        id: 'row-a',
+        externalId: 'ext-dup',
+        selectedForImport: false,
+      }),
+      completeExpense({
+        id: 'row-b',
+        externalId: 'ext-dup',
+        selectedForImport: false,
+      }),
+    ];
+    const evaluations = expectSingleRowMatchesFull(rows, {
+      targetAccountId: 'account-1',
+      existingExpenses: new Map(),
+      existingTransactions: [],
+    });
+
+    expect(evaluations.get('row-a')?.status).toBe('needs_review');
+    expect(evaluations.get('row-a')?.match?.issues).toContain('collision');
+  });
+
+  it('keeps duplicate accepted targets in needs_review', () => {
+    const rows = [
+      completeExpense({
+        id: 'row-a',
+        selectedForImport: true,
+        reviewMatchedTransactionId: 'tx-1',
+      }),
+      completeExpense({
+        id: 'row-b',
+        selectedForImport: true,
+        reviewMatchedTransactionId: 'tx-1',
+      }),
+    ];
+    const evaluations = expectSingleRowMatchesFull(rows, {
+      targetAccountId: 'account-1',
+      existingExpenses: new Map(),
+      existingTransactions: [
+        {
+          id: 'tx-1',
+          accountId: 'account-1',
+          type: 'expense',
+          date: '2026-01-15',
+          amount: 2500,
+          description: 'Refund',
+          rawDescription: 'Refund',
+          externalId: null,
+          deleted: false,
+        },
+      ],
+    });
+
+    expect(evaluations.get('row-a')?.status).toBe('needs_review');
+    expect(evaluations.get('row-a')?.match?.issues).toContain(
+      'duplicate_target'
+    );
+  });
+
+  it('keeps cumulative refund overages across sibling rows in needs_review', () => {
+    const rows = [
+      completeExpense({
+        id: 'row-refund-a',
+        reviewType: 'refund',
+        parsedType: 'refund',
+        reviewAmount: 3000,
+        parsedAmount: 3000,
+        reviewRefundOf: 'tx-1',
+        selectedForImport: true,
+      }),
+      completeExpense({
+        id: 'row-refund-b',
+        reviewType: 'refund',
+        parsedType: 'refund',
+        reviewAmount: 3000,
+        parsedAmount: 3000,
+        reviewRefundOf: 'tx-1',
+        selectedForImport: true,
+      }),
+    ];
+    const evaluations = expectSingleRowMatchesFull(rows, {
+      targetAccountId: 'account-1',
+      existingExpenses: new Map([
+        [
+          'tx-1',
+          {
+            id: 'tx-1',
+            accountId: 'account-1',
+            amount: 5000,
+            categoryId: 'cat-1',
+            assigneeMemberIds: ['member-1'],
+            type: 'expense',
+            deleted: false,
+          },
+        ],
+      ]),
+      existingTransactions: [],
+    });
+
+    expect(evaluations.get('row-refund-a')?.status).toBe('needs_review');
+  });
+
+  it('matches full evaluation for structurally invalid rows', () => {
+    const rows = [
+      completeExpense({
+        id: 'row-invalid',
+        reviewAmount: null,
+        parsedAmount: null,
+      }),
+      completeExpense({ id: 'row-ready' }),
+    ];
+    const evaluations = expectSingleRowMatchesFull(rows, {
+      targetAccountId: 'account-1',
+      existingExpenses: new Map(),
+      existingTransactions: [],
+    });
+
+    expect(evaluations.get('row-invalid')?.status).toBe('invalid');
+    expect(evaluations.get('row-invalid')?.invalidReason).toContain('Amount');
+    expect(evaluations.get('row-ready')?.status).toBe('ready');
   });
 });

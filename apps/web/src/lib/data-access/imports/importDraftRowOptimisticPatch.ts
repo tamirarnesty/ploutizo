@@ -1,13 +1,18 @@
+import {
+  evaluateImportDraftRowStatus,
+  toImportDraftDurableRowFromDraftRow,
+} from '@ploutizo/utils';
 import { updateImportDraftRowSchema } from '@ploutizo/validators';
 import type { ImportReviewRow } from '@ploutizo/types';
-import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
+import type {
+  ImportDraft,
+  UpdateImportDraftRowInput,
+} from '@ploutizo/validators';
+import { getActiveQueryClient } from '@/lib/access/working-set-registry';
 import { objectKeys } from '@/lib/object-keys';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
-import {
-  evaluateImportDraftWorkingCopy,
-  rederiveImportDraftWorkingCopy,
-} from './rederiveImportDraftWorkingCopy';
-import { publishImportReviewEvaluations } from './importReviewEvaluations';
+import { rederiveImportDraftWorkingCopy } from './rederiveImportDraftWorkingCopy';
+import { importDraftQueryKey } from './queryKeys';
 
 const REVIEW_PATCH_KEYS = objectKeys(updateImportDraftRowSchema.shape);
 
@@ -75,30 +80,37 @@ export const applyOptimisticRowPatch = (
   patch: UpdateImportDraftRowInput
 ) => {
   const collection = getImportDraftRowsCollection(draftId);
-  const rowsForEval = collection.toArray.map((row) =>
-    row.id === rowId ? { ...row, ...patch } : row
-  );
-  const evaluations = evaluateImportDraftWorkingCopy(draftId, rowsForEval);
-  if (evaluations) {
-    publishImportReviewEvaluations(draftId, evaluations);
-  }
+  const live = collection.get(rowId);
 
-  collection.update(rowId, (draft) => {
-    Object.assign(draft, patch);
-    const evaluation = evaluations?.get(rowId);
-    if (!evaluation) return;
-    draft.status = evaluation.status;
-    draft.invalidReason = evaluation.invalidReason;
+  const draft = getActiveQueryClient().getQueryData<ImportDraft>(
+    importDraftQueryKey(draftId)
+  );
+  const editedStatus =
+    live && draft?.account.id
+      ? evaluateImportDraftRowStatus(
+          rowId,
+          collection.toArray.map((row) =>
+            toImportDraftDurableRowFromDraftRow(
+              row.id === rowId ? { ...row, ...patch } : row,
+              row.selectedForImport
+            )
+          ),
+          {
+            targetAccountId: draft.account.id,
+            existingExpenses: new Map(Object.entries(draft.refundTargetFacts)),
+            existingTransactions: Object.values(draft.matchTargetFacts),
+          }
+        )
+      : null;
+
+  collection.update(rowId, (draftRow) => {
+    Object.assign(draftRow, patch);
+    if (!editedStatus) return;
+    draftRow.status = editedStatus.status;
+    draftRow.invalidReason = editedStatus.invalidReason;
   });
 
   scheduleImportDraftWorkingCopyRederive(draftId, () => {
-    if (evaluations) {
-      rederiveImportDraftWorkingCopy(draftId, {
-        evaluations,
-        skipIds: new Set([rowId]),
-      });
-    } else {
-      rederiveImportDraftWorkingCopy(draftId);
-    }
+    rederiveImportDraftWorkingCopy(draftId);
   });
 };

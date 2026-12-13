@@ -1,5 +1,9 @@
 import { replaceEqualDeep } from '@tanstack/react-query';
-import { createPacedMutations, deepEquals } from '@tanstack/db';
+import {
+  createPacedMutations,
+  debounceStrategy,
+  deepEquals,
+} from '@tanstack/db';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type {
   ImportDraftPersistedRow,
@@ -24,13 +28,9 @@ import {
 } from './mergeImportDraftRefundTargetFacts';
 import { rederiveImportDraftWorkingCopy } from './rederiveImportDraftWorkingCopy';
 import type { ImportDraftRowBatchUpdate } from './fetchUpdateImportDraftRows';
-import type {
-  DebounceStrategy,
-  PendingMutation,
-  Transaction,
-} from '@tanstack/db';
+import type { PendingMutation, Transaction } from '@tanstack/db';
 
-export const REVIEW_PERSISTENCE_PACE_WAIT_MS = 3000;
+export const REVIEW_PERSISTENCE_PACE_WAIT_MS = 1500;
 
 export type ReviewPersistenceStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
@@ -47,7 +47,7 @@ export interface ReviewPersistenceSnapshot {
 export interface ReviewPersistence {
   /** Optimistically patch the working copy and queue it for a debounced save. */
   edit: (rowId: string, patch: UpdateImportDraftRowInput) => void;
-  /** Commit queued edits now and wait until nothing is saving. `ok` is false if any row failed. */
+  /** Wait until queued edits have saved. `ok` is false if any row failed. */
   flush: () => Promise<{ ok: boolean }>;
   /** Re-send the current dirty diff of failed rows. */
   retry: () => Promise<void>;
@@ -58,49 +58,6 @@ export interface ReviewPersistence {
   /** Aborts the first time new work begins saving; used to drop obsolete requests. */
   signalUntilDirty: () => AbortSignal;
 }
-
-type FlushableDebounceStrategy = DebounceStrategy & { flush: () => void };
-
-/**
- * Debounce with a flush escape hatch. The stock strategy owns commit timing
- * with no way to run it early, but leaving the review must persist queued
- * edits immediately instead of waiting out the pace.
- */
-const flushableDebounceStrategy = (wait: number): FlushableDebounceStrategy => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let pendingRun: (() => unknown) | null = null;
-
-  const runPending = () => {
-    const run = pendingRun;
-    pendingRun = null;
-    run?.();
-  };
-
-  return {
-    _type: 'debounce',
-    options: { wait },
-    execute(fn, onAdmit) {
-      onAdmit?.();
-      pendingRun = fn;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = undefined;
-        runPending();
-      }, wait);
-    },
-    flush() {
-      if (!timer) return;
-      clearTimeout(timer);
-      timer = undefined;
-      runPending();
-    },
-    cleanup() {
-      if (timer) clearTimeout(timer);
-      timer = undefined;
-      pendingRun = null;
-    },
-  };
-};
 
 const fieldValuesEqual = (left: unknown, right: unknown) =>
   replaceEqualDeep(left, right) === left;
@@ -214,7 +171,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
   const failedFieldKeys = new Map<string, string[]>();
   const listeners = new Set<() => void>();
 
-  const strategy = flushableDebounceStrategy(REVIEW_PERSISTENCE_PACE_WAIT_MS);
+  const strategy = debounceStrategy({ wait: REVIEW_PERSISTENCE_PACE_WAIT_MS });
 
   const deriveSnapshot = (): ReviewPersistenceSnapshot => {
     const txActive =
@@ -435,7 +392,6 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
   };
 
   const flush: ReviewPersistence['flush'] = async () => {
-    strategy.flush();
     const tx = latestTx;
     if (tx && (tx.state === 'pending' || tx.state === 'persisting')) {
       await tx.when('settled').catch(() => undefined);

@@ -31,6 +31,7 @@ export {
 } from './query-bounds';
 
 export {
+  evaluateImportMatchForRow,
   evaluateImportMatches,
   type EvaluateImportMatchesOptions,
   type ImportMatchDraftRowSource,
