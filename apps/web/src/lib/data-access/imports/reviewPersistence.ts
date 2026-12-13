@@ -203,6 +203,7 @@ const isRowUpdateMutation = (
 
 const createReviewPersistence = (draftId: string): ReviewPersistence => {
   let released = false;
+  const isReleased = () => released;
   let persistRunning = false;
   // Saves for one draft run sequentially. Patches carry absolute field
   // values, so a slower older save must never land after a newer one.
@@ -222,6 +223,8 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     let status: ReviewPersistenceStatus = 'idle';
     if (saving) status = 'saving';
     else if (failedFieldKeys.size > 0) status = 'failed';
+    // Scope staleness only arrives via working-set replacement, whose
+    // cleanup releases this instance and nulls latestTx before any commit.
     else if (latestTx?.state === 'completed') status = 'saved';
 
     return {
@@ -305,7 +308,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
         ({ rowId, patch }) => ({ id: rowId, ...patch })
       );
       const result = await fetchUpdateImportDraftRows(draftId, rows);
-      if (!scope.isCurrent()) return false;
+      if (!scope.isCurrent() || isReleased()) return false;
 
       const serverById = new Map(result.rows.map((row) => [row.id, row]));
 
@@ -336,7 +339,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
       rederiveImportDraftWorkingCopy(draftId);
       return true;
     } catch {
-      if (!scope.isCurrent()) return false;
+      if (!scope.isCurrent() || isReleased()) return false;
       void collection.utils.writeBatch(() => {
         for (const entry of nonEmpty) {
           confirmPersistIntoCollection(
@@ -416,6 +419,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     });
 
   const edit: ReviewPersistence['edit'] = (rowId, rawPatch) => {
+    if (released) return;
     const patch = sanitizeImportMatchPatch(draftId, rawPatch);
     if (Object.keys(patch).length === 0) return;
     persistScope = beginWorkingSetScope();

@@ -528,10 +528,13 @@ describe('Review persistence', () => {
       persistence.subscribe(listener);
       persistence.edit('row_1', { reviewDescription: 'Never sent' });
       listener.mockClear();
+      const signal = persistence.signalUntilDirty();
+      expect(signal.aborted).toBe(false);
 
       persistence.release();
       await vi.runAllTimersAsync();
 
+      expect(signal.aborted).toBe(true);
       expect(fetchUpdateImportDraftRows).not.toHaveBeenCalled();
       expect(listener).toHaveBeenCalledTimes(1);
       expect(persistence.getSnapshot().status).toBe('idle');
