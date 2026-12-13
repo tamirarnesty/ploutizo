@@ -51,6 +51,17 @@ describe('resolveImportContinueRowIds', () => {
   it('reads selection from the working copy when the collection is hydrated', async () => {
     const collection = getImportDraftRowsCollection(draft.id);
     await collection.preload();
+
+    // Hydrated rows are plain rows: RC virtual props stripped, fields intact.
+    const hydrated = resolveImportContinueRows(draft.id, []);
+    expect(hydrated).toEqual(draft.rows);
+    for (const row of hydrated) {
+      expect(row).not.toHaveProperty('$hasPendingWrites');
+      expect(row).not.toHaveProperty('$origin');
+      expect(row).not.toHaveProperty('$key');
+      expect(row).not.toHaveProperty('$collectionId');
+    }
+
     setImportDraftSelection(draft.id, ['row_selected'], false);
     setImportDraftSelection(draft.id, ['row_unselected'], true);
 
@@ -60,9 +71,14 @@ describe('resolveImportContinueRowIds', () => {
   });
 
   it('falls back to rendered rows when the collection is empty', () => {
-    expect(resolveImportContinueRows(draft.id, draft.rows)).toEqual(draft.rows);
-    expect(resolveImportContinueRowIds(draft.id, draft.rows)).toEqual([
-      'row_selected',
-    ]);
+    // Unseeded draft: creating the collection starts a fetch that cannot
+    // materialize rows synchronously, so the fallback path is exercised.
+    vi.mocked(fetchImportDraft).mockRejectedValue(new Error('offline'));
+    expect(resolveImportContinueRows('draft_never_loaded', draft.rows)).toEqual(
+      draft.rows
+    );
+    expect(
+      resolveImportContinueRowIds('draft_never_loaded', draft.rows)
+    ).toEqual(['row_selected']);
   });
 });

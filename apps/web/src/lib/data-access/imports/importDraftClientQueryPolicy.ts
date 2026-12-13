@@ -5,6 +5,9 @@
  */
 export const importDraftClientQueryPolicy = {
   staleTime: Number.POSITIVE_INFINITY,
+  // Release is manual (releaseImportDraftRowsCollection); the Query cache
+  // entry must not expire underneath a warm collection.
+  gcTime: Number.POSITIVE_INFINITY,
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,
 } as const;
