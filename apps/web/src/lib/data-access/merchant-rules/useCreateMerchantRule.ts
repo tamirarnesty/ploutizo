@@ -1,6 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { dataEnvelope, merchantRuleSchema } from '@ploutizo/validators';
 import type { MerchantRule } from '@ploutizo/validators';
-import { useInvalidatingMutation } from '@/lib/data-access/useInvalidatingMutation';
+import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 import { merchantRulesQueryKey } from './useGetMerchantRules';
 
@@ -26,5 +27,16 @@ export const createMerchantRule = async (
   return r.data;
 };
 
-export const useCreateMerchantRule = () =>
-  useInvalidatingMutation(createMerchantRule, [merchantRulesQueryKey]);
+export const useCreateMerchantRule = () => {
+  const qc = useQueryClient();
+  return useHouseholdMutation({
+    mutationFn: createMerchantRule,
+    onSuccess: (created) => {
+      qc.setQueryData<MerchantRule[]>(merchantRulesQueryKey, (items = []) =>
+        [...items.filter((r) => r.id !== created.id), created].sort(
+          (a, b) => a.priority - b.priority
+        )
+      );
+    },
+  });
+};

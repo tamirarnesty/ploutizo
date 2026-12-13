@@ -1,7 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { accountSchema, dataEnvelope } from '@ploutizo/validators';
 import type { Account } from '@ploutizo/validators';
 import { invalidateImportTargetsQuery } from '@/lib/data-access/imports/invalidateImportTargetsQuery';
-import { useInvalidatingMutation } from '@/lib/data-access/useInvalidatingMutation';
+import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 
 interface CreateAccountBody {
@@ -23,8 +24,17 @@ export const createAccount = async (
   return r.data;
 };
 
-export const useCreateAccount = () =>
-  useInvalidatingMutation(createAccount, [
-    ['accounts'],
-    invalidateImportTargetsQuery,
-  ]);
+export const useCreateAccount = () => {
+  const qc = useQueryClient();
+  return useHouseholdMutation({
+    mutationFn: createAccount,
+    onSuccess: (created) => {
+      qc.setQueryData<Account[]>(['accounts'], (items = []) =>
+        items.some((a) => a.id === created.id) ? items : [...items, created]
+      );
+    },
+    onSettled: () => {
+      invalidateImportTargetsQuery(qc);
+    },
+  });
+};
