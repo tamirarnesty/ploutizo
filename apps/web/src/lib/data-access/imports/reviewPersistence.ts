@@ -1,10 +1,5 @@
 import { replaceEqualDeep } from '@tanstack/react-query';
-import {
-  createPacedMutations,
-  debounceStrategy,
-  deepEquals,
-  safeRandomUUID,
-} from '@tanstack/db';
+import { createTransaction, deepEquals, safeRandomUUID } from '@tanstack/db';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type {
   ImportDraftPersistedRow,
@@ -13,7 +8,10 @@ import type {
 } from '@ploutizo/validators';
 import { beginWorkingSetScope } from '@/lib/access/working-set-registry';
 import { objectKeys } from '@/lib/object-keys';
-import { ApiResponseContractError } from '@/lib/queryClient';
+import {
+  ApiResponseContractError,
+  getApiErrorMessage,
+} from '@/lib/queryClient';
 import { fetchUpdateImportDraftRows } from './fetchUpdateImportDraftRows';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
 import { sanitizeImportMatchPatch } from './importMatchTargetOnAccount';
@@ -68,7 +66,7 @@ const RETRY_BACKOFF_BASE_MS = 1000;
 const RETRY_BACKOFF_MAX_MS = 30000;
 
 const fieldValuesEqual = (left: unknown, right: unknown) =>
-  replaceEqualDeep(left, right) === left;
+  deepEquals(left, right);
 
 const isLiveNewerField = (
   live: ImportReviewRow,
@@ -160,15 +158,6 @@ const errorStatus = (error: unknown): number | undefined => {
   return typeof status === 'number' ? status : undefined;
 };
 
-const errorMessage = (error: unknown): string => {
-  if (error instanceof Error) return error.message;
-  if (error !== null && typeof error === 'object') {
-    const body = error as { error?: { message?: unknown } };
-    if (typeof body.error?.message === 'string') return body.error.message;
-  }
-  return 'Save failed';
-};
-
 /** Server rejections stay failed until manual retry. Network and 5xx waits retry with backoff. */
 const isTerminalSaveError = (error: unknown): boolean => {
   if (error instanceof ApiResponseContractError) return true;
@@ -213,23 +202,12 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
   let drainDirty = false;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let backoffMs = RETRY_BACKOFF_BASE_MS;
-  let latestTx: Transaction<ImportReviewRow> | null = null;
   let dirtyController: AbortController | undefined;
   const listeners = new Set<() => void>();
 
-  const strategy = debounceStrategy({ wait: REVIEW_PERSISTENCE_PACE_WAIT_MS });
-
-  let storeKind: 'indexeddb' | 'memory' | undefined;
+  let durableStored = false;
 
   const deriveSnapshot = (): ReviewPersistenceSnapshot => {
-    if (released) {
-      return {
-        status: 'idle',
-        failedFieldKeys: new Map(),
-        pendingCount: entries.size,
-        durable: storeKind === 'indexeddb',
-      };
-    }
     const active = [...entries.values()];
     const failedEntries = active.filter((entry) => entry.error !== null);
     let status: ReviewPersistenceStatus = 'idle';
@@ -244,13 +222,19 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     } else {
       status = 'saving';
     }
+    if (isReleased()) status = 'idle';
     return {
       status,
-      failedFieldKeys: new Map(
-        failedEntries.map((entry) => [entry.rowId, Object.keys(entry.patch)])
-      ),
+      failedFieldKeys: isReleased()
+        ? new Map()
+        : new Map(
+            failedEntries.map((entry) => [
+              entry.rowId,
+              Object.keys(entry.patch),
+            ])
+          ),
       pendingCount: active.length,
-      durable: storeKind === 'indexeddb',
+      durable: durableStored,
     };
   };
 
@@ -285,10 +269,11 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
       ? new BroadcastChannel(`ploutizo-pending-import:${draftId}`)
       : null;
 
-  const persistEntry = (entry: PendingImportDraftPatch) => {
+  const putEntry = (entry: PendingImportDraftPatch, broadcast: boolean) => {
     void rawStorePromise
       .then((resolvedStore) => resolvedStore.put(entry))
       .catch(() => undefined);
+    if (!broadcast) return;
     try {
       channel?.postMessage(entry);
     } catch {
@@ -296,11 +281,10 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     }
   };
 
-  const persistMergedSilently = (entry: PendingImportDraftPatch) => {
-    void rawStorePromise
-      .then((resolvedStore) => resolvedStore.put(entry))
-      .catch(() => undefined);
-  };
+  const persistEntry = (entry: PendingImportDraftPatch) =>
+    putEntry(entry, true);
+  const persistMergedSilently = (entry: PendingImportDraftPatch) =>
+    putEntry(entry, false);
 
   if (channel) {
     channel.onmessage = (event: MessageEvent<unknown>) => {
@@ -308,12 +292,23 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
       const data = event.data as {
         rowId?: unknown;
         patch?: unknown;
+        rev?: unknown;
+        originalValues?: unknown;
+        error?: unknown;
+        updatedAt?: unknown;
       } | null;
       if (
         !data ||
         typeof data.rowId !== 'string' ||
         typeof data.patch !== 'object' ||
-        data.patch === null
+        data.patch === null ||
+        typeof data.rev !== 'string' ||
+        typeof data.originalValues !== 'object' ||
+        data.originalValues === null ||
+        (data.error !== null &&
+          data.error !== undefined &&
+          typeof data.error !== 'string') ||
+        typeof data.updatedAt !== 'string'
       ) {
         return;
       }
@@ -326,7 +321,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
       entries.set(incoming.rowId, merged);
       persistMergedSilently(merged);
       notify();
-      void drainNow();
+      scheduleSave();
     };
   }
 
@@ -336,6 +331,10 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     void rawStorePromise
       .then((resolvedStore) => resolvedStore.remove(rowId, rev))
       .catch(() => undefined);
+  };
+
+  const resetBackoff = () => {
+    backoffMs = RETRY_BACKOFF_BASE_MS;
   };
 
   const scheduleRetry = () => {
@@ -403,6 +402,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
         }
       });
       let allConfirmed = true;
+      const rowsForRefundDelta = collection.toArray;
       for (const { entry, original } of attempts) {
         if (!serverById.has(entry.rowId)) {
           allConfirmed = false;
@@ -415,7 +415,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
             merge: result.refundTargetFacts,
             previousRefundOf: original.reviewRefundOf,
             nextRefundOf: entry.patch.reviewRefundOf,
-            rows: collection.toArray,
+            rows: rowsForRefundDelta,
           });
         }
       }
@@ -430,7 +430,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
       }
       if (allConfirmed) {
         everSaved = true;
-        backoffMs = RETRY_BACKOFF_BASE_MS;
+        resetBackoff();
       }
       rederiveImportDraftWorkingCopy(draftId);
     } catch (error) {
@@ -453,12 +453,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
         const current = entries.get(entry.rowId);
         if (!current || current.rev !== entry.rev) continue;
         if (terminal) {
-          const failed: PendingImportDraftPatch = {
-            ...current,
-            error: errorMessage(error),
-          };
-          entries.set(entry.rowId, failed);
-          persistEntry(failed);
+          markEntryFailed(entry, getApiErrorMessage(error, 'Save failed'));
         }
         if (Object.hasOwn(entry.patch, 'reviewRefundOf')) {
           const removeIds = resolveRefundTargetFactRemovals(
@@ -504,25 +499,49 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     return drainPromise;
   };
 
-  const pacedEdit = createPacedMutations<
-    {
-      rowId: string;
-      patch: UpdateImportDraftRowInput;
-    },
-    ImportReviewRow
-  >({
-    onMutate: ({ rowId, patch }) => {
-      applyOptimisticRowPatch(draftId, rowId, patch);
-    },
-    mutationFn: async () => {
-      await drainNow();
-    },
-    strategy,
-  });
+  let pendingTx: Transaction<ImportReviewRow> | undefined;
+  let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const clearDebounceTimer = () => {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = undefined;
+  };
+
+  const commitPendingTx = () => {
+    if (!pendingTx || pendingTx.state !== 'pending') return;
+    pendingTx.commit().catch(() => undefined);
+  };
+
+  const scheduleSave = () => {
+    clearDebounceTimer();
+    debounceTimer = setTimeout(() => {
+      debounceTimer = undefined;
+      if (pendingTx) commitPendingTx();
+      else void drainNow();
+    }, REVIEW_PERSISTENCE_PACE_WAIT_MS);
+  };
+
+  const ensurePendingTx = () => {
+    if (pendingTx) return pendingTx;
+    const tx = createTransaction<ImportReviewRow>({
+      autoCommit: false,
+      mutationFn: async () => {
+        if (pendingTx === tx) pendingTx = undefined;
+        await drainNow();
+      },
+    });
+    pendingTx = tx;
+    return tx;
+  };
+
+  const applyViaPendingTx = (apply: () => void) => {
+    ensurePendingTx().mutate(apply);
+    scheduleSave();
+  };
 
   const rawStorePromise = getPendingImportDraftPatchStore(draftId);
   const storePromise = rawStorePromise.then(async (resolvedStore) => {
-    storeKind = resolvedStore.kind;
+    durableStored = resolvedStore.kind === 'indexeddb';
     const loaded = await resolvedStore.list().catch(() => []);
     for (const entry of loaded) {
       const existing = entries.get(entry.rowId);
@@ -552,16 +571,25 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
       return;
     }
     if (isReleased() || !scope.isCurrent()) return;
-    for (const entry of [...entries.values()]) {
-      if (!collection.get(entry.rowId)) continue;
-      pacedEdit({ rowId: entry.rowId, patch: entry.patch });
-    }
+    const restoredEntries = [...entries.values()].filter((entry) =>
+      collection.get(entry.rowId)
+    );
+    if (restoredEntries.length === 0) return;
+    ensurePendingTx().mutate(() => {
+      for (const entry of restoredEntries) {
+        collection.update(entry.rowId, (draft) => {
+          Object.assign(draft, entry.patch);
+        });
+      }
+    });
+    rederiveImportDraftWorkingCopy(draftId);
+    scheduleSave();
     notify();
   })().catch(() => undefined);
 
   const onOnline = () => {
     if (entries.size > 0) {
-      backoffMs = RETRY_BACKOFF_BASE_MS;
+      resetBackoff();
       void drainNow();
     }
   };
@@ -578,14 +606,15 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     const collection = getImportDraftRowsCollection(draftId);
     const liveBefore = collection.get(rowId);
     const existing = entries.get(rowId);
+    if (!liveBefore && !existing) return;
     const originalValues: Partial<UpdateImportDraftRowInput> = {
       ...(existing?.originalValues ?? {}),
+      ...(existing || !liveBefore
+        ? {}
+        : Object.fromEntries(
+            objectKeys(patch).map((key) => [key, liveBefore[key]])
+          )),
     };
-    if (!existing && liveBefore) {
-      for (const key of objectKeys(patch)) {
-        (originalValues as Record<string, unknown>)[key] = liveBefore[key];
-      }
-    }
     const entry: PendingImportDraftPatch = {
       rowId,
       patch: { ...(existing?.patch ?? {}), ...patch },
@@ -597,16 +626,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     entries.set(rowId, entry);
     persistEntry(entry);
 
-    const tx = pacedEdit({ rowId, patch });
-    latestTx = tx;
-    void tx.when('settled').then(
-      () => {
-        if (latestTx === tx) latestTx = null;
-      },
-      () => {
-        if (latestTx === tx) latestTx = null;
-      }
-    );
+    applyViaPendingTx(() => applyOptimisticRowPatch(draftId, rowId, patch));
     notify();
   };
 
@@ -614,7 +634,9 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     if (isReleased()) return { ok: false };
     await restorePromise.catch(() => undefined);
     if (isReleased()) return { ok: false };
-    backoffMs = RETRY_BACKOFF_BASE_MS;
+    resetBackoff();
+    clearDebounceTimer();
+    commitPendingTx();
     await drainNow();
     notify();
     return { ok: !isReleased() && entries.size === 0 };
@@ -627,20 +649,22 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
       entries.set(entry.rowId, cleared);
       persistEntry(cleared);
     }
-    backoffMs = RETRY_BACKOFF_BASE_MS;
+    resetBackoff();
+    clearDebounceTimer();
+    commitPendingTx();
     await drainNow();
   };
 
   const release: ReviewPersistence['release'] = () => {
     released = true;
-    strategy.cleanup();
+    clearDebounceTimer();
     cancelRetryTimer();
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', onOnline);
     }
     channel?.close();
-    if (latestTx?.state === 'pending') latestTx.rollback();
-    latestTx = null;
+    if (pendingTx?.state === 'pending') pendingTx.rollback();
+    pendingTx = undefined;
     abortDirtySignal();
     notify();
     listeners.clear();

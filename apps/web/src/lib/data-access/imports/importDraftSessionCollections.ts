@@ -1,14 +1,15 @@
 import { createCollection, localOnlyCollectionOptions } from '@tanstack/db';
-import type { MatchTargetFact } from '@ploutizo/types';
+import type { ImportReviewRow, MatchTargetFact } from '@ploutizo/types';
 import type { ImportDraft, RefundTargetFact } from '@ploutizo/validators';
 import { toImportDraftMeta } from './toImportDraftMeta';
+import { isImportRowSelectedForImport } from './importReviewSelection';
 import type { ImportDraftMeta } from './toImportDraftMeta';
 
 /**
  * Draft-session collections beside the rows collection. One draft GET fans
  * out into meta plus refund and match facts so evaluation reads DB state
- * instead of the Query cache. Retention subscriptions keep each collection
- * alive until manual release, matching the rows collection lifecycle.
+ * instead of the Query cache. Local-only collections never idle-GC, so no
+ * retention subscription is needed; manual release owns their lifecycle.
  */
 
 const createMetaCollection = (draftId: string) =>
@@ -69,18 +70,6 @@ const metaCollections = new Map<string, MetaCollection>();
 const refundFactsCollections = new Map<string, RefundFactsCollection>();
 const matchFactsCollections = new Map<string, MatchFactsCollection>();
 const selectionCollections = new Map<string, SelectionCollection>();
-const retentionSubscriptions = new Map<string, { unsubscribe: () => void }>();
-
-interface SubscribableCollection {
-  subscribeChanges: (callback: () => void) => { unsubscribe: () => void };
-}
-
-const retainCollection = (key: string, collection: SubscribableCollection) => {
-  retentionSubscriptions.set(
-    key,
-    collection.subscribeChanges(() => undefined)
-  );
-};
 
 export const getImportDraftMetaCollection = (
   draftId: string
@@ -89,7 +78,6 @@ export const getImportDraftMetaCollection = (
   if (existing) return existing;
   const collection = createMetaCollection(draftId);
   metaCollections.set(draftId, collection);
-  retainCollection(`meta:${draftId}`, collection);
   return collection;
 };
 
@@ -100,7 +88,6 @@ export const getImportDraftRefundFactsCollection = (
   if (existing) return existing;
   const collection = createRefundFactsCollection(draftId);
   refundFactsCollections.set(draftId, collection);
-  retainCollection(`refund-facts:${draftId}`, collection);
   return collection;
 };
 
@@ -111,7 +98,6 @@ export const getImportDraftMatchFactsCollection = (
   if (existing) return existing;
   const collection = createMatchFactsCollection(draftId);
   matchFactsCollections.set(draftId, collection);
-  retainCollection(`match-facts:${draftId}`, collection);
   return collection;
 };
 
@@ -122,42 +108,37 @@ export const getImportDraftSelectionCollection = (
   if (existing) return existing;
   const collection = createSelectionCollection(draftId);
   selectionCollections.set(draftId, collection);
-  retainCollection(`selection:${draftId}`, collection);
   return collection;
 };
 
-/** Resolve effective selection fields for one durable row against its overlay entry. */
+/**
+ * Resolve effective selection fields for one durable row against its overlay
+ * entry. The overlay decision applies only while the durable matched value
+ * still equals the baseline captured when the decision was made; a manual
+ * edit moves the durable value and wins from then on.
+ */
 export const resolveEffectiveSelectionFields = (
-  row: { selectedForImport: unknown; reviewMatchedTransactionId: unknown },
-  entry:
-    | {
-        selectedForImport: unknown;
-        matchedTransactionId: unknown;
-        baseMatchedTransactionId: unknown;
-      }
-    | undefined
+  row: Pick<
+    ImportReviewRow,
+    'selectedForImport' | 'reviewMatchedTransactionId'
+  >,
+  entry: ImportDraftSelectionEntry | undefined
 ): {
   selectedForImport: boolean;
   reviewMatchedTransactionId: string | null;
 } => {
-  const durableMatched =
-    typeof row.reviewMatchedTransactionId === 'string'
-      ? row.reviewMatchedTransactionId
-      : null;
   if (!entry) {
     return {
-      selectedForImport: row.selectedForImport === true,
-      reviewMatchedTransactionId: durableMatched,
+      selectedForImport: isImportRowSelectedForImport(row.selectedForImport),
+      reviewMatchedTransactionId: row.reviewMatchedTransactionId,
     };
   }
   return {
-    selectedForImport: entry.selectedForImport === true,
+    selectedForImport: entry.selectedForImport,
     reviewMatchedTransactionId:
-      durableMatched === entry.baseMatchedTransactionId
-        ? typeof entry.matchedTransactionId === 'string'
-          ? entry.matchedTransactionId
-          : null
-        : durableMatched,
+      row.reviewMatchedTransactionId === entry.baseMatchedTransactionId
+        ? entry.matchedTransactionId
+        : row.reviewMatchedTransactionId,
   };
 };
 
@@ -165,14 +146,7 @@ export const upsertImportDraftSelectionEntry = (
   draftId: string,
   entry: ImportDraftSelectionEntry
 ) => {
-  const collection = getImportDraftSelectionCollection(draftId);
-  if (collection.has(entry.id)) {
-    collection.update(entry.id, (draft) => {
-      Object.assign(draft, entry);
-    });
-    return;
-  }
-  collection.insert(entry);
+  upsertRow(getImportDraftSelectionCollection(draftId), entry);
 };
 
 interface UpsertableCollection<T extends { id: string }> {
@@ -271,7 +245,15 @@ export const getImportDraftEvaluationContext = (
   };
 };
 
-const waitForSubscribersToClear = (collection: SessionCollection) =>
+export interface SubscribableCollection {
+  subscriberCount: number;
+  on: (event: 'subscribers:change', callback: () => void) => void;
+  off: (event: 'subscribers:change', callback: () => void) => void;
+}
+
+export const waitForCollectionSubscribersToClear = (
+  collection: SubscribableCollection
+) =>
   new Promise<void>((resolve) => {
     if (collection.subscriberCount === 0) {
       resolve();
@@ -289,19 +271,14 @@ const waitForSubscribersToClear = (collection: SessionCollection) =>
     }
   });
 
-const releaseSessionCollection = async (
-  key: string,
-  collection: SessionCollection
-) => {
-  retentionSubscriptions.get(key)?.unsubscribe();
-  retentionSubscriptions.delete(key);
+const releaseSessionCollection = async (collection: SessionCollection) => {
   if (collection.subscriberCount > 0) {
     // Mounted subscribers (for example the finalize page's meta live query)
     // unmount only after the caller navigates, and navigation waits on this
     // release. Finish cleanup in the background once they clear instead of
     // blocking the caller forever.
     void (async () => {
-      await waitForSubscribersToClear(collection);
+      await waitForCollectionSubscribersToClear(collection);
       await collection.cleanup();
     })().catch(() => undefined);
     return;
@@ -320,18 +297,10 @@ export const releaseImportDraftSessionCollections = async (draftId: string) => {
   matchFactsCollections.delete(draftId);
   selectionCollections.delete(draftId);
   await Promise.all([
-    meta
-      ? releaseSessionCollection(`meta:${draftId}`, meta)
-      : Promise.resolve(),
-    refundFacts
-      ? releaseSessionCollection(`refund-facts:${draftId}`, refundFacts)
-      : Promise.resolve(),
-    matchFacts
-      ? releaseSessionCollection(`match-facts:${draftId}`, matchFacts)
-      : Promise.resolve(),
-    selection
-      ? releaseSessionCollection(`selection:${draftId}`, selection)
-      : Promise.resolve(),
+    meta ? releaseSessionCollection(meta) : Promise.resolve(),
+    refundFacts ? releaseSessionCollection(refundFacts) : Promise.resolve(),
+    matchFacts ? releaseSessionCollection(matchFacts) : Promise.resolve(),
+    selection ? releaseSessionCollection(selection) : Promise.resolve(),
   ]);
 };
 

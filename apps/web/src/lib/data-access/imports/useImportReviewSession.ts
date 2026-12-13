@@ -107,26 +107,57 @@ export const useImportReviewSession = (
     getEvaluations,
     getEvaluations
   );
+  // Reuse merged objects for rows whose sources are unchanged so one-row
+  // publishes do not invalidate the whole grid's row identities.
+  const mergedRowCacheRef = useRef(
+    new Map<
+      string,
+      {
+        source: ImportReviewRow;
+        entry: ReturnType<typeof selectionByRowId.get>;
+        status: ImportReviewRow['status'] | undefined;
+        invalidReason: string | null | undefined;
+        merged: ImportReviewRow;
+      }
+    >()
+  );
   const rows = useMemo(
     () =>
       liveRows.data.map((row) => {
+        const entry = selectionByRowId.get(row.id);
+        const evaluation = evaluations.get(row.id);
+        const cached = mergedRowCacheRef.current.get(row.id);
+        if (
+          cached &&
+          cached.source === row &&
+          cached.entry === entry &&
+          cached.status === evaluation?.status &&
+          cached.invalidReason === evaluation?.invalidReason
+        ) {
+          return cached.merged;
+        }
         const effective = {
           ...row,
-          ...resolveEffectiveSelectionFields(row, selectionByRowId.get(row.id)),
+          ...resolveEffectiveSelectionFields(row, entry),
         };
-        const evaluation = evaluations.get(row.id);
-        if (
+        const merged =
           !evaluation ||
           (evaluation.status === effective.status &&
             evaluation.invalidReason === effective.invalidReason)
-        ) {
-          return effective;
-        }
-        return {
-          ...effective,
-          status: evaluation.status,
-          invalidReason: evaluation.invalidReason,
-        };
+            ? effective
+            : {
+                ...effective,
+                status: evaluation.status,
+                invalidReason: evaluation.invalidReason,
+              };
+        mergedRowCacheRef.current.set(row.id, {
+          source: row,
+          entry,
+          status: evaluation?.status,
+          invalidReason: evaluation?.invalidReason,
+          merged,
+        });
+        return merged;
       }),
     [liveRows.data, evaluations, selectionByRowId]
   );

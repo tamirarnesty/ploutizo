@@ -11,10 +11,12 @@ import {
   getImportDraftSelectionCollection,
   releaseImportDraftSessionCollections,
   resolveEffectiveSelectionFields,
+  waitForCollectionSubscribersToClear,
 } from './importDraftSessionCollections';
 import { getImportDraftReviewRuntime } from './importDraftReviewRuntime';
 import { isImportRowSelectedForImport } from './importReviewSelection';
 import { fetchImportDraft } from './fetchImportDraft';
+import type { VirtualRowProps } from '@tanstack/db';
 
 const createImportDraftRowsCollection = (draftId: string) =>
   createCollection(
@@ -55,28 +57,6 @@ const importDraftRowsCollections = new Map<string, ImportDraftRowsCollection>();
 const retentionSubscriptions = new Map<string, { unsubscribe: () => void }>();
 const pendingIdleCleanups = new Map<string, Promise<void>>();
 
-const waitForRowsCollectionSubscribersToClear = (
-  collection: ImportDraftRowsCollection
-) =>
-  new Promise<void>((resolve) => {
-    if (collection.subscriberCount === 0) {
-      resolve();
-      return;
-    }
-
-    const onSubscribersChange = () => {
-      if (collection.subscriberCount > 0) return;
-      collection.off('subscribers:change', onSubscribersChange);
-      resolve();
-    };
-
-    collection.on('subscribers:change', onSubscribersChange);
-    if (collection.subscriberCount === 0) {
-      collection.off('subscribers:change', onSubscribersChange);
-      resolve();
-    }
-  });
-
 export const getImportDraftRowsCollection = (
   draftId: string
 ): ImportDraftRowsCollection => {
@@ -92,17 +72,15 @@ export const getImportDraftRowsCollection = (
   return collection;
 };
 
-const VIRTUAL_PROP_KEYS = [
+const VIRTUAL_PROP_KEYS: readonly (keyof VirtualRowProps)[] = [
   '$hasPendingWrites',
   '$origin',
   '$key',
   '$collectionId',
-] as const;
+];
 
 /** Collection rows carry RC virtual props. Effective rows are the plain review shape. */
-export const stripImportRowVirtualProps = (
-  row: ImportReviewRow
-): ImportReviewRow => {
+const stripImportRowVirtualProps = (row: ImportReviewRow): ImportReviewRow => {
   const plain: Record<string, unknown> = {
     ...(row as unknown as Record<string, unknown>),
   };
@@ -113,19 +91,15 @@ export const stripImportRowVirtualProps = (
 };
 
 const toEffectiveRow = (
-  draftId: string,
-  row: ImportReviewRow
+  row: ImportReviewRow,
+  selection: ReturnType<typeof getImportDraftSelectionCollection>,
+  evaluations: ReturnType<typeof getImportDraftReviewRuntime>['evaluations']
 ): ImportReviewRow => {
   const plain = stripImportRowVirtualProps(row);
-  const evaluation = getImportDraftReviewRuntime(draftId).evaluations.get(
-    row.id
-  );
+  const evaluation = evaluations.get(row.id);
   return {
     ...plain,
-    ...resolveEffectiveSelectionFields(
-      plain,
-      getImportDraftSelectionCollection(draftId).get(row.id)
-    ),
+    ...resolveEffectiveSelectionFields(plain, selection.get(row.id)),
     ...(evaluation
       ? {
           status: evaluation.status,
@@ -144,7 +118,11 @@ export const getEffectiveImportDraftRows = (
   draftId: string
 ): ImportReviewRow[] => {
   const collection = getImportDraftRowsCollection(draftId);
-  return collection.toArray.map((row) => toEffectiveRow(draftId, row));
+  const selection = getImportDraftSelectionCollection(draftId);
+  const evaluations = getImportDraftReviewRuntime(draftId).evaluations;
+  return collection.toArray.map((row) =>
+    toEffectiveRow(row, selection, evaluations)
+  );
 };
 
 export const getEffectiveImportDraftRow = (
@@ -152,7 +130,13 @@ export const getEffectiveImportDraftRow = (
   rowId: string
 ): ImportReviewRow | undefined => {
   const row = getImportDraftRowsCollection(draftId).get(rowId);
-  return row ? toEffectiveRow(draftId, row) : undefined;
+  return row
+    ? toEffectiveRow(
+        row,
+        getImportDraftSelectionCollection(draftId),
+        getImportDraftReviewRuntime(draftId).evaluations
+      )
+    : undefined;
 };
 
 /**
@@ -183,7 +167,7 @@ export const releaseImportDraftRowsCollection = async (draftId: string) => {
   const subscribersAtRelease = collection.subscriberCount;
   const releasePromise = (async () => {
     if (collection.subscriberCount > 0) {
-      await waitForRowsCollectionSubscribersToClear(collection);
+      await waitForCollectionSubscribersToClear(collection);
     }
     await collection.cleanup();
     await releaseImportDraftSessionCollections(draftId);

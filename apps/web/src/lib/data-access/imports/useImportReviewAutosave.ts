@@ -10,22 +10,23 @@ const selectHasUnsavedWork = (snapshot: ReviewPersistenceSnapshot) =>
   snapshot.status === 'saving' ||
   snapshot.status === 'queued' ||
   snapshot.status === 'failed';
+const selectDurable = (snapshot: ReviewPersistenceSnapshot) => snapshot.durable;
 
 const useReviewPersistenceSlice = <T>(
   draftId: string,
   select: (snapshot: ReviewPersistenceSnapshot) => T
 ): T => {
+  const persistence = getReviewPersistence(draftId);
   const subscribe = useCallback(
-    (onStoreChange: () => void) =>
-      getReviewPersistence(draftId).subscribe(onStoreChange),
-    [draftId]
+    (onStoreChange: () => void) => persistence.subscribe(onStoreChange),
+    [persistence]
+  );
+  const getSnapshot = useCallback(
+    () => select(persistence.getSnapshot()),
+    [persistence, select]
   );
 
-  return useSyncExternalStore(
-    subscribe,
-    () => select(getReviewPersistence(draftId).getSnapshot()),
-    () => select(getReviewPersistence(draftId).getSnapshot())
-  );
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 };
 
 /** Draft-level autosave status for header UI only (ADR 0005). */
@@ -40,7 +41,7 @@ export const useImportReviewAutosaveHasUnsavedWork = (
 
 /** True only when pending edits survive reloads (IndexedDB-backed store). */
 export const useImportReviewAutosaveDurable = (draftId: string): boolean =>
-  useReviewPersistenceSlice(draftId, (snapshot) => snapshot.durable);
+  useReviewPersistenceSlice(draftId, selectDurable);
 
 /** Per-row persist failure for status icons without draft-wide array subscriptions. */
 export const useImportReviewAutosaveRowFailed = (

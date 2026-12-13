@@ -55,21 +55,24 @@ export const useImportReviewRow = (
   const evaluation = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   const row = liveRow.data;
-  if (!row) return undefined;
-  const effective = {
-    ...row,
-    ...resolveEffectiveSelectionFields(row, liveEntry.data),
-  };
-  if (
-    !evaluation ||
-    (evaluation.status === effective.status &&
-      evaluation.invalidReason === effective.invalidReason)
-  ) {
-    return effective;
-  }
-  return {
-    ...effective,
-    status: evaluation.status,
-    invalidReason: evaluation.invalidReason,
-  };
+  const entry = liveEntry.data;
+  return useMemo(() => {
+    if (!row) return undefined;
+    const effective = {
+      ...row,
+      ...resolveEffectiveSelectionFields(row, entry),
+    };
+    if (
+      !evaluation ||
+      (evaluation.status === effective.status &&
+        evaluation.invalidReason === effective.invalidReason)
+    ) {
+      return effective;
+    }
+    return {
+      ...effective,
+      status: evaluation.status,
+      invalidReason: evaluation.invalidReason,
+    };
+  }, [row, entry, evaluation]);
 };

@@ -153,6 +153,7 @@ vi.mock('@/lib/data-access/imports/useImportReviewRow', () => ({
 
 vi.mock('@/lib/data-access/imports/importReviewEvaluations', () => ({
   getImportReviewRowEvaluation: () => null,
+  useImportReviewRowEvaluation: () => null,
   subscribeImportReviewEvaluations: () => () => undefined,
   publishImportReviewEvaluations: vi.fn(),
 }));
@@ -160,6 +161,8 @@ vi.mock('@/lib/data-access/imports/importReviewEvaluations', () => ({
 vi.mock('@/lib/data-access/imports/useImportReviewAutosave', () => ({
   useImportReviewAutosaveStatus: () => autosaveStatusMock.current,
   useImportReviewAutosaveRowFailed: () => false,
+  useImportReviewAutosaveHasUnsavedWork: () => false,
+  useImportReviewAutosaveDurable: () => true,
 }));
 
 export const reviewSessionProps = {

@@ -28,7 +28,6 @@ export interface PendingImportDraftPatchStore {
   list: () => Promise<PendingImportDraftPatch[]>;
   put: (entry: PendingImportDraftPatch) => Promise<void>;
   remove: (rowId: string, rev: string) => Promise<void>;
-  setError: (rowId: string, rev: string, error: string | null) => Promise<void>;
   clear: () => Promise<void>;
 }
 
@@ -50,10 +49,6 @@ const createMemoryStore = (draftId: string): PendingImportDraftPatchStore => {
     remove: async (rowId, rev) => {
       if (store.get(rowId)?.rev === rev) store.delete(rowId);
     },
-    setError: async (rowId, rev, error) => {
-      const current = store.get(rowId);
-      if (current?.rev === rev) store.set(rowId, { ...current, error });
-    },
     clear: async () => {
       store.clear();
     },
@@ -69,13 +64,16 @@ const createIndexedDbStore = async (
   const opened = openDatabase(`ploutizo-pending-import:${draftId}`, 1, (db) => {
     createObjectStore(db, STORE_NAME, { keyPath: 'rowId' });
   });
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    setTimeout(
+    timer = setTimeout(
       () => reject(new Error('IndexedDB open timed out')),
       OPEN_TIMEOUT_MS
     );
   });
-  const db = await Promise.race([opened, timeout]);
+  const db = await Promise.race([opened, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
   return {
     kind: 'indexeddb',
     list: () =>
@@ -93,16 +91,6 @@ const createIndexedDbStore = async (
           rowId
         );
         if (current?.rev === rev) stores[STORE_NAME].delete(rowId);
-      }).then(() => undefined),
-    setError: (rowId, rev, error) =>
-      executeTransaction(db, STORE_NAME, 'readwrite', async (_tx, stores) => {
-        const current = await getByKey<PendingImportDraftPatch>(
-          stores[STORE_NAME],
-          rowId
-        );
-        if (current?.rev === rev) {
-          stores[STORE_NAME].put({ ...current, error });
-        }
       }).then(() => undefined),
     clear: () =>
       executeTransaction(db, STORE_NAME, 'readwrite', (_tx, stores) => {

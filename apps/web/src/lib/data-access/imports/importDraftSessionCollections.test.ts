@@ -124,6 +124,21 @@ describe('import draft session collections', () => {
     });
   });
 
+  it('keeps session collections alive without subscribers across idle time', async () => {
+    const draft = draftWithFacts(['tx_1']);
+    applyImportDraftSnapshot(draft.id, draft);
+    const meta = getImportDraftMetaCollection(draft.id);
+    // No live-query or retention subscriber exists on this collection.
+    expect(meta.subscriberCount).toBe(0);
+
+    vi.useFakeTimers();
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    vi.useRealTimers();
+
+    expect(meta.get(draft.id)?.account.id).toBe(draft.account.id);
+    expect(getImportDraftEvaluationContext(draft.id)).not.toBeNull();
+  });
+
   it('returns no evaluation context before the first snapshot', () => {
     expect(getImportDraftEvaluationContext('draft_never_loaded')).toBeNull();
   });

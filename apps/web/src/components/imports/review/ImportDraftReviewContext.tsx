@@ -1,10 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useSyncExternalStore,
-} from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import type { ImportDraftRowEvaluation } from '@ploutizo/utils';
 import type {
   Account,
@@ -12,10 +6,7 @@ import type {
   OrgMember,
   UpdateImportDraftRowInput,
 } from '@ploutizo/validators';
-import {
-  getImportReviewRowEvaluation,
-  subscribeImportReviewEvaluations,
-} from '@/lib/data-access/imports/importReviewEvaluations';
+import { useImportReviewRowEvaluation } from '@/lib/data-access/imports/importReviewEvaluations';
 import type { ReactNode } from 'react';
 
 export type ImportReviewAccountsStatus = 'pending' | 'error' | 'success';
@@ -106,15 +97,5 @@ export const useImportDraftRowEvaluation = (
   rowId: string
 ): ImportDraftRowEvaluation | null => {
   const { draftId } = useImportDraftReviewContext();
-  const subscribe = useCallback(
-    (onStoreChange: () => void) =>
-      subscribeImportReviewEvaluations(draftId, onStoreChange),
-    [draftId]
-  );
-  const getSnapshot = useCallback(
-    () => getImportReviewRowEvaluation(draftId, rowId),
-    [draftId, rowId]
-  );
-
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return useImportReviewRowEvaluation(draftId, rowId);
 };

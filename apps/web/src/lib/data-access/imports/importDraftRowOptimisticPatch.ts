@@ -15,17 +15,14 @@ const REDERIVE_DEBOUNCE_MS = 100;
 
 const rederiveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-export const scheduleImportDraftWorkingCopyRederive = (
-  draftId: string,
-  rederive: () => void
-) => {
+export const scheduleImportDraftWorkingCopyRederive = (draftId: string) => {
   const existing = rederiveTimers.get(draftId);
   if (existing) clearTimeout(existing);
   rederiveTimers.set(
     draftId,
     setTimeout(() => {
       rederiveTimers.delete(draftId);
-      rederive();
+      rederiveImportDraftWorkingCopy(draftId);
     }, REDERIVE_DEBOUNCE_MS)
   );
 };
@@ -53,21 +50,21 @@ export const applyOptimisticRowPatch = (
 ) => {
   const collection = getImportDraftRowsCollection(draftId);
   const live = collection.get(rowId);
+  if (!live) return;
 
   const context = getImportDraftEvaluationContext(draftId);
-  const editedStatus =
-    live && context
-      ? evaluateImportDraftRowStatus(
-          rowId,
-          getEffectiveImportDraftRows(draftId).map((row) =>
-            toImportDraftDurableRowFromDraftRow(
-              row.id === rowId ? { ...row, ...patch } : row,
-              row.selectedForImport
-            )
-          ),
-          context
-        )
-      : null;
+  const editedStatus = context
+    ? evaluateImportDraftRowStatus(
+        rowId,
+        getEffectiveImportDraftRows(draftId).map((row) =>
+          toImportDraftDurableRowFromDraftRow(
+            row.id === rowId ? { ...row, ...patch } : row,
+            row.selectedForImport
+          )
+        ),
+        context
+      )
+    : null;
 
   collection.update(rowId, (draftRow) => {
     Object.assign(draftRow, patch);
@@ -81,7 +78,5 @@ export const applyOptimisticRowPatch = (
     );
   }
 
-  scheduleImportDraftWorkingCopyRederive(draftId, () => {
-    rederiveImportDraftWorkingCopy(draftId);
-  });
+  scheduleImportDraftWorkingCopyRederive(draftId);
 };

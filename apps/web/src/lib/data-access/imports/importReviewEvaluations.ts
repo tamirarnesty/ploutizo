@@ -1,3 +1,4 @@
+import { useCallback, useSyncExternalStore } from 'react';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import type { ImportDraftRowEvaluation } from '@ploutizo/utils';
 import type { ImportRowStatus } from '@ploutizo/types';
@@ -92,4 +93,21 @@ export const endImportReviewEvaluations = () => {
     runtime.evaluations = new Map();
     runtime.evaluationListeners.clear();
   });
+};
+
+/** Per-row evaluation subscription shared by the review context and row cells. */
+export const useImportReviewRowEvaluation = (
+  draftId: string,
+  rowId: string
+): ImportDraftRowEvaluation | null => {
+  const subscribe = useCallback(
+    (onStoreChange: () => void) =>
+      subscribeImportReviewEvaluations(draftId, onStoreChange),
+    [draftId]
+  );
+  const getSnapshot = useCallback(
+    () => getImportReviewRowEvaluation(draftId, rowId),
+    [draftId, rowId]
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 };
