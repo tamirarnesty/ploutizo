@@ -2,9 +2,11 @@
 #
 # One pull_request_target workflow owns the whole lifecycle so Neon branch
 # provisioning, Railway wiring, and preview domains for a PR serialize in
-# job-level per-PR concurrency groups instead of racing across workflows.
-# Skipped runs never enter those groups, so noise events cannot evict a
-# pending teardown queued behind a long provision.
+# job-level concurrency groups instead of racing across workflows. Neon
+# quota work (provision-neon, delete) shares one project-wide group so
+# branch counting/creation/deletion is atomic across PRs; Railway wiring
+# is per-PR. Skipped runs never enter those groups, so noise events
+# cannot evict pending work queued behind a long provision.
 #
 # Security: pull_request_target runs on the base branch, so every job here
 # is metadata-only. Checkouts never use a PR head ref, PR-derived values
@@ -100,17 +102,17 @@ jobs:
 
           node .github/scripts/preview-decision.mjs decide
 
-  provision:
-    name: Provision PR preview
+  # Fast Neon quota/branch job. The branch count-check and creation
+  # must be atomic across PRs, so this job serializes on a single
+  # project-wide group. It outputs only branch_id / branch_name /
+  # action — never a connection URI (which embeds the DB password);
+  # the Railway job fetches the pooled URI itself by branch_id.
+  provision-neon:
+    name: Provision preview Neon branch
     needs: decide
     if: needs.decide.outputs.route == 'provision'
-    # Project-wide group: the Neon branch count-check and creation must
-    # be atomic across PRs, or two previews can both read 9 branches
-    # and create an 11th. Provisions therefore serialize across the
-    # project; deletes keep their per-PR group (they only free slots,
-    # so racing a provision only ever over-counts toward the cap).
     concurrency:
-      group: pr-preview-provision
+      group: pr-preview-neon-quota
       cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: preview
@@ -120,20 +122,17 @@ jobs:
     env:
       PR_NUMBER: ${{ needs.decide.outputs.pr_number }}
       TARGET_BRANCH: preview/pr-${{ needs.decide.outputs.pr_number }}
-      RAILWAY_ENVIRONMENT_NAME: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}-${{ needs.decide.outputs.pr_number }}
+    outputs:
+      action: ${{ steps.neon-decide.outputs.action }}
+      branch_id: ${{ steps.neon.outputs.branch_id }}
+      branch_name: ${{ env.TARGET_BRANCH }}
     steps:
-      # Base-branch checkout only, to run the decision helper. Never a PR ref.
       - name: Check out base branch helpers
         uses: actions/checkout@v6
-
-      - name: Install Railway CLI
-        run: npm install -g @railway/cli@5.30.1
-
       - name: Compute Neon branch expiration
         id: expiration
         run: |
           echo "expires_at=$(date -u --date '+14 days' +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
-
       - name: List Neon branches
         id: neon-list
         env:
@@ -157,7 +156,6 @@ jobs:
               echo "names=[]"
             } >> "$GITHUB_OUTPUT"
           fi
-
       - name: Decide Neon branch action
         id: neon-decide
         env:
@@ -165,7 +163,6 @@ jobs:
           LIST_OK: ${{ steps.neon-list.outputs.list_ok }}
           BRANCH_NAMES_JSON: ${{ steps.neon-list.outputs.names }}
         run: node .github/scripts/preview-decision.mjs neon-decide
-
       - name: Fail when the Neon branch list is unavailable
         if: steps.neon-decide.outputs.action == 'fail-closed' && steps.neon-decide.outputs.reason != 'branch-cap-reached'
         env:
@@ -173,7 +170,6 @@ jobs:
         run: |
           echo "Neon branch decision failed closed (${DECISION_REASON}); not creating or deleting anything" >&2
           exit 1
-
       - name: Comment when the Neon branch cap blocks provisioning
         if: steps.neon-decide.outputs.action == 'fail-closed' && steps.neon-decide.outputs.reason == 'branch-cap-reached'
         env:
@@ -189,7 +185,6 @@ jobs:
           fi
           gh pr comment "$PR_NUMBER" --repo "$REPO" --body "${marker}
           Preview database not provisioned: the Neon project is at its 10-branch cap and branch preview/pr-${PR_NUMBER} does not exist yet, so nothing was created. Close another preview PR (or delete a stale preview/pr-* branch) and re-run the PR Preview workflow."
-
       - name: Create or reuse Neon branch from preview-seed
         id: neon
         if: steps.neon-decide.outputs.action == 'create' || steps.neon-decide.outputs.action == 'reuse'
@@ -201,7 +196,6 @@ jobs:
           database: ploutizo
           api_key: ${{ secrets.NEON_API_KEY }}
           expires_at: ${{ steps.expiration.outputs.expires_at }}
-
       - name: Refresh Neon branch expiration on reuse
         if: steps.neon-decide.outputs.action == 'reuse' && steps.neon.outputs.branch_id != ''
         env:
@@ -218,8 +212,96 @@ jobs:
             -H "Content-Type: application/json" \
             -d "$payload"
 
+  # Per-PR Railway wiring. Runs after the Neon branch exists; fetches
+  # its pooled connection URI directly from Neon by branch_id so no
+  # credential ever passes through job outputs.
+  wire-railway:
+    name: Wire Railway PR preview
+    needs: [decide, provision-neon]
+    if: needs.decide.outputs.route == 'provision' && (needs.provision-neon.outputs.action == 'create' || needs.provision-neon.outputs.action == 'reuse')
+    concurrency:
+      group: pr-preview-railway-${{ needs.decide.outputs.pr_number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    environment: preview
+    permissions:
+      contents: read
+    env:
+      PR_NUMBER: ${{ needs.decide.outputs.pr_number }}
+      RAILWAY_ENVIRONMENT_NAME: ${{ vars.RAILWAY_PR_ENV_PREFIX != '' && vars.RAILWAY_PR_ENV_PREFIX || 'ploutizo-pr' }}-${{ needs.decide.outputs.pr_number }}
+    steps:
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli@5.30.1
+      - name: Fetch pooled connection URI for preview branch
+        id: neon-uri
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          BRANCH_ID: ${{ needs.provision-neon.outputs.branch_id }}
+        run: |
+          set -euo pipefail
+          # Mirrors create-branch-action's own derivation: read_write
+          # endpoint host with -pooler inserted for the pooled host,
+          # role password from the branch roles API. The URI is built
+          # here and masked; it never travels through job outputs.
+          if [[ -z "$BRANCH_ID" ]]; then
+            echo "provision-neon branch_id output is empty" >&2
+            exit 1
+          fi
+          endpoints_json=$(curl -sf \
+            "https://console.neon.tech/api/v2/projects/${NEON_PROJECT_ID}/branches/${BRANCH_ID}/endpoints" \
+            -H "Authorization: Bearer ${NEON_API_KEY}")
+          endpoint_json=$(jq -c \
+            '[.endpoints[] | select(.type == "read_write")][0] // empty' \
+            <<<"$endpoints_json")
+          if [[ -z "$endpoint_json" ]]; then
+            echo "No read_write endpoint for preview branch" >&2
+            exit 1
+          fi
+          role_name='neondb_owner'
+          password=$(curl -sf \
+            "https://console.neon.tech/api/v2/projects/${NEON_PROJECT_ID}/branches/${BRANCH_ID}/roles/${role_name}/password" \
+            -H "Authorization: Bearer ${NEON_API_KEY}" | jq -r '.password // empty')
+          if [[ -z "$password" ]]; then
+            echo "Neon role password response was empty" >&2
+            exit 1
+          fi
+          echo "::add-mask::${password}"
+          pooled_url=$(ENDPOINT_JSON="$endpoint_json" DB_PASSWORD="$password" python3 -c '
+          import json, os, sys
+          from urllib.parse import quote
+
+          endpoint = json.loads(os.environ["ENDPOINT_JSON"])
+          host = endpoint["host"]
+          endpoint_id = endpoint.get("id") or ""
+          if endpoint_id and endpoint_id in host:
+              host = host.replace(endpoint_id, endpoint_id + "-pooler", 1)
+          else:
+              first, _, rest = host.partition(".")
+              if not first.endswith("-pooler"):
+                  host = first + "-pooler" + ("." + rest if rest else "")
+          url = "postgresql://{}:{}@{}/ploutizo?sslmode=require".format(
+              quote("neondb_owner", safe=""),
+              quote(os.environ["DB_PASSWORD"], safe=""),
+              host,
+          )
+          sys.stdout.write(url)
+          ')
+          echo "::add-mask::${pooled_url}"
+          echo "database_url=${pooled_url}" >> "$GITHUB_OUTPUT"
+      - name: Set DATABASE_URL on Railway API service
+        env:
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_API_SERVICE_ID: ${{ vars.RAILWAY_API_SERVICE_ID }}
+          DATABASE_URL: ${{ steps.neon-uri.outputs.database_url }}
+        run: |
+          printf '%s' "$DATABASE_URL" | railway variable set DATABASE_URL --stdin \
+            --project "$RAILWAY_PROJECT_ID" \
+            --environment "$RAILWAY_ENVIRONMENT_NAME" \
+            --service "$RAILWAY_API_SERVICE_ID" \
+            --skip-deploys
       - name: Wait for Railway PR environment
-        if: steps.neon-decide.outputs.action == 'create' || steps.neon-decide.outputs.action == 'reuse'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
@@ -238,23 +320,7 @@ jobs:
           done
           echo "Railway PR environment ${target_name} not found after 6 minutes" >&2
           exit 1
-
-      - name: Set DATABASE_URL on Railway API service
-        if: steps.neon-decide.outputs.action == 'create' || steps.neon-decide.outputs.action == 'reuse'
-        env:
-          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
-          RAILWAY_API_SERVICE_ID: ${{ vars.RAILWAY_API_SERVICE_ID }}
-          DATABASE_URL: ${{ steps.neon.outputs.db_url_pooled }}
-        run: |
-          printf '%s' "$DATABASE_URL" | railway variable set DATABASE_URL --stdin \
-            --project "$RAILWAY_PROJECT_ID" \
-            --environment "$RAILWAY_ENVIRONMENT_NAME" \
-            --service "$RAILWAY_API_SERVICE_ID" \
-            --skip-deploys
-
       - name: Deploy API with preview database
-        if: steps.neon-decide.outputs.action == 'create' || steps.neon-decide.outputs.action == 'reuse'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
@@ -283,7 +349,6 @@ jobs:
       # https://web-ploutizo-pr-{N}.up.railway.app, so this renames the
       # Railway-assigned domains to those names and sets VITE_API_URL.
       - name: Publish preview domains and point web at the API
-        if: steps.neon-decide.outputs.action == 'create' || steps.neon-decide.outputs.action == 'reuse'
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
@@ -437,7 +502,7 @@ jobs:
     needs: decide
     if: needs.decide.outputs.route == 'delete'
     concurrency:
-      group: pr-preview-${{ needs.decide.outputs.pr_number }}
+      group: pr-preview-neon-quota
       cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: preview
@@ -658,11 +723,13 @@ jobs:
       # before previews can deploy and seed:
       # 1. Drizzle migration records: the schema-only copy empties
       #    drizzle.__drizzle_migrations, and Railway's pre-deploy migrate
-      #    would replay 0000 against existing objects and fail. The
-      #    migrator only compares the latest row's created_at against
-      #    the journal, so restore the latest journal record (hash =
-      #    sha256 of its SQL). Precondition: production is migrated to
-      #    the repo head before recreating preview-seed.
+      #    would replay 0000 against existing objects and fail. Restore
+      #    every journal entry from packages/db/drizzle/meta/_journal.json
+      #    (hash = sha256 of the raw .sql file, created_at = entry.when,
+      #    exactly as drizzle-orm's readMigrationFiles computes them),
+      #    skipping rows already present, so migrate is a clean no-op.
+      #    Precondition: production is migrated to the repo head before
+      #    recreating preview-seed.
       # 2. The financial_institutions catalog (from migration 0002),
       #    which seeded accounts FK into. Live production has schema
       #    drift: an extra `name text NOT NULL` column, so insert
@@ -692,16 +759,27 @@ jobs:
           if (entries.length === 0) {
             throw new Error('No drizzle journal entries found');
           }
-          const latest = entries.reduce((a, b) => (b.when > a.when ? b : a));
-          const latestSql = readFileSync(
-            new URL(`./drizzle/${latest.tag}.sql`, import.meta.url),
-            'utf8'
+          const existingRows =
+            await sql`SELECT hash, created_at FROM drizzle.__drizzle_migrations`;
+          const existing = new Set(
+            existingRows.map(
+              (row) => `${row.hash}:${Number(row.created_at)}`
+            )
           );
-          const hash = createHash('sha256').update(latestSql).digest('hex');
-          const [{ max_created_at: maxCreatedAt }] =
-            await sql`SELECT max(created_at) AS max_created_at FROM drizzle.__drizzle_migrations`;
-          if (maxCreatedAt === null || Number(maxCreatedAt) < latest.when) {
-            await sql`INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES (${hash}, ${latest.when})`;
+          for (const entry of entries) {
+            const entrySql = readFileSync(
+              new URL(`./drizzle/${entry.tag}.sql`, import.meta.url),
+              'utf8'
+            );
+            const hash = createHash('sha256')
+              .update(entrySql)
+              .digest('hex');
+            const key = `${hash}:${entry.when}`;
+            if (existing.has(key)) {
+              continue;
+            }
+            await sql`INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES (${hash}, ${entry.when})`;
+            existing.add(key);
           }
           console.log('Ensured drizzle migration records for copied schema');
           const nameColumns = await sql`
