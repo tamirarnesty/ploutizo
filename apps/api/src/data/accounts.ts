@@ -10,6 +10,7 @@ import type { OrgDb } from '@ploutizo/db/org';
 import type { AccountType } from '@ploutizo/types';
 import type { AccountInOrgOptions } from '@/data/scope';
 import { allOrgMembersInOrg } from '@/data/org-members';
+import { NotFoundError } from '@/lib/errors';
 import {
   accountInOrg,
   accountsForOrg,
@@ -66,7 +67,9 @@ export const insertAccountMembers = async (
   const { exec } = openOrgDb(o);
   if (memberIds.length === 0) return;
   if (!(await fetchAccountById(o, accountId))) return;
-  if (!(await allOrgMembersInOrg(o, memberIds))) return;
+  if (!(await allOrgMembersInOrg(o, memberIds))) {
+    throw new NotFoundError('Member not found in this household');
+  }
   await exec
     .insert(accountMembers)
     .values(memberIds.map((memberId) => ({ accountId, memberId })));
@@ -97,7 +100,9 @@ export const replaceAccountMembers = async (
 ) => {
   const { exec } = openOrgDb(o);
   if (!(await fetchAccountById(o, accountId))) return;
-  if (!(await allOrgMembersInOrg(o, memberIds))) return;
+  if (!(await allOrgMembersInOrg(o, memberIds))) {
+    throw new NotFoundError('Member not found in this household');
+  }
   await exec
     .delete(accountMembers)
     .where(eq(accountMembers.accountId, accountId));

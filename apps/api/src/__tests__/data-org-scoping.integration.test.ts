@@ -150,19 +150,25 @@ describe('data accounts org scoping', () => {
     expect(untouched?.orgId).toBe(ORG_B);
   });
 
-  it('linking another org member to a caller account changes nothing', async () => {
-    await insertAccountMembers(orgA(), accountAId, [memberBId]);
+  it('linking another org member to a caller account is rejected and changes nothing', async () => {
+    await expect(
+      insertAccountMembers(orgA(), accountAId, [memberBId])
+    ).rejects.toThrow('Member not found in this household');
     expect(await listAccountMembers(orgA(), accountAId)).toEqual([]);
 
     await insertAccountMembers(orgA(), accountAId, [memberAId]);
     const linkedA = await listAccountMembers(orgA(), accountAId);
     expect(linkedA.map((row) => row.memberId)).toEqual([memberAId]);
 
-    await replaceAccountMembers(orgA(), accountAId, [memberBId]);
+    await expect(
+      replaceAccountMembers(orgA(), accountAId, [memberBId])
+    ).rejects.toThrow('Member not found in this household');
     const afterForeignOnly = await listAccountMembers(orgA(), accountAId);
     expect(afterForeignOnly.map((row) => row.memberId)).toEqual([memberAId]);
 
-    await replaceAccountMembers(orgA(), accountAId, [memberAId, memberBId]);
+    await expect(
+      replaceAccountMembers(orgA(), accountAId, [memberAId, memberBId])
+    ).rejects.toThrow('Member not found in this household');
     const afterMixed = await listAccountMembers(orgA(), accountAId);
     expect(afterMixed.map((row) => row.memberId)).toEqual([memberAId]);
 
