@@ -26,7 +26,10 @@ import {
   softDeleteTransactionById,
   updateTransactionRow,
 } from '@/data/transactions';
-import { listSettlementBalances } from '@/data/settlements';
+import {
+  fetchSettlementSharedParticipantIds,
+  listSettlementBalances,
+} from '@/data/settlements';
 import {
   fetchNetSpendByBucket,
   fetchNetSpendByCategory,
@@ -53,7 +56,9 @@ let categoryBId = '';
 let creditCardAId = '';
 let creditCardBId = '';
 let memberAId = '';
+let memberA2Id = '';
 let memberBId = '';
+let memberB2Id = '';
 let tagAId = '';
 let tagBId = '';
 let txnAId = '';
@@ -103,11 +108,23 @@ beforeAll(async () => {
     `user_plo160_b_${suffix}`,
     `b-${suffix}@example.com`
   );
-  userIds.push(userA.id, userB.id);
+  const userA2 = await seedUser(
+    `user_plo160_a2_${suffix}`,
+    `a2-${suffix}@example.com`
+  );
+  const userB2 = await seedUser(
+    `user_plo160_b2_${suffix}`,
+    `b2-${suffix}@example.com`
+  );
+  userIds.push(userA.id, userB.id, userA2.id, userB2.id);
   const memberA = await seedOrgMember(ORG_A, userA.id);
   memberAId = memberA.id;
   const memberB = await seedOrgMember(ORG_B, userB.id);
   memberBId = memberB.id;
+  const memberA2 = await seedOrgMember(ORG_A, userA2.id);
+  memberA2Id = memberA2.id;
+  const memberB2 = await seedOrgMember(ORG_B, userB2.id);
+  memberB2Id = memberB2.id;
 
   const txnA = await seedTransaction(ORG_A, accountAId, {
     amount: 1000,
@@ -161,6 +178,22 @@ beforeAll(async () => {
     description: 'Beta card expense',
   });
   await seedTransactionAssignee(settleB.id, memberBId, 7000);
+
+  const sharedA = await seedTransaction(ORG_A, creditCardAId, {
+    amount: 10000,
+    date: '2026-03-03',
+    description: 'Alpha shared card expense',
+  });
+  await seedTransactionAssignee(sharedA.id, memberAId, 6000);
+  await seedTransactionAssignee(sharedA.id, memberA2Id, 4000);
+
+  const sharedB = await seedTransaction(ORG_B, creditCardBId, {
+    amount: 20000,
+    date: '2026-03-04',
+    description: 'Beta shared card expense',
+  });
+  await seedTransactionAssignee(sharedB.id, memberBId, 12000);
+  await seedTransactionAssignee(sharedB.id, memberB2Id, 8000);
 
   await seedTransaction(ORG_A, accountAId, {
     amount: 1000,
@@ -375,17 +408,62 @@ describe('data transaction assignee and tag replacement org scoping', () => {
 });
 
 describe('data settlements org scoping', () => {
+  const sortedIds = (ids: string[]) =>
+    [...ids].sort((a, b) => a.localeCompare(b));
+
   it("balances return only the caller's org cards and members", async () => {
     const rowsA = await listSettlementBalances(orgA());
-    expect(rowsA.map((row) => row.accountId)).toEqual([creditCardAId]);
-    expect(rowsA.map((row) => row.memberId)).toEqual([memberAId]);
-    expect(rowsA[0]?.personalBalanceCents).toBe(5000);
-    expect(rowsA[0]?.sharedBalanceCents).toBe(0);
+    expect(rowsA.map((row) => row.accountId)).toEqual([
+      creditCardAId,
+      creditCardAId,
+    ]);
+    expect(sortedIds(rowsA.map((row) => row.memberId))).toEqual(
+      sortedIds([memberAId, memberA2Id])
+    );
+    const byMemberA = new Map(rowsA.map((row) => [row.memberId, row]));
+    expect(byMemberA.get(memberAId)?.personalBalanceCents).toBe(5000);
+    expect(byMemberA.get(memberA2Id)?.personalBalanceCents).toBe(0);
+    for (const row of rowsA) {
+      expect(row.sharedBalanceCents).toBe(10000);
+      expect(sortedIds(row.sharedParticipantIds)).toEqual(
+        sortedIds([memberAId, memberA2Id])
+      );
+    }
 
     const rowsB = await listSettlementBalances(orgB());
-    expect(rowsB.map((row) => row.accountId)).toEqual([creditCardBId]);
-    expect(rowsB.map((row) => row.memberId)).toEqual([memberBId]);
-    expect(rowsB[0]?.personalBalanceCents).toBe(7000);
+    expect(rowsB.map((row) => row.accountId)).toEqual([
+      creditCardBId,
+      creditCardBId,
+    ]);
+    const byMemberB = new Map(rowsB.map((row) => [row.memberId, row]));
+    expect(byMemberB.get(memberBId)?.personalBalanceCents).toBe(7000);
+    expect(byMemberB.get(memberB2Id)?.personalBalanceCents).toBe(0);
+    for (const row of rowsB) {
+      expect(row.sharedBalanceCents).toBe(20000);
+      expect(sortedIds(row.sharedParticipantIds)).toEqual(
+        sortedIds([memberBId, memberB2Id])
+      );
+    }
+  });
+
+  it('shared participants resolve only within the caller org', async () => {
+    expect(
+      sortedIds(
+        await fetchSettlementSharedParticipantIds(orgA(), creditCardAId)
+      )
+    ).toEqual(sortedIds([memberAId, memberA2Id]));
+    expect(
+      await fetchSettlementSharedParticipantIds(orgA(), creditCardBId)
+    ).toEqual([]);
+
+    expect(
+      sortedIds(
+        await fetchSettlementSharedParticipantIds(orgB(), creditCardBId)
+      )
+    ).toEqual(sortedIds([memberBId, memberB2Id]));
+    expect(
+      await fetchSettlementSharedParticipantIds(orgB(), creditCardAId)
+    ).toEqual([]);
   });
 });
 

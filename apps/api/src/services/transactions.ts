@@ -2,10 +2,7 @@ import { db } from '@ploutizo/db';
 import { legacyOrgDb } from '@ploutizo/db/org';
 import type { Transaction } from '@ploutizo/db';
 import type { UpdateTransactionServiceInput } from '@ploutizo/validators';
-import type {
-  TransactionListParams,
-  TransactionRowUpdate,
-} from '@/data/transactions';
+import type { TransactionListParams } from '@/data/transactions';
 import type { TransactionWriteAccounts } from '@/services/transaction-write-planner';
 import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
 import { NotFoundError } from '@/lib/errors';
@@ -176,7 +173,7 @@ export const updateTransaction = async (
       planUpdateTransactionWrite(data, existingAssignees);
 
     const updated = await runTransactionWrite(() =>
-      updateTransactionRow(o, id, updateData as TransactionRowUpdate)
+      updateTransactionRow(o, id, updateData)
     );
 
     if (!updated) throw new NotFoundError('Transaction not found.');

@@ -102,12 +102,22 @@ vi.mock('@/data/tags', () => ({
   allTagsInOrg: vi.fn().mockResolvedValue(true),
 }));
 
+const txHandle = () => {
+  const results = vi.mocked(legacyOrgDb).mock.results;
+  const calls = vi.mocked(legacyOrgDb).mock.calls;
+  const index = calls.findIndex(
+    ([orgId, tx]) => orgId === ORG_ID && (tx as unknown) === mockTx
+  );
+  if (index === -1) {
+    throw new Error('expected legacyOrgDb called with (ORG_ID, mockTx)');
+  }
+  return results[index].value;
+};
+
 const expectTxConsistentReads = () => {
   expect(legacyOrgDb).toHaveBeenCalledWith(ORG_ID, mockTx);
-  expect(fetchTransactionById).toHaveBeenCalledWith(expect.anything(), TXN_ID);
-  expect(enrichOrgTransactions).toHaveBeenCalledWith(expect.anything(), [
-    baseTxRow,
-  ]);
+  expect(fetchTransactionById).toHaveBeenCalledWith(txHandle(), TXN_ID);
+  expect(enrichOrgTransactions).toHaveBeenCalledWith(txHandle(), [baseTxRow]);
 };
 
 describe('updateTransaction — PATCH split-sum validation', () => {
@@ -186,10 +196,7 @@ describe('updateTransaction — PATCH split-sum validation', () => {
     ).rejects.toThrow('Assignee amounts must sum to transaction amount');
 
     expect(updateTransactionRow).not.toHaveBeenCalled();
-    expect(fetchTransactionById).toHaveBeenCalledWith(
-      expect.anything(),
-      TXN_ID
-    );
+    expect(fetchTransactionById).toHaveBeenCalledWith(txHandle(), TXN_ID);
     expect(enrichOrgTransactions).not.toHaveBeenCalled();
   });
 
@@ -205,7 +212,7 @@ describe('updateTransaction — PATCH split-sum validation', () => {
     });
 
     expect(updateTransactionRow).toHaveBeenCalledWith(
-      expect.anything(),
+      txHandle(),
       TXN_ID,
       expect.objectContaining({
         type: 'expense',
@@ -216,14 +223,11 @@ describe('updateTransaction — PATCH split-sum validation', () => {
       })
     );
     expect(replaceTransactionAssignees).toHaveBeenCalledWith(
-      expect.anything(),
+      txHandle(),
       TXN_ID,
       newAssignees
     );
-    expect(fetchTransactionById).toHaveBeenCalledWith(
-      expect.anything(),
-      TXN_ID
-    );
+    expect(fetchTransactionById).toHaveBeenCalledWith(txHandle(), TXN_ID);
     expect(enrichOrgTransactions).not.toHaveBeenCalled();
   });
 

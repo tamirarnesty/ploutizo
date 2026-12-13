@@ -582,11 +582,18 @@ export const listTransactionIdsInOrg = async (
   return new Set(rows.map((row) => row.id));
 };
 
-// Replace-all assignees for a transaction. Ownership of the transaction and
-// every member is verified before existing rows are deleted, so a foreign
-// memberId throws and leaves valid links intact.
-// D-03: always deletes existing rows first; inserts new ones if assignees is non-empty.
-// percentage column is numeric — Drizzle expects string.
+/**
+ * Replace-all assignees for a transaction. Ownership of the transaction and
+ * every member is verified before existing rows are deleted, so a foreign
+ * memberId throws and leaves valid links intact. Duplicate memberIds are
+ * deduplicated (first row wins) before insert.
+ * D-03: always deletes existing rows first; inserts new ones if assignees is non-empty.
+ * percentage column is numeric — Drizzle expects string.
+ *
+ * Must run inside a transaction so validation, delete, and insert commit or
+ * roll back together; the handle narrows to `OrgTx` in the stage 3
+ * `withOrgTx` migration.
+ */
 export const replaceTransactionAssignees = async (
   o: OrgDb | OrgTx,
   transactionId: string,
@@ -599,21 +606,20 @@ export const replaceTransactionAssignees = async (
   if (!(await transactionExistsInOrg(o, transactionId))) {
     throw new NotFoundError('Transaction not found.');
   }
-  if (
-    !(await allOrgMembersInOrg(
-      o,
-      assignees.map((assignee) => assignee.memberId)
-    ))
-  ) {
+  const uniqueMemberIds = [...new Set(assignees.map((a) => a.memberId))];
+  const uniqueAssignees = [
+    ...new Map(assignees.map((a) => [a.memberId, a])).values(),
+  ];
+  if (!(await allOrgMembersInOrg(o, uniqueMemberIds))) {
     throw new NotFoundError('Member not found in this household');
   }
   const { exec } = openOrgDb(o);
   await exec
     .delete(transactionAssignees)
     .where(eq(transactionAssignees.transactionId, transactionId));
-  if (assignees.length > 0) {
+  if (uniqueAssignees.length > 0) {
     await exec.insert(transactionAssignees).values(
-      assignees.map((a) => ({
+      uniqueAssignees.map((a) => ({
         transactionId,
         memberId: a.memberId,
         amountCents: a.amountCents,
@@ -623,10 +629,17 @@ export const replaceTransactionAssignees = async (
   }
 };
 
-// Replace-all tags for a transaction. Ownership of the transaction and every
-// tag is verified before existing rows are deleted, so a foreign tagId
-// throws and leaves valid links intact.
-// D-03: always deletes existing rows first; inserts new ones if tagIds is non-empty.
+/**
+ * Replace-all tags for a transaction. Ownership of the transaction and every
+ * tag is verified before existing rows are deleted, so a foreign tagId
+ * throws and leaves valid links intact. Duplicate tagIds are deduplicated
+ * before insert.
+ * D-03: always deletes existing rows first; inserts new ones if tagIds is non-empty.
+ *
+ * Must run inside a transaction so validation, delete, and insert commit or
+ * roll back together; the handle narrows to `OrgTx` in the stage 3
+ * `withOrgTx` migration.
+ */
 export const replaceTransactionTags = async (
   o: OrgDb | OrgTx,
   transactionId: string,
@@ -635,16 +648,17 @@ export const replaceTransactionTags = async (
   if (!(await transactionExistsInOrg(o, transactionId))) {
     throw new NotFoundError('Transaction not found.');
   }
-  if (!(await allTagsInOrg(o, tagIds))) {
+  const uniqueTagIds = [...new Set(tagIds)];
+  if (!(await allTagsInOrg(o, uniqueTagIds))) {
     throw new NotFoundError('Tag not found');
   }
   const { exec } = openOrgDb(o);
   await exec
     .delete(transactionTags)
     .where(eq(transactionTags.transactionId, transactionId));
-  if (tagIds.length > 0) {
+  if (uniqueTagIds.length > 0) {
     await exec
       .insert(transactionTags)
-      .values(tagIds.map((tagId) => ({ transactionId, tagId })));
+      .values(uniqueTagIds.map((tagId) => ({ transactionId, tagId })));
   }
 };
