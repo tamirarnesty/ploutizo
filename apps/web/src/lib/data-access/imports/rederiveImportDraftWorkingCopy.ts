@@ -2,26 +2,13 @@ import {
   evaluateImportDraft,
   toImportDraftDurableRowFromDraftRow,
 } from '@ploutizo/utils';
-import type {
-  ExistingRefundTargetExpense,
-  ImportDraftRowEvaluation,
-} from '@ploutizo/utils';
+import type { ImportDraftRowEvaluation } from '@ploutizo/utils';
 import type { ImportReviewRow } from '@ploutizo/types';
-import type { ImportDraft, RefundTargetFact } from '@ploutizo/validators';
+import type { ImportDraft } from '@ploutizo/validators';
 import { getActiveQueryClient } from '@/lib/access/working-set-registry';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
 import { isImportRowSelectedForImport } from './importReviewSelection';
 import { importDraftQueryKey } from './queryKeys';
-
-export const refundTargetFactsToExpenseMap = (
-  facts: Record<string, RefundTargetFact>
-): Map<string, ExistingRefundTargetExpense> => {
-  const map = new Map<string, ExistingRefundTargetExpense>();
-  for (const [id, fact] of Object.entries(facts)) {
-    map.set(id, fact);
-  }
-  return map;
-};
 
 /** Shared evaluator over working-copy rows + session facts. */
 export const evaluateImportDraftWorkingCopy = (
@@ -45,7 +32,7 @@ export const evaluateImportDraftWorkingCopy = (
 
   return evaluateImportDraft(durableRows, {
     targetAccountId: draft.account.id,
-    existingExpenses: refundTargetFactsToExpenseMap(draft.refundTargetFacts),
+    existingExpenses: new Map(Object.entries(draft.refundTargetFacts)),
     existingTransactions: Object.values(draft.matchTargetFacts),
   });
 };
@@ -56,22 +43,24 @@ const applyEvaluationsToCollection = (
   skipIds?: ReadonlySet<string>
 ) => {
   const collection = getImportDraftRowsCollection(draftId);
-  for (const row of collection.toArray) {
-    if (skipIds?.has(row.id)) continue;
-    const evaluation = evaluations.get(row.id);
-    if (!evaluation) continue;
-    if (
-      row.status === evaluation.status &&
-      row.invalidReason === evaluation.invalidReason
-    ) {
-      continue;
+  void collection.utils.writeBatch(() => {
+    for (const row of collection.toArray) {
+      if (skipIds?.has(row.id)) continue;
+      const evaluation = evaluations.get(row.id);
+      if (!evaluation) continue;
+      if (
+        row.status === evaluation.status &&
+        row.invalidReason === evaluation.invalidReason
+      ) {
+        continue;
+      }
+      void collection.utils.writeUpdate({
+        ...row,
+        status: evaluation.status,
+        invalidReason: evaluation.invalidReason,
+      });
     }
-    void collection.utils.writeUpdate({
-      ...row,
-      status: evaluation.status,
-      invalidReason: evaluation.invalidReason,
-    });
-  }
+  });
 };
 
 /**
@@ -85,7 +74,6 @@ const applyEvaluationsToCollection = (
 export const rederiveImportDraftWorkingCopy = (
   draftId: string,
   options?: {
-    rows?: readonly ImportReviewRow[];
     skipIds?: ReadonlySet<string>;
     evaluations?: Map<string, ImportDraftRowEvaluation> | null;
   }
@@ -93,7 +81,7 @@ export const rederiveImportDraftWorkingCopy = (
   const evaluations =
     options && 'evaluations' in options
       ? options.evaluations
-      : evaluateImportDraftWorkingCopy(draftId, options?.rows);
+      : evaluateImportDraftWorkingCopy(draftId);
   if (!evaluations) return;
   applyEvaluationsToCollection(draftId, evaluations, options?.skipIds);
 };

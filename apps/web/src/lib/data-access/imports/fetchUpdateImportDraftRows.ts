@@ -18,5 +18,5 @@ export const fetchUpdateImportDraftRows = (
     { method: 'PATCH', body: JSON.stringify({ rows }) }
   ).then((r) => ({
     rows: r.data,
-    ...(r.refundTargetFacts ? { refundTargetFacts: r.refundTargetFacts } : {}),
+    refundTargetFacts: r.refundTargetFacts,
   }));

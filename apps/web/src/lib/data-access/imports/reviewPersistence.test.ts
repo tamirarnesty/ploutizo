@@ -156,8 +156,6 @@ describe('Review persistence', () => {
       expect(collection.get('row_1')?.reviewDescription).toBe('Kept locally');
       expect(persistence.getSnapshot()).toMatchObject({
         status: 'failed',
-        failedRowIds: ['row_1'],
-        hasUnsavedWork: true,
       });
       expect(persistence.getSnapshot().failedFieldKeys.get('row_1')).toEqual([
         'reviewDescription',
@@ -259,7 +257,6 @@ describe('Review persistence', () => {
       expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(1);
       expect(persistence.getSnapshot()).toMatchObject({
         status: 'saved',
-        hasUnsavedWork: false,
       });
     });
 
@@ -345,7 +342,6 @@ describe('Review persistence', () => {
       expect(flushSettled).toBe(true);
       expect(persistence.getSnapshot()).toMatchObject({
         status: 'failed',
-        failedRowIds: ['row_1'],
       });
       expect(persistence.getSnapshot().failedFieldKeys.get('row_1')).toEqual([
         'reviewDescription',
@@ -396,7 +392,6 @@ describe('Review persistence', () => {
 
       expect(persistence.getSnapshot()).toMatchObject({
         status: 'failed',
-        failedRowIds: ['row_1'],
       });
       expect(persistence.getSnapshot().failedFieldKeys.get('row_1')).toEqual([
         'reviewNotes',
@@ -442,8 +437,6 @@ describe('Review persistence', () => {
       ]);
       expect(persistence.getSnapshot()).toMatchObject({
         status: 'saved',
-        failedRowIds: [],
-        hasUnsavedWork: false,
       });
     });
 
@@ -568,8 +561,6 @@ describe('Review persistence', () => {
       expect(fetchUpdateImportDraftRows).not.toHaveBeenCalled();
       expect(persistence.getSnapshot()).toEqual({
         status: 'idle',
-        failedRowIds: [],
-        hasUnsavedWork: false,
         failedFieldKeys: new Map(),
       });
     });
@@ -609,8 +600,6 @@ describe('Review persistence', () => {
       ).toBeUndefined();
       expect(getReviewPersistence(draftId).getSnapshot()).toEqual({
         status: 'idle',
-        failedRowIds: [],
-        hasUnsavedWork: false,
         failedFieldKeys: new Map(),
       });
     });

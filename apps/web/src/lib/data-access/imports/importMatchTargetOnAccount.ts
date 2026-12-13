@@ -28,9 +28,7 @@ export const sanitizeImportMatchPatch = (
   draftId: string,
   patch: UpdateImportDraftRowInput
 ): UpdateImportDraftRowInput => {
-  if (
-    !Object.prototype.hasOwnProperty.call(patch, 'reviewMatchedTransactionId')
-  ) {
+  if (!Object.hasOwn(patch, 'reviewMatchedTransactionId')) {
     return patch;
   }
   const requested = patch.reviewMatchedTransactionId ?? null;

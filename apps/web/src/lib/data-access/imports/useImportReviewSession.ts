@@ -13,7 +13,6 @@ import {
 } from './importReviewSelectionSession';
 import { setImportDraftSelection } from './setImportDraftSelection';
 import { getReviewPersistence } from './reviewPersistence';
-import { isImportRowSelectedForImport } from './importReviewSelection';
 import { cancelImportDraftQueryFetches } from './cancelImportDraftQueryFetches';
 import { importDraftQueryOptions } from './useGetImportDraft';
 import { toImportDraftMeta } from './toImportDraftMeta';
@@ -83,18 +82,7 @@ export const useImportReviewSession = (
         .orderBy(({ row }) => row.rowNumber, 'asc'),
   });
 
-  const rows = useMemo(
-    () =>
-      liveRows.data.map((row) => {
-        const selectedForImport = isImportRowSelectedForImport(
-          row.selectedForImport
-        );
-        return row.selectedForImport === selectedForImport
-          ? row
-          : { ...row, selectedForImport };
-      }),
-    [liveRows.data]
-  );
+  const rows = liveRows.data;
 
   useEffect(() => {
     syncImportReviewSelectionOnStatusChange({

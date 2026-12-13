@@ -1,5 +1,5 @@
 import { replaceEqualDeep } from '@tanstack/react-query';
-import { createPacedMutations } from '@tanstack/db';
+import { createPacedMutations, deepEquals } from '@tanstack/db';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type {
   ImportDraftPersistedRow,
@@ -17,7 +17,11 @@ import {
   patchFromLiveKeys,
   toValidatorPatch,
 } from './importDraftRowOptimisticPatch';
-import { applyImportDraftRefundTargetFactDelta } from './mergeImportDraftRefundTargetFacts';
+import {
+  applyImportDraftRefundTargetFactDelta,
+  mergeImportDraftRefundTargetFacts,
+  resolveRefundTargetFactRemovals,
+} from './mergeImportDraftRefundTargetFacts';
 import { rederiveImportDraftWorkingCopy } from './rederiveImportDraftWorkingCopy';
 import type { ImportDraftRowBatchUpdate } from './fetchUpdateImportDraftRows';
 import type {
@@ -32,8 +36,6 @@ export type ReviewPersistenceStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
 export interface ReviewPersistenceSnapshot {
   status: ReviewPersistenceStatus;
-  failedRowIds: string[];
-  hasUnsavedWork: boolean;
   failedFieldKeys: ReadonlyMap<string, string[]>;
 }
 
@@ -118,10 +120,7 @@ const syncRefundTargetFacts = (
   original: ImportReviewRow,
   refundTargetFacts?: UpdateImportDraftRowResult['refundTargetFacts']
 ) => {
-  const touchedRefundOf = Object.prototype.hasOwnProperty.call(
-    patch,
-    'reviewRefundOf'
-  );
+  const touchedRefundOf = Object.hasOwn(patch, 'reviewRefundOf');
   const collection = getImportDraftRowsCollection(draftId);
   applyImportDraftRefundTargetFactDelta(draftId, {
     merge: refundTargetFacts,
@@ -152,9 +151,12 @@ export const confirmPersistIntoCollection = (
   }
 
   const keys = objectKeys(patch);
-  const preferLive =
-    live !== undefined &&
-    keys.some((key) => isLiveNewerField(live, attempted, original, key));
+  const liveNewerKeys = new Set(
+    live === undefined
+      ? []
+      : keys.filter((key) => isLiveNewerField(live, attempted, original, key))
+  );
+  const preferLive = liveNewerKeys.size > 0;
   // Base the write on the live row so concurrent edits to fields outside
   // this patch survive a slower save landing afterwards.
   const next: ImportReviewRow = { ...(live ?? attempted) };
@@ -162,7 +164,7 @@ export const confirmPersistIntoCollection = (
   for (const key of keys) {
     Object.assign(next, {
       [key]:
-        live !== undefined && isLiveNewerField(live, attempted, original, key)
+        live !== undefined && liveNewerKeys.has(key)
           ? live[key]
           : serverRow[key as keyof ImportDraftPersistedRow],
     });
@@ -191,7 +193,7 @@ interface PersistAttempt {
   rowId: string;
   patch: UpdateImportDraftRowInput;
   attempted: ImportReviewRow;
-  original?: ImportReviewRow;
+  original: ImportReviewRow;
 }
 
 const isRowUpdateMutation = (
@@ -199,18 +201,14 @@ const isRowUpdateMutation = (
 ): mutation is PendingMutation<ImportReviewRow, 'update'> =>
   mutation?.type === 'update';
 
-const stringArraysEqual = (left: readonly string[], right: readonly string[]) =>
-  left.length === right.length && left.every((value, i) => value === right[i]);
-
 const createReviewPersistence = (draftId: string): ReviewPersistence => {
   let released = false;
-  let hasSaved = false;
-  let persistInFlight = 0;
+  let persistRunning = false;
   // Saves for one draft run sequentially. Patches carry absolute field
   // values, so a slower older save must never land after a newer one.
   let persistChain: Promise<unknown> = Promise.resolve();
   let latestTx: Transaction<ImportReviewRow> | null = null;
-  let persistScope: WorkingSetScope | null = null;
+  let persistScope: WorkingSetScope = beginWorkingSetScope();
   let dirtyController: AbortController | undefined;
   const failedFieldKeys = new Map<string, string[]>();
   const listeners = new Set<() => void>();
@@ -220,16 +218,14 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
   const deriveSnapshot = (): ReviewPersistenceSnapshot => {
     const txActive =
       latestTx?.state === 'pending' || latestTx?.state === 'persisting';
-    const saving = persistInFlight > 0 || txActive;
+    const saving = persistRunning || txActive;
     let status: ReviewPersistenceStatus = 'idle';
     if (saving) status = 'saving';
     else if (failedFieldKeys.size > 0) status = 'failed';
-    else if (hasSaved) status = 'saved';
+    else if (latestTx?.state === 'completed') status = 'saved';
 
     return {
       status,
-      failedRowIds: [...failedFieldKeys.keys()],
-      hasUnsavedWork: status === 'saving' || status === 'failed',
       failedFieldKeys: new Map(
         [...failedFieldKeys].map(([rowId, keys]) => [rowId, [...keys]])
       ),
@@ -238,22 +234,9 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
 
   let snapshot: ReviewPersistenceSnapshot = deriveSnapshot();
 
-  const snapshotsEqual = (
-    left: ReviewPersistenceSnapshot,
-    right: ReviewPersistenceSnapshot
-  ) =>
-    left.status === right.status &&
-    left.hasUnsavedWork === right.hasUnsavedWork &&
-    stringArraysEqual(left.failedRowIds, right.failedRowIds) &&
-    left.failedFieldKeys.size === right.failedFieldKeys.size &&
-    [...left.failedFieldKeys].every(([rowId, keys]) => {
-      const rightKeys = right.failedFieldKeys.get(rowId);
-      return rightKeys !== undefined && stringArraysEqual(keys, rightKeys);
-    });
-
   const refreshSnapshot = (): boolean => {
     const next = deriveSnapshot();
-    if (snapshotsEqual(next, snapshot)) return false;
+    if (deepEquals(next, snapshot)) return false;
     snapshot = next;
     return true;
   };
@@ -294,10 +277,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     attempts: readonly PersistAttempt[],
     scope: WorkingSetScope
   ): Promise<boolean> => {
-    const task = persistChain.then(
-      () => runPersistNow(attempts, scope),
-      () => runPersistNow(attempts, scope)
-    );
+    const task = persistChain.then(() => runPersistNow(attempts, scope));
     persistChain = task.catch(() => undefined);
     return task;
   };
@@ -315,12 +295,10 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     if (!scope.isCurrent()) return false;
 
     if (nonEmpty.length === 0) {
-      hasSaved = true;
-      notify();
       return true;
     }
 
-    persistInFlight++;
+    persistRunning = true;
     notify();
     try {
       const rows: ImportDraftRowBatchUpdate[] = nonEmpty.map(
@@ -331,23 +309,23 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
 
       const serverById = new Map(result.rows.map((row) => [row.id, row]));
 
-      for (const entry of nonEmpty) {
-        const serverRow = serverById.get(entry.rowId);
-        confirmPersistIntoCollection(
-          collection,
-          serverRow ? { row: serverRow } : null,
-          entry.attempted,
-          entry.original ?? entry.attempted,
-          entry.patch,
-          draftId,
-          { skipRederive: true, skipRefundFacts: true }
-        );
-        if (serverRow) {
-          clearFailedKeys(entry.rowId, Object.keys(entry.patch));
+      void collection.utils.writeBatch(() => {
+        for (const entry of nonEmpty) {
+          const serverRow = serverById.get(entry.rowId);
+          confirmPersistIntoCollection(
+            collection,
+            serverRow ? { row: serverRow } : null,
+            entry.attempted,
+            entry.original,
+            entry.patch,
+            draftId,
+            { skipRederive: true, skipRefundFacts: true }
+          );
+          if (serverRow) {
+            clearFailedKeys(entry.rowId, Object.keys(entry.patch));
+          }
         }
-      }
-
-      hasSaved = true;
+      });
 
       if (result.refundTargetFacts) {
         applyImportDraftRefundTargetFactDelta(draftId, {
@@ -359,23 +337,38 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
       return true;
     } catch {
       if (!scope.isCurrent()) return false;
-      for (const entry of nonEmpty) {
-        if (!entry.original) continue;
-        confirmPersistIntoCollection(
-          collection,
-          null,
-          entry.attempted,
-          entry.original,
-          entry.patch,
-          draftId,
-          { skipRederive: true }
-        );
-      }
+      void collection.utils.writeBatch(() => {
+        for (const entry of nonEmpty) {
+          confirmPersistIntoCollection(
+            collection,
+            null,
+            entry.attempted,
+            entry.original,
+            entry.patch,
+            draftId,
+            { skipRederive: true, skipRefundFacts: true }
+          );
+        }
+      });
       recordFailedKeys(nonEmpty);
+      const removeIds = nonEmpty.flatMap((entry) =>
+        resolveRefundTargetFactRemovals(
+          Object.hasOwn(entry.patch, 'reviewRefundOf')
+            ? entry.original.reviewRefundOf
+            : undefined,
+          Object.hasOwn(entry.patch, 'reviewRefundOf')
+            ? entry.patch.reviewRefundOf
+            : undefined,
+          collection.toArray
+        )
+      );
+      if (removeIds.length > 0) {
+        mergeImportDraftRefundTargetFacts(draftId, { removeIds });
+      }
       rederiveImportDraftWorkingCopy(draftId);
       return false;
     } finally {
-      persistInFlight--;
+      persistRunning = false;
       notify();
     }
   };
@@ -391,7 +384,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
       applyOptimisticRowPatch(draftId, rowId, patch);
     },
     mutationFn: async ({ transaction }) => {
-      const scope = persistScope ?? beginWorkingSetScope();
+      const scope = persistScope;
       const collection = getImportDraftRowsCollection(draftId);
       const attempts = transaction.mutations
         .filter(isRowUpdateMutation)
@@ -400,9 +393,8 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
           const attempted = mutation.modified;
           const live = collection.get(rowId) ?? attempted;
           const patch = sanitizeImportMatchPatch(draftId, {
-            ...(patchFromLiveKeys(live, failedFieldKeys.get(rowId) ?? []) ??
-              {}),
-            ...(toValidatorPatch(mutation.changes) ?? {}),
+            ...patchFromLiveKeys(live, failedFieldKeys.get(rowId) ?? []),
+            ...toValidatorPatch(mutation.changes),
           });
           return { rowId, patch, attempted, original: mutation.original };
         });
@@ -456,10 +448,10 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
       if (!live) return [];
       const patch = sanitizeImportMatchPatch(
         draftId,
-        patchFromLiveKeys(live, keys) ?? {}
+        patchFromLiveKeys(live, keys)
       );
       if (Object.keys(patch).length === 0) return [];
-      return [{ rowId, patch, attempted: live }];
+      return [{ rowId, patch, attempted: live, original: live }];
     });
     if (attempts.length === 0) return;
 
@@ -475,9 +467,8 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     if (latestTx?.state === 'pending') latestTx.rollback();
     latestTx = null;
     failedFieldKeys.clear();
-    hasSaved = false;
-    persistInFlight = 0;
-    dirtyController = undefined;
+    persistRunning = false;
+    abortDirtySignal();
     notify();
     listeners.clear();
     if (instances.get(draftId) === instance) instances.delete(draftId);

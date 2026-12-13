@@ -558,7 +558,7 @@ describe('useImportReviewSession', () => {
     });
 
     expect(autosaveSnapshot().status).toBe('failed');
-    expect(autosaveSnapshot().failedRowIds).toContain('row_ready');
+    expect(autosaveSnapshot().failedFieldKeys.has('row_ready')).toBe(true);
     expect(
       result.current.rows.find((row) => row.id === 'row_ready')
         ?.reviewDescription
@@ -576,7 +576,7 @@ describe('useImportReviewSession', () => {
       });
     });
 
-    expect(autosaveSnapshot().hasUnsavedWork).toBe(true);
+    expect(['saving', 'failed']).toContain(autosaveSnapshot().status);
     expect(autosaveSnapshot().status).toBe('saving');
 
     let flushOk = false;
@@ -585,7 +585,7 @@ describe('useImportReviewSession', () => {
     });
 
     expect(flushOk).toBe(true);
-    expect(autosaveSnapshot().hasUnsavedWork).toBe(false);
+    expect(['idle', 'saved']).toContain(autosaveSnapshot().status);
     expect(autosaveSnapshot().status).toBe('saved');
     unmount();
   });
@@ -615,7 +615,7 @@ describe('useImportReviewSession', () => {
       flushOk = await result.current.flush();
     });
     expect(flushOk).toBe(false);
-    expect(autosaveSnapshot().hasUnsavedWork).toBe(true);
+    expect(['saving', 'failed']).toContain(autosaveSnapshot().status);
 
     vi.mocked(fetchUpdateImportDraftRows).mockImplementation(
       (_draftId, updates) =>
@@ -644,7 +644,7 @@ describe('useImportReviewSession', () => {
       flushOk = await result.current.flush();
     });
     expect(flushOk).toBe(true);
-    expect(autosaveSnapshot().hasUnsavedWork).toBe(false);
+    expect(['idle', 'saved']).toContain(autosaveSnapshot().status);
     unmount();
   });
 
@@ -689,7 +689,7 @@ describe('useImportReviewSession', () => {
       },
     ]);
     expect(autosaveSnapshot().status).toBe('saved');
-    expect(autosaveSnapshot().failedRowIds).not.toContain('row_ready');
+    expect(autosaveSnapshot().failedFieldKeys.has('row_ready')).toBe(false);
     expect(
       result.current.rows.find((row) => row.id === 'row_ready')
     ).toMatchObject({

@@ -5,11 +5,6 @@ import {
   getImportDraftReviewRuntime,
 } from './importDraftReviewRuntime';
 
-const emit = (draftId: string) => {
-  const runtime = getImportDraftReviewRuntime(draftId);
-  for (const listener of runtime.evaluationListeners) listener();
-};
-
 export const publishImportReviewEvaluations = (
   draftId: string,
   evaluations: ReadonlyMap<string, ImportDraftRowEvaluation>
@@ -37,7 +32,7 @@ export const publishImportReviewEvaluations = (
 
   if (!changed) return;
   runtime.evaluations = merged;
-  emit(draftId);
+  for (const listener of runtime.evaluationListeners) listener();
 };
 
 export const getImportReviewRowEvaluation = (
@@ -55,12 +50,6 @@ export const subscribeImportReviewEvaluations = (
   return () => {
     runtime.evaluationListeners.delete(listener);
   };
-};
-
-export const releaseImportReviewEvaluations = (draftId: string) => {
-  const runtime = getImportDraftReviewRuntime(draftId);
-  runtime.evaluations = new Map();
-  runtime.evaluationListeners.clear();
 };
 
 export const endImportReviewEvaluations = () => {
