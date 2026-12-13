@@ -51,6 +51,17 @@ describe('resolveImportContinueRowIds', () => {
   it('reads selection from the working copy when the collection is hydrated', async () => {
     const collection = getImportDraftRowsCollection(draft.id);
     await collection.preload();
+
+    // Hydrated rows are plain rows: RC virtual props stripped, fields intact.
+    const hydrated = resolveImportContinueRows(draft.id, []);
+    expect(hydrated).toEqual(draft.rows);
+    for (const row of hydrated) {
+      expect(row).not.toHaveProperty('$hasPendingWrites');
+      expect(row).not.toHaveProperty('$origin');
+      expect(row).not.toHaveProperty('$key');
+      expect(row).not.toHaveProperty('$collectionId');
+    }
+
     setImportDraftSelection(draft.id, ['row_selected'], false);
     setImportDraftSelection(draft.id, ['row_unselected'], true);
 
