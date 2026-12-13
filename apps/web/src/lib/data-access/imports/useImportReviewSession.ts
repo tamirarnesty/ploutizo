@@ -1,10 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import { useLiveQuery } from '@tanstack/react-db';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
 import { useGetHouseholdSettings } from '@/lib/data-access/household/useGetHouseholdSettings';
 import { releaseImportDraftReviewRuntime } from './releaseImportDraftReviewRuntime';
-import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
+import {
+  getEffectiveImportDraftRows,
+  getImportDraftRowsCollection,
+} from './getImportDraftRowsCollection';
+import {
+  getImportDraftSelectionCollection,
+  resolveEffectiveSelectionFields,
+} from './importDraftSessionCollections';
+import { getImportDraftReviewRuntime } from './importDraftReviewRuntime';
+import { subscribeImportReviewEvaluations } from './importReviewEvaluations';
 import { useImportDraftMeta } from './useImportDraftMeta';
 import {
   applyImportReviewEntrySelection,
@@ -41,6 +56,10 @@ export const useImportReviewSession = (
     () => getImportDraftRowsCollection(draftId),
     [draftId]
   );
+  const selectionCollection = useMemo(
+    () => getImportDraftSelectionCollection(draftId),
+    [draftId]
+  );
   const settingsQuery = useGetHouseholdSettings();
   const autoCheckImportRowWhenReady =
     settingsQuery.data?.autoCheckImportRowWhenReady ?? false;
@@ -66,8 +85,51 @@ export const useImportReviewSession = (
         .from({ row: rowsCollection })
         .orderBy(({ row }) => row.rowNumber, 'asc'),
   });
+  const liveSelection = useLiveQuery({
+    query: (q) => q.from({ entry: selectionCollection }),
+  });
+  const selectionByRowId = useMemo(
+    () => new Map(liveSelection.data.map((entry) => [entry.id, entry])),
+    [liveSelection.data]
+  );
 
-  const rows = liveRows.data;
+  const subscribeEvaluations = useCallback(
+    (onStoreChange: () => void) =>
+      subscribeImportReviewEvaluations(draftId, onStoreChange),
+    [draftId]
+  );
+  const getEvaluations = useCallback(
+    () => getImportDraftReviewRuntime(draftId).evaluations,
+    [draftId]
+  );
+  const evaluations = useSyncExternalStore(
+    subscribeEvaluations,
+    getEvaluations,
+    getEvaluations
+  );
+  const rows = useMemo(
+    () =>
+      liveRows.data.map((row) => {
+        const effective = {
+          ...row,
+          ...resolveEffectiveSelectionFields(row, selectionByRowId.get(row.id)),
+        };
+        const evaluation = evaluations.get(row.id);
+        if (
+          !evaluation ||
+          (evaluation.status === effective.status &&
+            evaluation.invalidReason === effective.invalidReason)
+        ) {
+          return effective;
+        }
+        return {
+          ...effective,
+          status: evaluation.status,
+          invalidReason: evaluation.invalidReason,
+        };
+      }),
+    [liveRows.data, evaluations, selectionByRowId]
+  );
 
   useEffect(() => {
     syncImportReviewSelectionOnStatusChange({
@@ -96,9 +158,11 @@ export const useImportReviewSession = (
   );
 
   const resetSelectionToEntryDefaults = useCallback(() => {
-    const currentRows = rowsCollection.toArray;
-    applyImportReviewEntrySelection(draftId, currentRows);
-  }, [draftId, rowsCollection]);
+    applyImportReviewEntrySelection(
+      draftId,
+      getEffectiveImportDraftRows(draftId)
+    );
+  }, [draftId]);
 
   const retryAutosave = useCallback(() => {
     void getReviewPersistence(draftId).retry();

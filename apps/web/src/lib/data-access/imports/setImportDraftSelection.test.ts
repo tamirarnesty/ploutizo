@@ -10,6 +10,7 @@ import {
 } from '@/lib/access/working-set-registry';
 import {
   endImportDraftRowsCollections,
+  getEffectiveImportDraftRows,
   getImportDraftRowsCollection,
 } from './getImportDraftRowsCollection';
 import { applyImportDraftSnapshot } from './importDraftSessionCollections';
@@ -51,7 +52,12 @@ describe('setImportDraftSelection', () => {
 
     setImportDraftSelection(draft.id, ['row_1'], true);
     await vi.waitFor(() => {
-      expect(collection.get('row_1')?.selectedForImport).toBe(true);
+      expect(
+        getEffectiveImportDraftRows(draft.id).find((row) => row.id === 'row_1')
+          ?.selectedForImport
+      ).toBe(true);
     });
+    // Selection lives in the overlay, never in synced rows.
+    expect(collection.get('row_1')?.selectedForImport).toBe(false);
   });
 });

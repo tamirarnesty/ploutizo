@@ -8,8 +8,11 @@ import { importDraftQueryKey } from './queryKeys';
 import { importDraftClientQueryPolicy } from './importDraftClientQueryPolicy';
 import {
   applyImportDraftSnapshot,
+  getImportDraftSelectionCollection,
   releaseImportDraftSessionCollections,
+  resolveEffectiveSelectionFields,
 } from './importDraftSessionCollections';
+import { getImportDraftReviewRuntime } from './importDraftReviewRuntime';
 import { isImportRowSelectedForImport } from './importReviewSelection';
 import { fetchImportDraft } from './fetchImportDraft';
 
@@ -87,6 +90,69 @@ export const getImportDraftRowsCollection = (
     collection.subscribeChanges(() => undefined)
   );
   return collection;
+};
+
+const VIRTUAL_PROP_KEYS = [
+  '$hasPendingWrites',
+  '$origin',
+  '$key',
+  '$collectionId',
+] as const;
+
+/** Collection rows carry RC virtual props. Effective rows are the plain review shape. */
+export const stripImportRowVirtualProps = (
+  row: ImportReviewRow
+): ImportReviewRow => {
+  const plain: Record<string, unknown> = {
+    ...(row as unknown as Record<string, unknown>),
+  };
+  for (const key of VIRTUAL_PROP_KEYS) {
+    delete plain[key];
+  }
+  return plain as unknown as ImportReviewRow;
+};
+
+const toEffectiveRow = (
+  draftId: string,
+  row: ImportReviewRow
+): ImportReviewRow => {
+  const plain = stripImportRowVirtualProps(row);
+  const evaluation = getImportDraftReviewRuntime(draftId).evaluations.get(
+    row.id
+  );
+  return {
+    ...plain,
+    ...resolveEffectiveSelectionFields(
+      plain,
+      getImportDraftSelectionCollection(draftId).get(row.id)
+    ),
+    ...(evaluation
+      ? {
+          status: evaluation.status,
+          invalidReason: evaluation.invalidReason,
+        }
+      : null),
+  };
+};
+
+/**
+ * Durable rows with session selection and published evaluations applied.
+ * Imperative readers use this instead of synced collection state, which
+ * never holds selection or derived status.
+ */
+export const getEffectiveImportDraftRows = (
+  draftId: string
+): ImportReviewRow[] => {
+  const collection = getImportDraftRowsCollection(draftId);
+  return collection.toArray.map((row) => toEffectiveRow(draftId, row));
+};
+
+export const getEffectiveImportDraftRow = (
+  draftId: string,
+  rowId: string
+): ImportReviewRow | undefined => {
+  const row = getImportDraftRowsCollection(draftId).get(rowId);
+  return row ? toEffectiveRow(draftId, row) : undefined;
 };
 
 /**

@@ -12,6 +12,7 @@ import {
   resetWorkingSetRegistryForTests,
 } from '@/lib/access/working-set-registry';
 import { fetchUpdateImportDraftRows } from './fetchUpdateImportDraftRows';
+import { getImportReviewRowEvaluation } from './importReviewEvaluations';
 import {
   endImportDraftRowsCollections,
   getImportDraftRowsCollection,
@@ -105,7 +106,9 @@ describe('Review persistence', () => {
       ]);
       const live = collection.get('row_1');
       expect(live?.reviewCategoryId).toBeNull();
-      expect(live?.status).toBe('needs_review');
+      expect(getImportReviewRowEvaluation(draftId, 'row_1')?.status).toBe(
+        'needs_review'
+      );
       expect(live?.updatedAt).toBe('2026-05-20T12:00:05.000Z');
       expect(persistence.getSnapshot().status).toBe('saved');
     });

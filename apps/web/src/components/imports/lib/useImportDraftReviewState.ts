@@ -3,7 +3,7 @@ import { computeImportDraftRowCounts } from '@ploutizo/utils/import-row-status';
 import { getSelectableImportRows } from '@ploutizo/utils/import-row-readiness';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type { ImportDraftMeta } from '@/lib/data-access/imports';
-import { getImportDraftRowsCollection } from '@/lib/data-access/imports/getImportDraftRowsCollection';
+import { getEffectiveImportDraftRow } from '@/lib/data-access/imports/getImportDraftRowsCollection';
 import { isImportRowSelectedForImport } from '@/lib/data-access/imports/importReviewSelection';
 import { usePersistedPageSize } from '@/hooks/persistedPageSize';
 import { useFlushPendingInputs } from '@/lib/money/pending-input-flush';
@@ -83,7 +83,7 @@ export const useImportDraftReviewState = ({
   const setRowSelection = useCallback(
     (rowId: string, selectedForImport: boolean) => {
       if (!meta?.id) return;
-      const live = getImportDraftRowsCollection(meta.id).get(rowId);
+      const live = getEffectiveImportDraftRow(meta.id, rowId);
       if (
         isImportRowSelectedForImport(live?.selectedForImport) ===
         selectedForImport

@@ -35,15 +35,40 @@ const createMatchFactsCollection = (draftId: string) =>
     })
   );
 
+/**
+ * Session-only selection per row. `baseMatchedTransactionId` is the durable
+ * matched value when the decision was made; a later manual edit changes the
+ * durable value, and then the manual value wins over the stored decision.
+ */
+export interface ImportDraftSelectionEntry {
+  id: string;
+  selectedForImport: boolean;
+  matchedTransactionId: string | null;
+  baseMatchedTransactionId: string | null;
+}
+
+const createSelectionCollection = (draftId: string) =>
+  createCollection(
+    localOnlyCollectionOptions({
+      id: `import-draft-selection:${draftId}`,
+      getKey: (entry: ImportDraftSelectionEntry) => entry.id,
+    })
+  );
+
 type MetaCollection = ReturnType<typeof createMetaCollection>;
 type RefundFactsCollection = ReturnType<typeof createRefundFactsCollection>;
 type MatchFactsCollection = ReturnType<typeof createMatchFactsCollection>;
+type SelectionCollection = ReturnType<typeof createSelectionCollection>;
 type SessionCollection =
-  MetaCollection | RefundFactsCollection | MatchFactsCollection;
+  | MetaCollection
+  | RefundFactsCollection
+  | MatchFactsCollection
+  | SelectionCollection;
 
 const metaCollections = new Map<string, MetaCollection>();
 const refundFactsCollections = new Map<string, RefundFactsCollection>();
 const matchFactsCollections = new Map<string, MatchFactsCollection>();
+const selectionCollections = new Map<string, SelectionCollection>();
 const retentionSubscriptions = new Map<string, { unsubscribe: () => void }>();
 
 interface SubscribableCollection {
@@ -88,6 +113,66 @@ export const getImportDraftMatchFactsCollection = (
   matchFactsCollections.set(draftId, collection);
   retainCollection(`match-facts:${draftId}`, collection);
   return collection;
+};
+
+export const getImportDraftSelectionCollection = (
+  draftId: string
+): SelectionCollection => {
+  const existing = selectionCollections.get(draftId);
+  if (existing) return existing;
+  const collection = createSelectionCollection(draftId);
+  selectionCollections.set(draftId, collection);
+  retainCollection(`selection:${draftId}`, collection);
+  return collection;
+};
+
+/** Resolve effective selection fields for one durable row against its overlay entry. */
+export const resolveEffectiveSelectionFields = (
+  row: { selectedForImport: unknown; reviewMatchedTransactionId: unknown },
+  entry:
+    | {
+        selectedForImport: unknown;
+        matchedTransactionId: unknown;
+        baseMatchedTransactionId: unknown;
+      }
+    | undefined
+): {
+  selectedForImport: boolean;
+  reviewMatchedTransactionId: string | null;
+} => {
+  const durableMatched =
+    typeof row.reviewMatchedTransactionId === 'string'
+      ? row.reviewMatchedTransactionId
+      : null;
+  if (!entry) {
+    return {
+      selectedForImport: row.selectedForImport === true,
+      reviewMatchedTransactionId: durableMatched,
+    };
+  }
+  return {
+    selectedForImport: entry.selectedForImport === true,
+    reviewMatchedTransactionId:
+      durableMatched === entry.baseMatchedTransactionId
+        ? typeof entry.matchedTransactionId === 'string'
+          ? entry.matchedTransactionId
+          : null
+        : durableMatched,
+  };
+};
+
+export const upsertImportDraftSelectionEntry = (
+  draftId: string,
+  entry: ImportDraftSelectionEntry
+) => {
+  const collection = getImportDraftSelectionCollection(draftId);
+  if (collection.has(entry.id)) {
+    collection.update(entry.id, (draft) => {
+      Object.assign(draft, entry);
+    });
+    return;
+  }
+  collection.insert(entry);
 };
 
 interface UpsertableCollection<T extends { id: string }> {
@@ -216,14 +301,16 @@ const releaseSessionCollection = async (
   await collection.cleanup();
 };
 
-/** Drop meta and facts collections for one draft. Rows release stays with the rows registry. */
+/** Drop meta, facts, and selection collections for one draft. Rows release stays with the rows registry. */
 export const releaseImportDraftSessionCollections = async (draftId: string) => {
   const meta = metaCollections.get(draftId);
   const refundFacts = refundFactsCollections.get(draftId);
   const matchFacts = matchFactsCollections.get(draftId);
+  const selection = selectionCollections.get(draftId);
   metaCollections.delete(draftId);
   refundFactsCollections.delete(draftId);
   matchFactsCollections.delete(draftId);
+  selectionCollections.delete(draftId);
   await Promise.all([
     meta
       ? releaseSessionCollection(`meta:${draftId}`, meta)
@@ -234,6 +321,9 @@ export const releaseImportDraftSessionCollections = async (draftId: string) => {
     matchFacts
       ? releaseSessionCollection(`match-facts:${draftId}`, matchFacts)
       : Promise.resolve(),
+    selection
+      ? releaseSessionCollection(`selection:${draftId}`, selection)
+      : Promise.resolve(),
   ]);
 };
 
@@ -242,6 +332,7 @@ export const endImportDraftSessionCollections = async () => {
     ...metaCollections.keys(),
     ...refundFactsCollections.keys(),
     ...matchFactsCollections.keys(),
+    ...selectionCollections.keys(),
   ]);
   await Promise.all([...draftIds].map(releaseImportDraftSessionCollections));
 };

@@ -1,7 +1,15 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { eq, useLiveQuery } from '@tanstack/react-db';
 import type { ImportReviewRow } from '@ploutizo/types';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
+import {
+  getImportDraftSelectionCollection,
+  resolveEffectiveSelectionFields,
+} from './importDraftSessionCollections';
+import {
+  getImportReviewRowEvaluation,
+  subscribeImportReviewEvaluations,
+} from './importReviewEvaluations';
 
 export const useImportReviewRow = (
   draftId: string,
@@ -9,6 +17,10 @@ export const useImportReviewRow = (
 ): ImportReviewRow | undefined => {
   const collection = useMemo(
     () => getImportDraftRowsCollection(draftId),
+    [draftId]
+  );
+  const selectionCollection = useMemo(
+    () => getImportDraftSelectionCollection(draftId),
     [draftId]
   );
 
@@ -21,6 +33,43 @@ export const useImportReviewRow = (
         .findOne();
     },
   });
+  const liveEntry = useLiveQuery({
+    query: (q) => {
+      if (!rowId) return undefined;
+      return q
+        .from({ entry: selectionCollection })
+        .where(({ entry }) => eq(entry.id, rowId))
+        .findOne();
+    },
+  });
 
-  return liveRow.data;
+  const subscribe = useCallback(
+    (onStoreChange: () => void) =>
+      subscribeImportReviewEvaluations(draftId, onStoreChange),
+    [draftId]
+  );
+  const getSnapshot = useCallback(
+    () => getImportReviewRowEvaluation(draftId, rowId),
+    [draftId, rowId]
+  );
+  const evaluation = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+
+  const row = liveRow.data;
+  if (!row) return undefined;
+  const effective = {
+    ...row,
+    ...resolveEffectiveSelectionFields(row, liveEntry.data),
+  };
+  if (
+    !evaluation ||
+    (evaluation.status === effective.status &&
+      evaluation.invalidReason === effective.invalidReason)
+  ) {
+    return effective;
+  }
+  return {
+    ...effective,
+    status: evaluation.status,
+    invalidReason: evaluation.invalidReason,
+  };
 };

@@ -7,7 +7,11 @@ import type { ImportReviewRow } from '@ploutizo/types';
 import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
 import { objectKeys } from '@/lib/object-keys';
 import { getImportDraftEvaluationContext } from './importDraftSessionCollections';
-import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
+import {
+  getEffectiveImportDraftRows,
+  getImportDraftRowsCollection,
+} from './getImportDraftRowsCollection';
+import { publishImportReviewRowStatus } from './importReviewEvaluations';
 import { rederiveImportDraftWorkingCopy } from './rederiveImportDraftWorkingCopy';
 
 const REVIEW_PATCH_KEYS = objectKeys(updateImportDraftRowSchema.shape);
@@ -83,7 +87,7 @@ export const applyOptimisticRowPatch = (
     live && context
       ? evaluateImportDraftRowStatus(
           rowId,
-          collection.toArray.map((row) =>
+          getEffectiveImportDraftRows(draftId).map((row) =>
             toImportDraftDurableRowFromDraftRow(
               row.id === rowId ? { ...row, ...patch } : row,
               row.selectedForImport
@@ -95,10 +99,15 @@ export const applyOptimisticRowPatch = (
 
   collection.update(rowId, (draftRow) => {
     Object.assign(draftRow, patch);
-    if (!editedStatus) return;
-    draftRow.status = editedStatus.status;
-    draftRow.invalidReason = editedStatus.invalidReason;
   });
+  if (editedStatus) {
+    publishImportReviewRowStatus(
+      draftId,
+      rowId,
+      editedStatus.status,
+      editedStatus.invalidReason
+    );
+  }
 
   scheduleImportDraftWorkingCopyRederive(draftId, () => {
     rederiveImportDraftWorkingCopy(draftId);

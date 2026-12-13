@@ -15,6 +15,7 @@ import {
   rederiveImportDraftWorkingCopy,
 } from './rederiveImportDraftWorkingCopy';
 import { fetchImportDraft } from './fetchImportDraft';
+import { getImportReviewRowEvaluation } from './importReviewEvaluations';
 
 vi.mock('./fetchImportDraft', () => ({
   fetchImportDraft: vi.fn(),
@@ -69,13 +70,17 @@ describe('rederiveImportDraftWorkingCopy', () => {
 
     rederiveImportDraftWorkingCopy(draft.id);
 
-    expect(collection.get('row_refund')?.status).toBe('ready');
+    expect(getImportReviewRowEvaluation(draft.id, 'row_refund')?.status).toBe(
+      'ready'
+    );
+    // Derived status never lands in synced rows; the server value stays.
+    expect(collection.get('row_refund')?.status).toBe('needs_review');
     expect(
       evaluateImportDraftWorkingCopy(draft.id)?.get('row_refund')?.blockers
     ).toEqual([]);
   });
 
-  it('writes refund review state from refundTargetFacts onto the rows collection', async () => {
+  it('publishes refund review state from refundTargetFacts without writing synced rows', async () => {
     const expenseId = 'expense_1';
     const draft = makeImportDraft({
       id: 'draft_rederive_refund_facts',
@@ -111,7 +116,10 @@ describe('rederiveImportDraftWorkingCopy', () => {
 
     rederiveImportDraftWorkingCopy(draft.id);
 
-    expect(collection.get('row_refund')?.status).toBe('needs_review');
+    expect(getImportReviewRowEvaluation(draft.id, 'row_refund')?.status).toBe(
+      'needs_review'
+    );
+    expect(collection.get('row_refund')?.status).toBe('ready');
     expect(
       evaluateImportDraftWorkingCopy(draft.id)?.get('row_refund')?.blockers
     ).toContain('refund_link');

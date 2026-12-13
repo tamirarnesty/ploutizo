@@ -5,7 +5,7 @@ import {
 import type { ImportDraftRowEvaluation } from '@ploutizo/utils';
 import type { ImportReviewRow } from '@ploutizo/types';
 import { getImportDraftEvaluationContext } from './importDraftSessionCollections';
-import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
+import { getEffectiveImportDraftRows } from './getImportDraftRowsCollection';
 import { isImportRowSelectedForImport } from './importReviewSelection';
 import { publishImportReviewEvaluations } from './importReviewEvaluations';
 
@@ -17,7 +17,7 @@ export const evaluateImportDraftWorkingCopy = (
   const context = getImportDraftEvaluationContext(draftId);
   if (!context) return null;
 
-  const workingRows = rows ?? getImportDraftRowsCollection(draftId).toArray;
+  const workingRows = rows ?? getEffectiveImportDraftRows(draftId);
   if (workingRows.length === 0) return null;
 
   const durableRows = workingRows.map((row) =>
@@ -30,44 +30,15 @@ export const evaluateImportDraftWorkingCopy = (
   return evaluateImportDraft(durableRows, context);
 };
 
-const applyEvaluationsToCollection = (
-  draftId: string,
-  evaluations: ReadonlyMap<string, ImportDraftRowEvaluation>,
-  skipIds?: ReadonlySet<string>
-) => {
-  const collection = getImportDraftRowsCollection(draftId);
-  void collection.utils.writeBatch(() => {
-    for (const row of collection.toArray) {
-      if (skipIds?.has(row.id)) continue;
-      const evaluation = evaluations.get(row.id);
-      if (!evaluation) continue;
-      if (
-        row.status === evaluation.status &&
-        row.invalidReason === evaluation.invalidReason
-      ) {
-        continue;
-      }
-      void collection.utils.writeUpdate({
-        ...row,
-        status: evaluation.status,
-        invalidReason: evaluation.invalidReason,
-      });
-    }
-  });
-};
-
 /**
- * Re-run the shared draft evaluator and write derived `status` /
- * `invalidReason` onto collection rows.
- *
- * Sole client status writer for review icons and Continue
- * (`canContinueImportReview` reads collection `status` only). Optimistic
- * paced patches may set status inline, then call this for siblings.
+ * Re-run the shared draft evaluator and publish derived evaluations.
+ * Status is never written into synced rows; session and per-row reads
+ * merge evaluations at the boundary. Optimistic paced patches publish
+ * single-row status inline, then call this for siblings.
  */
 export const rederiveImportDraftWorkingCopy = (
   draftId: string,
   options?: {
-    skipIds?: ReadonlySet<string>;
     evaluations?: Map<string, ImportDraftRowEvaluation> | null;
   }
 ) => {
@@ -77,5 +48,4 @@ export const rederiveImportDraftWorkingCopy = (
       : evaluateImportDraftWorkingCopy(draftId);
   if (!evaluations) return;
   publishImportReviewEvaluations(draftId, evaluations);
-  applyEvaluationsToCollection(draftId, evaluations, options?.skipIds);
 };
