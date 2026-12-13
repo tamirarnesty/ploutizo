@@ -51,7 +51,7 @@ import {
 } from '@/data/scope';
 import { allOrgMembersInOrg } from '@/data/org-members';
 import { allTagsInOrg } from '@/data/tags';
-import { NotFoundError } from '@/lib/errors';
+import { DomainError, NotFoundError } from '@/lib/errors';
 
 // Alias for counterpart account join (D-23) — left join to accounts using counterpartAccountId FK
 const counterpartAccounts = alias(accounts, 'counterpart_accounts');
@@ -583,10 +583,10 @@ export const listTransactionIdsInOrg = async (
 };
 
 /**
- * Replace-all assignees for a transaction. Ownership of the transaction and
- * every member is verified before existing rows are deleted, so a foreign
- * memberId throws and leaves valid links intact. Duplicate memberIds are
- * deduplicated (first row wins) before insert.
+ * Replace-all assignees for a transaction. Duplicate memberIds are rejected
+ * with a 400 validation error, and ownership of the transaction and every
+ * member is verified, all before existing rows are deleted — so an invalid
+ * payload throws and leaves valid links intact.
  * D-03: always deletes existing rows first; inserts new ones if assignees is non-empty.
  * percentage column is numeric — Drizzle expects string.
  *
@@ -603,13 +603,13 @@ export const replaceTransactionAssignees = async (
     percentage: number;
   }[]
 ): Promise<void> => {
+  const uniqueMemberIds = [...new Set(assignees.map((a) => a.memberId))];
+  if (uniqueMemberIds.length !== assignees.length) {
+    throw new DomainError(400, 'Duplicate assignee member ids.', 'BAD_REQUEST');
+  }
   if (!(await transactionExistsInOrg(o, transactionId))) {
     throw new NotFoundError('Transaction not found.');
   }
-  const uniqueMemberIds = [...new Set(assignees.map((a) => a.memberId))];
-  const uniqueAssignees = [
-    ...new Map(assignees.map((a) => [a.memberId, a])).values(),
-  ];
   if (!(await allOrgMembersInOrg(o, uniqueMemberIds))) {
     throw new NotFoundError('Member not found in this household');
   }
@@ -617,9 +617,9 @@ export const replaceTransactionAssignees = async (
   await exec
     .delete(transactionAssignees)
     .where(eq(transactionAssignees.transactionId, transactionId));
-  if (uniqueAssignees.length > 0) {
+  if (assignees.length > 0) {
     await exec.insert(transactionAssignees).values(
-      uniqueAssignees.map((a) => ({
+      assignees.map((a) => ({
         transactionId,
         memberId: a.memberId,
         amountCents: a.amountCents,

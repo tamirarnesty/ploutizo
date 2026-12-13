@@ -36,6 +36,7 @@ import {
   fetchSpendDateBounds,
 } from '@/data/dashboard';
 import { createTransaction } from '@/services/transaction-create';
+import { DomainError } from '@/lib/errors';
 
 const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 const ORG_A = `org_plo160_a_${suffix}`;
@@ -359,6 +360,25 @@ describe('data transaction assignee and tag replacement org scoping', () => {
       { id: txnBId },
     ]);
     expect(assigneeMap[txnBId].map((row) => row.memberId)).toEqual([memberBId]);
+  });
+
+  it('duplicate memberIds are rejected and keep existing assignees', async () => {
+    const error = await replaceTransactionAssignees(orgA(), txnAId, [
+      { memberId: memberAId, amountCents: 500, percentage: 50 },
+      { memberId: memberAId, amountCents: 500, percentage: 50 },
+    ]).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(DomainError);
+    expect((error as DomainError).statusCode).toBe(400);
+    expect((error as DomainError).message).toBe(
+      'Duplicate assignee member ids.'
+    );
+
+    const { assigneeMap } = await enrichOrgTransactions(orgA(), [
+      { id: txnAId },
+    ]);
+    expect(assigneeMap[txnAId].map((row) => row.memberId)).toEqual([memberAId]);
+    expect(assigneeMap[txnAId].map((row) => row.amountCents)).toEqual([1000]);
   });
 
   it("replacing the caller's assignees succeeds", async () => {
