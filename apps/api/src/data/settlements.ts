@@ -1,4 +1,4 @@
-import { db } from '@ploutizo/db';
+import { openOrgDb } from '@ploutizo/db/org';
 import {
   accounts,
   orgMembers,
@@ -6,15 +6,20 @@ import {
   transactions,
   users,
 } from '@ploutizo/db/schema';
-import { and, eq, isNull, sql } from 'drizzle-orm';
-import { legacyOrgDb } from '@ploutizo/db/org';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { SETTLEMENT_QUALIFYING_TRANSACTION_TYPE_VALUES } from '@ploutizo/types';
 import type { DbClient } from '@ploutizo/db';
+import type { OrgDb, OrgTx } from '@ploutizo/db/org';
+import type { SQL } from 'drizzle-orm';
 import {
-  accountInOrg,
-  assigneeCountsForOrg,
-  settlementQualifying,
+  accountsForOrg,
+  orgMembersForOrg,
+  transactionsForOrg,
 } from '@/data/scope';
-import { orgMemberExistsInOrg } from '@/data/org-members';
+import {
+  aggregateSettlementLedger,
+  settlementLedgerPairKey,
+} from '@/lib/settlements/aggregateSettlementLedger';
 
 const signedAssigneeAmountSql = sql<number>`(CASE
   WHEN ${transactions.type} = 'expense' THEN ${transactionAssignees.amountCents}
@@ -28,117 +33,61 @@ const signedTransactionAmountSql = sql<number>`(CASE
   WHEN ${transactions.type} = 'refund' THEN -${transactions.amount}
   WHEN ${transactions.type} = 'settlement' THEN -${transactions.amount}
   ELSE 0
-END)::int`.as('signed_transaction_cents');
+END)::int`;
 
-/** Lookup key for one member's personal balance on one card. */
-const settlementLedgerPairKey = (accountId: string, memberId: string): string =>
-  `${accountId}:${memberId}`;
+/** Settlement balance aggregates: active tx + active credit_card account + qualifying types. */
+const settlementQualifying = (orgId: string): SQL =>
+  and(
+    ...transactionsForOrg(orgId),
+    ...accountsForOrg(orgId),
+    isNull(transactions.deletedAt),
+    isNull(accounts.archivedAt),
+    inArray(transactions.type, SETTLEMENT_QUALIFYING_TRANSACTION_TYPE_VALUES),
+    eq(accounts.type, 'credit_card')
+  )!;
 
-/** Personal balances: assignee count 1 transactions summed per account × member. */
-const fetchPersonalBalances = async (orgId: string, client: DbClient) => {
-  const assigneeCounts = assigneeCountsForOrg(orgId);
+/** Per-org assignee counts for settlement classification (no global scan). */
+const settlementAssigneeCounts = (exec: DbClient, orgId: string) =>
+  exec
+    .select({
+      transactionId: transactionAssignees.transactionId,
+      assigneeCount: sql<number>`COUNT(*)::int`.as('assignee_count'),
+    })
+    .from(transactionAssignees)
+    .innerJoin(
+      transactions,
+      eq(transactions.id, transactionAssignees.transactionId)
+    )
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(settlementQualifying(orgId))
+    .groupBy(transactionAssignees.transactionId)
+    .as('assignee_counts');
 
-  const rows = await client
+const fetchSettlementScanRows = async (o: OrgDb | OrgTx) => {
+  const { exec, orgId } = openOrgDb(o);
+  const assigneeCounts = settlementAssigneeCounts(exec, orgId);
+
+  return exec
     .select({
       accountId: accounts.id,
+      transactionId: transactions.id,
       memberId: orgMembers.id,
-      // ::bigint + mapWith(Number): aggregate cents exceed int4 (dashboard.ts pattern).
-      signedCents: sql<number>`SUM(${signedAssigneeAmountSql})::bigint`.mapWith(
-        Number
-      ),
-    })
-    .from(accounts)
-    .innerJoin(transactions, eq(transactions.accountId, accounts.id))
-    .innerJoin(
-      assigneeCounts,
-      sql`${assigneeCounts.transactionId} = ${transactions.id} AND ${assigneeCounts.assigneeCount} = 1`
-    )
-    .innerJoin(
-      transactionAssignees,
-      eq(transactionAssignees.transactionId, transactions.id)
-    )
-    .innerJoin(orgMembers, eq(orgMembers.id, transactionAssignees.memberId))
-    .where(and(settlementQualifying(orgId), eq(orgMembers.orgId, orgId)))
-    .groupBy(accounts.id, orgMembers.id);
-
-  return new Map(
-    rows.map((r) => [
-      settlementLedgerPairKey(r.accountId, r.memberId),
-      r.signedCents,
-    ])
-  );
-};
-
-/** Shared balances: each shared (assignee count >= 2) transaction counted once per card. */
-const fetchSharedBalances = async (orgId: string, client: DbClient) => {
-  const assigneeCounts = assigneeCountsForOrg(orgId);
-
-  const sharedTx = client
-    .selectDistinct({
-      accountId: sql<string>`${accounts.id}`.as('account_id'),
-      transactionId: sql<string>`${transactions.id}`.as('transaction_id'),
+      assigneeCount: assigneeCounts.assigneeCount,
+      signedAssigneeCents: signedAssigneeAmountSql,
       signedTransactionCents: signedTransactionAmountSql,
     })
     .from(accounts)
     .innerJoin(transactions, eq(transactions.accountId, accounts.id))
     .innerJoin(
       assigneeCounts,
-      sql`${assigneeCounts.transactionId} = ${transactions.id} AND ${assigneeCounts.assigneeCount} >= 2`
+      eq(assigneeCounts.transactionId, transactions.id)
     )
     .innerJoin(
       transactionAssignees,
       eq(transactionAssignees.transactionId, transactions.id)
     )
     .innerJoin(orgMembers, eq(orgMembers.id, transactionAssignees.memberId))
-    .where(and(settlementQualifying(orgId), eq(orgMembers.orgId, orgId)))
-    .as('shared_txs');
-
-  const rows = await client
-    .select({
-      accountId: sharedTx.accountId,
-      totalCents:
-        sql<number>`SUM(${sharedTx.signedTransactionCents})::bigint`.mapWith(
-          Number
-        ),
-    })
-    .from(sharedTx)
-    .groupBy(sharedTx.accountId);
-
-  return new Map(rows.map((r) => [r.accountId, r.totalCents]));
-};
-
-/** Shared participants per card: distinct org members assigned to shared transactions. */
-const fetchSharedParticipants = async (orgId: string, client: DbClient) => {
-  const assigneeCounts = assigneeCountsForOrg(orgId);
-
-  const rows = await client
-    .selectDistinct({
-      accountId: accounts.id,
-      memberId: orgMembers.id,
-    })
-    .from(accounts)
-    .innerJoin(transactions, eq(transactions.accountId, accounts.id))
-    .innerJoin(
-      assigneeCounts,
-      sql`${assigneeCounts.transactionId} = ${transactions.id} AND ${assigneeCounts.assigneeCount} >= 2`
-    )
-    .innerJoin(
-      transactionAssignees,
-      eq(transactionAssignees.transactionId, transactions.id)
-    )
-    .innerJoin(orgMembers, eq(orgMembers.id, transactionAssignees.memberId))
-    .where(and(settlementQualifying(orgId), eq(orgMembers.orgId, orgId)));
-
-  const participantsByAccount = new Map<string, string[]>();
-  for (const r of rows) {
-    const ids = participantsByAccount.get(r.accountId) ?? [];
-    ids.push(r.memberId);
-    participantsByAccount.set(r.accountId, ids);
-  }
-  for (const ids of participantsByAccount.values()) {
-    ids.sort((a, b) => a.localeCompare(b));
-  }
-  return participantsByAccount;
+    .where(and(settlementQualifying(orgId), ...orgMembersForOrg(orgId)));
 };
 
 const settlementCreditCardSelect = {
@@ -150,17 +99,19 @@ const settlementCreditCardSelect = {
   statementDueDay: accounts.statementDueDay,
 };
 
-const fetchSettlementCreditCardAccounts = (orgId: string, client: DbClient) =>
-  client
+const fetchSettlementCreditCardAccounts = (o: OrgDb | OrgTx) => {
+  const { exec, orgId } = openOrgDb(o);
+  return exec
     .select(settlementCreditCardSelect)
     .from(accounts)
     .where(
       and(
-        eq(accounts.orgId, orgId),
+        ...accountsForOrg(orgId),
         isNull(accounts.archivedAt),
         eq(accounts.type, 'credit_card')
       )
     );
+};
 
 const settlementHouseholdMemberSelect = {
   memberId: orgMembers.id,
@@ -170,36 +121,33 @@ const settlementHouseholdMemberSelect = {
   imageUrl: users.imageUrl,
 };
 
-const fetchSettlementHouseholdMembers = (orgId: string, client: DbClient) =>
-  client
+const fetchSettlementHouseholdMembers = (o: OrgDb | OrgTx) => {
+  const { exec, orgId } = openOrgDb(o);
+  return exec
     .select(settlementHouseholdMemberSelect)
     .from(orgMembers)
     .innerJoin(users, eq(users.id, orgMembers.userId))
-    .where(eq(orgMembers.orgId, orgId));
+    .where(and(...orgMembersForOrg(orgId)));
+};
 
 /**
- * Settlement buckets aggregated in SQL: personal balances (assignee count 1),
- * shared balances (count >= 2, transaction counted once), shared participants.
- * Runs on the caller's transaction so every bucket reads the same snapshot.
+ * One org-scoped scan over qualifying credit-card transactions × assignees;
+ * buckets personal, shared balance, and shared participants via the pure ledger.
  */
-const fetchSettlementAggregateParts = async (
-  orgId: string,
-  client: DbClient
-) => {
-  const personalByPair = await fetchPersonalBalances(orgId, client);
-  const sharedByAccount = await fetchSharedBalances(orgId, client);
-  const participantsByAccount = await fetchSharedParticipants(orgId, client);
-  return { personalByPair, sharedByAccount, participantsByAccount };
+const fetchSettlementAggregateParts = async (o: OrgDb | OrgTx) => {
+  const scanRows = await fetchSettlementScanRows(o);
+  return aggregateSettlementLedger(scanRows);
 };
 
 /** Shared participants for one card — used by POST validation. */
-export const fetchSharedParticipantIds = async (
-  orgId: string,
+export const fetchSettlementSharedParticipantIds = async (
+  o: OrgDb | OrgTx,
   accountId: string
 ): Promise<string[]> => {
-  const assigneeCounts = assigneeCountsForOrg(orgId);
+  const { exec, orgId } = openOrgDb(o);
+  const assigneeCounts = settlementAssigneeCounts(exec, orgId);
 
-  const rows = await db
+  const rows = await exec
     .selectDistinct({
       memberId: orgMembers.id,
     })
@@ -218,7 +166,7 @@ export const fetchSharedParticipantIds = async (
       and(
         eq(transactions.accountId, accountId),
         settlementQualifying(orgId),
-        eq(orgMembers.orgId, orgId)
+        ...orgMembersForOrg(orgId)
       )
     );
 
@@ -232,70 +180,36 @@ export const fetchSharedParticipantIds = async (
  * (account × household member) pair with personal balances from aggregates (0 when no
  * personal activity). Shared bucket and participant ids are duplicated on each member row.
  */
-export const fetchSettlementBalances = async (orgId: string) =>
-  // One repeatable-read snapshot for every read feeding the response: a concurrent
-  // edit (assignee change, new member, archived card) cannot be half-visible.
-  db.transaction(
-    async (tx) => {
-      const { personalByPair, sharedByAccount, participantsByAccount } =
-        await fetchSettlementAggregateParts(orgId, tx);
-      const creditCardAccounts = await fetchSettlementCreditCardAccounts(
-        orgId,
-        tx
-      );
-      const householdMembers = await fetchSettlementHouseholdMembers(orgId, tx);
+export const listSettlementBalances = async (o: OrgDb | OrgTx) => {
+  const [
+    { personalByPair, sharedByAccount, participantsByAccount },
+    creditCardAccounts,
+    householdMembers,
+  ] = await Promise.all([
+    fetchSettlementAggregateParts(o),
+    fetchSettlementCreditCardAccounts(o),
+    fetchSettlementHouseholdMembers(o),
+  ]);
 
-      const creditCardRows = [];
-      for (const cc of creditCardAccounts) {
-        const sharedBalanceCents = sharedByAccount.get(cc.accountId) ?? 0;
-        const sharedParticipantIds =
-          participantsByAccount.get(cc.accountId) ?? [];
-        for (const m of householdMembers) {
-          const key = settlementLedgerPairKey(cc.accountId, m.memberId);
-          creditCardRows.push({
-            ...cc,
-            ...m,
-            personalBalanceCents: personalByPair.get(key) ?? 0,
-            sharedBalanceCents,
-            sharedParticipantIds,
-          });
-        }
-      }
+  const creditCardRows = [];
+  for (const cc of creditCardAccounts) {
+    const sharedBalanceCents = sharedByAccount.get(cc.accountId) ?? 0;
+    const sharedParticipantIds = participantsByAccount.get(cc.accountId) ?? [];
+    for (const m of householdMembers) {
+      const key = settlementLedgerPairKey(cc.accountId, m.memberId);
+      creditCardRows.push({
+        ...cc,
+        ...m,
+        personalBalanceCents: personalByPair.get(key) ?? 0,
+        sharedBalanceCents,
+        sharedParticipantIds,
+      });
+    }
+  }
 
-      return creditCardRows;
-    },
-    { isolationLevel: 'repeatable read', accessMode: 'read only' }
-  );
+  return creditCardRows;
+};
 
 export type SettlementBalanceRow = Awaited<
-  ReturnType<typeof fetchSettlementBalances>
+  ReturnType<typeof listSettlementBalances>
 >[number];
-
-const settlementAccountSelect = {
-  id: accounts.id,
-  name: accounts.name,
-  type: accounts.type,
-  archivedAt: accounts.archivedAt,
-};
-
-/**
- * Fetch account row for settlement validation (D-18).
- * Returns null if not found or wrong org.
- */
-export const fetchAccountForSettlement = async (
-  orgId: string,
-  accountId: string
-) => {
-  const rows = await db
-    .select(settlementAccountSelect)
-    .from(accounts)
-    .where(accountInOrg(orgId, accountId, { requireActive: false }))
-    .limit(1);
-  return rows.at(0) ?? null;
-};
-
-/** Verify a member belongs to this org (D-18). */
-export const memberBelongsToOrg = async (
-  orgId: string,
-  memberId: string
-): Promise<boolean> => orgMemberExistsInOrg(legacyOrgDb(orgId), memberId);

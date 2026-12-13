@@ -5,10 +5,8 @@ import type {
   UpdateTransactionServiceInput,
 } from '@ploutizo/validators';
 import { DomainError } from '@/lib/errors';
-import {
-  counterpartAccountBelongsToOrg,
-  refundOfExists,
-} from '@/data/transactions';
+import { fetchAccountWriteReference } from '@/data/accounts';
+import { transactionExistsInOrg } from '@/data/transactions';
 import {
   assertTransactionWriteOrgRefs,
   assigneeRowsForPatchSplitSum,
@@ -17,9 +15,12 @@ import {
   typeSpecificNullsForWrite,
 } from '@/services/transaction-write-planner';
 
+vi.mock('@/data/accounts', () => ({
+  fetchAccountWriteReference: vi.fn(),
+}));
+
 vi.mock('@/data/transactions', () => ({
-  counterpartAccountBelongsToOrg: vi.fn(),
-  refundOfExists: vi.fn(),
+  transactionExistsInOrg: vi.fn(),
 }));
 
 const MEMBER_A = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12';
@@ -211,14 +212,18 @@ describe('planUpdateTransactionWrite', () => {
 
 describe('assertTransactionWriteOrgRefs', () => {
   beforeEach(() => {
-    vi.mocked(counterpartAccountBelongsToOrg).mockReset();
-    vi.mocked(refundOfExists).mockReset();
-    vi.mocked(counterpartAccountBelongsToOrg).mockResolvedValue(true);
-    vi.mocked(refundOfExists).mockResolvedValue(true);
+    vi.mocked(fetchAccountWriteReference).mockReset();
+    vi.mocked(transactionExistsInOrg).mockReset();
+    vi.mocked(fetchAccountWriteReference).mockResolvedValue({
+      id: ACCOUNT_B,
+      type: 'chequing',
+      archivedAt: null,
+    });
+    vi.mocked(transactionExistsInOrg).mockResolvedValue(true);
   });
 
   it('rejects a counterpart account that is not in the org', async () => {
-    vi.mocked(counterpartAccountBelongsToOrg).mockResolvedValue(false);
+    vi.mocked(fetchAccountWriteReference).mockResolvedValue(null);
 
     const err = await assertTransactionWriteOrgRefs(ORG_ID, {
       type: 'transfer',
@@ -237,15 +242,15 @@ describe('assertTransactionWriteOrgRefs', () => {
       message:
         'counterpartAccountId references an account not in this household',
     });
-    expect(counterpartAccountBelongsToOrg).toHaveBeenCalledWith(
-      ORG_ID,
+    expect(fetchAccountWriteReference).toHaveBeenCalledWith(
+      expect.anything(),
       ACCOUNT_B,
-      undefined
+      { requireActive: false }
     );
   });
 
   it('rejects a refundOf transaction that is not in the org', async () => {
-    vi.mocked(refundOfExists).mockResolvedValue(false);
+    vi.mocked(transactionExistsInOrg).mockResolvedValue(false);
 
     const err = await assertTransactionWriteOrgRefs(ORG_ID, {
       type: 'refund',
@@ -264,7 +269,10 @@ describe('assertTransactionWriteOrgRefs', () => {
       code: 'INVALID_REFUND_REFERENCE',
       message: 'refundOf transaction not found in this household',
     });
-    expect(refundOfExists).toHaveBeenCalledWith(ORG_ID, REFUND_OF, undefined);
+    expect(transactionExistsInOrg).toHaveBeenCalledWith(
+      expect.anything(),
+      REFUND_OF
+    );
   });
 
   it('skips counterpart and refund checks when those fields are absent', async () => {
@@ -278,8 +286,8 @@ describe('assertTransactionWriteOrgRefs', () => {
       assignees: matchingAssignees,
     });
 
-    expect(counterpartAccountBelongsToOrg).not.toHaveBeenCalled();
-    expect(refundOfExists).not.toHaveBeenCalled();
+    expect(fetchAccountWriteReference).not.toHaveBeenCalled();
+    expect(transactionExistsInOrg).not.toHaveBeenCalled();
   });
 
   it('accepts in-org counterpart and refund references', async () => {
@@ -304,11 +312,14 @@ describe('assertTransactionWriteOrgRefs', () => {
       assignees: matchingAssignees,
     });
 
-    expect(refundOfExists).toHaveBeenCalledWith(ORG_ID, REFUND_OF, undefined);
-    expect(counterpartAccountBelongsToOrg).toHaveBeenCalledWith(
-      ORG_ID,
+    expect(transactionExistsInOrg).toHaveBeenCalledWith(
+      expect.anything(),
+      REFUND_OF
+    );
+    expect(fetchAccountWriteReference).toHaveBeenCalledWith(
+      expect.anything(),
       ACCOUNT_B,
-      undefined
+      { requireActive: false }
     );
   });
 });

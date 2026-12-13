@@ -1,4 +1,4 @@
-import { db } from '@ploutizo/db';
+import { openOrgDb } from '@ploutizo/db/org';
 import {
   accounts,
   categories,
@@ -19,6 +19,7 @@ import {
   exists,
   gt,
   gte,
+  ilike,
   inArray,
   isNotNull,
   isNull,
@@ -30,8 +31,8 @@ import {
   sql,
 } from 'drizzle-orm';
 import { TRANSACTION_FILTER_SENTINELS } from '@ploutizo/types';
-import { legacyOrgDb } from '@ploutizo/db/org';
-import type { Transaction } from '@ploutizo/db';
+import type { DbClient } from '@ploutizo/db';
+import type { OrgDb, OrgTx } from '@ploutizo/db/org';
 import type {
   DateRangeOperator,
   SortOrder,
@@ -39,14 +40,29 @@ import type {
   TransactionType,
 } from '@ploutizo/types';
 import type { SQL } from 'drizzle-orm';
-import { activeTransactions, transactionExistsInOrg } from '@/data/scope';
-import { fetchAccountWriteReference } from '@/data/accounts';
-import { searchMatchesCondition } from '@/data/transaction-list-search';
+import {
+  accountsForOrg,
+  categoriesForOrg,
+  importTransactionLinksForOrg,
+  orgMembersForOrg,
+  tagsForOrg,
+  transactionInOrg,
+  transactionsForOrg,
+} from '@/data/scope';
+import { allOrgMembersInOrg } from '@/data/org-members';
+import { allTagsInOrg } from '@/data/tags';
+import { NotFoundError } from '@/lib/errors';
 
 // Alias for counterpart account join (D-23) — left join to accounts using counterpartAccountId FK
 const counterpartAccounts = alias(accounts, 'counterpart_accounts');
 // Alias for refund self-join (D-24) — flat fields, no nested object
 const refundSource = alias(transactions, 'refund_source');
+
+/** Active transactions for an org: org_id + not soft-deleted. */
+export const activeTransactions = (orgId: string): SQL[] => [
+  ...transactionsForOrg(orgId),
+  isNull(transactions.deletedAt),
+];
 
 // D-04: full column projection for joined transaction rows
 const TX_COLUMNS = {
@@ -80,8 +96,7 @@ const TX_COLUMNS = {
   updatedAt: transactions.updatedAt,
 } as const;
 
-export type ListQueryParams = {
-  orgId: string;
+export type TransactionListParams = {
   page: number;
   limit: number;
   sort: TransactionSortField;
@@ -99,18 +114,63 @@ export type ListQueryParams = {
   importLink?: { batchId: string; outcome: 'created' | 'matched' };
 };
 
+const escapeIlikeLiteral = (value: string) =>
+  value.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
+
+const ilikePattern = (value: string) => `%${escapeIlikeLiteral(value)}%`;
+
+// Uncorrelated IN subqueries let Postgres hash each lookup once instead of
+// running correlated EXISTS lookups per row inside the OR.
+const searchMatchesCondition = (
+  exec: DbClient,
+  orgId: string,
+  term: string
+): SQL => {
+  const pattern = ilikePattern(term);
+  const matchingAccountIds = exec
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(and(...accountsForOrg(orgId), ilike(accounts.name, pattern)));
+  const condition = or(
+    ilike(transactions.description, pattern),
+    ilike(transactions.rawDescription, pattern),
+    inArray(
+      transactions.categoryId,
+      exec
+        .select({ id: categories.id })
+        .from(categories)
+        .where(and(...categoriesForOrg(orgId), ilike(categories.name, pattern)))
+    ),
+    inArray(transactions.accountId, matchingAccountIds),
+    inArray(transactions.counterpartAccountId, matchingAccountIds),
+    inArray(
+      transactions.id,
+      exec
+        .select({ id: transactionTags.transactionId })
+        .from(transactionTags)
+        .innerJoin(tags, eq(transactionTags.tagId, tags.id))
+        .where(and(...tagsForOrg(orgId), ilike(tags.name, pattern)))
+    )
+  );
+  if (condition === undefined) {
+    throw new Error('searchMatchesCondition: expected at least one OR branch');
+  }
+  return condition;
+};
+
 const importTransactionLinkExists = (
+  exec: DbClient,
   orgId: string,
   link: { batchId: string; outcome: 'created' | 'matched' }
 ) =>
   exists(
-    db
+    exec
       .select({ one: sql`1` })
       .from(importTransactionLinks)
       .where(
         and(
           eq(importTransactionLinks.transactionId, transactions.id),
-          eq(importTransactionLinks.orgId, orgId),
+          ...importTransactionLinksForOrg(orgId),
           eq(importTransactionLinks.batchId, link.batchId),
           eq(importTransactionLinks.outcome, link.outcome)
         )
@@ -128,7 +188,10 @@ const pushAnyOf = (conditions: SQL[], clauses: (SQL | undefined)[]) => {
 };
 
 // Absent operator is between. Every known operator has its own arm.
-const pushDateRangeCondition = (conditions: SQL[], params: ListQueryParams) => {
+const pushDateRangeCondition = (
+  conditions: SQL[],
+  params: TransactionListParams
+) => {
   const operator: DateRangeOperator = params.dateRange_op ?? 'between';
   switch (operator) {
     case 'after':
@@ -173,8 +236,12 @@ const pushDateRangeCondition = (conditions: SQL[], params: ListQueryParams) => {
   }
 };
 
-export const buildConditions = (params: ListQueryParams): SQL[] => {
-  const conditions: SQL[] = [...activeTransactions(params.orgId)];
+const buildConditions = (
+  exec: DbClient,
+  orgId: string,
+  params: TransactionListParams
+): SQL[] => {
+  const conditions: SQL[] = [...activeTransactions(orgId)];
 
   if (params.types?.length) {
     conditions.push(inArray(transactions.type, params.types));
@@ -205,7 +272,7 @@ export const buildConditions = (params: ListQueryParams): SQL[] => {
     for (const memberId of memberIds) {
       conditions.push(
         exists(
-          db
+          exec
             .select({ one: sql`1` })
             .from(transactionAssignees)
             .where(
@@ -228,7 +295,7 @@ export const buildConditions = (params: ListQueryParams): SQL[] => {
   if (params.tagIds?.length) {
     const { ids, none } = partitionNone(params.tagIds);
     const taggedWith = (tagIds?: string[]) =>
-      db
+      exec
         .select({ one: sql`1` })
         .from(transactionTags)
         .where(
@@ -244,12 +311,12 @@ export const buildConditions = (params: ListQueryParams): SQL[] => {
   }
 
   if (params.search) {
-    conditions.push(searchMatchesCondition(params.orgId, params.search));
+    conditions.push(searchMatchesCondition(exec, orgId, params.search));
   }
 
   if (params.importLink) {
     conditions.push(
-      importTransactionLinkExists(params.orgId, params.importLink)
+      importTransactionLinkExists(exec, orgId, params.importLink)
     );
   }
 
@@ -257,8 +324,12 @@ export const buildConditions = (params: ListQueryParams): SQL[] => {
 };
 
 // Paginated base rows query with joins to categories + accounts
-export const buildListQuery = async (params: ListQueryParams) => {
-  const conditions = buildConditions(params);
+export const listOrgTransactions = async (
+  o: OrgDb | OrgTx,
+  params: TransactionListParams
+) => {
+  const { exec, orgId } = openOrgDb(o);
+  const conditions = buildConditions(exec, orgId, params);
   const orderCol =
     params.sort === 'amount'
       ? transactions.amount
@@ -272,7 +343,7 @@ export const buildListQuery = async (params: ListQueryParams) => {
   const orderFn = params.order === 'asc' ? asc : desc;
   const offset = (params.page - 1) * params.limit;
 
-  return db
+  return exec
     .select(TX_COLUMNS)
     .from(transactions)
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
@@ -289,9 +360,13 @@ export const buildListQuery = async (params: ListQueryParams) => {
 };
 
 // Count query — returns total matching rows for pagination envelope (D-07)
-export const countQuery = async (params: ListQueryParams): Promise<number> => {
-  const conditions = buildConditions(params);
-  const [{ total }] = await db
+export const countOrgTransactions = async (
+  o: OrgDb | OrgTx,
+  params: TransactionListParams
+): Promise<number> => {
+  const { exec, orgId } = openOrgDb(o);
+  const conditions = buildConditions(exec, orgId, params);
+  const [{ total }] = await exec
     .select({ total: sql<number>`count(*)::int` })
     .from(transactions)
     .where(and(...conditions));
@@ -299,14 +374,9 @@ export const countQuery = async (params: ListQueryParams): Promise<number> => {
 };
 
 // Single transaction by id — same column projection as list (D-05)
-// Optional `tx`: when provided, read participates in the caller's transaction (e.g. PATCH split validation + write).
-export const fetchTransactionById = async (
-  orgId: string,
-  id: string,
-  tx?: Transaction
-) => {
-  const ex = tx ?? db;
-  const rows = await ex
+export const fetchTransactionById = async (o: OrgDb | OrgTx, id: string) => {
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .select(TX_COLUMNS)
     .from(transactions)
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
@@ -323,24 +393,22 @@ export const fetchTransactionById = async (
 
 // Enrich a page of base rows with assignees and tags via parallel sub-queries.
 // Avoids cartesian product from multi-level left joins (RESEARCH.md Pitfall 1).
-// Optional `tx`: when provided, reads use the caller's transaction executor.
-export const enrichTransactions = async (
-  orgId: string,
-  baseRows: { id: string }[],
-  tx?: Transaction
+export const enrichOrgTransactions = async (
+  o: OrgDb | OrgTx,
+  baseRows: { id: string }[]
 ) => {
-  const ex = tx ?? db;
+  const { exec, orgId } = openOrgDb(o);
   const txIds = baseRows.map((r) => r.id);
   if (txIds.length === 0) {
     return {
-      assigneeMap: {} as Record<string, unknown[]>,
-      tagMap: {} as Record<string, unknown[]>,
+      assigneeMap: {} as Record<string, never[]>,
+      tagMap: {} as Record<string, never[]>,
     };
   }
 
   // Pitfall 6: guard against inArray([]) which generates invalid SQL
   const [assigneeRows, tagRows] = await Promise.all([
-    ex
+    exec
       .select({
         transactionId: transactionAssignees.transactionId,
         memberId: transactionAssignees.memberId,
@@ -362,13 +430,13 @@ export const enrichTransactions = async (
       .innerJoin(users, eq(users.id, orgMembers.userId))
       .where(
         and(
-          eq(transactions.orgId, orgId),
-          eq(orgMembers.orgId, orgId),
+          ...transactionsForOrg(orgId),
+          ...orgMembersForOrg(orgId),
           inArray(transactionAssignees.transactionId, txIds)
         )
       ),
 
-    ex
+    exec
       .select({
         transactionId: transactionTags.transactionId,
         id: tags.id,
@@ -383,8 +451,8 @@ export const enrichTransactions = async (
       .innerJoin(tags, eq(transactionTags.tagId, tags.id))
       .where(
         and(
-          eq(transactions.orgId, orgId),
-          eq(tags.orgId, orgId),
+          ...transactionsForOrg(orgId),
+          ...tagsForOrg(orgId),
           inArray(transactionTags.transactionId, txIds)
         )
       ),
@@ -401,33 +469,15 @@ export const enrichTransactions = async (
   return { assigneeMap, tagMap };
 };
 
-// Validate counterpartAccountId belongs to the same org — T1 security mitigation (T-03.4.1-T1)
-export const counterpartAccountBelongsToOrg = async (
-  orgId: string,
-  accountId: string,
-  tx?: Transaction
-): Promise<boolean> =>
-  Boolean(
-    await fetchAccountWriteReference(legacyOrgDb(orgId, tx), accountId, {
-      requireActive: false,
-    })
-  );
-
-// Validate that a refundOf transaction ID exists in the same org (D-13)
-export const refundOfExists = async (
-  orgId: string,
-  refundOfId: string,
-  tx?: Transaction
-): Promise<boolean> => transactionExistsInOrg(orgId, refundOfId, tx);
-
 // Soft-delete a transaction by setting deletedAt = now() (D-15).
 // WHERE: eq(id) + eq(orgId) + isNull(deletedAt) — prevents cross-org and double-delete.
 // Returns {id} on success or null if not found / wrong org / already deleted.
-export const softDeleteTransactionQuery = async (
-  orgId: string,
+export const softDeleteTransactionById = async (
+  o: OrgDb | OrgTx,
   id: string
 ): Promise<{ id: string } | null> => {
-  const rows = await db
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .update(transactions)
     .set({ deletedAt: new Date(), updatedAt: new Date() })
     .where(and(eq(transactions.id, id), ...activeTransactions(orgId)))
@@ -438,17 +488,18 @@ export const softDeleteTransactionQuery = async (
 // Restore a soft-deleted transaction by setting deletedAt = null (D-15).
 // WHERE: eq(id) + eq(orgId) + isNotNull(deletedAt) — only restores actually-deleted rows (T-03.3-05).
 // Returns {id} on success or null if not found / wrong org / already active.
-export const restoreTransactionQuery = async (
-  orgId: string,
+export const restoreTransactionById = async (
+  o: OrgDb | OrgTx,
   id: string
 ): Promise<{ id: string } | null> => {
-  const rows = await db
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .update(transactions)
     .set({ deletedAt: null, updatedAt: new Date() })
     .where(
       and(
         eq(transactions.id, id),
-        eq(transactions.orgId, orgId),
+        ...transactionsForOrg(orgId),
         isNotNull(transactions.deletedAt) // only restore actually-deleted rows
       )
     )
@@ -456,16 +507,20 @@ export const restoreTransactionQuery = async (
   return rows.at(0) ?? null;
 };
 
-// Update scalar columns for a transaction inside an outer db.transaction() (tx is passed in).
+export type TransactionRowUpdate = Partial<
+  Omit<typeof transactions.$inferInsert, 'orgId' | 'id' | 'createdAt'>
+>;
+
+// Update scalar columns for a transaction.
 // WHERE: eq(id) + eq(orgId) + isNull(deletedAt) — Pitfall 7: 0 rows → returns null → caller sends 404.
 // Returns the updated row or null if not found / wrong org / already deleted.
-export const updateTransactionScalarsQuery = async (
-  tx: Transaction,
-  orgId: string,
+export const updateTransactionRow = async (
+  o: OrgDb | OrgTx,
   id: string,
-  data: Record<string, unknown>
+  data: TransactionRowUpdate
 ) => {
-  const rows = await tx
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .update(transactions)
     .set({ ...data, updatedAt: new Date() })
     .where(and(eq(transactions.id, id), ...activeTransactions(orgId)))
@@ -473,11 +528,64 @@ export const updateTransactionScalarsQuery = async (
   return rows.at(0) ?? null;
 };
 
-// Replace-all assignees for a transaction inside an outer db.transaction().
+export const transactionExistsInOrg = async (
+  o: OrgDb | OrgTx,
+  transactionId: string
+): Promise<boolean> => {
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(transactionInOrg(orgId, transactionId))
+    .limit(1);
+  return rows.length > 0;
+};
+
+/**
+ * Org + destination-account ownership for import match writes.
+ * Includes soft-deleted rows so a saved decision can still be cleared;
+ * review evaluation explains `deleted_target`.
+ */
+export const transactionExistsOnAccount = async (
+  o: OrgDb | OrgTx,
+  transactionId: string,
+  accountId: string
+): Promise<boolean> => {
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(transactionInOrg(orgId, transactionId, accountId))
+    .limit(1);
+  return rows.length > 0;
+};
+
+/** Transaction ids (including soft-deleted) from the list that exist under the bound org. */
+export const listTransactionIdsInOrg = async (
+  o: OrgDb | OrgTx,
+  transactionIds: readonly string[]
+): Promise<Set<string>> => {
+  const { exec, orgId } = openOrgDb(o);
+  if (transactionIds.length === 0) return new Set();
+  const rows = await exec
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(
+      and(
+        ...transactionsForOrg(orgId),
+        inArray(transactions.id, [...new Set(transactionIds)])
+      )
+    );
+  return new Set(rows.map((row) => row.id));
+};
+
+// Replace-all assignees for a transaction. Ownership of the transaction and
+// every member is verified before existing rows are deleted, so a foreign
+// memberId throws and leaves valid links intact.
 // D-03: always deletes existing rows first; inserts new ones if assignees is non-empty.
 // percentage column is numeric — Drizzle expects string.
-export const replaceAssignees = async (
-  tx: Transaction,
+export const replaceTransactionAssignees = async (
+  o: OrgDb | OrgTx,
   transactionId: string,
   assignees: {
     memberId: string;
@@ -485,11 +593,24 @@ export const replaceAssignees = async (
     percentage: number;
   }[]
 ): Promise<void> => {
-  await tx
+  if (!(await transactionExistsInOrg(o, transactionId))) {
+    throw new NotFoundError('Transaction not found.');
+  }
+  if (
+    assignees.length > 0 &&
+    !(await allOrgMembersInOrg(
+      o,
+      assignees.map((assignee) => assignee.memberId)
+    ))
+  ) {
+    throw new NotFoundError('Member not found in this household');
+  }
+  const { exec } = openOrgDb(o);
+  await exec
     .delete(transactionAssignees)
     .where(eq(transactionAssignees.transactionId, transactionId));
   if (assignees.length > 0) {
-    await tx.insert(transactionAssignees).values(
+    await exec.insert(transactionAssignees).values(
       assignees.map((a) => ({
         transactionId,
         memberId: a.memberId,
@@ -500,18 +621,27 @@ export const replaceAssignees = async (
   }
 };
 
-// Replace-all tags for a transaction inside an outer db.transaction().
+// Replace-all tags for a transaction. Ownership of the transaction and every
+// tag is verified before existing rows are deleted, so a foreign tagId
+// throws and leaves valid links intact.
 // D-03: always deletes existing rows first; inserts new ones if tagIds is non-empty.
-export const replaceTags = async (
-  tx: Transaction,
+export const replaceTransactionTags = async (
+  o: OrgDb | OrgTx,
   transactionId: string,
   tagIds: string[]
 ): Promise<void> => {
-  await tx
+  if (!(await transactionExistsInOrg(o, transactionId))) {
+    throw new NotFoundError('Transaction not found.');
+  }
+  if (tagIds.length > 0 && !(await allTagsInOrg(o, tagIds))) {
+    throw new NotFoundError('Tag not found');
+  }
+  const { exec } = openOrgDb(o);
+  await exec
     .delete(transactionTags)
     .where(eq(transactionTags.transactionId, transactionId));
   if (tagIds.length > 0) {
-    await tx
+    await exec
       .insert(transactionTags)
       .values(tagIds.map((tagId) => ({ transactionId, tagId })));
   }

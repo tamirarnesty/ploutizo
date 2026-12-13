@@ -10,7 +10,7 @@ import {
   isTransactionType,
 } from '@ploutizo/types';
 import type { DateRangeOperator, TransactionType } from '@ploutizo/types';
-import type { ListQueryParams } from '@/data/transactions';
+import type { TransactionListParams } from '@/data/transactions';
 import type { AppEnv } from '@/types';
 import { DomainError } from '@/lib/errors';
 import { appValidator } from '@/lib/validator';
@@ -101,7 +101,7 @@ transactionsRouter.get('/', async (c) => {
   const tagIds = parseListParam(c.req.query('tagIds'));
   const importBatchId = c.req.query('importBatchId');
   const importOutcome = c.req.query('importOutcome');
-  let importLink: ListQueryParams['importLink'];
+  let importLink: TransactionListParams['importLink'];
   if (importBatchId !== undefined || importOutcome !== undefined) {
     const parsed = importTransactionLinkFilterSchema.safeParse({
       batchId: importBatchId,
@@ -117,7 +117,7 @@ transactionsRouter.get('/', async (c) => {
     importLink = parsed.data;
   }
 
-  const params: ListQueryParams = {
+  const params: TransactionListParams & { orgId: string } = {
     orgId,
     page,
     limit,

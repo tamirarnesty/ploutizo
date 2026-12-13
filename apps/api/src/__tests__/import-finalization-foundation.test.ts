@@ -9,14 +9,13 @@ import {
   TXN,
   accountRef,
   insertedRows,
-  mockTx,
   resetTransactionWriteHarness,
   roundTrips,
   seedOrg,
 } from './transaction-write-harness';
 import {
   fetchTransactionById,
-  updateTransactionScalarsQuery,
+  updateTransactionRow,
 } from '@/data/transactions';
 import { createTransaction } from '@/services/transaction-create';
 import { updateTransaction } from '@/services/transactions';
@@ -158,7 +157,7 @@ describe('import finalization foundation — transaction provenance', () => {
       categoryId: CATEGORY,
       counterpartAccountId: FUNDING,
     } as never);
-    vi.mocked(updateTransactionScalarsQuery).mockResolvedValue({
+    vi.mocked(updateTransactionRow).mockResolvedValue({
       id: TXN,
       type: 'settlement',
       categoryId: CATEGORY,
@@ -175,9 +174,8 @@ describe('import finalization foundation — transaction provenance', () => {
       assignees: [{ memberId: MEMBER, amountCents: 25000, percentage: 100 }],
     });
 
-    expect(updateTransactionScalarsQuery).toHaveBeenCalledWith(
-      mockTx,
-      ORG,
+    expect(updateTransactionRow).toHaveBeenCalledWith(
+      expect.anything(),
       TXN,
       expect.objectContaining({
         type: 'settlement',
@@ -185,8 +183,7 @@ describe('import finalization foundation — transaction provenance', () => {
         counterpartAccountId: FUNDING,
       })
     );
-    const scalarPayload = vi.mocked(updateTransactionScalarsQuery).mock
-      .calls[0]?.[3];
+    const scalarPayload = vi.mocked(updateTransactionRow).mock.calls[0]?.[2];
     expect(scalarPayload).not.toHaveProperty('importBatchId');
     expect(scalarPayload).not.toHaveProperty('externalId');
     expect(scalarPayload).not.toHaveProperty('rawDescription');

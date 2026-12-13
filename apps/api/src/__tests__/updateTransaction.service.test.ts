@@ -3,12 +3,12 @@ import { db } from '@ploutizo/db';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { restoreTransaction, updateTransaction } from '@/services/transactions';
 import {
-  enrichTransactions,
+  enrichOrgTransactions,
   fetchTransactionById,
-  replaceAssignees,
-  replaceTags,
-  restoreTransactionQuery,
-  updateTransactionScalarsQuery,
+  replaceTransactionAssignees,
+  replaceTransactionTags,
+  restoreTransactionById,
+  updateTransactionRow,
 } from '@/data/transactions';
 
 const TXN_ID = '550e8400-e29b-41d4-a716-446655440010';
@@ -64,13 +64,12 @@ vi.mock('@ploutizo/db', () => ({
 
 vi.mock('@/data/transactions', () => ({
   fetchTransactionById: vi.fn(),
-  enrichTransactions: vi.fn(),
-  updateTransactionScalarsQuery: vi.fn(),
-  replaceAssignees: vi.fn(),
-  replaceTags: vi.fn(),
-  restoreTransactionQuery: vi.fn(),
-  counterpartAccountBelongsToOrg: vi.fn().mockResolvedValue(true),
-  refundOfExists: vi.fn().mockResolvedValue(true),
+  enrichOrgTransactions: vi.fn(),
+  updateTransactionRow: vi.fn(),
+  replaceTransactionAssignees: vi.fn(),
+  replaceTransactionTags: vi.fn(),
+  restoreTransactionById: vi.fn(),
+  transactionExistsInOrg: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock('@/data/accounts', () => ({
@@ -93,34 +92,32 @@ vi.mock('@/data/tags', () => ({
   allTagsInOrg: vi.fn().mockResolvedValue(true),
 }));
 
-vi.mock('@/data/scope', () => ({
-  transactionExistsInOrg: vi.fn().mockResolvedValue(true),
-}));
-
 const expectTxConsistentReads = () => {
-  expect(fetchTransactionById).toHaveBeenCalledWith(ORG_ID, TXN_ID, mockTx);
-  expect(enrichTransactions).toHaveBeenCalledWith(ORG_ID, [baseTxRow], mockTx);
+  expect(fetchTransactionById).toHaveBeenCalledWith(expect.anything(), TXN_ID);
+  expect(enrichOrgTransactions).toHaveBeenCalledWith(expect.anything(), [
+    baseTxRow,
+  ]);
 };
 
 describe('updateTransaction — PATCH split-sum validation', () => {
   beforeEach(() => {
     vi.mocked(db.transaction).mockClear();
     vi.mocked(fetchTransactionById).mockReset();
-    vi.mocked(enrichTransactions).mockReset();
-    vi.mocked(updateTransactionScalarsQuery).mockReset();
-    vi.mocked(replaceAssignees).mockReset();
-    vi.mocked(replaceTags).mockReset();
-    vi.mocked(restoreTransactionQuery).mockReset();
+    vi.mocked(enrichOrgTransactions).mockReset();
+    vi.mocked(updateTransactionRow).mockReset();
+    vi.mocked(replaceTransactionAssignees).mockReset();
+    vi.mocked(replaceTransactionTags).mockReset();
+    vi.mocked(restoreTransactionById).mockReset();
 
     vi.mocked(fetchTransactionById).mockResolvedValue(baseTxRow as never);
-    vi.mocked(updateTransactionScalarsQuery).mockResolvedValue({
+    vi.mocked(updateTransactionRow).mockResolvedValue({
       ...baseTxRow,
       amount: 6000,
     } as never);
   });
 
   it('rejects amount-only PATCH when persisted assignees no longer sum to new amount', async () => {
-    vi.mocked(enrichTransactions).mockResolvedValue({
+    vi.mocked(enrichOrgTransactions).mockResolvedValue({
       assigneeMap: {
         [TXN_ID]: [
           { memberId: MEMBER_A, amountCents: 3000 },
@@ -128,7 +125,7 @@ describe('updateTransaction — PATCH split-sum validation', () => {
         ],
       },
       tagMap: { [TXN_ID]: [] },
-    });
+    } as never);
 
     await expect(
       updateTransaction(ORG_ID, TXN_ID, {
@@ -137,13 +134,13 @@ describe('updateTransaction — PATCH split-sum validation', () => {
       })
     ).rejects.toThrow('Assignee amounts must sum to transaction amount');
 
-    expect(updateTransactionScalarsQuery).not.toHaveBeenCalled();
-    expect(replaceAssignees).not.toHaveBeenCalled();
+    expect(updateTransactionRow).not.toHaveBeenCalled();
+    expect(replaceTransactionAssignees).not.toHaveBeenCalled();
     expectTxConsistentReads();
   });
 
   it('allows amount-only PATCH when persisted assignees sum to new amount', async () => {
-    vi.mocked(enrichTransactions).mockResolvedValue({
+    vi.mocked(enrichOrgTransactions).mockResolvedValue({
       assigneeMap: {
         [TXN_ID]: [
           { memberId: MEMBER_A, amountCents: 3600 },
@@ -151,7 +148,7 @@ describe('updateTransaction — PATCH split-sum validation', () => {
         ],
       },
       tagMap: { [TXN_ID]: [] },
-    });
+    } as never);
 
     const result = await updateTransaction(ORG_ID, TXN_ID, {
       ...amountOnlyPayload,
@@ -159,8 +156,8 @@ describe('updateTransaction — PATCH split-sum validation', () => {
     });
 
     expect(result).toMatchObject({ amount: 6000 });
-    expect(updateTransactionScalarsQuery).toHaveBeenCalled();
-    expect(replaceAssignees).not.toHaveBeenCalled();
+    expect(updateTransactionRow).toHaveBeenCalled();
+    expect(replaceTransactionAssignees).not.toHaveBeenCalled();
     expectTxConsistentReads();
   });
 
@@ -176,9 +173,12 @@ describe('updateTransaction — PATCH split-sum validation', () => {
       })
     ).rejects.toThrow('Assignee amounts must sum to transaction amount');
 
-    expect(updateTransactionScalarsQuery).not.toHaveBeenCalled();
-    expect(fetchTransactionById).toHaveBeenCalledWith(ORG_ID, TXN_ID, mockTx);
-    expect(enrichTransactions).not.toHaveBeenCalled();
+    expect(updateTransactionRow).not.toHaveBeenCalled();
+    expect(fetchTransactionById).toHaveBeenCalledWith(
+      expect.anything(),
+      TXN_ID
+    );
+    expect(enrichOrgTransactions).not.toHaveBeenCalled();
   });
 
   it('replaces assignees after successful split validation without loading persisted rows', async () => {
@@ -192,9 +192,8 @@ describe('updateTransaction — PATCH split-sum validation', () => {
       assignees: newAssignees,
     });
 
-    expect(updateTransactionScalarsQuery).toHaveBeenCalledWith(
-      mockTx,
-      ORG_ID,
+    expect(updateTransactionRow).toHaveBeenCalledWith(
+      expect.anything(),
       TXN_ID,
       expect.objectContaining({
         type: 'expense',
@@ -204,9 +203,16 @@ describe('updateTransaction — PATCH split-sum validation', () => {
         incomeType: null,
       })
     );
-    expect(replaceAssignees).toHaveBeenCalledWith(mockTx, TXN_ID, newAssignees);
-    expect(fetchTransactionById).toHaveBeenCalledWith(ORG_ID, TXN_ID, mockTx);
-    expect(enrichTransactions).not.toHaveBeenCalled();
+    expect(replaceTransactionAssignees).toHaveBeenCalledWith(
+      expect.anything(),
+      TXN_ID,
+      newAssignees
+    );
+    expect(fetchTransactionById).toHaveBeenCalledWith(
+      expect.anything(),
+      TXN_ID
+    );
+    expect(enrichOrgTransactions).not.toHaveBeenCalled();
   });
 
   it('throws NotFoundError when transaction is not found before validation', async () => {
@@ -216,12 +222,12 @@ describe('updateTransaction — PATCH split-sum validation', () => {
       updateTransaction(ORG_ID, TXN_ID, expensePayload)
     ).rejects.toBeInstanceOf(NotFoundError);
 
-    expect(enrichTransactions).not.toHaveBeenCalled();
-    expect(updateTransactionScalarsQuery).not.toHaveBeenCalled();
+    expect(enrichOrgTransactions).not.toHaveBeenCalled();
+    expect(updateTransactionRow).not.toHaveBeenCalled();
   });
 
   it('maps an active external-id conflict during update to a domain conflict', async () => {
-    vi.mocked(updateTransactionScalarsQuery).mockRejectedValueOnce({
+    vi.mocked(updateTransactionRow).mockRejectedValueOnce({
       code: '23505',
       constraint: 'transactions_active_account_external_id_idx',
     });
@@ -236,7 +242,7 @@ describe('updateTransaction — PATCH split-sum validation', () => {
   });
 
   it('maps an active external-id conflict during restore to a domain conflict', async () => {
-    vi.mocked(restoreTransactionQuery).mockRejectedValueOnce({
+    vi.mocked(restoreTransactionById).mockRejectedValueOnce({
       code: '23505',
       constraint: 'transactions_active_account_external_id_idx',
     });

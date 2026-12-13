@@ -1,10 +1,11 @@
+import { openOrgDb } from '@ploutizo/db/org';
 import { and, eq, gte, lte, sql } from 'drizzle-orm';
-import { db } from '@ploutizo/db';
 import { categories, transactions } from '@ploutizo/db/schema';
 import type { ColourToken, DashboardOverviewGrain } from '@ploutizo/types';
-import type { DbClient } from '@ploutizo/db';
+import type { OrgDb, OrgTx } from '@ploutizo/db/org';
 import type { SQL } from 'drizzle-orm';
-import { activeTransactions, categoriesForOrg } from '@/data/scope';
+import { categoriesForOrg } from '@/data/scope';
+import { activeTransactions } from '@/data/transactions';
 
 const netSpendAmountSql = sql<number>`coalesce(sum(
   case
@@ -43,13 +44,13 @@ export type SpendTrendBucketRow = {
 };
 
 export const fetchNetSpendByBucket = async (
-  orgId: string,
+  o: OrgDb | OrgTx,
   grain: DashboardOverviewGrain,
-  window: SpendWindow,
-  client: DbClient = db
+  window: SpendWindow
 ): Promise<SpendTrendBucketRow[]> => {
+  const { exec, orgId } = openOrgDb(o);
   const bucketStart = BUCKET_START_SQL[grain].as('bucket_start');
-  return client
+  return exec
     .select({
       bucketStart,
       amountCents: netSpendAmountSql.as('amount_cents'),
@@ -62,10 +63,10 @@ export const fetchNetSpendByBucket = async (
 
 /** First and last day with spend; both null when there is none. */
 export const fetchSpendDateBounds = async (
-  orgId: string,
-  client: DbClient = db
+  o: OrgDb | OrgTx
 ): Promise<{ first: string | null; last: string | null }> => {
-  const [bounds] = await client
+  const { exec, orgId } = openOrgDb(o);
+  const [bounds] = await exec
     .select({
       first: sql<
         string | null
@@ -94,11 +95,11 @@ export type NetSpendByCategory = {
 
 /** Net spend per category, plus the net spend with no category, in one grouped query. */
 export const fetchNetSpendByCategory = async (
-  orgId: string,
-  window: SpendWindow,
-  client: DbClient = db
+  o: OrgDb | OrgTx,
+  window: SpendWindow
 ): Promise<NetSpendByCategory> => {
-  const rows = await client
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .select({
       categoryId: transactions.categoryId,
       name: categories.name,

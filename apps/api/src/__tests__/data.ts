@@ -7,9 +7,13 @@ import {
   orgMembers,
   orgs,
   tags,
+  transactionAssignees,
+  transactionTags,
+  transactions,
   users,
 } from '@ploutizo/db/schema';
 import { eq, inArray } from 'drizzle-orm';
+import type { AccountType } from '@ploutizo/types';
 
 /** Seeds an org row through `systemDb` (test fixture only). */
 export const seedOrg = async (orgId: string, name?: string) => {
@@ -39,11 +43,12 @@ export const getTagById = async (id: string) => {
 export const seedAccount = async (
   orgId: string,
   name: string,
-  archivedAt: Date | null = null
+  archivedAt: Date | null = null,
+  type: AccountType = 'chequing'
 ) => {
   const [row] = await systemDb
     .insert(accounts)
-    .values({ orgId, name, type: 'chequing', archivedAt })
+    .values({ orgId, name, type, archivedAt })
     .returning();
   return row;
 };
@@ -147,8 +152,66 @@ export const getOrgMemberById = async (id: string) => {
   return rows.at(0) ?? null;
 };
 
+/** Seeds a transaction row through `systemDb` (test fixture only). */
+export const seedTransaction = async (
+  orgId: string,
+  accountId: string,
+  values: Partial<
+    Omit<typeof transactions.$inferInsert, 'orgId' | 'accountId' | 'id'>
+  > = {}
+) => {
+  const [row] = await systemDb
+    .insert(transactions)
+    .values({
+      orgId,
+      accountId,
+      type: 'expense',
+      amount: 1000,
+      date: '2026-03-01',
+      description: 'seeded transaction',
+      ...values,
+    })
+    .returning();
+  return row;
+};
+
+/** Seeds a transaction assignee row through `systemDb` (test fixture only). */
+export const seedTransactionAssignee = async (
+  transactionId: string,
+  memberId: string,
+  amountCents: number
+) => {
+  const [row] = await systemDb
+    .insert(transactionAssignees)
+    .values({ transactionId, memberId, amountCents, percentage: '100' })
+    .returning();
+  return row;
+};
+
+/** Seeds a transaction tag link through `systemDb` (test fixture only). */
+export const seedTransactionTag = async (
+  transactionId: string,
+  tagId: string
+) => {
+  const [row] = await systemDb
+    .insert(transactionTags)
+    .values({ transactionId, tagId })
+    .returning();
+  return row;
+};
+
+/** Reads one transaction by id through `systemDb` (test fixture only). */
+export const getTransactionById = async (id: string) => {
+  const rows = await systemDb
+    .select()
+    .from(transactions)
+    .where(eq(transactions.id, id));
+  return rows.at(0) ?? null;
+};
+
 /** Deletes an org and its org-scoped rows through `systemDb` (test fixture only). */
 export const deleteOrg = async (orgId: string) => {
+  await systemDb.delete(transactions).where(eq(transactions.orgId, orgId));
   await systemDb.delete(tags).where(eq(tags.orgId, orgId));
   await systemDb.delete(merchantRules).where(eq(merchantRules.orgId, orgId));
   await systemDb.delete(categories).where(eq(categories.orgId, orgId));

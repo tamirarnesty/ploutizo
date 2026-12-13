@@ -10,7 +10,7 @@ import {
   updateTransaction,
 } from '../services/transactions';
 import { createRouteTestApp } from './testUtils';
-import type { ListQueryParams } from '../data/transactions';
+import type { TransactionListParams } from '../data/transactions';
 import type { MockDbTransactionClient } from './testUtils';
 
 // Re-import mocked service functions so per-test overrides work
@@ -378,7 +378,7 @@ describe('GET /api/transactions', () => {
     const res = await app.request('/?search=%20groceries%20');
     expect(res.status).toBe(200);
     const callArgs = vi.mocked(listTransactions).mock.calls[0]?.[0] as
-      ListQueryParams | undefined;
+      (TransactionListParams & { orgId: string }) | undefined;
     expect(callArgs?.search).toBe('groceries');
   });
 
@@ -387,7 +387,7 @@ describe('GET /api/transactions', () => {
     const res = await app.request('/?search=%20%20');
     expect(res.status).toBe(200);
     const callArgs = vi.mocked(listTransactions).mock.calls[0]?.[0] as
-      ListQueryParams | undefined;
+      (TransactionListParams & { orgId: string }) | undefined;
     expect(callArgs?.search).toBeUndefined();
   });
 
@@ -398,7 +398,7 @@ describe('GET /api/transactions', () => {
     );
     expect(res.status).toBe(200);
     const callArgs = vi.mocked(listTransactions).mock.calls[0]?.[0] as
-      ListQueryParams | undefined;
+      (TransactionListParams & { orgId: string }) | undefined;
     expect(callArgs?.types).toEqual(['expense', 'income']);
     expect(callArgs?.accountIds).toEqual(['a', 'b']);
     expect(callArgs?.categoryIds).toEqual(['none']);
@@ -411,7 +411,7 @@ describe('GET /api/transactions', () => {
     const res = await app.request('/?dateFrom=2026-01-01&dateRange_op=after');
     expect(res.status).toBe(200);
     const callArgs = vi.mocked(listTransactions).mock.calls[0]?.[0] as
-      ListQueryParams | undefined;
+      (TransactionListParams & { orgId: string }) | undefined;
     expect(callArgs?.dateRange_op).toBe('after');
     expect(callArgs?.dateFrom).toBe('2026-01-01');
   });
@@ -441,7 +441,7 @@ describe('GET /api/transactions', () => {
     );
     expect(res.status).toBe(200);
     const callArgs = vi.mocked(listTransactions).mock.calls[0]?.[0] as
-      ListQueryParams | undefined;
+      (TransactionListParams & { orgId: string }) | undefined;
     expect(callArgs?.importLink).toEqual({
       batchId: '550e8400-e29b-41d4-a716-446655440040',
       outcome: 'matched',

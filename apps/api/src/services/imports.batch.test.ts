@@ -18,7 +18,7 @@ import { listRefundTargetExpensesByIds } from '@/lib/queries/import-refund-targe
 import {
   transactionExistsInOrg,
   transactionExistsOnAccount,
-} from '@/data/scope';
+} from '@/data/transactions';
 
 vi.mock('@ploutizo/db', () => ({
   db: { transaction: vi.fn() },
@@ -49,7 +49,7 @@ vi.mock('@/data/org-members', () => ({
   listOrgMembers: vi.fn(),
 }));
 
-vi.mock('@/data/scope', () => ({
+vi.mock('@/data/transactions', () => ({
   transactionExistsInOrg: vi.fn(),
   transactionExistsOnAccount: vi.fn(),
 }));

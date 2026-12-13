@@ -14,6 +14,7 @@ import {
   validateArchivedAccountAvailability,
   validateTransactionAccountPolicy,
 } from '@ploutizo/utils/transaction-policy';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type { Transaction } from '@ploutizo/db';
 import type { TransactionType } from '@ploutizo/types';
 import type {
@@ -24,10 +25,8 @@ import type { AccountWriteReference } from '@/data/accounts';
 
 import { DomainError } from '@/lib/errors';
 import { isExternalIdUniqueViolation } from '@/lib/isUniqueViolation';
-import {
-  counterpartAccountBelongsToOrg,
-  refundOfExists,
-} from '@/data/transactions';
+import { fetchAccountWriteReference } from '@/data/accounts';
+import { transactionExistsInOrg } from '@/data/transactions';
 
 export type TransactionWriteAccounts = {
   account: AccountWriteReference;
@@ -162,17 +161,18 @@ export const assertTransactionWriteOrgRefs = async (
   data: CreateTransactionInput | UpdateTransactionServiceInput,
   tx?: Transaction
 ): Promise<void> => {
+  const o = legacyOrgDb(orgId, tx);
   if ('counterpartAccountId' in data && data.counterpartAccountId) {
-    const valid = await counterpartAccountBelongsToOrg(
-      orgId,
-      data.counterpartAccountId,
-      tx
+    const valid = Boolean(
+      await fetchAccountWriteReference(o, data.counterpartAccountId, {
+        requireActive: false,
+      })
     );
     if (!valid) throw invalidCounterpartAccountError();
   }
 
   if ('refundOf' in data && data.refundOf) {
-    const owned = await refundOfExists(orgId, data.refundOf, tx);
+    const owned = await transactionExistsInOrg(o, data.refundOf);
     if (!owned) throw invalidRefundReferenceError();
   }
 };

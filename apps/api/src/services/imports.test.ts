@@ -29,7 +29,7 @@ import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
 import {
   transactionExistsInOrg,
   transactionExistsOnAccount,
-} from '@/data/scope';
+} from '@/data/transactions';
 import {
   fetchAccountWriteReference,
   listAccountMemberDetails,
@@ -95,7 +95,7 @@ vi.mock('@/lib/assertOrgWriteReferences', () => ({
   assertOrgWriteReferences: vi.fn(),
 }));
 
-vi.mock('@/data/scope', () => ({
+vi.mock('@/data/transactions', () => ({
   transactionExistsInOrg: vi.fn(),
   transactionExistsOnAccount: vi.fn(),
 }));

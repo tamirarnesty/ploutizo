@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SettlementBalanceRow } from '@/data/settlements';
-import { listAccountMemberDetails } from '@/data/accounts';
+import { fetchAccountById, listAccountMemberDetails } from '@/data/accounts';
 import { DomainError, NotFoundError } from '@/lib/errors';
+import { orgMemberExistsInOrg } from '@/data/org-members';
 import {
-  fetchAccountForSettlement,
-  fetchSettlementBalances,
-  fetchSharedParticipantIds,
-  memberBelongsToOrg,
+  fetchSettlementSharedParticipantIds,
+  listSettlementBalances,
 } from '@/data/settlements';
 
 import {
@@ -16,14 +15,17 @@ import {
 import { createTransaction } from '@/services/transaction-create';
 
 vi.mock('@/data/settlements', () => ({
-  fetchSettlementBalances: vi.fn(),
-  fetchAccountForSettlement: vi.fn(),
-  fetchSharedParticipantIds: vi.fn(),
-  memberBelongsToOrg: vi.fn(),
+  listSettlementBalances: vi.fn(),
+  fetchSettlementSharedParticipantIds: vi.fn(),
 }));
 
 vi.mock('@/data/accounts', () => ({
   listAccountMemberDetails: vi.fn(),
+  fetchAccountById: vi.fn(),
+}));
+
+vi.mock('@/data/org-members', () => ({
+  orgMemberExistsInOrg: vi.fn(),
 }));
 
 vi.mock('@/services/transaction-create', () => ({
@@ -41,29 +43,27 @@ const mockSettlementAccountLookups = (options: {
   } | null;
   counterpart?: { name: string } | null;
 }) => {
-  vi.mocked(fetchAccountForSettlement).mockImplementation(
-    (_orgId, accountId) => {
-      if (accountId === cardAccountId) {
-        if (options.card === null) return Promise.resolve(null);
-        return Promise.resolve({
-          id: cardAccountId,
-          name: options.card?.name ?? 'Amex Gold',
-          type: options.card?.type ?? 'credit_card',
-          archivedAt: options.card?.archivedAt ?? null,
-        });
-      }
-      if (accountId === counterpartAccountId) {
-        if (options.counterpart === null) return Promise.resolve(null);
-        return Promise.resolve({
-          id: counterpartAccountId,
-          name: options.counterpart?.name ?? 'RBC Chequing',
-          type: 'chequing' as const,
-          archivedAt: null,
-        });
-      }
-      return Promise.resolve(null);
+  vi.mocked(fetchAccountById).mockImplementation((_o, accountId) => {
+    if (accountId === cardAccountId) {
+      if (options.card === null) return Promise.resolve(null);
+      return Promise.resolve({
+        id: cardAccountId,
+        name: options.card?.name ?? 'Amex Gold',
+        type: options.card?.type ?? 'credit_card',
+        archivedAt: options.card?.archivedAt ?? null,
+      } as never);
     }
-  );
+    if (accountId === counterpartAccountId) {
+      if (options.counterpart === null) return Promise.resolve(null);
+      return Promise.resolve({
+        id: counterpartAccountId,
+        name: options.counterpart?.name ?? 'RBC Chequing',
+        type: 'chequing' as const,
+        archivedAt: null,
+      } as never);
+    }
+    return Promise.resolve(null);
+  });
 };
 
 const baseRow: SettlementBalanceRow = {
@@ -85,13 +85,13 @@ const baseRow: SettlementBalanceRow = {
 
 describe('getSettlementBalances service', () => {
   beforeEach(() => {
-    vi.mocked(fetchSettlementBalances).mockReset();
+    vi.mocked(listSettlementBalances).mockReset();
     vi.mocked(listAccountMemberDetails).mockReset();
     vi.mocked(listAccountMemberDetails).mockResolvedValue([]);
   });
 
   it('GET-SETTLE-04: omits non-credit accounts where all balances are zero (D-08)', async () => {
-    vi.mocked(fetchSettlementBalances).mockResolvedValueOnce([
+    vi.mocked(listSettlementBalances).mockResolvedValueOnce([
       {
         ...baseRow,
         accountType: 'chequing',
@@ -112,7 +112,7 @@ describe('getSettlementBalances service', () => {
   });
 
   it('GET-SETTLE-04b: includes credit_card when all balances are zero', async () => {
-    vi.mocked(fetchSettlementBalances).mockResolvedValueOnce([
+    vi.mocked(listSettlementBalances).mockResolvedValueOnce([
       {
         ...baseRow,
         accountType: 'credit_card',
@@ -136,7 +136,7 @@ describe('getSettlementBalances service', () => {
   });
 
   it('GET-SETTLE-05: statementDueDay null => dueDate: null, status: null', async () => {
-    vi.mocked(fetchSettlementBalances).mockResolvedValueOnce([
+    vi.mocked(listSettlementBalances).mockResolvedValueOnce([
       { ...baseRow, statementDueDay: null, personalBalanceCents: 5000 },
     ]);
     const r = await getSettlementBalances('org_test123');
@@ -146,7 +146,7 @@ describe('getSettlementBalances service', () => {
   });
 
   it('GET-SETTLE-06: statementDueDay set, today 5 days before => due_soon', async () => {
-    vi.mocked(fetchSettlementBalances).mockResolvedValueOnce([
+    vi.mocked(listSettlementBalances).mockResolvedValueOnce([
       { ...baseRow, statementDueDay: 20, personalBalanceCents: 5000 },
     ]);
     const now = new Date('2026-05-15T00:00:00Z');
@@ -157,7 +157,7 @@ describe('getSettlementBalances service', () => {
   });
 
   it('GET-SETTLE-07: totalBalanceCents = Σ personal + shared (identity)', async () => {
-    vi.mocked(fetchSettlementBalances).mockResolvedValueOnce([
+    vi.mocked(listSettlementBalances).mockResolvedValueOnce([
       {
         ...baseRow,
         memberId: 'm1',
@@ -183,7 +183,7 @@ describe('getSettlementBalances service', () => {
   });
 
   it('GET-SETTLE-08: attaches account owners from listAccountMemberDetails', async () => {
-    vi.mocked(fetchSettlementBalances).mockResolvedValueOnce([
+    vi.mocked(listSettlementBalances).mockResolvedValueOnce([
       { ...baseRow, personalBalanceCents: 100 },
     ]);
     vi.mocked(listAccountMemberDetails).mockResolvedValueOnce([
@@ -239,9 +239,9 @@ describe('createSettlement service', () => {
   };
 
   beforeEach(() => {
-    vi.mocked(fetchAccountForSettlement).mockReset();
-    vi.mocked(memberBelongsToOrg).mockReset();
-    vi.mocked(fetchSharedParticipantIds).mockReset();
+    vi.mocked(fetchAccountById).mockReset();
+    vi.mocked(orgMemberExistsInOrg).mockReset();
+    vi.mocked(fetchSettlementSharedParticipantIds).mockReset();
     vi.mocked(createTransaction).mockReset();
   });
 
@@ -250,7 +250,7 @@ describe('createSettlement service', () => {
       card: { name: 'Chequing', type: 'chequing' },
       counterpart: { name: 'RBC Chequing' },
     });
-    vi.mocked(memberBelongsToOrg).mockResolvedValue(true);
+    vi.mocked(orgMemberExistsInOrg).mockResolvedValue(true);
 
     const err = await createSettlement('org_1', validInput).catch(
       (e: unknown) => e
@@ -305,7 +305,7 @@ describe('createSettlement service', () => {
 
   it('POST-SETTLE-08: member not in org => throws NotFoundError("Member not found in this household")', async () => {
     mockSettlementAccountLookups({ card: { name: 'Amex Gold' } });
-    vi.mocked(memberBelongsToOrg).mockResolvedValue(false);
+    vi.mocked(orgMemberExistsInOrg).mockResolvedValue(false);
 
     const err = await createSettlement('org_1', validInput).catch(
       (e: unknown) => e
@@ -322,7 +322,7 @@ describe('createSettlement service', () => {
       card: { name: 'Amex Gold' },
       counterpart: { name: 'RBC Chequing' },
     });
-    vi.mocked(memberBelongsToOrg).mockResolvedValue(true);
+    vi.mocked(orgMemberExistsInOrg).mockResolvedValue(true);
     vi.mocked(createTransaction).mockResolvedValue(mockInserted as never);
 
     const result = await createSettlement('org_1', validInput);
@@ -343,8 +343,11 @@ describe('createSettlement service', () => {
 
   it('POST-SETTLE-09b: multi-assignee applies LRM split summing to amount', async () => {
     mockSettlementAccountLookups({ card: { name: 'Amex Gold' } });
-    vi.mocked(memberBelongsToOrg).mockResolvedValue(true);
-    vi.mocked(fetchSharedParticipantIds).mockResolvedValue([memberA, memberB]);
+    vi.mocked(orgMemberExistsInOrg).mockResolvedValue(true);
+    vi.mocked(fetchSettlementSharedParticipantIds).mockResolvedValue([
+      memberA,
+      memberB,
+    ]);
     vi.mocked(createTransaction).mockResolvedValue({ id: 'tx_2' } as never);
 
     await createSettlement('org_1', {
@@ -364,8 +367,11 @@ describe('createSettlement service', () => {
 
   it('POST-SETTLE-09c: wrong shared assignee set => DomainError 400', async () => {
     mockSettlementAccountLookups({ card: { name: 'Amex Gold' } });
-    vi.mocked(memberBelongsToOrg).mockResolvedValue(true);
-    vi.mocked(fetchSharedParticipantIds).mockResolvedValue([memberA, memberB]);
+    vi.mocked(orgMemberExistsInOrg).mockResolvedValue(true);
+    vi.mocked(fetchSettlementSharedParticipantIds).mockResolvedValue([
+      memberA,
+      memberB,
+    ]);
 
     const err = await createSettlement('org_1', {
       ...validInput,
@@ -385,7 +391,7 @@ describe('createSettlement service', () => {
       card: { name: 'Amex Gold' },
       counterpart: null,
     });
-    vi.mocked(memberBelongsToOrg).mockResolvedValue(true);
+    vi.mocked(orgMemberExistsInOrg).mockResolvedValue(true);
 
     const err = await createSettlement('org_1', validInput).catch(
       (e: unknown) => e
@@ -396,7 +402,7 @@ describe('createSettlement service', () => {
 
   it('POST-SETTLE-11: identical account and counterpart => throws DomainError(400)', async () => {
     mockSettlementAccountLookups({ card: { name: 'Amex Gold' } });
-    vi.mocked(memberBelongsToOrg).mockResolvedValue(true);
+    vi.mocked(orgMemberExistsInOrg).mockResolvedValue(true);
 
     const err = await createSettlement('org_1', {
       ...validInput,
@@ -414,8 +420,8 @@ describe('createSettlement service', () => {
 
 describe('createSettlement — notes forwarding (Phase 4.2 extension)', () => {
   beforeEach(() => {
-    vi.mocked(fetchAccountForSettlement).mockReset();
-    vi.mocked(memberBelongsToOrg).mockReset();
+    vi.mocked(fetchAccountById).mockReset();
+    vi.mocked(orgMemberExistsInOrg).mockReset();
     vi.mocked(createTransaction).mockReset();
   });
 
@@ -427,14 +433,14 @@ describe('createSettlement — notes forwarding (Phase 4.2 extension)', () => {
   };
 
   it('forwards notes onto createTransaction payload when provided', async () => {
-    vi.mocked(fetchAccountForSettlement)
+    vi.mocked(fetchAccountById)
       .mockResolvedValueOnce(accountFixture as never)
       .mockResolvedValueOnce({
         id: counterpartAccountId,
         name: 'RBC Chequing',
         archivedAt: null,
       } as never);
-    vi.mocked(memberBelongsToOrg).mockResolvedValueOnce(true);
+    vi.mocked(orgMemberExistsInOrg).mockResolvedValueOnce(true);
     vi.mocked(createTransaction).mockResolvedValueOnce({ id: 'tx1' } as never);
 
     await createSettlement('org_test123', {
@@ -452,14 +458,14 @@ describe('createSettlement — notes forwarding (Phase 4.2 extension)', () => {
   });
 
   it('omits notes from createTransaction payload when not provided', async () => {
-    vi.mocked(fetchAccountForSettlement)
+    vi.mocked(fetchAccountById)
       .mockResolvedValueOnce(accountFixture as never)
       .mockResolvedValueOnce({
         id: counterpartAccountId,
         name: 'RBC Chequing',
         archivedAt: null,
       } as never);
-    vi.mocked(memberBelongsToOrg).mockResolvedValueOnce(true);
+    vi.mocked(orgMemberExistsInOrg).mockResolvedValueOnce(true);
     vi.mocked(createTransaction).mockResolvedValueOnce({ id: 'tx1' } as never);
 
     await createSettlement('org_test123', {

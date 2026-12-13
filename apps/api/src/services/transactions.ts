@@ -2,23 +2,26 @@ import { db } from '@ploutizo/db';
 import { legacyOrgDb } from '@ploutizo/db/org';
 import type { Transaction } from '@ploutizo/db';
 import type { UpdateTransactionServiceInput } from '@ploutizo/validators';
-import type { ListQueryParams } from '@/data/transactions';
+import type {
+  TransactionListParams,
+  TransactionRowUpdate,
+} from '@/data/transactions';
 import type { TransactionWriteAccounts } from '@/services/transaction-write-planner';
 import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
 import { NotFoundError } from '@/lib/errors';
-import { transactionExistsInOrg } from '@/data/scope';
-import { fetchAccountWriteReference } from '@/data/accounts';
 import {
-  buildListQuery,
-  countQuery,
-  enrichTransactions,
+  countOrgTransactions,
+  enrichOrgTransactions,
   fetchTransactionById,
-  replaceAssignees,
-  replaceTags,
-  restoreTransactionQuery,
-  softDeleteTransactionQuery,
-  updateTransactionScalarsQuery,
+  listOrgTransactions,
+  replaceTransactionAssignees,
+  replaceTransactionTags,
+  restoreTransactionById,
+  softDeleteTransactionById,
+  transactionExistsInOrg,
+  updateTransactionRow,
 } from '@/data/transactions';
+import { fetchAccountWriteReference } from '@/data/accounts';
 import {
   assertArchivedAccountAvailability,
   assertTransactionAccountPolicy,
@@ -81,7 +84,7 @@ const loadTransactionWriteReferences = async (
   }
 
   if (data.refundOf) {
-    if (!(await transactionExistsInOrg(orgId, data.refundOf, tx))) {
+    if (!(await transactionExistsInOrg(o, data.refundOf))) {
       throw new NotFoundError('Transaction not found');
     }
   }
@@ -99,15 +102,16 @@ const loadTransactionWriteReferences = async (
   return { account, counterpartAccount };
 };
 
-export const listTransactions = async (params: ListQueryParams) => {
+export const listTransactions = async (
+  params: TransactionListParams & { orgId: string }
+) => {
+  const { orgId, ...listParams } = params;
+  const o = legacyOrgDb(orgId);
   const [baseRows, total] = await Promise.all([
-    buildListQuery(params),
-    countQuery(params),
+    listOrgTransactions(o, listParams),
+    countOrgTransactions(o, listParams),
   ]);
-  const { assigneeMap, tagMap } = await enrichTransactions(
-    params.orgId,
-    baseRows
-  );
+  const { assigneeMap, tagMap } = await enrichOrgTransactions(o, baseRows);
   const data = baseRows.map((row) => ({
     ...row,
     assignees: assigneeMap[row.id] ?? [],
@@ -117,9 +121,10 @@ export const listTransactions = async (params: ListQueryParams) => {
 };
 
 export const getTransaction = async (orgId: string, id: string) => {
-  const row = await fetchTransactionById(orgId, id);
+  const o = legacyOrgDb(orgId);
+  const row = await fetchTransactionById(o, id);
   if (!row) throw new NotFoundError('Transaction not found.');
-  const { assigneeMap, tagMap } = await enrichTransactions(orgId, [row]);
+  const { assigneeMap, tagMap } = await enrichOrgTransactions(o, [row]);
   return {
     ...row,
     assignees: assigneeMap[row.id] ?? [],
@@ -135,7 +140,8 @@ export const updateTransaction = async (
   await assertTransactionWriteOrgRefs(orgId, data);
 
   return db.transaction(async (tx) => {
-    const row = await fetchTransactionById(orgId, id, tx);
+    const o = legacyOrgDb(orgId, tx);
+    const row = await fetchTransactionById(o, id);
     if (!row) throw new NotFoundError('Transaction not found.');
 
     const writeReferences = await loadTransactionWriteReferences(
@@ -160,7 +166,7 @@ export const updateTransaction = async (
 
     let existingAssignees: readonly { amountCents: number }[] = [];
     if (needsPersistedAssignees) {
-      const { assigneeMap } = await enrichTransactions(orgId, [row], tx);
+      const { assigneeMap } = await enrichOrgTransactions(o, [row]);
       existingAssignees = (assigneeMap[row.id] ?? []) as readonly {
         amountCents: number;
       }[];
@@ -170,22 +176,17 @@ export const updateTransaction = async (
       planUpdateTransactionWrite(data, existingAssignees);
 
     const updated = await runTransactionWrite(() =>
-      updateTransactionScalarsQuery(
-        tx,
-        orgId,
-        id,
-        updateData as Record<string, unknown>
-      )
+      updateTransactionRow(o, id, updateData as TransactionRowUpdate)
     );
 
     if (!updated) throw new NotFoundError('Transaction not found.');
 
     if (normalizedAssignees !== undefined) {
-      await replaceAssignees(tx, id, normalizedAssignees);
+      await replaceTransactionAssignees(o, id, normalizedAssignees);
     }
 
     if (tagIds !== undefined) {
-      await replaceTags(tx, id, tagIds);
+      await replaceTransactionTags(o, id, tagIds);
     }
 
     return updated;
@@ -196,7 +197,7 @@ export const deleteTransaction = async (
   orgId: string,
   id: string
 ): Promise<{ id: string }> => {
-  const result = await softDeleteTransactionQuery(orgId, id);
+  const result = await softDeleteTransactionById(legacyOrgDb(orgId), id);
   if (!result) throw new NotFoundError('Transaction not found.');
   return result;
 };
@@ -206,7 +207,7 @@ export const restoreTransaction = async (
   id: string
 ): Promise<{ id: string }> => {
   const result = await runTransactionWrite(() =>
-    restoreTransactionQuery(orgId, id)
+    restoreTransactionById(legacyOrgDb(orgId), id)
   );
   if (!result) throw new NotFoundError('Transaction not found.');
   return result;
