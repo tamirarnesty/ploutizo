@@ -30,15 +30,17 @@ export const setImportDraftSelection = (
     existingTransactions: Object.values(importDraft.matchTargetFacts),
   });
 
-  for (const row of nextRows) {
-    if (!rowIdSet.has(row.id)) continue;
-    const decided = patches.get(row.id) ?? null;
-    void collection.utils.writeUpdate({
-      ...row,
-      reviewMatchedTransactionId: decided
-        ? importMatchTransactionIdForDraft(draftId, decided)
-        : null,
-    });
-  }
+  void collection.utils.writeBatch(() => {
+    for (const row of nextRows) {
+      if (!rowIdSet.has(row.id)) continue;
+      const decided = patches.get(row.id) ?? null;
+      void collection.utils.writeUpdate({
+        ...row,
+        reviewMatchedTransactionId: decided
+          ? importMatchTransactionIdForDraft(draftId, decided)
+          : null,
+      });
+    }
+  });
   rederiveImportDraftWorkingCopy(draftId);
 };

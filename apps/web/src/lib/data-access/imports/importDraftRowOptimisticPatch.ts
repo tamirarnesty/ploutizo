@@ -1,55 +1,72 @@
+import { updateImportDraftRowSchema } from '@ploutizo/validators';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
+import { objectKeys } from '@/lib/object-keys';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
 import {
   evaluateImportDraftWorkingCopy,
   rederiveImportDraftWorkingCopy,
 } from './rederiveImportDraftWorkingCopy';
 import { publishImportReviewEvaluations } from './importReviewEvaluations';
-import { scheduleImportDraftWorkingCopyRederive } from './scheduleImportDraftWorkingCopyRederive';
 
-export const REVIEW_PATCH_KEYS = [
-  'reviewDate',
-  'reviewAmount',
-  'reviewType',
-  'reviewDescription',
-  'reviewCategoryId',
-  'reviewAssigneeMemberIds',
-  'reviewCounterpartAccountId',
-  'reviewRefundOf',
-  'reviewRefundOfBatchRowId',
-  'reviewRefundLinkHint',
-  'reviewMatchedTransactionId',
-  'reviewMatchDismissed',
-  'reviewNotes',
-  'reviewTagIds',
-] as const satisfies readonly (keyof UpdateImportDraftRowInput)[];
+const REVIEW_PATCH_KEYS = objectKeys(updateImportDraftRowSchema.shape);
 
 export const toValidatorPatch = (
   changes: Partial<ImportReviewRow>
-): UpdateImportDraftRowInput | null => {
+): UpdateImportDraftRowInput => {
   const patch: Record<string, unknown> = {};
   for (const key of REVIEW_PATCH_KEYS) {
-    if (Object.prototype.hasOwnProperty.call(changes, key)) {
+    if (Object.hasOwn(changes, key)) {
       patch[key] = changes[key];
     }
   }
-  return Object.keys(patch).length > 0
-    ? (patch as UpdateImportDraftRowInput)
-    : null;
+  return patch as UpdateImportDraftRowInput;
 };
 
 export const patchFromLiveKeys = (
   live: ImportReviewRow,
   keys: readonly string[]
-): UpdateImportDraftRowInput | null => {
+): UpdateImportDraftRowInput => {
   const changes: Record<string, unknown> = {};
   for (const key of keys) {
-    if ((REVIEW_PATCH_KEYS as readonly string[]).includes(key)) {
-      changes[key] = live[key as keyof ImportReviewRow];
-    }
+    changes[key] = live[key as keyof ImportReviewRow];
   }
   return toValidatorPatch(changes as Partial<ImportReviewRow>);
+};
+
+const REDERIVE_DEBOUNCE_MS = 100;
+
+const rederiveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+export const scheduleImportDraftWorkingCopyRederive = (
+  draftId: string,
+  rederive: () => void
+) => {
+  const existing = rederiveTimers.get(draftId);
+  if (existing) clearTimeout(existing);
+  rederiveTimers.set(
+    draftId,
+    setTimeout(() => {
+      rederiveTimers.delete(draftId);
+      rederive();
+    }, REDERIVE_DEBOUNCE_MS)
+  );
+};
+
+export const cancelScheduledImportDraftWorkingCopyRederive = (
+  draftId: string
+) => {
+  const existing = rederiveTimers.get(draftId);
+  if (!existing) return;
+  clearTimeout(existing);
+  rederiveTimers.delete(draftId);
+};
+
+export const endImportDraftWorkingCopyRederive = () => {
+  for (const timer of rederiveTimers.values()) {
+    clearTimeout(timer);
+  }
+  rederiveTimers.clear();
 };
 
 export const applyOptimisticRowPatch = (
@@ -75,9 +92,13 @@ export const applyOptimisticRowPatch = (
   });
 
   scheduleImportDraftWorkingCopyRederive(draftId, () => {
-    rederiveImportDraftWorkingCopy(draftId, {
-      evaluations,
-      skipIds: new Set([rowId]),
-    });
+    if (evaluations) {
+      rederiveImportDraftWorkingCopy(draftId, {
+        evaluations,
+        skipIds: new Set([rowId]),
+      });
+    } else {
+      rederiveImportDraftWorkingCopy(draftId);
+    }
   });
 };

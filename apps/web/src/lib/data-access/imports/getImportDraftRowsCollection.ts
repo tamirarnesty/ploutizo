@@ -6,6 +6,7 @@ import { getActiveQueryClient } from '@/lib/access/working-set-registry';
 import { shouldRetryApiRequest } from '@/lib/queryClient';
 import { importDraftQueryKey } from './queryKeys';
 import { importDraftClientQueryPolicy } from './importDraftClientQueryPolicy';
+import { isImportRowSelectedForImport } from './importReviewSelection';
 import { fetchImportDraft } from './useGetImportDraft';
 
 const createImportDraftRowsCollection = (draftId: string) =>
@@ -17,7 +18,12 @@ const createImportDraftRowsCollection = (draftId: string) =>
       // Direct writes are mirrored into the draft query cache and re-selected,
       // so session selection must survive; server rows start unselected.
       select: (draft): ImportReviewRow[] =>
-        draft.rows.map((row) => ({ selectedForImport: false, ...row })),
+        draft.rows.map((row) => ({
+          ...row,
+          selectedForImport: isImportRowSelectedForImport(
+            (row as ImportReviewRow).selectedForImport
+          ),
+        })),
       queryClient: getActiveQueryClient(),
       schema: importReviewRowSchema,
       getKey: (row) => row.id,

@@ -1,7 +1,7 @@
 import {
   cancelScheduledImportDraftWorkingCopyRederive,
   endImportDraftWorkingCopyRederive,
-} from './scheduleImportDraftWorkingCopyRederive';
+} from './importDraftRowOptimisticPatch';
 import {
   clearAllImportDraftReviewRuntimes,
   deleteImportDraftReviewRuntime,
