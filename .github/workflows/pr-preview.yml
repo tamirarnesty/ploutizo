@@ -1,8 +1,10 @@
 # Consolidated PR preview environments (PLO-157, option A').
 #
 # One pull_request_target workflow owns the whole lifecycle so Neon branch
-# provisioning, Railway wiring, and preview domains for a PR serialize in a
-# single per-PR concurrency group instead of racing across workflows.
+# provisioning, Railway wiring, and preview domains for a PR serialize in
+# job-level per-PR concurrency groups instead of racing across workflows.
+# Skipped runs never enter those groups, so noise events cannot evict a
+# pending teardown queued behind a long provision.
 #
 # Security: pull_request_target runs on the base branch, so every job here
 # is metadata-only. Checkouts never use a PR head ref, PR-derived values
@@ -43,10 +45,6 @@ on:
         required: false
         type: string
 
-concurrency:
-  group: pr-preview-${{ github.event.pull_request.number || inputs.pr_number || inputs.action || github.ref_name }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
@@ -60,6 +58,7 @@ jobs:
     outputs:
       route: ${{ steps.decide.outputs.route }}
       pr_number: ${{ steps.decide.outputs.pr_number }}
+      reason: ${{ steps.decide.outputs.reason }}
     steps:
       # Default checkout is the base branch under pull_request_target.
       # Never add a PR head ref: this job must not run PR-controlled code.
@@ -75,6 +74,9 @@ jobs:
           ACTION: ${{ github.event.action }}
           DISPATCH_ACTION: ${{ inputs.action }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          STATE: ${{ github.event.pull_request.state }}
+          HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
           IS_DRAFT: ${{ github.event.pull_request.draft }}
           HAS_WIP_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'wip') }}
           ADDED_LABEL: ${{ github.event.action == 'labeled' && github.event.label.name || '' }}
@@ -82,18 +84,14 @@ jobs:
         run: |
           set -euo pipefail
 
+          # Manual dispatch provisions regardless of draft/labels (the
+          # helper ignores them for dispatch); only the open-state check
+          # matters here. Numeric PR validation lives in the helper.
           if [[ "$EVENT_NAME" == "workflow_dispatch" && "$DISPATCH_ACTION" == "provision-pr" ]]; then
-            if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
-              echo "workflow_dispatch provision-pr requires a numeric pr_number" >&2
-              exit 1
-            fi
-            pr_json=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}")
-            if [[ "$(jq -r '.state' <<<"$pr_json")" != "open" ]]; then
+            pr_state=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.state')
+            if [[ "$pr_state" != "open" ]]; then
               echo "PR ${PR_NUMBER} is not open; skipping preview provision"
               export DISPATCH_ACTION=""
-            else
-              export IS_DRAFT="$(jq -r '.draft' <<<"$pr_json")"
-              export HAS_WIP_LABEL="$(jq -r '[.labels[].name] | contains(["wip"])' <<<"$pr_json")"
             fi
           fi
 
@@ -103,6 +101,9 @@ jobs:
     name: Provision PR preview
     needs: decide
     if: needs.decide.outputs.route == 'provision'
+    concurrency:
+      group: pr-preview-${{ needs.decide.outputs.pr_number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: preview
     permissions:
@@ -119,14 +120,6 @@ jobs:
 
       - name: Install Railway CLI
         run: npm install -g @railway/cli@5.30.1
-
-      - name: Validate PR number
-        run: |
-          set -euo pipefail
-          if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
-            echo "PR number must be numeric" >&2
-            exit 1
-          fi
 
       - name: Compute Neon branch expiration
         id: expiration
@@ -165,8 +158,16 @@ jobs:
           BRANCH_NAMES_JSON: ${{ steps.neon-list.outputs.names }}
         run: node .github/scripts/preview-decision.mjs neon-decide
 
+      - name: Fail when the Neon branch list is unavailable
+        if: steps.neon-decide.outputs.action == 'fail-closed' && steps.neon-decide.outputs.reason != 'branch-cap-reached'
+        env:
+          DECISION_REASON: ${{ steps.neon-decide.outputs.reason }}
+        run: |
+          echo "Neon branch decision failed closed (${DECISION_REASON}); not creating or deleting anything" >&2
+          exit 1
+
       - name: Comment when the Neon branch cap blocks provisioning
-        if: steps.neon-decide.outputs.action == 'fail-closed'
+        if: steps.neon-decide.outputs.action == 'fail-closed' && steps.neon-decide.outputs.reason == 'branch-cap-reached'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -346,7 +347,7 @@ jobs:
             listed=$(railway domain list --json \
               --project "$project" \
               --environment "$environment" \
-              --service "$service" || true)
+              --service "$service")
             if [[ -z "$listed" ]]; then
               listed='{"domains":[]}'
             fi
@@ -400,11 +401,6 @@ jobs:
             printf '%s\n' "$expected"
           }
 
-          if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
-            echo "PR number must be numeric" >&2
-            exit 1
-          fi
-
           expected_api_host="api-ploutizo-pr-${PR_NUMBER}.up.railway.app"
           expected_web_host="web-ploutizo-pr-${PR_NUMBER}.up.railway.app"
           api_host=$(service_domain "$RAILWAY_API_SERVICE_ID" "$expected_api_host")
@@ -432,6 +428,9 @@ jobs:
     name: Delete PR preview branch
     needs: decide
     if: needs.decide.outputs.route == 'delete'
+    concurrency:
+      group: pr-preview-${{ needs.decide.outputs.pr_number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: preview
     permissions:
@@ -483,6 +482,9 @@ jobs:
   recreate-preview-seed:
     name: Recreate preview-seed branch
     if: github.event_name == 'workflow_dispatch' && inputs.action == 'recreate-preview-seed'
+    concurrency:
+      group: pr-preview-recreate-seed
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: preview
     permissions:
@@ -550,15 +552,98 @@ jobs:
           database: ploutizo
           api_key: ${{ secrets.NEON_API_KEY }}
 
-      # Defense in depth before seeding: the database must be a non-prod
-      # Neon host and both Clerk keys must be test keys. Values are never
-      # printed; the helper reports only which variable failed.
+      # A schema-only child of production inherits production's Postgres
+      # role passwords, so rotate the preview-seed role password (Neon
+      # roles are branch-scoped, production is unaffected) and seed with
+      # the rotated connection string from here on.
+      - name: Rotate preview-seed database role password
+        id: rotate-seed-password
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          SEED_BRANCH_ID: ${{ steps.create-seed.outputs.branch_id }}
+          DATABASE_URL: ${{ steps.create-seed.outputs.db_url }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SEED_BRANCH_ID" ]]; then
+            echo "preview-seed branch id output is empty" >&2
+            exit 1
+          fi
+          role_name=$(python3 -c \
+            'import os; from urllib.parse import urlparse; print(urlparse(os.environ["DATABASE_URL"]).username or "")')
+          if [[ -z "$role_name" ]]; then
+            echo "Could not read database role from preview-seed connection URI" >&2
+            exit 1
+          fi
+          curl -sf -X POST \
+            "https://console.neon.tech/api/v2/projects/${NEON_PROJECT_ID}/branches/${SEED_BRANCH_ID}/roles/${role_name}/reset_password" \
+            -H "Authorization: Bearer ${NEON_API_KEY}" \
+            -o "$RUNNER_TEMP/rotated-role.json"
+          new_password=$(jq -r '.password // .role.password // empty' \
+            "$RUNNER_TEMP/rotated-role.json")
+          if [[ -z "$new_password" ]]; then
+            echo "Neon reset_password response contained no password" >&2
+            exit 1
+          fi
+          echo "::add-mask::${new_password}"
+          rotated_url=$(NEW_PASSWORD="$new_password" python3 -c '
+          import os, sys
+          from urllib.parse import quote, urlparse, urlunparse
+
+          parsed = urlparse(os.environ["DATABASE_URL"])
+          host = parsed.hostname or ""
+          if parsed.port:
+              host = f"{host}:{parsed.port}"
+          netloc = "{}:{}@{}".format(
+              quote(parsed.username or "", safe=""),
+              quote(os.environ["NEW_PASSWORD"], safe=""),
+              host,
+          )
+          sys.stdout.write(urlunparse(parsed._replace(netloc=netloc)))
+          ')
+          echo "::add-mask::${rotated_url}"
+          echo "database_url=${rotated_url}" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch production Neon endpoint hosts
+        id: prod-hosts
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          branches_json=$(curl -sf \
+            "https://console.neon.tech/api/v2/projects/${NEON_PROJECT_ID}/branches" \
+            -H "Authorization: Bearer ${NEON_API_KEY}")
+          production_id=$(jq -r \
+            '.branches[] | select(.name == "production") | .id' \
+            <<<"$branches_json")
+          if [[ -z "$production_id" ]]; then
+            echo "Neon production branch not found" >&2
+            exit 1
+          fi
+          endpoints_json=$(curl -sf \
+            "https://console.neon.tech/api/v2/projects/${NEON_PROJECT_ID}/branches/${production_id}/endpoints" \
+            -H "Authorization: Bearer ${NEON_API_KEY}")
+          hosts=$(jq -r \
+            '[.endpoints[].host | select(. != null and . != "")] | join(",")' \
+            <<<"$endpoints_json")
+          if [[ -z "$hosts" ]]; then
+            echo "Production branch reported no endpoint hosts" >&2
+            exit 1
+          fi
+          echo "hosts=${hosts}" >> "$GITHUB_OUTPUT"
+
+      # Defense in depth before seeding: the database host must not be one
+      # of production's actual endpoint hosts (blocklist is required and
+      # fail-closed when empty) and both Clerk keys must be test keys.
+      # Values are never printed; the helper reports only which variable
+      # failed.
       - name: Check seed preflight
         env:
-          DATABASE_URL: ${{ steps.create-seed.outputs.db_url }}
+          DATABASE_URL: ${{ steps.rotate-seed-password.outputs.database_url }}
           CLERK_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY || secrets.CLERK_SECRET_KEY }}
           CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY || secrets.CLERK_PUBLISHABLE_KEY }}
-          BLOCKED_DB_HOSTS: ${{ vars.NEON_PRODUCTION_HOST }}
+          BLOCKED_DB_HOSTS: ${{ vars.NEON_PRODUCTION_HOST != '' && format('{0},{1}', steps.prod-hosts.outputs.hosts, vars.NEON_PRODUCTION_HOST) || steps.prod-hosts.outputs.hosts }}
         run: node .github/scripts/preview-decision.mjs seed-preflight
 
       # A schema-only branch has an empty financial_institutions catalog,
@@ -570,7 +655,7 @@ jobs:
       # (id) only otherwise; both paths are idempotent.
       - name: Seed financial institution catalog
         env:
-          DATABASE_URL: ${{ steps.create-seed.outputs.db_url }}
+          DATABASE_URL: ${{ steps.rotate-seed-password.outputs.database_url }}
         run: |
           set -euo pipefail
           cat > packages/db/.preview-catalog-seed.mjs <<'EOF'
@@ -607,7 +692,7 @@ jobs:
 
       - name: Write cloud-environments seed env file
         env:
-          DATABASE_URL: ${{ steps.create-seed.outputs.db_url }}
+          DATABASE_URL: ${{ steps.rotate-seed-password.outputs.database_url }}
           CLERK_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY || secrets.CLERK_SECRET_KEY }}
           CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY || secrets.CLERK_PUBLISHABLE_KEY }}
           CLERK_WEBHOOK_SECRET: ${{ secrets.CLERK_WEBHOOK_SECRET }}

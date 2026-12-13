@@ -15,7 +15,6 @@ export const NEON_BRANCH_CAP = 10;
 
 const PREVIEW_BRANCH_PATTERN = /^preview\/pr-[0-9]+$/;
 const POSTGRES_PROTOCOLS = ['postgres:', 'postgresql:'];
-const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1'];
 
 export const isValidPreviewBranchName = (name) =>
   typeof name === 'string' && PREVIEW_BRANCH_PATTERN.test(name);
@@ -39,20 +38,35 @@ export const buildPreviewBranchName = (prNumber) => {
  * `wip`; manual `workflow_dispatch` provision-pr always provisions.
  * delete: PR closed, converted to draft without `wip`, or `wip` removed
  * from a draft PR. Anything else skips.
+ *
+ * Fork PRs (head repo differs from the base repository, including a
+ * missing head repo) always skip: this repo is public and
+ * pull_request_target would otherwise run preview provisioning for
+ * untrusted fork code. Non-closed events on a closed PR also skip;
+ * `closed` itself still routes to delete for same-repo PRs.
  */
 export const decideLifecycle = ({
   eventName,
   action,
+  state = 'open',
   isDraft = false,
   hasWipLabel = false,
   addedLabel = null,
   removedLabel = null,
   dispatchAction = null,
+  headRepoFullName = null,
+  repository = null,
 } = {}) => {
   if (eventName === 'workflow_dispatch') {
     return dispatchAction === 'provision-pr' ? 'provision' : 'skip';
   }
   if (eventName !== 'pull_request_target') {
+    return 'skip';
+  }
+  if (headRepoFullName !== repository) {
+    return 'skip';
+  }
+  if (action !== 'closed' && state !== 'open') {
     return 'skip';
   }
   switch (action) {
@@ -102,11 +116,26 @@ export const decideBranchAction = ({
   return { action: 'create', reason: 'branch-absent-under-cap' };
 };
 
+const withPoolerHost = (host) => {
+  const [firstLabel, ...rest] = host.split('.');
+  return rest.length > 0 && !firstLabel.endsWith('-pooler')
+    ? [`${firstLabel}-pooler`, ...rest].join('.')
+    : host;
+};
+
+const withoutPoolerHost = (host) => {
+  const [firstLabel, ...rest] = host.split('.');
+  return firstLabel.endsWith('-pooler')
+    ? [firstLabel.slice(0, -'-pooler'.length), ...rest].join('.')
+    : host;
+};
+
 /**
  * Guard the preview-seed seed run. Accepts only a Neon PostgreSQL URL whose
- * host is not local, does not look like production, and is not on the
- * optional blocked-host list, plus test Clerk keys. Reasons name the
- * offending variable only; secret values are never included.
+ * host is not one of the blocked production hosts (direct and `-pooler`
+ * variants compare equal), plus test Clerk keys. The blocked list is
+ * required and fail-closed when empty. Reasons name the offending
+ * variable only; secret values are never included.
  */
 export const checkSeedPreflight = ({
   databaseUrl,
@@ -148,20 +177,30 @@ export const checkSeedPreflight = ({
     } catch {
       reasons.push('DATABASE_URL is not a valid PostgreSQL URL');
     }
+    const blockedHosts = new Set(
+      (Array.isArray(blockedDbHosts) ? blockedDbHosts : [])
+        .filter((hostName) => typeof hostName === 'string')
+        .map((hostName) => hostName.trim().toLowerCase())
+        .filter(Boolean)
+    );
+    if (blockedHosts.size === 0) {
+      reasons.push(
+        'BLOCKED_DB_HOSTS is not configured; refusing to seed without the production host blocklist'
+      );
+    }
     if (url) {
       if (!POSTGRES_PROTOCOLS.includes(url.protocol)) {
         reasons.push('DATABASE_URL is not a valid PostgreSQL URL');
       }
       const host = url.hostname.toLowerCase();
-      const blockedHosts = new Set(
-        (Array.isArray(blockedDbHosts) ? blockedDbHosts : [])
-          .filter((hostName) => typeof hostName === 'string')
-          .map((hostName) => hostName.trim().toLowerCase())
-          .filter(Boolean)
+      const blockedVariants = new Set(
+        [...blockedHosts].flatMap((blockedHost) => [
+          blockedHost,
+          withPoolerHost(blockedHost),
+          withoutPoolerHost(blockedHost),
+        ])
       );
-      if (!host || LOCAL_HOSTS.includes(host)) {
-        reasons.push('DATABASE_URL host must not be a local host');
-      } else if (host.includes('prod') || blockedHosts.has(host)) {
+      if (blockedVariants.has(host)) {
         reasons.push('DATABASE_URL host appears to be a production host');
       } else if (!host.endsWith('.neon.tech')) {
         reasons.push('DATABASE_URL host is not a Neon host');
@@ -192,15 +231,23 @@ const validatedPrNumber = () => {
 };
 
 const runDecide = () => {
+  const headRepoFullName = process.env.HEAD_REPO_FULL_NAME || null;
+  const repository = process.env.REPOSITORY || null;
   const route = decideLifecycle({
     eventName: process.env.EVENT_NAME,
     action: process.env.ACTION,
+    state: process.env.STATE || undefined,
     isDraft: isTruthyEnv(process.env.IS_DRAFT),
     hasWipLabel: isTruthyEnv(process.env.HAS_WIP_LABEL),
     addedLabel: process.env.ADDED_LABEL || null,
     removedLabel: process.env.REMOVED_LABEL || null,
     dispatchAction: process.env.DISPATCH_ACTION || null,
+    headRepoFullName,
+    repository,
   });
+  const isForkPr =
+    process.env.EVENT_NAME === 'pull_request_target' &&
+    headRepoFullName !== repository;
   let prNumber = process.env.PR_NUMBER ?? '';
   if (route === 'provision' || route === 'delete') {
     prNumber = validatedPrNumber();
@@ -211,7 +258,11 @@ const runDecide = () => {
       process.exit(1);
     }
   }
-  writeOutputs({ route, pr_number: prNumber });
+  writeOutputs({
+    route,
+    pr_number: prNumber,
+    reason: isForkPr ? 'fork-pr' : route,
+  });
 };
 
 const runNeonDecide = () => {
@@ -230,7 +281,7 @@ const runNeonDecide = () => {
   console.log(
     `Neon branch action for ${process.env.TARGET_BRANCH ?? '(unset)'}: ${decision.action} (${decision.reason})`
   );
-  writeOutputs({ action: decision.action });
+  writeOutputs({ action: decision.action, reason: decision.reason });
 };
 
 const runCheckBranch = () => {

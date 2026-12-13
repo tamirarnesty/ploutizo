@@ -255,6 +255,221 @@ const routeCases = [
     input: {},
     expected: 'skip',
   },
+  // Fork PRs always skip (public repo; pull_request_target runs for forks).
+  ...[
+    {
+      name: 'fork opened: ready skips',
+      input: {
+        eventName: 'pull_request_target',
+        action: 'opened',
+        isDraft: false,
+        hasWipLabel: false,
+      },
+    },
+    {
+      name: 'fork opened: draft with wip skips',
+      input: {
+        eventName: 'pull_request_target',
+        action: 'opened',
+        isDraft: true,
+        hasWipLabel: true,
+      },
+    },
+    {
+      name: 'fork reopened: ready skips',
+      input: {
+        eventName: 'pull_request_target',
+        action: 'reopened',
+        isDraft: false,
+        hasWipLabel: false,
+      },
+    },
+    {
+      name: 'fork ready_for_review skips',
+      input: {
+        eventName: 'pull_request_target',
+        action: 'ready_for_review',
+        isDraft: false,
+        hasWipLabel: false,
+      },
+    },
+    {
+      name: 'fork labeled wip: draft skips',
+      input: {
+        eventName: 'pull_request_target',
+        action: 'labeled',
+        isDraft: true,
+        hasWipLabel: true,
+        addedLabel: 'wip',
+      },
+    },
+    {
+      name: 'fork converted_to_draft without wip skips',
+      input: {
+        eventName: 'pull_request_target',
+        action: 'converted_to_draft',
+        isDraft: true,
+        hasWipLabel: false,
+      },
+    },
+    {
+      name: 'fork unlabeled wip on a draft skips',
+      input: {
+        eventName: 'pull_request_target',
+        action: 'unlabeled',
+        isDraft: true,
+        hasWipLabel: false,
+        removedLabel: 'wip',
+      },
+    },
+    {
+      name: 'fork closed skips',
+      input: {
+        eventName: 'pull_request_target',
+        action: 'closed',
+        isDraft: false,
+        hasWipLabel: false,
+      },
+    },
+  ].map(({ name, input }) => ({
+    name,
+    input: {
+      ...input,
+      headRepoFullName: 'someone/ploutizo',
+      repository: 'tamirarnesty/ploutizo',
+    },
+    expected: 'skip',
+  })),
+  // A missing head repo (deleted fork) is treated as a fork.
+  {
+    name: 'missing head repo: opened ready skips',
+    input: {
+      eventName: 'pull_request_target',
+      action: 'opened',
+      isDraft: false,
+      hasWipLabel: false,
+      headRepoFullName: null,
+      repository: 'tamirarnesty/ploutizo',
+    },
+    expected: 'skip',
+  },
+  {
+    name: 'missing head repo: closed skips',
+    input: {
+      eventName: 'pull_request_target',
+      action: 'closed',
+      isDraft: false,
+      hasWipLabel: false,
+      headRepoFullName: null,
+      repository: 'tamirarnesty/ploutizo',
+    },
+    expected: 'skip',
+  },
+  // Same-repo PRs are unaffected by the fork gate.
+  {
+    name: 'same-repo opened: ready provisions',
+    input: {
+      eventName: 'pull_request_target',
+      action: 'opened',
+      isDraft: false,
+      hasWipLabel: false,
+      headRepoFullName: 'tamirarnesty/ploutizo',
+      repository: 'tamirarnesty/ploutizo',
+    },
+    expected: 'provision',
+  },
+  {
+    name: 'same-repo closed deletes',
+    input: {
+      eventName: 'pull_request_target',
+      action: 'closed',
+      isDraft: false,
+      hasWipLabel: false,
+      headRepoFullName: 'tamirarnesty/ploutizo',
+      repository: 'tamirarnesty/ploutizo',
+    },
+    expected: 'delete',
+  },
+  // Manual dispatch is maintainer-triggered and unaffected by the fork gate.
+  {
+    name: 'dispatch provision-pr ignores head repo fields',
+    input: {
+      eventName: 'workflow_dispatch',
+      action: null,
+      dispatchAction: 'provision-pr',
+      headRepoFullName: null,
+      repository: 'tamirarnesty/ploutizo',
+    },
+    expected: 'provision',
+  },
+  // Events other than `closed` on a closed PR skip; `closed` still deletes.
+  {
+    name: 'labeled wip on a closed PR skips',
+    input: {
+      eventName: 'pull_request_target',
+      action: 'labeled',
+      state: 'closed',
+      isDraft: false,
+      hasWipLabel: true,
+      addedLabel: 'wip',
+      headRepoFullName: 'tamirarnesty/ploutizo',
+      repository: 'tamirarnesty/ploutizo',
+    },
+    expected: 'skip',
+  },
+  {
+    name: 'ready_for_review on a closed PR skips',
+    input: {
+      eventName: 'pull_request_target',
+      action: 'ready_for_review',
+      state: 'closed',
+      isDraft: false,
+      hasWipLabel: false,
+      headRepoFullName: 'tamirarnesty/ploutizo',
+      repository: 'tamirarnesty/ploutizo',
+    },
+    expected: 'skip',
+  },
+  {
+    name: 'unlabeled wip on a closed draft skips',
+    input: {
+      eventName: 'pull_request_target',
+      action: 'unlabeled',
+      state: 'closed',
+      isDraft: true,
+      hasWipLabel: false,
+      removedLabel: 'wip',
+      headRepoFullName: 'tamirarnesty/ploutizo',
+      repository: 'tamirarnesty/ploutizo',
+    },
+    expected: 'skip',
+  },
+  {
+    name: 'opened on a closed PR skips',
+    input: {
+      eventName: 'pull_request_target',
+      action: 'opened',
+      state: 'closed',
+      isDraft: false,
+      hasWipLabel: false,
+      headRepoFullName: 'tamirarnesty/ploutizo',
+      repository: 'tamirarnesty/ploutizo',
+    },
+    expected: 'skip',
+  },
+  {
+    name: 'closed action on a closed PR deletes',
+    input: {
+      eventName: 'pull_request_target',
+      action: 'closed',
+      state: 'closed',
+      isDraft: false,
+      hasWipLabel: false,
+      headRepoFullName: 'tamirarnesty/ploutizo',
+      repository: 'tamirarnesty/ploutizo',
+    },
+    expected: 'delete',
+  },
 ];
 
 describe('decideLifecycle', () => {
@@ -453,6 +668,7 @@ describe('preview branch names', () => {
 const validSeedInput = {
   databaseUrl:
     'postgresql://user:pass@ep-preview-123.us-east-1.aws.neon.tech/ploutizo?sslmode=require',
+  blockedDbHosts: ['ep-production-123.us-east-1.aws.neon.tech'],
   clerkSecretKey: 'sk_test_example123',
   clerkPublishableKey: 'pk_test_example123',
 };
@@ -543,30 +759,73 @@ describe('checkSeedPreflight', () => {
     );
   });
 
-  it('rejects a production-looking database host', () => {
-    for (const host of [
-      'ep-production-123.us-east-1.aws.neon.tech',
-      'prod-db.us-east-1.aws.neon.tech',
-      'production.neon.tech',
-    ]) {
-      assert.equal(
-        checkSeedPreflight({
-          ...validSeedInput,
-          databaseUrl: `postgresql://user:pass@${host}/ploutizo`,
-        }).ok,
-        false,
-        host
-      );
-    }
-  });
-
-  it('rejects a blocked database host even without prod in the name', () => {
+  it('rejects a blocked production database host', () => {
     assert.equal(
       checkSeedPreflight({
         ...validSeedInput,
-        blockedDbHosts: ['ep-preview-123.us-east-1.aws.neon.tech'],
+        databaseUrl:
+          'postgresql://user:pass@ep-production-123.us-east-1.aws.neon.tech/ploutizo',
       }).ok,
       false
+    );
+  });
+
+  it('rejects the pooler variant of a blocked direct production host', () => {
+    assert.equal(
+      checkSeedPreflight({
+        ...validSeedInput,
+        databaseUrl:
+          'postgresql://user:pass@ep-production-123-pooler.us-east-1.aws.neon.tech/ploutizo',
+      }).ok,
+      false
+    );
+  });
+
+  it('rejects the direct variant of a blocked pooler production host', () => {
+    assert.equal(
+      checkSeedPreflight({
+        ...validSeedInput,
+        blockedDbHosts: ['ep-production-123-pooler.us-east-1.aws.neon.tech'],
+        databaseUrl:
+          'postgresql://user:pass@ep-production-123.us-east-1.aws.neon.tech/ploutizo',
+      }).ok,
+      false
+    );
+  });
+
+  it('matches blocked production hosts case-insensitively', () => {
+    assert.equal(
+      checkSeedPreflight({
+        ...validSeedInput,
+        blockedDbHosts: ['EP-PRODUCTION-123.US-EAST-1.AWS.NEON.TECH'],
+        databaseUrl:
+          'postgresql://user:pass@ep-production-123.us-east-1.aws.neon.tech/ploutizo',
+      }).ok,
+      false
+    );
+  });
+
+  it('fails closed when the blocked production host list is empty or missing', () => {
+    assert.equal(
+      checkSeedPreflight({ ...validSeedInput, blockedDbHosts: [] }).ok,
+      false
+    );
+    const { blockedDbHosts: _omitted, ...withoutBlocklist } = validSeedInput;
+    assert.equal(checkSeedPreflight(withoutBlocklist).ok, false);
+    assert.equal(
+      checkSeedPreflight({ ...validSeedInput, blockedDbHosts: ['  '] }).ok,
+      false
+    );
+  });
+
+  it('does not reject a host merely for looking production-ish when unblocked', () => {
+    assert.equal(
+      checkSeedPreflight({
+        ...validSeedInput,
+        databaseUrl:
+          'postgresql://user:pass@ep-prod-lookalike-1.us-east-1.aws.neon.tech/ploutizo',
+      }).ok,
+      true
     );
   });
 
@@ -592,6 +851,7 @@ describe('checkSeedPreflight', () => {
     const result = checkSeedPreflight({
       databaseUrl:
         'postgresql://user:LEAKME_PASSWORD@prod-db.example.com/ploutizo',
+      blockedDbHosts: ['prod-db.example.com'],
       clerkSecretKey: 'sk_live_LEAKME_SECRET',
       clerkPublishableKey: 'pk_live_LEAKME_PUBLISHABLE',
     });
