@@ -6,6 +6,7 @@ import {
   transactions,
 } from '@ploutizo/db/schema';
 import { eq, inArray } from 'drizzle-orm';
+import { createOrgContext, withOrgTx } from '@ploutizo/db/org';
 import {
   deleteOrg,
   deleteUsers,
@@ -19,6 +20,10 @@ import {
   seedUser,
 } from './data';
 import { DomainError, NotFoundError } from '@/lib/errors';
+import {
+  applyImportDraftRowPatches,
+  lockImportDraftBatch,
+} from '@/data/import-draft-rows';
 import { updateImportDraftRows } from '@/services/imports';
 
 const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -225,5 +230,152 @@ describe('updateImportDraftRows (integration oracle)', () => {
       })
     ).rejects.toMatchObject({ message: 'Transaction not found' });
     expect((await getDraftRow(row1Id))?.reviewMatchedTransactionId).toBeNull();
+  });
+});
+
+describe('applyImportDraftRowPatches (U1 prototype oracle)', () => {
+  const ORG_C = `org_impbatch_c_${suffix}`;
+  let batchCId = '';
+  let rowC1Id = '';
+  let rowC2Id = '';
+  let rowC3Id = '';
+  let categoryCId = '';
+  let tagCId = '';
+
+  const applyC = async (
+    patches: Parameters<typeof applyImportDraftRowPatches>[2]
+  ) =>
+    withOrgTx(createOrgContext(ORG_C), async (o) => {
+      await lockImportDraftBatch(o, batchCId);
+      return applyImportDraftRowPatches(o, batchCId, patches);
+    });
+
+  beforeAll(async () => {
+    await seedOrg(ORG_C);
+    const member = await seedOrgMember(ORG_C, userId);
+    expect(member.id).toBeTruthy();
+    const card = await seedAccount(ORG_C, 'Card C', null, 'credit_card');
+    const batch = await seedImportBatch(ORG_C, card.id);
+    batchCId = batch.id;
+    categoryCId = (await seedCategory(ORG_C, 'Cafe')).id;
+    tagCId = (await seedTag(ORG_C, 'c-tag')).id;
+    rowC1Id = (await seedImportDraftRow(ORG_C, batchCId, 1)).id;
+    rowC2Id = (
+      await seedImportDraftRow(ORG_C, batchCId, 2, {
+        reviewAssigneeMemberIds: [MISSING_UUID],
+        updatedAt: new Date('2026-01-01T00:00:00Z'),
+      })
+    ).id;
+    rowC3Id = (
+      await seedImportDraftRow(ORG_C, batchCId, 3, {
+        updatedAt: new Date('2026-01-01T00:00:00Z'),
+      })
+    ).id;
+  });
+
+  afterAll(async () => {
+    await deleteOrg(ORG_C);
+  });
+
+  it('applies patches and returns flags plus deltas for written rows', async () => {
+    const outcome = await applyC([
+      {
+        id: rowC1Id,
+        patch: {
+          reviewNotes: 'proto',
+          reviewCategoryId: categoryCId,
+          reviewTagIds: [tagCId],
+          reviewDate: '2026-05-04',
+        },
+      },
+    ]);
+
+    expect(outcome.contexts).toHaveLength(1);
+    expect(outcome.contexts[0]).toMatchObject({
+      draftFound: true,
+      rowFound: true,
+      categoryOk: true,
+      tagsOk: true,
+      membersOk: null,
+    });
+    expect(outcome.deltas).toHaveLength(1);
+    expect(outcome.deltas[0]?.values).toMatchObject({
+      reviewNotes: 'proto',
+      reviewDate: '2026-05-04',
+    });
+    const stored = await getDraftRow(rowC1Id);
+    expect(stored?.reviewNotes).toBe('proto');
+    expect(stored?.reviewTagIds).toEqual([tagCId]);
+    expect(stored?.reviewDate).toBe('2026-05-04');
+  });
+
+  it('does not validate untouched dangling assignees', async () => {
+    const outcome = await applyC([
+      { id: rowC2Id, patch: { reviewNotes: 'notes only' } },
+    ]);
+
+    expect(outcome.contexts[0]?.membersOk).toBeNull();
+    expect(outcome.deltas).toHaveLength(1);
+    expect((await getDraftRow(rowC2Id))?.reviewNotes).toBe('notes only');
+  });
+
+  it('flags touched dangling assignees and writes nothing in the batch', async () => {
+    const outcome = await applyC([
+      { id: rowC1Id, patch: { reviewNotes: 'should not land' } },
+      { id: rowC2Id, patch: { reviewAssigneeMemberIds: [MISSING_UUID] } },
+    ]);
+
+    expect(outcome.contexts[1]?.membersOk).toBe(false);
+    expect(outcome.deltas).toHaveLength(0);
+    expect((await getDraftRow(rowC1Id))?.reviewNotes).toBe('proto');
+  });
+
+  it('elides no-op patches without moving updated_at', async () => {
+    const outcome = await applyC([
+      { id: rowC3Id, patch: { reviewNotes: null } },
+    ]);
+
+    expect(outcome.deltas).toHaveLength(0);
+    const stored = await getDraftRow(rowC3Id);
+    expect(stored?.updatedAt.toISOString()).toBe('2026-01-01T00:00:00.000Z');
+  });
+
+  it('flags missing rows and wrong drafts', async () => {
+    const missing = await applyC([
+      { id: MISSING_UUID, patch: { reviewNotes: 'x' } },
+    ]);
+    expect(missing.contexts[0]).toMatchObject({
+      draftFound: true,
+      rowFound: false,
+    });
+
+    const wrongDraft = await withOrgTx(createOrgContext(ORG_C), async (o) =>
+      applyImportDraftRowPatches(o, MISSING_UUID, [
+        { id: rowC1Id, patch: { reviewNotes: 'x' } },
+      ])
+    );
+    expect(wrongDraft.contexts[0]).toMatchObject({
+      draftFound: false,
+      rowFound: false,
+    });
+  });
+
+  it('returns settlement facts without deciding policy', async () => {
+    const outcome = await applyC([
+      {
+        id: rowC1Id,
+        patch: {
+          reviewType: 'settlement',
+          reviewCounterpartAccountId: chequingAccountId,
+        },
+      },
+    ]);
+
+    expect(outcome.contexts[0]).toMatchObject({
+      counterpartOk: false,
+      counterpartType: null,
+      patchReviewType: 'settlement',
+      patchHasCounterpart: true,
+    });
   });
 });
