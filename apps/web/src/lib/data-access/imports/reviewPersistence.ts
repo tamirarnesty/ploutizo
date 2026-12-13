@@ -201,7 +201,7 @@ const mergePendingEntries = (
   originalValues: { ...base.originalValues, ...overlay.originalValues },
   rev: overlay.rev,
   updatedAt: overlay.updatedAt,
-  error: overlay.error ?? base.error,
+  error: overlay.error,
 });
 
 const createReviewPersistence = (draftId: string): ReviewPersistence => {
@@ -347,6 +347,14 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     backoffMs = Math.min(backoffMs * 2, RETRY_BACKOFF_MAX_MS);
   };
 
+  const markEntryFailed = (entry: PendingImportDraftPatch, message: string) => {
+    const current = entries.get(entry.rowId);
+    if (!current || current.rev !== entry.rev) return;
+    const failed: PendingImportDraftPatch = { ...current, error: message };
+    entries.set(entry.rowId, failed);
+    persistEntry(failed);
+  };
+
   const drainOnce = async (): Promise<void> => {
     const scope = beginWorkingSetScope();
     const collection = getImportDraftRowsCollection(draftId);
@@ -356,7 +364,10 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     const attempts: DrainAttempt[] = [];
     for (const entry of batch) {
       const attempted = collection.get(entry.rowId);
-      if (!attempted) continue;
+      if (!attempted) {
+        markEntryFailed(entry, 'Row not found in working copy');
+        continue;
+      }
       const original: ImportReviewRow = { ...attempted };
       Object.assign(original, entry.originalValues);
       attempts.push({ entry, attempted, original });
@@ -391,7 +402,13 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
           );
         }
       });
+      let allConfirmed = true;
       for (const { entry, original } of attempts) {
+        if (!serverById.has(entry.rowId)) {
+          allConfirmed = false;
+          markEntryFailed(entry, 'Row missing from server response');
+          continue;
+        }
         removeEntry(entry.rowId, entry.rev);
         if (Object.hasOwn(entry.patch, 'reviewRefundOf')) {
           applyImportDraftRefundTargetFactDelta(draftId, {
@@ -411,8 +428,10 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
           rows: collection.toArray,
         });
       }
-      everSaved = true;
-      backoffMs = RETRY_BACKOFF_BASE_MS;
+      if (allConfirmed) {
+        everSaved = true;
+        backoffMs = RETRY_BACKOFF_BASE_MS;
+      }
       rederiveImportDraftWorkingCopy(draftId);
     } catch (error) {
       if (isReleased() || !scope.isCurrent()) return;

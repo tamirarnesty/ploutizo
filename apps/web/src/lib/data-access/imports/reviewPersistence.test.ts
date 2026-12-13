@@ -632,6 +632,96 @@ describe('Review persistence', () => {
       expect(persistence.getSnapshot().pendingCount).toBe(0);
     });
 
+    it('clears a stored terminal error when a newer edit supersedes it during recovery', async () => {
+      await loadCollection();
+      const store = await getPendingImportDraftPatchStore(draftId);
+      await store.put({
+        rowId: 'row_1',
+        patch: { reviewDescription: 'Stored desc' },
+        originalValues: { reviewDescription: 'Coffee' },
+        rev: 'stored-rev',
+        updatedAt: '2026-05-20T12:00:00.000Z',
+        error: 'Rejected',
+      });
+      vi.mocked(fetchUpdateImportDraftRows).mockResolvedValue(
+        savedRow({
+          reviewDescription: 'Stored desc',
+          reviewNotes: 'Live notes',
+          updatedAt: '2026-05-20T12:00:21.000Z',
+        })
+      );
+
+      vi.useFakeTimers();
+      const persistence = getReviewPersistence(draftId);
+      persistence.edit('row_1', { reviewNotes: 'Live notes' });
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS + 1000);
+
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+        draftId,
+        [
+          {
+            id: 'row_1',
+            reviewDescription: 'Stored desc',
+            reviewNotes: 'Live notes',
+          },
+        ],
+        expect.any(String)
+      );
+      expect(persistence.getSnapshot()).toMatchObject({
+        status: 'saved',
+        pendingCount: 0,
+      });
+    });
+
+    it('keeps the entry failed when the server response omits its row', async () => {
+      await loadCollection();
+      vi.mocked(fetchUpdateImportDraftRows).mockResolvedValue({ rows: [] });
+
+      vi.useFakeTimers();
+      const persistence = getReviewPersistence(draftId);
+      persistence.edit('row_1', { reviewDescription: 'Ghosted' });
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
+
+      expect(persistence.getSnapshot()).toMatchObject({
+        status: 'failed',
+        pendingCount: 1,
+      });
+      const store = await getPendingImportDraftPatchStore(draftId);
+      expect(await store.list()).toEqual([
+        expect.objectContaining({
+          rowId: 'row_1',
+          error: expect.stringContaining('missing'),
+        }),
+      ]);
+    });
+
+    it('marks pending entries for unknown rows failed instead of stranding them', async () => {
+      await loadCollection();
+      const store = await getPendingImportDraftPatchStore(draftId);
+      await store.put({
+        rowId: 'row_ghost',
+        patch: { reviewDescription: 'Ghost' },
+        originalValues: {},
+        rev: 'ghost-rev',
+        updatedAt: '2026-05-20T12:00:00.000Z',
+        error: null,
+      });
+
+      const persistence = getReviewPersistence(draftId);
+      await persistence.flush();
+
+      expect(persistence.getSnapshot()).toMatchObject({
+        status: 'failed',
+        pendingCount: 1,
+      });
+      expect(await store.list()).toEqual([
+        expect.objectContaining({
+          rowId: 'row_ghost',
+          error: expect.stringContaining('not found'),
+        }),
+      ]);
+    });
+
     it('reports durable false when the store is memory-backed', async () => {
       await loadCollection();
       const persistence = getReviewPersistence(draftId);
