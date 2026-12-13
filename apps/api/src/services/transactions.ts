@@ -7,7 +7,7 @@ import type { TransactionWriteAccounts } from '@/services/transaction-write-plan
 import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
 import { NotFoundError } from '@/lib/errors';
 import { transactionExistsInOrg } from '@/data/scope';
-import * as accounts from '@/data/accounts';
+import { fetchAccountWriteReference } from '@/data/accounts';
 import {
   buildListQuery,
   countQuery,
@@ -54,7 +54,7 @@ const loadTransactionWriteReferences = async (
   const o = legacyOrgDb(orgId, tx);
   const refs = new Map<string, TransactionWriteAccounts['account']>();
   for (const accountId of idsToLock) {
-    const loaded = await accounts.fetchWriteReference(
+    const loaded = await fetchAccountWriteReference(
       o,
       accountId,
       TRANSACTION_WRITE_ACCOUNT_REF_OPTIONS

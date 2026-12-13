@@ -6,14 +6,21 @@ import type {
 } from '@ploutizo/validators';
 import { NotFoundError } from '../lib/errors';
 import type { z } from 'zod';
-import * as categories from '@/data/categories';
+import {
+  archiveCategory,
+  insertCategory,
+  listOrgCategories,
+  reorderOrgCategories,
+  restoreCategory,
+  updateCategoryRow,
+} from '@/data/categories';
 
 export const reorderCategories = async (
   orgId: string,
   orderedIds: string[]
 ) => {
   await db.transaction(async (tx) => {
-    await categories.reorder(legacyOrgDb(orgId, tx), orderedIds);
+    await reorderOrgCategories(legacyOrgDb(orgId, tx), orderedIds);
   });
 };
 
@@ -21,14 +28,14 @@ export const listCategories = async (
   orgId: string,
   options?: { includeArchived?: boolean }
 ) => {
-  return categories.list(legacyOrgDb(orgId), options);
+  return listOrgCategories(legacyOrgDb(orgId), options);
 };
 
 export const createCategory = async (
   orgId: string,
   data: z.infer<typeof createCategorySchema>
 ) => {
-  return categories.insert(legacyOrgDb(orgId), data);
+  return insertCategory(legacyOrgDb(orgId), data);
 };
 
 export const updateCategory = async (
@@ -36,19 +43,19 @@ export const updateCategory = async (
   orgId: string,
   data: z.infer<typeof updateCategorySchema>
 ) => {
-  const updated = await categories.update(legacyOrgDb(orgId), id, data);
+  const updated = await updateCategoryRow(legacyOrgDb(orgId), id, data);
   if (!updated) throw new NotFoundError('Category not found.');
   return updated;
 };
 
 export const archiveCategoryById = async (id: string, orgId: string) => {
-  const updated = await categories.archive(legacyOrgDb(orgId), id);
+  const updated = await archiveCategory(legacyOrgDb(orgId), id);
   if (!updated) throw new NotFoundError('Category not found.');
   return updated;
 };
 
 export const restoreCategoryById = async (id: string, orgId: string) => {
-  const updated = await categories.restore(legacyOrgDb(orgId), id);
+  const updated = await restoreCategory(legacyOrgDb(orgId), id);
   if (!updated) {
     throw new NotFoundError('Category not found or already active.');
   }

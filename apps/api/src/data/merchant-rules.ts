@@ -6,7 +6,10 @@ import type { ImportClassificationMerchantRule } from '@ploutizo/types';
 import { merchantRuleInOrg, merchantRulesForOrg } from '@/data/scope';
 
 // PATCH /reorder — update priority for each id in sequence
-export const reorder = async (o: OrgDb, orderedIds: string[]) => {
+export const reorderOrgMerchantRules = async (
+  o: OrgDb,
+  orderedIds: string[]
+) => {
   const { exec, orgId } = openOrgDb(o);
   for (let i = 0; i < orderedIds.length; i++) {
     await exec
@@ -17,7 +20,7 @@ export const reorder = async (o: OrgDb, orderedIds: string[]) => {
 };
 
 // GET / — list all rules for org ordered by priority
-export const list = async (o: OrgDb) => {
+export const listOrgMerchantRules = async (o: OrgDb) => {
   const { exec, orgId } = openOrgDb(o);
   return exec
     .select()
@@ -26,11 +29,11 @@ export const list = async (o: OrgDb) => {
     .orderBy(merchantRules.priority);
 };
 
-export const listWithTags = async (
+export const listMerchantRulesWithTags = async (
   o: OrgDb
 ): Promise<ImportClassificationMerchantRule[]> => {
   const { exec } = openOrgDb(o);
-  const rules = await list(o);
+  const rules = await listOrgMerchantRules(o);
   if (rules.length === 0) return [];
 
   const tagRows = await exec
@@ -64,7 +67,7 @@ export const listWithTags = async (
 };
 
 // POST / — insert rule; returns inserted row
-export const insert = async (
+export const insertMerchantRule = async (
   o: OrgDb,
   data: Omit<
     typeof merchantRules.$inferInsert,
@@ -80,7 +83,7 @@ export const insert = async (
 };
 
 // PATCH /:id — update rule fields; returns updated row or null
-export const update = async (
+export const updateMerchantRuleRow = async (
   o: OrgDb,
   id: string,
   data: Partial<
@@ -97,7 +100,7 @@ export const update = async (
 };
 
 // DELETE /:id — hard delete rule
-export const remove = async (o: OrgDb, id: string) => {
+export const removeMerchantRule = async (o: OrgDb, id: string) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
     .delete(merchantRules)

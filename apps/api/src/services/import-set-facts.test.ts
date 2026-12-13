@@ -3,29 +3,29 @@ import { verifyImportSet } from '@ploutizo/utils/import-set-verification';
 import type { ImportDraftDurableRow } from '@ploutizo/utils';
 import type { ImportSetFacts } from '@ploutizo/utils/import-set-verification';
 import type { ImportDraftRowRecord } from '@/lib/queries/imports';
+import { fetchAccountWriteReference } from '@/data/accounts';
+import { listCategoryIdsInOrg } from '@/data/categories';
+import { listOrgMembers } from '@/data/org-members';
+import { listTagIdsInOrg } from '@/data/tags';
 import {
   applySelectionMatchDecisionsForImportSet,
   loadImportSetFacts,
 } from '@/services/import-set-facts';
-import { fetchWriteReference as fetchAccountWriteReference } from '@/data/accounts';
-import { listIdsInOrg as listCategoryIdsInOrg } from '@/data/categories';
-import { list } from '@/data/org-members';
-import { listIdsInOrg as listTagIdsInOrg } from '@/data/tags';
 
 vi.mock('@/data/accounts', () => ({
-  fetchWriteReference: vi.fn(),
+  fetchAccountWriteReference: vi.fn(),
 }));
 
 vi.mock('@/data/categories', () => ({
-  listIdsInOrg: vi.fn(),
+  listCategoryIdsInOrg: vi.fn(),
 }));
 
 vi.mock('@/data/org-members', () => ({
-  list: vi.fn().mockResolvedValue([{ id: 'member-1' }]),
+  listOrgMembers: vi.fn().mockResolvedValue([{ id: 'member-1' }]),
 }));
 
 vi.mock('@/data/tags', () => ({
-  listIdsInOrg: vi.fn(),
+  listTagIdsInOrg: vi.fn(),
 }));
 
 vi.mock('@/lib/queries/import-match-targets', () => ({
@@ -192,7 +192,7 @@ describe('loadImportSetFacts', () => {
       'tag-2',
       'tag-1',
     ]);
-    expect(list).toHaveBeenCalledWith(expect.anything());
+    expect(listOrgMembers).toHaveBeenCalledWith(expect.anything());
     expect(facts.validCategoryIds).toEqual(new Set(['cat-1']));
     expect(facts.validTagIds).toEqual(new Set(['tag-1']));
     expect(

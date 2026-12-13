@@ -9,7 +9,7 @@ import {
 } from '@/data/scope';
 
 // PATCH /reorder — update sortOrder for each id in sequence
-export const reorder = async (o: OrgDb, orderedIds: string[]) => {
+export const reorderOrgCategories = async (o: OrgDb, orderedIds: string[]) => {
   const { exec, orgId } = openOrgDb(o);
   for (let i = 0; i < orderedIds.length; i++) {
     await exec
@@ -20,7 +20,7 @@ export const reorder = async (o: OrgDb, orderedIds: string[]) => {
 };
 
 // GET / — list categories for org (active only unless includeArchived)
-export const list = async (
+export const listOrgCategories = async (
   o: OrgDb,
   options?: { includeArchived?: boolean }
 ) => {
@@ -36,7 +36,7 @@ export const list = async (
 };
 
 // POST / — insert category; returns inserted row
-export const insert = async (
+export const insertCategory = async (
   o: OrgDb,
   data: Omit<
     typeof categories.$inferInsert,
@@ -52,7 +52,7 @@ export const insert = async (
 };
 
 // PATCH /:id — update category fields; returns updated row or null
-export const update = async (
+export const updateCategoryRow = async (
   o: OrgDb,
   id: string,
   data: Partial<
@@ -69,7 +69,7 @@ export const update = async (
 };
 
 // DELETE /:id/archive — soft-archive category; returns updated row or null
-export const archive = async (o: OrgDb, id: string) => {
+export const archiveCategory = async (o: OrgDb, id: string) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
     .update(categories)
@@ -80,7 +80,7 @@ export const archive = async (o: OrgDb, id: string) => {
 };
 
 // PATCH /:id/restore — unarchive category; returns updated row or null
-export const restore = async (o: OrgDb, id: string) => {
+export const restoreCategory = async (o: OrgDb, id: string) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
     .update(categories)
@@ -90,7 +90,7 @@ export const restore = async (o: OrgDb, id: string) => {
   return rows.at(0) ?? null;
 };
 
-export const exists = async (
+export const categoryExistsInOrg = async (
   o: OrgDb,
   categoryId: string
 ): Promise<boolean> => {
@@ -104,7 +104,7 @@ export const exists = async (
 };
 
 /** Category ids (active and archived) from the list that exist under the org. */
-export const listIdsInOrg = async (
+export const listCategoryIdsInOrg = async (
   o: OrgDb,
   categoryIds: readonly string[]
 ): Promise<Set<string>> => {

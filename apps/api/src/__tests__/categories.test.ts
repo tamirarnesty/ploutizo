@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { categoriesRouter } from '../routes/categories';
 import { createRouteTestApp } from './testUtils';
-import * as categoriesData from '@/data/categories';
+import {
+  archiveCategory,
+  insertCategory,
+  listOrgCategories,
+  reorderOrgCategories,
+  restoreCategory,
+  updateCategoryRow,
+} from '@/data/categories';
 
 vi.mock('@clerk/hono', () => ({
   getAuth: vi.fn(() => ({ orgId: 'org_test123' })),
@@ -12,12 +19,12 @@ vi.mock('@ploutizo/db', () => ({
   },
 }));
 vi.mock('@/data/categories', () => ({
-  list: vi.fn(),
-  insert: vi.fn(),
-  update: vi.fn(),
-  archive: vi.fn(),
-  restore: vi.fn(),
-  reorder: vi.fn(),
+  listOrgCategories: vi.fn(),
+  insertCategory: vi.fn(),
+  updateCategoryRow: vi.fn(),
+  archiveCategory: vi.fn(),
+  restoreCategory: vi.fn(),
+  reorderOrgCategories: vi.fn(),
 }));
 
 const categoryRow = {
@@ -32,17 +39,17 @@ const categoryRow = {
 };
 
 beforeEach(() => {
-  vi.mocked(categoriesData.list).mockReset();
-  vi.mocked(categoriesData.list).mockResolvedValue([]);
-  vi.mocked(categoriesData.insert).mockResolvedValue(categoryRow as never);
-  vi.mocked(categoriesData.update).mockResolvedValue({
+  vi.mocked(listOrgCategories).mockReset();
+  vi.mocked(listOrgCategories).mockResolvedValue([]);
+  vi.mocked(insertCategory).mockResolvedValue(categoryRow as never);
+  vi.mocked(updateCategoryRow).mockResolvedValue({
     ...categoryRow,
     name: 'Food Updated',
     icon: null,
   } as never);
-  vi.mocked(categoriesData.archive).mockResolvedValue(categoryRow as never);
-  vi.mocked(categoriesData.restore).mockResolvedValue(categoryRow as never);
-  vi.mocked(categoriesData.reorder).mockResolvedValue(undefined);
+  vi.mocked(archiveCategory).mockResolvedValue(categoryRow as never);
+  vi.mocked(restoreCategory).mockResolvedValue(categoryRow as never);
+  vi.mocked(reorderOrgCategories).mockResolvedValue(undefined);
 });
 
 const app = createRouteTestApp((testApp) => {

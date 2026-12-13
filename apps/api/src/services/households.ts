@@ -8,16 +8,20 @@ import { ClerkOrgAdminError, clerkOrgAdmin } from '../lib/clerkOrgAdmin';
 import { DomainError, NotFoundError } from '../lib/errors';
 import type { ClerkOrgAdminPort } from '../lib/clerkOrgAdmin';
 import type { z } from 'zod';
-import * as orgMembers from '@/data/org-members';
-import * as orgs from '@/data/orgs';
+import {
+  fetchOrgMemberWithUser,
+  listOrgMembers,
+  removeOrgMember,
+} from '@/data/org-members';
+import { fetchOrgById, fetchOrgSettings, updateOrgSettings } from '@/data/orgs';
 
 export const getHousehold = async (orgId: string) => {
-  const row = await orgs.get(legacyOrgDb(orgId));
+  const row = await fetchOrgById(legacyOrgDb(orgId));
   return { name: row?.name ?? null, imageUrl: row?.imageUrl ?? null };
 };
 
 export const getHouseholdSettings = async (orgId: string) => {
-  const row = await orgs.fetchSettings(legacyOrgDb(orgId));
+  const row = await fetchOrgSettings(legacyOrgDb(orgId));
   return {
     settlementThreshold: row?.settlementThreshold ?? null,
     autoCheckImportRowWhenReady: row?.autoCheckImportRowWhenReady ?? true,
@@ -28,7 +32,7 @@ export const updateHouseholdSettings = async (
   orgId: string,
   data: z.infer<typeof updateHouseholdSettingsSchema>
 ) => {
-  const updated = await orgs.updateSettings(legacyOrgDb(orgId), data);
+  const updated = await updateOrgSettings(legacyOrgDb(orgId), data);
   return {
     settlementThreshold: updated?.settlementThreshold ?? null,
     autoCheckImportRowWhenReady: updated?.autoCheckImportRowWhenReady ?? true,
@@ -36,7 +40,7 @@ export const updateHouseholdSettings = async (
 };
 
 export const listMembers = async (orgId: string) => {
-  return orgMembers.list(legacyOrgDb(orgId));
+  return listOrgMembers(legacyOrgDb(orgId));
 };
 
 const mapInviteError = (err: unknown): DomainError => {
@@ -89,7 +93,7 @@ export const removeMember = async (
   orgAdmin: ClerkOrgAdminPort = clerkOrgAdmin
 ) => {
   const o = legacyOrgDb(orgId);
-  const member = await orgMembers.fetchWithUser(o, memberId);
+  const member = await fetchOrgMemberWithUser(o, memberId);
   if (!member) throw new NotFoundError('Member not found.');
 
   // Server-side self-removal guard (T-03.2.1-02-01) — preserve existing behavior
@@ -111,7 +115,7 @@ export const removeMember = async (
     throw new DomainError(500, 'An unexpected error occurred.', 'UNKNOWN');
   }
 
-  await orgMembers.remove(o, memberId);
+  await removeOrgMember(o, memberId);
   return { removed: true };
 };
 

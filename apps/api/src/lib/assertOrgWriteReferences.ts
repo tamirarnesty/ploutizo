@@ -1,9 +1,9 @@
 import { legacyOrgDb } from '@ploutizo/db/org';
 import type { Transaction } from '@ploutizo/db';
 import { NotFoundError } from '@/lib/errors';
-import * as categories from '@/data/categories';
-import * as orgMembers from '@/data/org-members';
-import * as tags from '@/data/tags';
+import { categoryExistsInOrg } from '@/data/categories';
+import { allOrgMembersInOrg } from '@/data/org-members';
+import { allTagsInOrg } from '@/data/tags';
 
 export interface OrgWriteReferences {
   categoryId?: string | null;
@@ -19,17 +19,17 @@ export const assertOrgWriteReferences = async (
   const o = legacyOrgDb(orgId, tx);
   await Promise.all([
     refs.categoryId
-      ? categories.exists(o, refs.categoryId).then((ok) => {
+      ? categoryExistsInOrg(o, refs.categoryId).then((ok) => {
           if (!ok) throw new NotFoundError('Category not found');
         })
       : Promise.resolve(),
     refs.tagIds && refs.tagIds.length > 0
-      ? tags.allInOrg(o, refs.tagIds).then((ok) => {
+      ? allTagsInOrg(o, refs.tagIds).then((ok) => {
           if (!ok) throw new NotFoundError('Tag not found');
         })
       : Promise.resolve(),
     refs.memberIds && refs.memberIds.length > 0
-      ? orgMembers.allInOrg(o, refs.memberIds).then((ok) => {
+      ? allOrgMembersInOrg(o, refs.memberIds).then((ok) => {
           if (!ok)
             throw new NotFoundError('Member not found in this household');
         })

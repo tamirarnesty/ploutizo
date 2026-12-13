@@ -2,8 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClerkOrgAdminError } from '../lib/clerkOrgAdmin';
 import { householdsRouter } from '../routes/households';
 import { createRouteTestApp } from './testUtils';
-import * as orgsData from '@/data/orgs';
-import * as orgMembersData from '@/data/org-members';
+import {
+  fetchOrgMemberWithUser,
+  listOrgMembers,
+  removeOrgMember,
+} from '@/data/org-members';
+import { fetchOrgById, fetchOrgSettings, updateOrgSettings } from '@/data/orgs';
 
 const { mockClerkOrgAdmin } = vi.hoisted(() => ({
   mockClerkOrgAdmin: {
@@ -30,15 +34,15 @@ vi.mock('../lib/clerkOrgAdmin', async (importOriginal) => {
 });
 
 vi.mock('@/data/orgs', () => ({
-  get: vi.fn(),
-  fetchSettings: vi.fn(),
-  updateSettings: vi.fn(),
+  fetchOrgById: vi.fn(),
+  fetchOrgSettings: vi.fn(),
+  updateOrgSettings: vi.fn(),
 }));
 
 vi.mock('@/data/org-members', () => ({
-  list: vi.fn(),
-  fetchWithUser: vi.fn(),
-  remove: vi.fn(),
+  listOrgMembers: vi.fn(),
+  fetchOrgMemberWithUser: vi.fn(),
+  removeOrgMember: vi.fn(),
 }));
 
 const app = createRouteTestApp((testApp) => {
@@ -46,29 +50,29 @@ const app = createRouteTestApp((testApp) => {
 });
 
 beforeEach(() => {
-  vi.mocked(orgsData.get).mockReset();
-  vi.mocked(orgsData.get).mockResolvedValue({
+  vi.mocked(fetchOrgById).mockReset();
+  vi.mocked(fetchOrgById).mockResolvedValue({
     name: 'Smith Family',
     imageUrl: 'https://example.com/img.png',
   });
-  vi.mocked(orgsData.fetchSettings).mockReset();
-  vi.mocked(orgsData.fetchSettings).mockResolvedValue({
+  vi.mocked(fetchOrgSettings).mockReset();
+  vi.mocked(fetchOrgSettings).mockResolvedValue({
     settlementThreshold: 5000,
     autoCheckImportRowWhenReady: true,
   });
-  vi.mocked(orgsData.updateSettings).mockReset();
-  vi.mocked(orgsData.updateSettings).mockResolvedValue({
+  vi.mocked(updateOrgSettings).mockReset();
+  vi.mocked(updateOrgSettings).mockResolvedValue({
     settlementThreshold: 10000,
     autoCheckImportRowWhenReady: true,
   } as never);
-  vi.mocked(orgMembersData.list).mockReset();
-  vi.mocked(orgMembersData.list).mockResolvedValue([]);
-  vi.mocked(orgMembersData.fetchWithUser).mockReset();
-  vi.mocked(orgMembersData.fetchWithUser).mockResolvedValue({
+  vi.mocked(listOrgMembers).mockReset();
+  vi.mocked(listOrgMembers).mockResolvedValue([]);
+  vi.mocked(fetchOrgMemberWithUser).mockReset();
+  vi.mocked(fetchOrgMemberWithUser).mockResolvedValue({
     externalId: 'user_clerk_other',
   });
-  vi.mocked(orgMembersData.remove).mockReset();
-  vi.mocked(orgMembersData.remove).mockResolvedValue(undefined);
+  vi.mocked(removeOrgMember).mockReset();
+  vi.mocked(removeOrgMember).mockResolvedValue(undefined);
 });
 
 describe('GET /api/households/settings', () => {
@@ -104,7 +108,7 @@ describe('PATCH /api/households/settings', () => {
 
 describe('GET /api/households/members', () => {
   it('returns 200 with members including imageUrl, email, firstName, lastName', async () => {
-    vi.mocked(orgMembersData.list).mockResolvedValueOnce([
+    vi.mocked(listOrgMembers).mockResolvedValueOnce([
       {
         id: 'mem_1',
         orgId: 'org_test123',
@@ -140,7 +144,7 @@ describe('GET /api/households (overview)', () => {
   });
 
   it('returns null fields when org not found', async () => {
-    vi.mocked(orgsData.get).mockResolvedValueOnce(null);
+    vi.mocked(fetchOrgById).mockResolvedValueOnce(null);
     const res = await app.request('/');
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -310,7 +314,7 @@ describe('DELETE /api/households/members/:memberId', () => {
   });
 
   it('returns 403 SELF_REMOVAL_FORBIDDEN when caller tries to remove themselves', async () => {
-    vi.mocked(orgMembersData.fetchWithUser).mockResolvedValueOnce({
+    vi.mocked(fetchOrgMemberWithUser).mockResolvedValueOnce({
       externalId: 'user_clerk_abc',
     });
     const res = await app.request('/members/mem_self', { method: 'DELETE' });
@@ -321,7 +325,7 @@ describe('DELETE /api/households/members/:memberId', () => {
   });
 
   it('returns 404 when memberId not found in org', async () => {
-    vi.mocked(orgMembersData.fetchWithUser).mockResolvedValueOnce(null);
+    vi.mocked(fetchOrgMemberWithUser).mockResolvedValueOnce(null);
     const res = await app.request('/members/mem_nonexistent', {
       method: 'DELETE',
     });

@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClerkOrgAdminPort } from '@/lib/clerkOrgAdmin';
+import { fetchOrgMemberWithUser, removeOrgMember } from '@/data/org-members';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { ClerkOrgAdminError } from '@/lib/clerkOrgAdmin';
-import {
-  remove as deleteOrgMember,
-  fetchWithUser as fetchOrgMemberWithUser,
-} from '@/data/org-members';
+
 import {
   inviteMember,
   listInvitations,
@@ -14,15 +12,15 @@ import {
 } from '@/services/households';
 
 vi.mock('@/data/org-members', () => ({
-  fetchWithUser: vi.fn(),
-  list: vi.fn(),
-  remove: vi.fn(),
+  fetchOrgMemberWithUser: vi.fn(),
+  listOrgMembers: vi.fn(),
+  removeOrgMember: vi.fn(),
 }));
 
 vi.mock('@/data/orgs', () => ({
   fetch: vi.fn(),
-  fetchSettings: vi.fn(),
-  updateSettings: vi.fn(),
+  fetchOrgSettings: vi.fn(),
+  updateOrgSettings: vi.fn(),
 }));
 
 const createMockOrgAdmin = (): ClerkOrgAdminPort => ({
@@ -176,7 +174,7 @@ describe('revokeInvitation', () => {
 describe('removeMember', () => {
   beforeEach(() => {
     vi.mocked(fetchOrgMemberWithUser).mockReset();
-    vi.mocked(deleteOrgMember).mockReset();
+    vi.mocked(removeOrgMember).mockReset();
   });
 
   it('deletes Clerk membership then the local row', async () => {
@@ -184,7 +182,7 @@ describe('removeMember', () => {
     vi.mocked(fetchOrgMemberWithUser).mockResolvedValue({
       externalId: 'user_other',
     });
-    vi.mocked(deleteOrgMember).mockResolvedValue(undefined);
+    vi.mocked(removeOrgMember).mockResolvedValue(undefined);
     const result = await removeMember(
       'mem_1',
       'org_1',
@@ -196,7 +194,7 @@ describe('removeMember', () => {
       organizationId: 'org_1',
       clerkUserId: 'user_other',
     });
-    expect(deleteOrgMember).toHaveBeenCalledWith(expect.anything(), 'mem_1');
+    expect(removeOrgMember).toHaveBeenCalledWith(expect.anything(), 'mem_1');
   });
 
   it('does not call Clerk when the caller removes themselves', async () => {
@@ -211,7 +209,7 @@ describe('removeMember', () => {
       code: 'SELF_REMOVAL_FORBIDDEN',
     });
     expect(orgAdmin.deleteMembership).not.toHaveBeenCalled();
-    expect(deleteOrgMember).not.toHaveBeenCalled();
+    expect(removeOrgMember).not.toHaveBeenCalled();
   });
 
   it('returns NotFoundError when the member is missing', async () => {

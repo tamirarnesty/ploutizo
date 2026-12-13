@@ -13,7 +13,7 @@ import {
   assigneeCountsForOrg,
   settlementQualifying,
 } from '@/data/scope';
-import * as orgMembersData from '@/data/org-members';
+import { orgMemberExistsInOrg } from '@/data/org-members';
 import {
   aggregateSettlementLedger,
   settlementLedgerPairKey,
@@ -205,4 +205,4 @@ export const fetchAccountForSettlement = async (
 export const memberBelongsToOrg = async (
   orgId: string,
   memberId: string
-): Promise<boolean> => orgMembersData.exists(legacyOrgDb(orgId), memberId);
+): Promise<boolean> => orgMemberExistsInOrg(legacyOrgDb(orgId), memberId);

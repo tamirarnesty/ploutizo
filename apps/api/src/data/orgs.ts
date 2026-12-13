@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { OrgDb } from '@ploutizo/db/org';
 
 // GET / — fetch org name and imageUrl for the bound org
-export const get = async (o: OrgDb) => {
+export const fetchOrgById = async (o: OrgDb) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
     .select({ name: orgs.name, imageUrl: orgs.imageUrl })
@@ -14,7 +14,7 @@ export const get = async (o: OrgDb) => {
 };
 
 // GET /settings — fetch org settlementThreshold for the bound org
-export const fetchSettings = async (o: OrgDb) => {
+export const fetchOrgSettings = async (o: OrgDb) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
     .select({
@@ -27,7 +27,7 @@ export const fetchSettings = async (o: OrgDb) => {
 };
 
 // PATCH /settings — partial household settings update for the bound org
-export const updateSettings = async (
+export const updateOrgSettings = async (
   o: OrgDb,
   patch: {
     settlementThreshold?: number | null;

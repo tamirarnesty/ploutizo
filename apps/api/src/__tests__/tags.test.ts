@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { tagsRouter } from '../routes/tags';
 import { createRouteTestApp } from './testUtils';
-import * as tagsData from '@/data/tags';
+import { archiveTag, insertTag, listActiveTags } from '@/data/tags';
 
 vi.mock('@clerk/hono', () => ({
   getAuth: vi.fn(() => ({ orgId: 'org_test123' })),
 }));
 
 vi.mock('@/data/tags', () => ({
-  listActive: vi.fn(),
-  insert: vi.fn(),
-  archive: vi.fn(),
+  listActiveTags: vi.fn(),
+  insertTag: vi.fn(),
+  archiveTag: vi.fn(),
 }));
 
 const app = createRouteTestApp((testApp) => {
@@ -27,9 +27,9 @@ const tagRow = {
 };
 
 beforeEach(() => {
-  vi.mocked(tagsData.listActive).mockResolvedValue([tagRow]);
-  vi.mocked(tagsData.insert).mockResolvedValue(tagRow);
-  vi.mocked(tagsData.archive).mockResolvedValue(tagRow);
+  vi.mocked(listActiveTags).mockResolvedValue([tagRow]);
+  vi.mocked(insertTag).mockResolvedValue(tagRow);
+  vi.mocked(archiveTag).mockResolvedValue(tagRow);
 });
 
 describe('GET /api/tags', () => {
@@ -71,7 +71,7 @@ describe('DELETE /api/tags/:id/archive', () => {
   });
 
   it('returns 404 when the tag is not in the org', async () => {
-    vi.mocked(tagsData.archive).mockResolvedValue(null);
+    vi.mocked(archiveTag).mockResolvedValue(null);
     const res = await app.request('/tag_missing/archive', {
       method: 'DELETE',
     });

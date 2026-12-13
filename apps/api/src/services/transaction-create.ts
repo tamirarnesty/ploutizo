@@ -7,13 +7,14 @@ import {
 import { legacyOrgDb } from '@ploutizo/db/org';
 import type { Transaction } from '@ploutizo/db';
 import type { CreateTransactionInput } from '@ploutizo/validators';
+import type { AccountWriteReference } from '@/data/accounts';
 import { NotFoundError } from '@/lib/errors';
 import { fetchImportBatchInOrg } from '@/lib/queries/imports';
 import { listTransactionIdsInOrg } from '@/data/scope';
-import * as accounts from '@/data/accounts';
-import * as categories from '@/data/categories';
-import * as orgMembers from '@/data/org-members';
-import * as tags from '@/data/tags';
+import { lockAccountWriteReferences } from '@/data/accounts';
+import { listCategoryIdsInOrg } from '@/data/categories';
+import { listOrgMemberIdsInOrg } from '@/data/org-members';
+import { listTagIdsInOrg } from '@/data/tags';
 import {
   assertArchivedAccountAvailability,
   assertTransactionAccountPolicy,
@@ -53,7 +54,7 @@ type PlannedCreate = ReturnType<typeof planCreateTransactionWrite> & {
 };
 
 type CreateFacts = {
-  accountsById: ReadonlyMap<string, accounts.AccountWriteReference>;
+  accountsById: ReadonlyMap<string, AccountWriteReference>;
   categoryIds: ReadonlySet<string>;
   tagIds: ReadonlySet<string>;
   memberIds: ReadonlySet<string>;
@@ -94,21 +95,21 @@ const loadCreateFacts = async (
   const batchIds = new Set(planned.map((plan) => plan.id));
 
   const o = legacyOrgDb(orgId, tx);
-  const lockedAccounts = await accounts.lockWriteReferences(
+  const lockedAccounts = await lockAccountWriteReferences(
     o,
     distinctIds(
       refs.flatMap((ref) => [ref.accountId, ref.counterpartAccountId])
     )
   );
-  const categoryIds = await categories.listIdsInOrg(
+  const categoryIds = await listCategoryIdsInOrg(
     o,
     distinctIds(refs.map((ref) => ref.categoryId))
   );
-  const tagIds = await tags.listIdsInOrg(
+  const tagIds = await listTagIdsInOrg(
     o,
     distinctIds(refs.flatMap((ref) => ref.tagIds))
   );
-  const memberIds = await orgMembers.listIdsInOrg(
+  const memberIds = await listOrgMemberIdsInOrg(
     o,
     distinctIds(refs.flatMap((ref) => ref.memberIds))
   );

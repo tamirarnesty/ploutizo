@@ -8,7 +8,10 @@ import type {
   User,
   UserJSON,
 } from '@clerk/backend';
-import * as orgMembersData from '@/data/org-members';
+import {
+  deleteOrgMemberByClerkId,
+  updateOrgMemberRoleByClerkId,
+} from '@/data/org-members';
 
 /** Resolve local `users.id` from a Clerk user id; `undefined` when no mirror row exists. */
 export const findLocalUserIdByClerkId = async (
@@ -165,7 +168,7 @@ export const deleteOrgMemberIfPresent = async (params: {
   const appUserId = await findLocalUserIdByClerkId(params.clerkUserId);
   if (!appUserId) return;
 
-  await orgMembersData.deleteByClerkMembershipId(
+  await deleteOrgMemberByClerkId(
     withOrgDb(createOrgContext(params.orgId)),
     appUserId,
     params.clerkMembershipId
@@ -203,7 +206,7 @@ export const updateOrgMemberFromMembershipJson = async (
     appUserId,
   });
 
-  await orgMembersData.updateRoleByClerkMembershipId(
+  await updateOrgMemberRoleByClerkId(
     withOrgDb(createOrgContext(data.organization.id)),
     appUserId,
     data.id,

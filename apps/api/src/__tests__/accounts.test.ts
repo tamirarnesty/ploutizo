@@ -1,7 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRouteTestApp } from './testUtils';
 import { accountsRouter } from '@/routes/accounts';
-import * as accountsData from '@/data/accounts';
+import {
+  archiveAccount,
+  fetchAccountById,
+  insertAccount,
+  insertAccountMembers,
+  listAccountMemberDetails,
+  listAccountMembers,
+  listOrgAccounts,
+  replaceAccountMembers,
+  updateAccountRow,
+} from '@/data/accounts';
 
 type MemberDetail = {
   accountId: string;
@@ -27,15 +37,13 @@ const accountRow = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const mockExistingAccount = (overrides: Record<string, unknown> = {}) => {
-  vi.mocked(accountsData.fetchById).mockResolvedValueOnce(
+  vi.mocked(fetchAccountById).mockResolvedValueOnce(
     accountRow(overrides) as never
   );
 };
 
 const mockAccountMemberDetails = (members: MemberDetail[] = []) => {
-  vi.mocked(accountsData.listMemberDetails).mockResolvedValueOnce(
-    members as never
-  );
+  vi.mocked(listAccountMemberDetails).mockResolvedValueOnce(members as never);
 };
 
 const mockSuccessfulAccountWrite = (
@@ -43,7 +51,7 @@ const mockSuccessfulAccountWrite = (
   members: MemberDetail[] = []
 ) => {
   mockExistingAccount(overrides);
-  vi.mocked(accountsData.listMembers).mockResolvedValueOnce([
+  vi.mocked(listAccountMembers).mockResolvedValueOnce([
     { id: 'am_1', accountId: 'acct_1', memberId: 'mem_1' },
   ] as never);
   mockAccountMemberDetails(members);
@@ -61,19 +69,19 @@ vi.mock('@ploutizo/db', () => ({
 }));
 
 vi.mock('@/data/accounts', () => ({
-  list: vi.fn(),
-  insert: vi.fn(),
-  insertMembers: vi.fn(),
-  update: vi.fn(),
-  replaceMembers: vi.fn(),
-  fetchById: vi.fn(),
-  listMembers: vi.fn(),
-  listMemberDetails: vi.fn(),
-  archive: vi.fn(),
+  listOrgAccounts: vi.fn(),
+  insertAccount: vi.fn(),
+  insertAccountMembers: vi.fn(),
+  updateAccountRow: vi.fn(),
+  replaceAccountMembers: vi.fn(),
+  fetchAccountById: vi.fn(),
+  listAccountMembers: vi.fn(),
+  listAccountMemberDetails: vi.fn(),
+  archiveAccount: vi.fn(),
 }));
 
 vi.mock('@/data/org-members', () => ({
-  allInOrg: vi.fn().mockResolvedValue(true),
+  allOrgMembersInOrg: vi.fn().mockResolvedValue(true),
 }));
 
 const app = createRouteTestApp((testApp) => {
@@ -81,28 +89,28 @@ const app = createRouteTestApp((testApp) => {
 });
 
 beforeEach(() => {
-  vi.mocked(accountsData.list).mockReset();
-  vi.mocked(accountsData.list).mockResolvedValue([]);
-  vi.mocked(accountsData.insert).mockReset();
-  vi.mocked(accountsData.insert).mockResolvedValue(accountRow() as never);
-  vi.mocked(accountsData.insertMembers).mockReset();
-  vi.mocked(accountsData.insertMembers).mockResolvedValue(undefined);
-  vi.mocked(accountsData.update).mockReset();
-  vi.mocked(accountsData.update).mockResolvedValue(
+  vi.mocked(listOrgAccounts).mockReset();
+  vi.mocked(listOrgAccounts).mockResolvedValue([]);
+  vi.mocked(insertAccount).mockReset();
+  vi.mocked(insertAccount).mockResolvedValue(accountRow() as never);
+  vi.mocked(insertAccountMembers).mockReset();
+  vi.mocked(insertAccountMembers).mockResolvedValue(undefined);
+  vi.mocked(updateAccountRow).mockReset();
+  vi.mocked(updateAccountRow).mockResolvedValue(
     accountRow({ name: 'Chequing Updated' }) as never
   );
-  vi.mocked(accountsData.replaceMembers).mockReset();
-  vi.mocked(accountsData.replaceMembers).mockResolvedValue(undefined);
-  vi.mocked(accountsData.fetchById).mockReset();
-  vi.mocked(accountsData.fetchById).mockResolvedValue(accountRow() as never);
-  vi.mocked(accountsData.listMembers).mockReset();
-  vi.mocked(accountsData.listMembers).mockResolvedValue([
+  vi.mocked(replaceAccountMembers).mockReset();
+  vi.mocked(replaceAccountMembers).mockResolvedValue(undefined);
+  vi.mocked(fetchAccountById).mockReset();
+  vi.mocked(fetchAccountById).mockResolvedValue(accountRow() as never);
+  vi.mocked(listAccountMembers).mockReset();
+  vi.mocked(listAccountMembers).mockResolvedValue([
     { id: 'am_1', accountId: 'acct_1', memberId: 'mem_1' },
   ] as never);
-  vi.mocked(accountsData.listMemberDetails).mockReset();
-  vi.mocked(accountsData.listMemberDetails).mockResolvedValue([] as never);
-  vi.mocked(accountsData.archive).mockReset();
-  vi.mocked(accountsData.archive).mockResolvedValue(accountRow() as never);
+  vi.mocked(listAccountMemberDetails).mockReset();
+  vi.mocked(listAccountMemberDetails).mockResolvedValue([] as never);
+  vi.mocked(archiveAccount).mockReset();
+  vi.mocked(archiveAccount).mockResolvedValue(accountRow() as never);
 });
 
 const OWNER_ID = '123e4567-e89b-12d3-a456-426614174000';
@@ -117,7 +125,7 @@ describe('GET /api/accounts', () => {
   });
 
   it('returns 200 with owners populated on shared account', async () => {
-    vi.mocked(accountsData.list).mockResolvedValueOnce([
+    vi.mocked(listOrgAccounts).mockResolvedValueOnce([
       accountRow({ statementDueDay: 15 }),
     ] as never);
     mockAccountMemberDetails([
@@ -158,7 +166,7 @@ describe('GET /api/accounts', () => {
   });
 
   it('returns owners as [] when account has no members', async () => {
-    vi.mocked(accountsData.list).mockResolvedValueOnce([
+    vi.mocked(listOrgAccounts).mockResolvedValueOnce([
       accountRow({ id: 'acct_2', name: 'Personal' }),
     ] as never);
     mockAccountMemberDetails([]);

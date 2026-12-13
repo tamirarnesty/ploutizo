@@ -8,11 +8,12 @@ import type { ImportSetFacts } from '@ploutizo/utils/import-set-verification';
 import type { Transaction } from '@ploutizo/db';
 import type { MatchTargetFact } from '@ploutizo/types';
 import type { ImportDraftRowRecord } from '@/lib/queries/imports';
+import type { AccountWriteReference } from '@/data/accounts';
 import { DomainError } from '@/lib/errors';
-import * as accounts from '@/data/accounts';
-import * as categories from '@/data/categories';
-import * as orgMembers from '@/data/org-members';
-import * as tags from '@/data/tags';
+import { fetchAccountWriteReference } from '@/data/accounts';
+import { listCategoryIdsInOrg } from '@/data/categories';
+import { listOrgMembers } from '@/data/org-members';
+import { listTagIdsInOrg } from '@/data/tags';
 import {
   listActiveExternalIdOwners,
   listImportMatchTargets,
@@ -39,9 +40,9 @@ const loadCounterpartAccounts = async (
   const uniqueIds = [...new Set(counterpartIds)];
   const o = legacyOrgDb(orgId, tx);
   const loadedAccounts = await Promise.all(
-    uniqueIds.map((accountId) => accounts.fetchWriteReference(o, accountId))
+    uniqueIds.map((accountId) => fetchAccountWriteReference(o, accountId))
   );
-  const counterparts = new Map<string, accounts.AccountWriteReference>();
+  const counterparts = new Map<string, AccountWriteReference>();
   for (let index = 0; index < uniqueIds.length; index++) {
     const account = loadedAccounts[index];
     if (account) counterparts.set(uniqueIds[index], account);
@@ -119,8 +120,8 @@ export const loadImportSetFacts = async (
       importMatchTargetQueryInput(draftRows),
       tx
     ),
-    orgMembers.list(o),
-    accounts.fetchWriteReference(o, accountId),
+    listOrgMembers(o),
+    fetchAccountWriteReference(o, accountId),
     loadCounterpartAccounts(orgId, counterpartIds, tx),
     listActiveExternalIdOwners(
       orgId,
@@ -128,8 +129,8 @@ export const loadImportSetFacts = async (
       selectedExternalIds(durableRows),
       tx
     ),
-    categories.listIdsInOrg(o, categoryIds),
-    tags.listIdsInOrg(o, tagIds),
+    listCategoryIdsInOrg(o, categoryIds),
+    listTagIdsInOrg(o, tagIds),
   ]);
 
   if (!targetAccount) {

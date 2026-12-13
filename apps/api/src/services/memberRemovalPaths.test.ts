@@ -3,22 +3,20 @@ import { deleteOrgMemberIfPresent } from './clerkDbMirror';
 import { handleOrgMembershipDeleted } from './webhooks';
 import type { ClerkOrgAdminPort } from '@/lib/clerkOrgAdmin';
 import type { OrganizationMembershipJSON } from '@clerk/backend';
-import {
-  remove as deleteOrgMember,
-  fetchWithUser as fetchOrgMemberWithUser,
-} from '@/data/org-members';
+import { fetchOrgMemberWithUser, removeOrgMember } from '@/data/org-members';
+
 import { removeMember } from '@/services/households';
 
 vi.mock('@/data/org-members', () => ({
-  fetchWithUser: vi.fn(),
-  list: vi.fn(),
-  remove: vi.fn(),
+  fetchOrgMemberWithUser: vi.fn(),
+  listOrgMembers: vi.fn(),
+  removeOrgMember: vi.fn(),
 }));
 
 vi.mock('@/data/orgs', () => ({
   fetch: vi.fn(),
-  fetchSettings: vi.fn(),
-  updateSettings: vi.fn(),
+  fetchOrgSettings: vi.fn(),
+  updateOrgSettings: vi.fn(),
 }));
 
 vi.mock('./clerkDbMirror', () => ({
@@ -42,7 +40,7 @@ const membershipDeletedPayload = (): OrganizationMembershipJSON =>
 describe('member removal paths', () => {
   beforeEach(() => {
     vi.mocked(fetchOrgMemberWithUser).mockReset();
-    vi.mocked(deleteOrgMember).mockReset();
+    vi.mocked(removeOrgMember).mockReset();
     vi.mocked(deleteOrgMemberIfPresent).mockReset();
     vi.mocked(deleteOrgMemberIfPresent).mockResolvedValue(undefined);
   });
@@ -52,14 +50,14 @@ describe('member removal paths', () => {
     vi.mocked(fetchOrgMemberWithUser).mockResolvedValue({
       externalId: 'user_other',
     });
-    vi.mocked(deleteOrgMember).mockResolvedValue(undefined);
+    vi.mocked(removeOrgMember).mockResolvedValue(undefined);
 
     await removeMember('mem_1', 'org_1', 'user_caller', orgAdmin);
     await expect(
       handleOrgMembershipDeleted(membershipDeletedPayload())
     ).resolves.toBeUndefined();
 
-    expect(deleteOrgMember).toHaveBeenCalledWith(expect.anything(), 'mem_1');
+    expect(removeOrgMember).toHaveBeenCalledWith(expect.anything(), 'mem_1');
     expect(deleteOrgMemberIfPresent).toHaveBeenCalledWith({
       orgId: 'org_1',
       clerkUserId: 'user_other',

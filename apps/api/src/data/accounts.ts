@@ -9,7 +9,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { OrgDb } from '@ploutizo/db/org';
 import type { AccountType } from '@ploutizo/types';
 import type { AccountInOrgOptions } from '@/data/scope';
-import { allInOrg } from '@/data/org-members';
+import { allOrgMembersInOrg } from '@/data/org-members';
 import {
   accountInOrg,
   accountsForOrg,
@@ -18,7 +18,7 @@ import {
 } from '@/data/scope';
 
 // GET / — list accounts for the org; active only unless includeArchived=true
-export const list = async (o: OrgDb, includeArchived: boolean) => {
+export const listOrgAccounts = async (o: OrgDb, includeArchived: boolean) => {
   const { exec, orgId } = openOrgDb(o);
   const condition = includeArchived
     ? and(...accountsForOrg(orgId))
@@ -31,7 +31,7 @@ export const list = async (o: OrgDb, includeArchived: boolean) => {
 };
 
 // POST / — insert account row
-export const insert = async (
+export const insertAccount = async (
   o: OrgDb,
   data: Omit<
     typeof accounts.$inferInsert,
@@ -47,7 +47,7 @@ export const insert = async (
 };
 
 // GET /:id/members — verify account belongs to org (for member endpoint scope check)
-export const fetchById = async (o: OrgDb, id: string) => {
+export const fetchAccountById = async (o: OrgDb, id: string) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
     .select()
@@ -58,22 +58,22 @@ export const fetchById = async (o: OrgDb, id: string) => {
 };
 
 // POST / — insert account member rows in batch
-export const insertMembers = async (
+export const insertAccountMembers = async (
   o: OrgDb,
   accountId: string,
   memberIds: string[]
 ) => {
   const { exec } = openOrgDb(o);
   if (memberIds.length === 0) return;
-  if (!(await fetchById(o, accountId))) return;
-  if (!(await allInOrg(o, memberIds))) return;
+  if (!(await fetchAccountById(o, accountId))) return;
+  if (!(await allOrgMembersInOrg(o, memberIds))) return;
   await exec
     .insert(accountMembers)
     .values(memberIds.map((memberId) => ({ accountId, memberId })));
 };
 
 // PATCH /:id — update account scalar fields; returns updated row or null
-export const update = async (
+export const updateAccountRow = async (
   o: OrgDb,
   id: string,
   data: Partial<
@@ -90,22 +90,22 @@ export const update = async (
 };
 
 // PATCH /:id — replace all member rows for an account
-export const replaceMembers = async (
+export const replaceAccountMembers = async (
   o: OrgDb,
   accountId: string,
   memberIds: string[]
 ) => {
   const { exec } = openOrgDb(o);
-  if (!(await fetchById(o, accountId))) return;
-  if (!(await allInOrg(o, memberIds))) return;
+  if (!(await fetchAccountById(o, accountId))) return;
+  if (!(await allOrgMembersInOrg(o, memberIds))) return;
   await exec
     .delete(accountMembers)
     .where(eq(accountMembers.accountId, accountId));
-  await insertMembers(o, accountId, memberIds);
+  await insertAccountMembers(o, accountId, memberIds);
 };
 
 // GET /:id/members — list members of an account scoped via accounts anchor
-export const listMembers = async (o: OrgDb, accountId: string) => {
+export const listAccountMembers = async (o: OrgDb, accountId: string) => {
   const { exec, orgId } = openOrgDb(o);
   return exec
     .select({
@@ -127,7 +127,10 @@ export const listMembers = async (o: OrgDb, accountId: string) => {
 
 // GET / enrichment — fetch member display names for account IDs in this org.
 // Guard: inArray([]) generates invalid SQL in some Drizzle/PG versions (Pitfall 4).
-export const listMemberDetails = async (o: OrgDb, accountIds: string[]) => {
+export const listAccountMemberDetails = async (
+  o: OrgDb,
+  accountIds: string[]
+) => {
   const { exec, orgId } = openOrgDb(o);
   if (accountIds.length === 0) return [];
   return exec
@@ -153,7 +156,7 @@ export const listMemberDetails = async (o: OrgDb, accountIds: string[]) => {
 };
 
 // DELETE /:id/archive — soft-archive account; returns updated row or null
-export const archive = async (o: OrgDb, id: string) => {
+export const archiveAccount = async (o: OrgDb, id: string) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
     .update(accounts)
@@ -181,7 +184,7 @@ export type AccountWriteReferenceOptions = AccountInOrgOptions & {
 /**
  * Loads an org-scoped account reference for write validation.
  */
-export const fetchWriteReference = async (
+export const fetchAccountWriteReference = async (
   o: OrgDb,
   accountId: string,
   options: AccountWriteReferenceOptions = {}
@@ -207,7 +210,7 @@ export const fetchWriteReference = async (
  * overlapping accounts acquire locks in the same global order and cannot
  * deadlock.
  */
-export const lockWriteReferences = async (
+export const lockAccountWriteReferences = async (
   o: OrgDb,
   accountIds: readonly string[]
 ): Promise<AccountWriteReference[]> => {

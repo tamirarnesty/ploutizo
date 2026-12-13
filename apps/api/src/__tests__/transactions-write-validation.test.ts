@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccountType } from '@ploutizo/types';
+import { fetchAccountWriteReference } from '@/data/accounts';
+import { categoryExistsInOrg } from '@/data/categories';
+import { allOrgMembersInOrg } from '@/data/org-members';
 import { DomainError } from '@/lib/errors';
-import { fetchWriteReference as fetchAccountWriteReference } from '@/data/accounts';
-import { exists as categoryExistsInOrg } from '@/data/categories';
-import { allInOrg as allMembersInOrg } from '@/data/org-members';
+
 import { updateTransaction } from '@/services/transactions';
 import {
   fetchTransactionById,
@@ -35,19 +36,19 @@ vi.mock('@/lib/queries/transactions', () => ({
 }));
 
 vi.mock('@/data/accounts', () => ({
-  fetchWriteReference: vi.fn(),
+  fetchAccountWriteReference: vi.fn(),
 }));
 
 vi.mock('@/data/categories', () => ({
-  exists: vi.fn(),
+  categoryExistsInOrg: vi.fn(),
 }));
 
 vi.mock('@/data/org-members', () => ({
-  allInOrg: vi.fn(),
+  allOrgMembersInOrg: vi.fn(),
 }));
 
 vi.mock('@/data/tags', () => ({
-  allInOrg: vi.fn(),
+  allTagsInOrg: vi.fn(),
 }));
 
 vi.mock('@/data/scope', () => ({
@@ -79,11 +80,11 @@ const mockAccountLookups = (
 describe('updateTransaction — account policy and archived dates', () => {
   beforeEach(() => {
     vi.mocked(fetchAccountWriteReference).mockReset();
-    vi.mocked(allMembersInOrg).mockReset();
+    vi.mocked(allOrgMembersInOrg).mockReset();
     vi.mocked(categoryExistsInOrg).mockReset();
     vi.mocked(fetchTransactionById).mockReset();
     vi.mocked(updateTransactionScalarsQuery).mockReset();
-    vi.mocked(allMembersInOrg).mockResolvedValue(true);
+    vi.mocked(allOrgMembersInOrg).mockResolvedValue(true);
     vi.mocked(categoryExistsInOrg).mockResolvedValue(true);
     vi.mocked(fetchTransactionById).mockResolvedValue({
       id: 'tx_1',

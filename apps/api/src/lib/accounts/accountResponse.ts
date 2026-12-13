@@ -3,7 +3,7 @@ import { legacyOrgDb } from '@ploutizo/db/org';
 import type { MemberIdentity } from '@ploutizo/types';
 import type { accounts } from '@ploutizo/db/schema';
 import type { Account, ImportTargetAccount } from '@ploutizo/validators';
-import * as accountsData from '@/data/accounts';
+import { listAccountMemberDetails } from '@/data/accounts';
 
 type AccountRow = typeof accounts.$inferSelect;
 
@@ -56,7 +56,7 @@ export const fetchOwnersByAccountId = async (
   accountIds: string[]
 ) => {
   if (accountIds.length === 0) return new Map<string, MemberIdentity[]>();
-  const memberRows = await accountsData.listMemberDetails(
+  const memberRows = await listAccountMemberDetails(
     legacyOrgDb(orgId),
     accountIds
   );

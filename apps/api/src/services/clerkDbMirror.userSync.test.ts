@@ -29,8 +29,8 @@ vi.mock('@ploutizo/db/system', () => ({
 const mockUpdateRoleByClerkMembershipId = vi.hoisted(() => vi.fn());
 
 vi.mock('@/data/org-members', () => ({
-  updateRoleByClerkMembershipId: mockUpdateRoleByClerkMembershipId,
-  deleteByClerkMembershipId: vi.fn(),
+  updateOrgMemberRoleByClerkId: mockUpdateRoleByClerkMembershipId,
+  deleteOrgMemberByClerkId: vi.fn(),
 }));
 
 vi.mock('@ploutizo/db/schema', () => ({

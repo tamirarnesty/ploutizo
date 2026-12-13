@@ -18,8 +18,9 @@ import {
   roundTrips,
   seedOrg,
 } from '@/__tests__/transaction-write-harness';
+import { lockAccountWriteReferences } from '@/data/accounts';
 import { DomainError, NotFoundError } from '@/lib/errors';
-import { lockWriteReferences as lockAccountWriteReferences } from '@/data/accounts';
+
 import {
   createTransaction,
   createTransactionsInTx,

@@ -40,11 +40,14 @@ import {
   transactionExistsInOrg,
   transactionExistsOnAccount,
 } from '@/data/scope';
-import * as accounts from '@/data/accounts';
-import * as categories from '@/data/categories';
-import * as merchantRules from '@/data/merchant-rules';
-import * as orgMembers from '@/data/org-members';
-import * as tags from '@/data/tags';
+import {
+  fetchAccountWriteReference,
+  listAccountMemberDetails,
+} from '@/data/accounts';
+import { listOrgCategories } from '@/data/categories';
+import { listMerchantRulesWithTags } from '@/data/merchant-rules';
+import { listOrgMembers } from '@/data/org-members';
+import { listActiveTags } from '@/data/tags';
 import { parseImportUpload } from '@/lib/imports/parse';
 import { toImportTargetAccount } from '@/lib/accounts/accountResponse';
 import { toImportDraftSummary } from '@/services/import-batch-mappers';
@@ -151,11 +154,11 @@ export const createImportDraft = async (
   const o = legacyOrgDb(orgId);
   const [members, orgCategories, orgTags, rulesWithTags, accountOwners] =
     await Promise.all([
-      orgMembers.list(o),
-      categories.list(o),
-      tags.listActive(o),
-      merchantRules.listWithTags(o),
-      accounts.listMemberDetails(o, [input.accountId]),
+      listOrgMembers(o),
+      listOrgCategories(o),
+      listActiveTags(o),
+      listMerchantRulesWithTags(o),
+      listAccountMemberDetails(o, [input.accountId]),
     ]);
   const classificationContext = {
     catalogs: {
@@ -250,7 +253,7 @@ const validateImportDraftRowPatch = async (
   );
 
   if (merged.reviewCounterpartAccountId) {
-    const funding = await accounts.fetchWriteReference(
+    const funding = await fetchAccountWriteReference(
       o,
       merged.reviewCounterpartAccountId
     );
@@ -258,7 +261,7 @@ const validateImportDraftRowPatch = async (
 
     const { type } = resolveReviewedImportValues(merged);
     if (type === 'settlement') {
-      const card = await accounts.fetchWriteReference(o, draftAccountId);
+      const card = await fetchAccountWriteReference(o, draftAccountId);
       if (!card) throw new NotFoundError('Account not found');
       const policy = validateTransactionAccountPolicy({
         type: 'settlement',

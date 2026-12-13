@@ -40,7 +40,7 @@ import type {
 } from '@ploutizo/types';
 import type { SQL } from 'drizzle-orm';
 import { activeTransactions, transactionExistsInOrg } from '@/data/scope';
-import * as accountsData from '@/data/accounts';
+import { fetchAccountWriteReference } from '@/data/accounts';
 import { searchMatchesCondition } from '@/lib/queries/transactionListSearch';
 
 // Alias for counterpart account join (D-23) — left join to accounts using counterpartAccountId FK
@@ -408,7 +408,7 @@ export const counterpartAccountBelongsToOrg = async (
   tx?: Transaction
 ): Promise<boolean> =>
   Boolean(
-    await accountsData.fetchWriteReference(legacyOrgDb(orgId, tx), accountId, {
+    await fetchAccountWriteReference(legacyOrgDb(orgId, tx), accountId, {
       requireActive: false,
     })
   );

@@ -5,7 +5,7 @@ import type { OrgDb } from '@ploutizo/db/org';
 import { memberInOrg, orgMembersForOrg } from '@/data/scope';
 
 // GET /members — list members with user join for avatar/name fields
-export const list = async (o: OrgDb) => {
+export const listOrgMembers = async (o: OrgDb) => {
   const { exec, orgId } = openOrgDb(o);
   return exec
     .select({
@@ -26,7 +26,7 @@ export const list = async (o: OrgDb) => {
 };
 
 // DELETE /members/:memberId — look up member's Clerk externalId for self-removal guard
-export const fetchWithUser = async (o: OrgDb, memberId: string) => {
+export const fetchOrgMemberWithUser = async (o: OrgDb, memberId: string) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
     .select({ externalId: users.externalId })
@@ -37,13 +37,13 @@ export const fetchWithUser = async (o: OrgDb, memberId: string) => {
 };
 
 // DELETE /members/:memberId — remove local org_members row for the bound org only
-export const remove = async (o: OrgDb, memberId: string) => {
+export const removeOrgMember = async (o: OrgDb, memberId: string) => {
   const { exec, orgId } = openOrgDb(o);
   await exec.delete(orgMembers).where(memberInOrg(orgId, memberId));
 };
 
 /** Hard-delete `org_members` when the stored Clerk membership id matches. */
-export const deleteByClerkMembershipId = async (
+export const deleteOrgMemberByClerkId = async (
   o: OrgDb,
   appUserId: string,
   clerkMembershipId: string
@@ -61,7 +61,7 @@ export const deleteByClerkMembershipId = async (
 };
 
 /** Update the mapped role for one Clerk membership row in the bound org. */
-export const updateRoleByClerkMembershipId = async (
+export const updateOrgMemberRoleByClerkId = async (
   o: OrgDb,
   appUserId: string,
   clerkMembershipId: string,
@@ -80,7 +80,10 @@ export const updateRoleByClerkMembershipId = async (
     );
 };
 
-export const exists = async (o: OrgDb, memberId: string): Promise<boolean> => {
+export const orgMemberExistsInOrg = async (
+  o: OrgDb,
+  memberId: string
+): Promise<boolean> => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
     .select({ id: orgMembers.id })
@@ -91,7 +94,7 @@ export const exists = async (o: OrgDb, memberId: string): Promise<boolean> => {
 };
 
 /** Member ids from the list that exist under the bound org. */
-export const listIdsInOrg = async (
+export const listOrgMemberIdsInOrg = async (
   o: OrgDb,
   memberIds: readonly string[]
 ): Promise<Set<string>> => {
@@ -110,8 +113,8 @@ export const listIdsInOrg = async (
 };
 
 /** True when every member id exists under the bound org. Empty list is vacuously true. */
-export const allInOrg = async (
+export const allOrgMembersInOrg = async (
   o: OrgDb,
   memberIds: string[]
 ): Promise<boolean> =>
-  (await listIdsInOrg(o, memberIds)).size === new Set(memberIds).size;
+  (await listOrgMemberIdsInOrg(o, memberIds)).size === new Set(memberIds).size;

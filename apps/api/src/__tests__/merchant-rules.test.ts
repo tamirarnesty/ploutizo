@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { merchantRulesRouter } from '../routes/merchant-rules';
 import { createRouteTestApp } from './testUtils';
-import * as merchantRulesData from '@/data/merchant-rules';
+import {
+  insertMerchantRule,
+  listOrgMerchantRules,
+  removeMerchantRule,
+  reorderOrgMerchantRules,
+  updateMerchantRuleRow,
+} from '@/data/merchant-rules';
 
 vi.mock('@clerk/hono', () => ({
   getAuth: vi.fn(() => ({ orgId: 'org_test123' })),
@@ -12,11 +18,11 @@ vi.mock('@ploutizo/db', () => ({
   },
 }));
 vi.mock('@/data/merchant-rules', () => ({
-  list: vi.fn(),
-  insert: vi.fn(),
-  update: vi.fn(),
-  remove: vi.fn(),
-  reorder: vi.fn(),
+  listOrgMerchantRules: vi.fn(),
+  insertMerchantRule: vi.fn(),
+  updateMerchantRuleRow: vi.fn(),
+  removeMerchantRule: vi.fn(),
+  reorderOrgMerchantRules: vi.fn(),
 }));
 
 const ruleRow = {
@@ -32,12 +38,12 @@ const ruleRow = {
 };
 
 beforeEach(() => {
-  vi.mocked(merchantRulesData.list).mockReset();
-  vi.mocked(merchantRulesData.list).mockResolvedValue([]);
-  vi.mocked(merchantRulesData.insert).mockResolvedValue(ruleRow as never);
-  vi.mocked(merchantRulesData.update).mockResolvedValue(ruleRow as never);
-  vi.mocked(merchantRulesData.remove).mockResolvedValue({ id: 'rule_1' });
-  vi.mocked(merchantRulesData.reorder).mockResolvedValue(undefined);
+  vi.mocked(listOrgMerchantRules).mockReset();
+  vi.mocked(listOrgMerchantRules).mockResolvedValue([]);
+  vi.mocked(insertMerchantRule).mockResolvedValue(ruleRow as never);
+  vi.mocked(updateMerchantRuleRow).mockResolvedValue(ruleRow as never);
+  vi.mocked(removeMerchantRule).mockResolvedValue({ id: 'rule_1' });
+  vi.mocked(reorderOrgMerchantRules).mockResolvedValue(undefined);
 });
 
 const app = createRouteTestApp((testApp) => {
@@ -104,7 +110,7 @@ describe('DELETE /api/merchant-rules/:id', () => {
   });
 
   it('returns 404 when rule is missing', async () => {
-    vi.mocked(merchantRulesData.remove).mockResolvedValueOnce(null);
+    vi.mocked(removeMerchantRule).mockResolvedValueOnce(null);
 
     const res = await app.request('/rule_missing', { method: 'DELETE' });
     expect(res.status).toBe(404);

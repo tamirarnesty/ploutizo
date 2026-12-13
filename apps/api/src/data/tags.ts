@@ -5,7 +5,7 @@ import type { OrgDb } from '@ploutizo/db/org';
 import { activeTags, tagInOrg, tagsForOrg } from '@/data/scope';
 
 // GET / — list active tags for the org
-export const listActive = async (o: OrgDb) => {
+export const listActiveTags = async (o: OrgDb) => {
   const { exec, orgId } = openOrgDb(o);
   return exec
     .select()
@@ -15,7 +15,7 @@ export const listActive = async (o: OrgDb) => {
 };
 
 // POST / — insert tag; returns inserted row
-export const insert = async (
+export const insertTag = async (
   o: OrgDb,
   data: Omit<
     typeof tags.$inferInsert,
@@ -31,7 +31,7 @@ export const insert = async (
 };
 
 // DELETE /:id/archive — soft-archive tag; returns updated row or null
-export const archive = async (o: OrgDb, id: string) => {
+export const archiveTag = async (o: OrgDb, id: string) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
     .update(tags)
@@ -42,7 +42,7 @@ export const archive = async (o: OrgDb, id: string) => {
 };
 
 /** Tag ids from the list that exist under the bound org. */
-export const listIdsInOrg = async (
+export const listTagIdsInOrg = async (
   o: OrgDb,
   tagIds: readonly string[]
 ): Promise<Set<string>> => {
@@ -56,5 +56,8 @@ export const listIdsInOrg = async (
 };
 
 /** True when every tag id exists under the bound org. Empty list is vacuously true. */
-export const allInOrg = async (o: OrgDb, tagIds: string[]): Promise<boolean> =>
-  (await listIdsInOrg(o, tagIds)).size === new Set(tagIds).size;
+export const allTagsInOrg = async (
+  o: OrgDb,
+  tagIds: string[]
+): Promise<boolean> =>
+  (await listTagIdsInOrg(o, tagIds)).size === new Set(tagIds).size;

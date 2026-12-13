@@ -25,18 +25,19 @@ import {
 import { listRefundTargetExpensesByIds } from '@/lib/queries/import-refund-targets';
 import { listImportMatchTargets } from '@/lib/queries/import-match-targets';
 import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
-import {
-  fetchWriteReference as fetchAccountWriteReference,
-  listMemberDetails as listAccountMemberDetails,
-} from '@/data/accounts';
-import { list as listCategories } from '@/data/categories';
-import { list as listOrgMembers } from '@/data/org-members';
-import { listWithTags as listMerchantRulesWithTags } from '@/data/merchant-rules';
+
 import {
   transactionExistsInOrg,
   transactionExistsOnAccount,
 } from '@/data/scope';
-import * as tagsData from '@/data/tags';
+import {
+  fetchAccountWriteReference,
+  listAccountMemberDetails,
+} from '@/data/accounts';
+import { listOrgCategories } from '@/data/categories';
+import { listMerchantRulesWithTags } from '@/data/merchant-rules';
+import { listOrgMembers } from '@/data/org-members';
+import { listActiveTags } from '@/data/tags';
 
 vi.mock('@ploutizo/db', () => ({
   db: {
@@ -66,24 +67,24 @@ vi.mock('@/lib/queries/import-match-targets', () => ({
 }));
 
 vi.mock('@/data/accounts', () => ({
-  fetchWriteReference: vi.fn(),
-  listMemberDetails: vi.fn(),
+  fetchAccountWriteReference: vi.fn(),
+  listAccountMemberDetails: vi.fn(),
 }));
 
 vi.mock('@/data/org-members', () => ({
-  list: vi.fn(),
+  listOrgMembers: vi.fn(),
 }));
 
 vi.mock('@/data/categories', () => ({
-  list: vi.fn(),
+  listOrgCategories: vi.fn(),
 }));
 
 vi.mock('@/data/merchant-rules', () => ({
-  listWithTags: vi.fn(),
+  listMerchantRulesWithTags: vi.fn(),
 }));
 
 vi.mock('@/data/tags', () => ({
-  listActive: vi.fn(),
+  listActiveTags: vi.fn(),
 }));
 
 vi.mock('@ploutizo/db/org', () => ({
@@ -178,7 +179,7 @@ describe('import service', () => {
         lastName: 'Arnesty',
       },
     ]);
-    vi.mocked(listCategories).mockResolvedValue([
+    vi.mocked(listOrgCategories).mockResolvedValue([
       {
         id: '55555555-5555-4555-8555-555555555555',
         orgId: 'org_1',
@@ -190,7 +191,7 @@ describe('import service', () => {
         createdAt: new Date('2026-01-01T00:00:00Z'),
       },
     ]);
-    vi.mocked(tagsData.listActive).mockResolvedValue([]);
+    vi.mocked(listActiveTags).mockResolvedValue([]);
     vi.mocked(listMerchantRulesWithTags).mockResolvedValue([]);
     vi.mocked(listAccountMemberDetails).mockResolvedValue([]);
     vi.mocked(assertOrgWriteReferences).mockResolvedValue(undefined);
