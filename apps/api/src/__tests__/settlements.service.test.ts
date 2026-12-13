@@ -14,6 +14,14 @@ import {
 } from '@/services/settlements';
 import { createTransaction } from '@/services/transaction-create';
 
+vi.mock('@ploutizo/db', () => ({
+  db: {
+    transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback({})
+    ),
+  },
+}));
+
 vi.mock('@/data/settlements', () => ({
   listSettlementBalances: vi.fn(),
   fetchSettlementSharedParticipantIds: vi.fn(),

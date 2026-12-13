@@ -1,6 +1,7 @@
 import { lrmSplit } from '@ploutizo/utils/assignee-split';
 import { formatSettlementDescription } from '@ploutizo/utils/transaction-policy';
 import { toFinancialInstitutionId } from '@ploutizo/types';
+import { db } from '@ploutizo/db';
 import { legacyOrgDb } from '@ploutizo/db/org';
 import type {
   CreateSettlementInput,
@@ -43,8 +44,11 @@ export const getSettlementBalances = async (
   orgId: string,
   now: Date = new Date()
 ): Promise<GetSettlementBalancesResponse> => {
-  const rows: SettlementBalanceRow[] = await listSettlementBalances(
-    legacyOrgDb(orgId)
+  // One repeatable-read snapshot for every read feeding the response: a concurrent
+  // edit (assignee change, new member, archived card) cannot be half-visible.
+  const rows: SettlementBalanceRow[] = await db.transaction(
+    async (tx) => listSettlementBalances(legacyOrgDb(orgId, tx)),
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
   );
 
   const byAccount = new Map<

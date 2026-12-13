@@ -27,6 +27,7 @@ import {
   updateTransactionRow,
 } from '@/data/transactions';
 import {
+  fetchSettlementAggregateParts,
   fetchSettlementSharedParticipantIds,
   listSettlementBalances,
 } from '@/data/settlements';
@@ -464,6 +465,36 @@ describe('data settlements org scoping', () => {
         sortedIds([memberBId, memberB2Id])
       );
     }
+  });
+
+  it('aggregate parts bucket personal, shared, and participants per org', async () => {
+    const partsA = await fetchSettlementAggregateParts(orgA());
+    expect(partsA.personalByPair.get(`${creditCardAId}:${memberAId}`)).toBe(
+      5000
+    );
+    expect(partsA.personalByPair.has(`${creditCardAId}:${memberA2Id}`)).toBe(
+      false
+    );
+    expect(partsA.sharedByAccount.get(creditCardAId)).toBe(10000);
+    expect(partsA.sharedByAccount.has(creditCardBId)).toBe(false);
+    expect(partsA.participantsByAccount.get(creditCardAId)).toEqual(
+      sortedIds([memberAId, memberA2Id])
+    );
+    expect(partsA.participantsByAccount.has(creditCardBId)).toBe(false);
+
+    const partsB = await fetchSettlementAggregateParts(orgB());
+    expect(partsB.personalByPair.get(`${creditCardBId}:${memberBId}`)).toBe(
+      7000
+    );
+    expect(partsB.personalByPair.has(`${creditCardBId}:${memberB2Id}`)).toBe(
+      false
+    );
+    expect(partsB.sharedByAccount.get(creditCardBId)).toBe(20000);
+    expect(partsB.sharedByAccount.has(creditCardAId)).toBe(false);
+    expect(partsB.participantsByAccount.get(creditCardBId)).toEqual(
+      sortedIds([memberBId, memberB2Id])
+    );
+    expect(partsB.participantsByAccount.has(creditCardAId)).toBe(false);
   });
 
   it('shared participants resolve only within the caller org', async () => {
