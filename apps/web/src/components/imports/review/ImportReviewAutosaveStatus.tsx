@@ -35,7 +35,7 @@ export const ImportReviewAutosaveStatus = ({
     };
   }, [status]);
 
-  const isSaving = status === 'saving';
+  const isSaving = status === 'saving' || status === 'queued';
   const isFailed = status === 'failed';
 
   return (
@@ -68,7 +68,12 @@ export const ImportReviewAutosaveStatus = ({
         )}
         aria-hidden="true"
       />
-      {isSaving ? <span className="sr-only">Saving changes</span> : null}
+      {status === 'saving' ? (
+        <span className="sr-only">Saving changes</span>
+      ) : null}
+      {status === 'queued' ? (
+        <span className="sr-only">Saved locally, waiting to sync</span>
+      ) : null}
       {isFailed ? <span className="sr-only">Save failed</span> : null}
       {showSavedAck ? <span className="sr-only">Saved</span> : null}
     </div>

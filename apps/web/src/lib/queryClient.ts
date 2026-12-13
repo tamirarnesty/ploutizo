@@ -65,6 +65,9 @@ const request = async (
     const error = await res
       .json()
       .catch(() => ({ error: { code: 'UNKNOWN', message: res.statusText } }));
+    if (error !== null && typeof error === 'object') {
+      (error as { status?: number }).status = res.status;
+    }
     throw error;
   }
   return res;

@@ -12,6 +12,10 @@ import {
   resetWorkingSetRegistryForTests,
 } from '@/lib/access/working-set-registry';
 import { fetchUpdateImportDraftRows } from './fetchUpdateImportDraftRows';
+import {
+  getPendingImportDraftPatchStore,
+  resetPendingImportDraftPatchStoresForTests,
+} from './pendingImportDraftPatches';
 import { getImportReviewRowEvaluation } from './importReviewEvaluations';
 import {
   endImportDraftRowsCollections,
@@ -46,6 +50,11 @@ const draft = makeImportDraft({
 });
 const draftId = draft.id;
 
+const terminalError = {
+  error: { code: 'VALIDATION', message: 'Rejected' },
+  status: 400,
+};
+
 const savedRow = (
   fields: Parameters<typeof toPersistedImportDraftRow>[1],
   source = draft
@@ -79,6 +88,7 @@ describe('Review persistence', () => {
     vi.useRealTimers();
     releaseAllReviewPersistence();
     await endImportDraftRowsCollections();
+    resetPendingImportDraftPatchStoresForTests();
     resetWorkingSetRegistryForTests();
     getActiveQueryClient().clear();
   });
@@ -101,9 +111,11 @@ describe('Review persistence', () => {
 
       await waitOutPace();
 
-      expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(draftId, [
-        { id: 'row_1', reviewCategoryId: null },
-      ]);
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+        draftId,
+        [{ id: 'row_1', reviewCategoryId: null }],
+        expect.any(String)
+      );
       const live = collection.get('row_1');
       expect(live?.reviewCategoryId).toBeNull();
       expect(getImportReviewRowEvaluation(draftId, 'row_1')?.status).toBe(
@@ -141,16 +153,14 @@ describe('Review persistence', () => {
         })
       );
       await firstSave;
-      await vi.runAllTimersAsync();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(collection.get('row_1')?.reviewDescription).toBe('Live wins');
     });
 
     it('keeps live working-copy values and reports failed rows when the save fails', async () => {
       const collection = await loadCollection();
-      vi.mocked(fetchUpdateImportDraftRows).mockRejectedValue(
-        new Error('network')
-      );
+      vi.mocked(fetchUpdateImportDraftRows).mockRejectedValue(terminalError);
 
       vi.useFakeTimers();
       const persistence = getReviewPersistence(draftId);
@@ -231,9 +241,11 @@ describe('Review persistence', () => {
       });
       await waitOutPace();
 
-      expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(draftId, [
-        { id: 'row_1', reviewMatchedTransactionId: 'tx_same' },
-      ]);
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+        draftId,
+        [{ id: 'row_1', reviewMatchedTransactionId: 'tx_same' }],
+        expect.any(String)
+      );
       expect(collection.get('row_1')?.reviewMatchedTransactionId).toBe(
         'tx_same'
       );
@@ -266,9 +278,7 @@ describe('Review persistence', () => {
 
     it('resolves not ok when a row failed to save', async () => {
       await loadCollection();
-      vi.mocked(fetchUpdateImportDraftRows).mockRejectedValue(
-        new Error('network')
-      );
+      vi.mocked(fetchUpdateImportDraftRows).mockRejectedValue(terminalError);
 
       vi.useFakeTimers();
       const persistence = getReviewPersistence(draftId);
@@ -336,13 +346,17 @@ describe('Review persistence', () => {
       expect(flushSettled).toBe(false);
 
       // The queued save resends the failed field alongside its own change.
-      expect(fetchUpdateImportDraftRows).toHaveBeenLastCalledWith(draftId, [
-        {
-          id: 'row_1',
-          reviewDescription: 'first field',
-          reviewNotes: 'second field',
-        },
-      ]);
+      expect(fetchUpdateImportDraftRows).toHaveBeenLastCalledWith(
+        draftId,
+        [
+          {
+            id: 'row_1',
+            reviewDescription: 'first field',
+            reviewNotes: 'second field',
+          },
+        ],
+        expect.any(String)
+      );
 
       resolveSecond(
         savedRow({
@@ -364,7 +378,7 @@ describe('Review persistence', () => {
       expect(collection.get('row_1')?.reviewNotes).toBe('second field');
     });
 
-    it('keeps a failed field when the older save succeeded before it', async () => {
+    it('keeps a queued field when the older save succeeded before it, then drains on backoff', async () => {
       const collection = await loadCollection();
       let resolveFirst!: (value: BatchUpdateImportDraftRowsResult) => void;
       const firstSave = new Promise<BatchUpdateImportDraftRowsResult>(
@@ -404,14 +418,30 @@ describe('Review persistence', () => {
       rejectSecond(new Error('network'));
       await expect(flushed).resolves.toEqual({ ok: false });
 
+      // Network failure queues locally for backoff retry, not terminal failure.
       expect(persistence.getSnapshot()).toMatchObject({
-        status: 'failed',
+        status: 'queued',
+        pendingCount: 1,
       });
-      expect(persistence.getSnapshot().failedFieldKeys.get('row_1')).toEqual([
-        'reviewNotes',
-      ]);
+      expect(
+        persistence.getSnapshot().failedFieldKeys.get('row_1')
+      ).toBeUndefined();
       expect(collection.get('row_1')?.reviewDescription).toBe('first field');
       expect(collection.get('row_1')?.reviewNotes).toBe('second field');
+
+      vi.mocked(fetchUpdateImportDraftRows).mockResolvedValue(
+        savedRow({
+          reviewDescription: 'first field',
+          reviewNotes: 'second field',
+          updatedAt: '2026-05-20T12:00:07.000Z',
+        })
+      );
+      await persistence.flush();
+
+      expect(persistence.getSnapshot()).toMatchObject({
+        status: 'saved',
+        pendingCount: 0,
+      });
     });
 
     it('resolves ok immediately when there is nothing to save', async () => {
@@ -427,7 +457,7 @@ describe('Review persistence', () => {
     it('re-sends only the current dirty diff of failed rows and clears the failure', async () => {
       await loadCollection();
       vi.mocked(fetchUpdateImportDraftRows).mockRejectedValueOnce(
-        new Error('network')
+        terminalError
       );
 
       vi.useFakeTimers();
@@ -446,9 +476,11 @@ describe('Review persistence', () => {
       await persistence.retry();
 
       expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(1);
-      expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(draftId, [
-        { id: 'row_1', reviewDescription: 'Retry me' },
-      ]);
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+        draftId,
+        [{ id: 'row_1', reviewDescription: 'Retry me' }],
+        expect.any(String)
+      );
       expect(persistence.getSnapshot()).toMatchObject({
         status: 'saved',
       });
@@ -458,6 +490,65 @@ describe('Review persistence', () => {
       await loadCollection();
       await getReviewPersistence(draftId).retry();
       expect(fetchUpdateImportDraftRows).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('durable drain', () => {
+    it('queues after a network failure and drains on backoff retry', async () => {
+      await loadCollection();
+      vi.mocked(fetchUpdateImportDraftRows)
+        .mockRejectedValueOnce(new Error('network'))
+        .mockResolvedValue(
+          savedRow({
+            reviewDescription: 'Offline edit',
+            updatedAt: '2026-05-20T12:00:13.000Z',
+          })
+        );
+
+      vi.useFakeTimers();
+      const persistence = getReviewPersistence(draftId);
+      persistence.edit('row_1', { reviewDescription: 'Offline edit' });
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS + 1000);
+
+      expect(persistence.getSnapshot()).toMatchObject({
+        status: 'saved',
+        pendingCount: 0,
+      });
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(2);
+      const firstKey = vi.mocked(fetchUpdateImportDraftRows).mock.calls[0]?.[2];
+      const secondKey = vi.mocked(fetchUpdateImportDraftRows).mock
+        .calls[1]?.[2];
+      expect(firstKey).toEqual(expect.any(String));
+      expect(secondKey).toEqual(expect.any(String));
+      expect(secondKey).not.toBe(firstKey);
+    });
+
+    it('replays the identical absolute patch after a lost response', async () => {
+      await loadCollection();
+      const applied: Record<string, unknown>[] = [];
+      vi.mocked(fetchUpdateImportDraftRows)
+        .mockImplementationOnce(async (_draftId, rows) => {
+          applied.push(...rows);
+          throw new Error('response lost');
+        })
+        .mockImplementation(async (_draftId, rows) => {
+          applied.push(...rows);
+          return savedRow({
+            reviewDescription: 'Replayed',
+            updatedAt: '2026-05-20T12:00:15.000Z',
+          });
+        });
+
+      vi.useFakeTimers();
+      const persistence = getReviewPersistence(draftId);
+      persistence.edit('row_1', { reviewDescription: 'Replayed' });
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS + 1000);
+
+      expect(persistence.getSnapshot().status).toBe('saved');
+      expect(applied).toEqual([
+        { id: 'row_1', reviewDescription: 'Replayed' },
+        { id: 'row_1', reviewDescription: 'Replayed' },
+      ]);
     });
   });
 
@@ -534,7 +625,7 @@ describe('Review persistence', () => {
   });
 
   describe('release', () => {
-    it('drops queued edits, resets the snapshot and wakes a waiting flush', async () => {
+    it('keeps queued edits durable, resets the snapshot and wakes a waiting flush', async () => {
       await loadCollection();
       vi.useFakeTimers();
       const persistence = getReviewPersistence(draftId);
@@ -544,6 +635,7 @@ describe('Review persistence', () => {
       listener.mockClear();
       const signal = persistence.signalUntilDirty();
       expect(signal.aborted).toBe(false);
+      const flushed = persistence.flush();
 
       persistence.release();
       await vi.runAllTimersAsync();
@@ -552,7 +644,47 @@ describe('Review persistence', () => {
       expect(fetchUpdateImportDraftRows).not.toHaveBeenCalled();
       expect(listener).toHaveBeenCalledTimes(1);
       expect(persistence.getSnapshot().status).toBe('idle');
+      await expect(flushed).resolves.toEqual({ ok: false });
+      const store = await getPendingImportDraftPatchStore(draftId);
+      expect(await store.list()).toEqual([
+        expect.objectContaining({
+          rowId: 'row_1',
+          patch: { reviewDescription: 'Never sent' },
+        }),
+      ]);
       expect(getReviewPersistence(draftId)).not.toBe(persistence);
+    });
+
+    it('restores queued edits on the next session and drains them', async () => {
+      const collection = await loadCollection();
+      vi.mocked(fetchUpdateImportDraftRows).mockResolvedValue(
+        savedRow({
+          reviewDescription: 'Restored',
+          updatedAt: '2026-05-20T12:00:11.000Z',
+        })
+      );
+
+      vi.useFakeTimers();
+      const first = getReviewPersistence(draftId);
+      first.edit('row_1', { reviewDescription: 'Restored' });
+      first.release();
+      expect(fetchUpdateImportDraftRows).not.toHaveBeenCalled();
+
+      const restored = getReviewPersistence(draftId);
+      await restored.flush();
+
+      expect(restored.getSnapshot()).toMatchObject({
+        status: 'saved',
+        pendingCount: 0,
+      });
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+        draftId,
+        [{ id: 'row_1', reviewDescription: 'Restored' }],
+        expect.any(String)
+      );
+      expect(collection.get('row_1')?.reviewDescription).toBe('Restored');
+      const store = await getPendingImportDraftPatchStore(draftId);
+      expect(await store.list()).toEqual([]);
     });
 
     it('releaseAllReviewPersistence releases every draft', () => {
@@ -576,10 +708,11 @@ describe('Review persistence', () => {
       await waitOutPace();
 
       expect(fetchUpdateImportDraftRows).not.toHaveBeenCalled();
-      expect(persistence.getSnapshot()).toEqual({
+      expect(persistence.getSnapshot()).toMatchObject({
         status: 'idle',
-        failedFieldKeys: new Map(),
+        pendingCount: 1,
       });
+      expect(persistence.getSnapshot().failedFieldKeys.size).toBe(0);
     });
 
     it('does not confirm a row after a household switch while a save is in flight', async () => {
@@ -609,16 +742,33 @@ describe('Review persistence', () => {
         })
       );
       await inFlightSave;
-      await vi.runAllTimersAsync();
+      await vi.advanceTimersByTimeAsync(0);
 
+      // The stale save landing proves nothing and confirms nothing.
       expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(1);
       expect(
         getImportDraftRowsCollection(draftId).get('row_1')
       ).toBeUndefined();
-      expect(getReviewPersistence(draftId).getSnapshot()).toEqual({
-        status: 'idle',
-        failedFieldKeys: new Map(),
+
+      // The pending entry survives and drains under the new scope.
+      vi.mocked(fetchUpdateImportDraftRows).mockResolvedValue(
+        savedRow({
+          reviewDescription: 'Held across switch',
+          updatedAt: '2026-05-20T12:00:06.000Z',
+        })
+      );
+      const restored = getReviewPersistence(draftId);
+      await restored.flush();
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
+
+      expect(restored.getSnapshot()).toMatchObject({
+        status: 'saved',
+        pendingCount: 0,
       });
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(2);
+      expect(
+        getImportDraftRowsCollection(draftId).get('row_1')?.updatedAt
+      ).toBe('2026-05-20T12:00:06.000Z');
     });
   });
 });

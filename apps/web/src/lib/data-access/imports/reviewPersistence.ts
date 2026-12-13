@@ -3,6 +3,7 @@ import {
   createPacedMutations,
   debounceStrategy,
   deepEquals,
+  safeRandomUUID,
 } from '@tanstack/db';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type {
@@ -11,53 +12,58 @@ import type {
   UpdateImportDraftRowResult,
 } from '@ploutizo/validators';
 import { beginWorkingSetScope } from '@/lib/access/working-set-registry';
-import type { WorkingSetScope } from '@/lib/access/working-set-registry';
 import { objectKeys } from '@/lib/object-keys';
+import { ApiResponseContractError } from '@/lib/queryClient';
 import { fetchUpdateImportDraftRows } from './fetchUpdateImportDraftRows';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
 import { sanitizeImportMatchPatch } from './importMatchTargetOnAccount';
-import {
-  applyOptimisticRowPatch,
-  patchFromLiveKeys,
-  toValidatorPatch,
-} from './importDraftRowOptimisticPatch';
+import { applyOptimisticRowPatch } from './importDraftRowOptimisticPatch';
 import {
   applyImportDraftRefundTargetFactDelta,
   mergeImportDraftRefundTargetFacts,
   resolveRefundTargetFactRemovals,
 } from './mergeImportDraftRefundTargetFacts';
+import { getPendingImportDraftPatchStore } from './pendingImportDraftPatches';
 import { rederiveImportDraftWorkingCopy } from './rederiveImportDraftWorkingCopy';
+import type { PendingImportDraftPatch } from './pendingImportDraftPatches';
 import type { ImportDraftRowBatchUpdate } from './fetchUpdateImportDraftRows';
-import type { PendingMutation, Transaction } from '@tanstack/db';
+import type { Transaction } from '@tanstack/db';
 
 export const REVIEW_PERSISTENCE_PACE_WAIT_MS = 1500;
 
-export type ReviewPersistenceStatus = 'idle' | 'saving' | 'saved' | 'failed';
+export type ReviewPersistenceStatus =
+  'idle' | 'saving' | 'saved' | 'queued' | 'failed';
 
 export interface ReviewPersistenceSnapshot {
   status: ReviewPersistenceStatus;
   failedFieldKeys: ReadonlyMap<string, string[]>;
+  pendingCount: number;
 }
 
 /**
  * Review persistence (ADR 0005): saves reviewed import values for one
- * Review import. Callers edit, flush, retry and read status; pacing, batch
- * PATCH, server write-back, and per-row failure tracking stay behind it.
+ * Review import. Edits land in a durable pending store as coalesced
+ * absolute patches, apply optimistically, and drain through one serial
+ * batch PATCH. Replaying a patch converges to the same server state, so
+ * retries, reloads, and release races all resume from the store.
  */
 export interface ReviewPersistence {
-  /** Optimistically patch the working copy and queue it for a debounced save. */
+  /** Optimistically patch the working copy, persist the edit durably, and queue it for a debounced save. */
   edit: (rowId: string, patch: UpdateImportDraftRowInput) => void;
-  /** Wait until queued edits have saved. `ok` is false if any row failed. */
+  /** Drain pending edits now. `ok` is false if any entry remains afterwards. */
   flush: () => Promise<{ ok: boolean }>;
-  /** Re-send the current dirty diff of failed rows. */
+  /** Clear terminal failures and drain immediately. */
   retry: () => Promise<void>;
-  /** Drop queued work and state; subscribers are told once. */
+  /** Stop timers and pacing for this session. Pending entries stay durable. */
   release: () => void;
   getSnapshot: () => ReviewPersistenceSnapshot;
   subscribe: (listener: () => void) => () => void;
   /** Aborts the first time new work begins saving; used to drop obsolete requests. */
   signalUntilDirty: () => AbortSignal;
 }
+
+const RETRY_BACKOFF_BASE_MS = 1000;
+const RETRY_BACKOFF_MAX_MS = 30000;
 
 const fieldValuesEqual = (left: unknown, right: unknown) =>
   replaceEqualDeep(left, right) === left;
@@ -128,7 +134,7 @@ export const confirmPersistIntoCollection = (
   }
 
   if (!preferLive) {
-    const timestampSource = live ?? next;
+    const timestampSource = live ?? attempted;
     if (serverRow.updatedAt >= timestampSource.updatedAt) {
       next.updatedAt = serverRow.updatedAt;
     }
@@ -146,49 +152,83 @@ export const confirmPersistIntoCollection = (
   }
 };
 
-interface PersistAttempt {
-  rowId: string;
-  patch: UpdateImportDraftRowInput;
+const errorStatus = (error: unknown): number | undefined => {
+  if (error === null || typeof error !== 'object') return undefined;
+  const status = (error as { status?: unknown }).status;
+  return typeof status === 'number' ? status : undefined;
+};
+
+const errorMessage = (error: unknown): string => {
+  if (error instanceof Error) return error.message;
+  if (error !== null && typeof error === 'object') {
+    const body = error as { error?: { message?: unknown } };
+    if (typeof body.error?.message === 'string') return body.error.message;
+  }
+  return 'Save failed';
+};
+
+/** Server rejections stay failed until manual retry. Network and 5xx waits retry with backoff. */
+const isTerminalSaveError = (error: unknown): boolean => {
+  if (error instanceof ApiResponseContractError) return true;
+  const status = errorStatus(error);
+  return (
+    status !== undefined &&
+    status >= 400 &&
+    status < 500 &&
+    status !== 408 &&
+    status !== 429
+  );
+};
+
+interface DrainAttempt {
+  entry: PendingImportDraftPatch;
   attempted: ImportReviewRow;
   original: ImportReviewRow;
 }
 
-const isRowUpdateMutation = (
-  mutation: PendingMutation<ImportReviewRow> | undefined
-): mutation is PendingMutation<ImportReviewRow, 'update'> =>
-  mutation?.type === 'update';
-
 const createReviewPersistence = (draftId: string): ReviewPersistence => {
   let released = false;
   const isReleased = () => released;
-  let persistRunning = false;
-  // Saves for one draft run sequentially. Patches carry absolute field
-  // values, so a slower older save must never land after a newer one.
-  let persistChain: Promise<unknown> = Promise.resolve();
+  let everSaved = false;
+  const entries = new Map<string, PendingImportDraftPatch>();
+  let drainPromise: Promise<void> | null = null;
+  let drainDirty = false;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let backoffMs = RETRY_BACKOFF_BASE_MS;
   let latestTx: Transaction<ImportReviewRow> | null = null;
-  let persistScope: WorkingSetScope = beginWorkingSetScope();
   let dirtyController: AbortController | undefined;
-  const failedFieldKeys = new Map<string, string[]>();
   const listeners = new Set<() => void>();
 
   const strategy = debounceStrategy({ wait: REVIEW_PERSISTENCE_PACE_WAIT_MS });
 
   const deriveSnapshot = (): ReviewPersistenceSnapshot => {
-    const txActive =
-      latestTx?.state === 'pending' || latestTx?.state === 'persisting';
-    const saving = persistRunning || txActive;
+    if (released) {
+      return {
+        status: 'idle',
+        failedFieldKeys: new Map(),
+        pendingCount: entries.size,
+      };
+    }
+    const active = [...entries.values()];
+    const failedEntries = active.filter((entry) => entry.error !== null);
     let status: ReviewPersistenceStatus = 'idle';
-    if (saving) status = 'saving';
-    else if (failedFieldKeys.size > 0) status = 'failed';
-    // Scope staleness only arrives via working-set replacement, whose
-    // cleanup releases this instance and nulls latestTx before any commit.
-    else if (latestTx?.state === 'completed') status = 'saved';
-
+    if (active.length === 0) {
+      status = everSaved ? 'saved' : 'idle';
+    } else if (drainPromise) {
+      status = 'saving';
+    } else if (failedEntries.length > 0) {
+      status = 'failed';
+    } else if (retryTimer) {
+      status = 'queued';
+    } else {
+      status = 'saving';
+    }
     return {
       status,
       failedFieldKeys: new Map(
-        [...failedFieldKeys].map(([rowId, keys]) => [rowId, [...keys]])
+        failedEntries.map((entry) => [entry.rowId, Object.keys(entry.patch)])
       ),
+      pendingCount: active.length,
     };
   };
 
@@ -213,124 +253,169 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     controller.abort();
   };
 
-  const clearFailedKeys = (rowId: string, succeededKeys: readonly string[]) => {
-    const existing = failedFieldKeys.get(rowId);
-    if (!existing) return;
-    const succeeded = new Set(succeededKeys);
-    const remaining = existing.filter((key) => !succeeded.has(key));
-    if (remaining.length === 0) failedFieldKeys.delete(rowId);
-    else failedFieldKeys.set(rowId, remaining);
+  const cancelRetryTimer = () => {
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = undefined;
   };
 
-  const recordFailedKeys = (
-    entries: readonly { rowId: string; patch: UpdateImportDraftRowInput }[]
-  ) => {
-    for (const { rowId, patch } of entries) {
-      const existing = failedFieldKeys.get(rowId) ?? [];
-      failedFieldKeys.set(rowId, [
-        ...new Set([...existing, ...Object.keys(patch)]),
-      ]);
-    }
+  const persistEntry = (entry: PendingImportDraftPatch) => {
+    void rawStorePromise
+      .then((resolvedStore) => resolvedStore.put(entry))
+      .catch(() => undefined);
   };
 
-  const runPersist = (
-    attempts: readonly PersistAttempt[],
-    scope: WorkingSetScope
-  ): Promise<boolean> => {
-    const task = persistChain.then(() => runPersistNow(attempts, scope));
-    persistChain = task.catch(() => undefined);
-    return task;
+  const removeEntry = (rowId: string, rev: string) => {
+    if (entries.get(rowId)?.rev !== rev) return;
+    entries.delete(rowId);
+    void rawStorePromise
+      .then((resolvedStore) => resolvedStore.remove(rowId, rev))
+      .catch(() => undefined);
   };
 
-  const runPersistNow = async (
-    attempts: readonly PersistAttempt[],
-    scope: WorkingSetScope
-  ): Promise<boolean> => {
-    if (released) return false;
+  const scheduleRetry = () => {
+    cancelRetryTimer();
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined;
+      void drainNow();
+    }, backoffMs);
+    backoffMs = Math.min(backoffMs * 2, RETRY_BACKOFF_MAX_MS);
+  };
+
+  const drainOnce = async (): Promise<void> => {
+    const scope = beginWorkingSetScope();
     const collection = getImportDraftRowsCollection(draftId);
-    const nonEmpty = attempts.filter(
-      (entry) => Object.keys(entry.patch).length > 0
-    );
+    const batch = [...entries.values()].filter((entry) => entry.error === null);
+    if (batch.length === 0) return;
 
-    if (!scope.isCurrent()) return false;
-
-    if (nonEmpty.length === 0) {
-      return true;
+    const attempts: DrainAttempt[] = [];
+    for (const entry of batch) {
+      const attempted = collection.get(entry.rowId);
+      if (!attempted) continue;
+      const original: ImportReviewRow = { ...attempted };
+      Object.assign(original, entry.originalValues);
+      attempts.push({ entry, attempted, original });
     }
+    if (attempts.length === 0) return;
+    if (!scope.isCurrent()) return;
 
-    persistRunning = true;
-    notify();
+    const rows: ImportDraftRowBatchUpdate[] = attempts.map(({ entry }) => ({
+      id: entry.rowId,
+      ...entry.patch,
+    }));
     try {
-      const rows: ImportDraftRowBatchUpdate[] = nonEmpty.map(
-        ({ rowId, patch }) => ({ id: rowId, ...patch })
+      const result = await fetchUpdateImportDraftRows(
+        draftId,
+        rows,
+        safeRandomUUID()
       );
-      const result = await fetchUpdateImportDraftRows(draftId, rows);
-      if (!scope.isCurrent() || isReleased()) return false;
+      if (isReleased() || !scope.isCurrent()) return;
 
       const serverById = new Map(result.rows.map((row) => [row.id, row]));
-
       void collection.utils.writeBatch(() => {
-        for (const entry of nonEmpty) {
+        for (const { entry, attempted, original } of attempts) {
           const serverRow = serverById.get(entry.rowId);
           confirmPersistIntoCollection(
             collection,
             serverRow ? { row: serverRow } : null,
-            entry.attempted,
-            entry.original,
+            attempted,
+            original,
             entry.patch,
             draftId,
             { skipRederive: true, skipRefundFacts: true }
           );
-          if (serverRow) {
-            clearFailedKeys(entry.rowId, Object.keys(entry.patch));
-          }
         }
       });
-
-      if (result.refundTargetFacts) {
+      for (const { entry, original } of attempts) {
+        removeEntry(entry.rowId, entry.rev);
+        if (Object.hasOwn(entry.patch, 'reviewRefundOf')) {
+          applyImportDraftRefundTargetFactDelta(draftId, {
+            merge: result.refundTargetFacts,
+            previousRefundOf: original.reviewRefundOf,
+            nextRefundOf: entry.patch.reviewRefundOf,
+            rows: collection.toArray,
+          });
+        }
+      }
+      if (
+        result.refundTargetFacts &&
+        attempts.every((a) => !Object.hasOwn(a.entry.patch, 'reviewRefundOf'))
+      ) {
         applyImportDraftRefundTargetFactDelta(draftId, {
           merge: result.refundTargetFacts,
           rows: collection.toArray,
         });
       }
+      everSaved = true;
+      backoffMs = RETRY_BACKOFF_BASE_MS;
       rederiveImportDraftWorkingCopy(draftId);
-      return true;
-    } catch {
-      if (!scope.isCurrent() || isReleased()) return false;
+    } catch (error) {
+      if (isReleased() || !scope.isCurrent()) return;
       void collection.utils.writeBatch(() => {
-        for (const entry of nonEmpty) {
+        for (const { entry, attempted, original } of attempts) {
           confirmPersistIntoCollection(
             collection,
             null,
-            entry.attempted,
-            entry.original,
+            attempted,
+            original,
             entry.patch,
             draftId,
             { skipRederive: true, skipRefundFacts: true }
           );
         }
       });
-      recordFailedKeys(nonEmpty);
-      const removeIds = nonEmpty.flatMap((entry) =>
-        resolveRefundTargetFactRemovals(
-          Object.hasOwn(entry.patch, 'reviewRefundOf')
-            ? entry.original.reviewRefundOf
-            : undefined,
-          Object.hasOwn(entry.patch, 'reviewRefundOf')
-            ? entry.patch.reviewRefundOf
-            : undefined,
-          collection.toArray
-        )
-      );
-      if (removeIds.length > 0) {
-        mergeImportDraftRefundTargetFacts(draftId, { removeIds });
+      const terminal = isTerminalSaveError(error);
+      for (const { entry, original } of attempts) {
+        const current = entries.get(entry.rowId);
+        if (!current || current.rev !== entry.rev) continue;
+        if (terminal) {
+          const failed: PendingImportDraftPatch = {
+            ...current,
+            error: errorMessage(error),
+          };
+          entries.set(entry.rowId, failed);
+          persistEntry(failed);
+        }
+        if (Object.hasOwn(entry.patch, 'reviewRefundOf')) {
+          const removeIds = resolveRefundTargetFactRemovals(
+            original.reviewRefundOf,
+            entry.patch.reviewRefundOf,
+            collection.toArray
+          );
+          if (removeIds.length > 0) {
+            mergeImportDraftRefundTargetFacts(draftId, { removeIds });
+          }
+        }
       }
+      if (!terminal) scheduleRetry();
       rederiveImportDraftWorkingCopy(draftId);
-      return false;
-    } finally {
-      persistRunning = false;
-      notify();
     }
+  };
+
+  const drainNow = (): Promise<void> => {
+    if (isReleased()) return Promise.resolve();
+    cancelRetryTimer();
+    if (drainPromise) {
+      drainDirty = true;
+      return drainPromise;
+    }
+    drainPromise = (async () => {
+      const takeDirty = () => {
+        const wasDirty = drainDirty;
+        drainDirty = false;
+        return wasDirty;
+      };
+      do {
+        drainDirty = false;
+        await drainOnce();
+      } while (takeDirty() && !isReleased());
+    })()
+      .catch(() => undefined)
+      .finally(() => {
+        drainPromise = null;
+        notify();
+      });
+    notify();
+    return drainPromise;
   };
 
   const pacedEdit = createPacedMutations<
@@ -343,91 +428,122 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     onMutate: ({ rowId, patch }) => {
       applyOptimisticRowPatch(draftId, rowId, patch);
     },
-    mutationFn: async ({ transaction }) => {
-      const scope = persistScope;
-      const collection = getImportDraftRowsCollection(draftId);
-      const attempts = transaction.mutations
-        .filter(isRowUpdateMutation)
-        .map((mutation) => {
-          const rowId = mutation.key;
-          const attempted = mutation.modified;
-          const live = collection.get(rowId) ?? attempted;
-          const patch = sanitizeImportMatchPatch(draftId, {
-            ...patchFromLiveKeys(live, failedFieldKeys.get(rowId) ?? []),
-            ...toValidatorPatch(mutation.changes),
-          });
-          return { rowId, patch, attempted, original: mutation.original };
-        });
-      await runPersist(attempts, scope);
+    mutationFn: async () => {
+      await drainNow();
     },
     strategy,
   });
 
-  const waitUntilNotSaving = () =>
-    new Promise<void>((resolve) => {
-      const check = () => {
-        if (snapshot.status !== 'saving') {
-          listeners.delete(check);
-          resolve();
-        }
-      };
-      listeners.add(check);
-      check();
-    });
+  const rawStorePromise = getPendingImportDraftPatchStore(draftId);
+  const storePromise = rawStorePromise.then(async (resolvedStore) => {
+    const loaded = await resolvedStore.list().catch(() => []);
+    for (const entry of loaded) {
+      if (!entries.has(entry.rowId)) {
+        entries.set(entry.rowId, entry);
+      }
+    }
+    return resolvedStore;
+  });
+
+  const restorePromise = (async () => {
+    const scope = beginWorkingSetScope();
+    await storePromise.catch(() => undefined);
+    if (isReleased() || !scope.isCurrent() || entries.size === 0) return;
+    const collection = getImportDraftRowsCollection(draftId);
+    try {
+      await collection.preload();
+    } catch {
+      return;
+    }
+    if (isReleased() || !scope.isCurrent()) return;
+    for (const entry of [...entries.values()]) {
+      if (!collection.get(entry.rowId)) continue;
+      pacedEdit({ rowId: entry.rowId, patch: entry.patch });
+    }
+    notify();
+  })().catch(() => undefined);
+
+  const onOnline = () => {
+    if (entries.size > 0) {
+      backoffMs = RETRY_BACKOFF_BASE_MS;
+      void drainNow();
+    }
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', onOnline);
+  }
 
   const edit: ReviewPersistence['edit'] = (rowId, rawPatch) => {
-    if (released) return;
+    if (isReleased()) return;
     const patch = sanitizeImportMatchPatch(draftId, rawPatch);
     if (Object.keys(patch).length === 0) return;
-    persistScope = beginWorkingSetScope();
     abortDirtySignal();
+
+    const collection = getImportDraftRowsCollection(draftId);
+    const liveBefore = collection.get(rowId);
+    const existing = entries.get(rowId);
+    const originalValues: Partial<UpdateImportDraftRowInput> = {
+      ...(existing?.originalValues ?? {}),
+    };
+    if (!existing && liveBefore) {
+      for (const key of objectKeys(patch)) {
+        (originalValues as Record<string, unknown>)[key] = liveBefore[key];
+      }
+    }
+    const entry: PendingImportDraftPatch = {
+      rowId,
+      patch: { ...(existing?.patch ?? {}), ...patch },
+      originalValues,
+      rev: safeRandomUUID(),
+      updatedAt: new Date().toISOString(),
+      error: null,
+    };
+    entries.set(rowId, entry);
+    persistEntry(entry);
 
     const tx = pacedEdit({ rowId, patch });
     latestTx = tx;
-    const refreshOnSettle = () => {
-      if (!released) notify();
-    };
-    void tx.when('settled').then(refreshOnSettle, refreshOnSettle);
+    void tx.when('settled').then(
+      () => {
+        if (latestTx === tx) latestTx = null;
+      },
+      () => {
+        if (latestTx === tx) latestTx = null;
+      }
+    );
     notify();
   };
 
   const flush: ReviewPersistence['flush'] = async () => {
-    const tx = latestTx;
-    if (tx && (tx.state === 'pending' || tx.state === 'persisting')) {
-      await tx.when('settled').catch(() => undefined);
-    }
+    if (isReleased()) return { ok: false };
+    await restorePromise.catch(() => undefined);
+    if (isReleased()) return { ok: false };
+    backoffMs = RETRY_BACKOFF_BASE_MS;
+    await drainNow();
     notify();
-    await waitUntilNotSaving();
-    return { ok: !released && snapshot.status !== 'failed' };
+    return { ok: !isReleased() && entries.size === 0 };
   };
 
   const retry: ReviewPersistence['retry'] = async () => {
-    const collection = getImportDraftRowsCollection(draftId);
-    const attempts = [...failedFieldKeys].flatMap(([rowId, keys]) => {
-      const live = collection.get(rowId);
-      if (!live) return [];
-      const patch = sanitizeImportMatchPatch(
-        draftId,
-        patchFromLiveKeys(live, keys)
-      );
-      if (Object.keys(patch).length === 0) return [];
-      return [{ rowId, patch, attempted: live, original: live }];
-    });
-    if (attempts.length === 0) return;
-
-    const scope = beginWorkingSetScope();
-    if (!scope.isCurrent()) return;
-
-    await runPersist(attempts, scope);
+    for (const entry of [...entries.values()]) {
+      if (entry.error === null) continue;
+      const cleared: PendingImportDraftPatch = { ...entry, error: null };
+      entries.set(entry.rowId, cleared);
+      persistEntry(cleared);
+    }
+    backoffMs = RETRY_BACKOFF_BASE_MS;
+    await drainNow();
   };
 
   const release: ReviewPersistence['release'] = () => {
     released = true;
     strategy.cleanup();
+    cancelRetryTimer();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', onOnline);
+    }
     if (latestTx?.state === 'pending') latestTx.rollback();
     latestTx = null;
-    failedFieldKeys.clear();
-    persistRunning = false;
     abortDirtySignal();
     notify();
     listeners.clear();

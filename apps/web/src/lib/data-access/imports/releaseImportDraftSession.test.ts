@@ -8,6 +8,10 @@ import { importDraftQueryKey } from './queryKeys';
 import { fetchImportDraft } from './fetchImportDraft';
 import { releaseImportDraftSession } from './releaseImportDraftSession';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
+import {
+  getPendingImportDraftPatchStore,
+  resetPendingImportDraftPatchStoresForTests,
+} from './pendingImportDraftPatches';
 
 vi.mock('./fetchImportDraft', () => ({
   fetchImportDraft: vi.fn(),
@@ -38,5 +42,22 @@ describe('releaseImportDraftSession', () => {
     expect(
       queryClient.getQueryData(importDraftQueryKey(draft.id))
     ).toBeUndefined();
+  });
+
+  it('clears queued pending edits for the terminated draft', async () => {
+    const store = await getPendingImportDraftPatchStore(draft.id);
+    await store.put({
+      rowId: 'row_1',
+      patch: { reviewDescription: 'Unsaved' },
+      originalValues: { reviewDescription: 'Coffee' },
+      rev: 'rev_1',
+      updatedAt: '2026-05-20T12:00:00.000Z',
+      error: null,
+    });
+
+    await releaseImportDraftSession(draft.id);
+
+    expect(await store.list()).toEqual([]);
+    resetPendingImportDraftPatchStoresForTests();
   });
 });

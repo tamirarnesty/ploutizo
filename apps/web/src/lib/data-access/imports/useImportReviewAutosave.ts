@@ -7,7 +7,9 @@ import type {
 
 const selectStatus = (snapshot: ReviewPersistenceSnapshot) => snapshot.status;
 const selectHasUnsavedWork = (snapshot: ReviewPersistenceSnapshot) =>
-  snapshot.status === 'saving' || snapshot.status === 'failed';
+  snapshot.status === 'saving' ||
+  snapshot.status === 'queued' ||
+  snapshot.status === 'failed';
 
 const useReviewPersistenceSlice = <T>(
   draftId: string,
