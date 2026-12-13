@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import type { DateRangeOperator } from '@ploutizo/types';
 import type { TransactionListResponse } from '@ploutizo/validators';
 import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
@@ -26,6 +26,7 @@ export const transactionsQueryOptions = (params: TransactionQueryParams) =>
   queryOptions({
     queryKey: ['transactions', params],
     queryFn: ({ signal }) => fetchTransactions(params, signal),
+    placeholderData: keepPreviousData,
   });
 
 export const useGetTransactions = (

@@ -18,8 +18,3 @@ export {
   usePageSizeStore,
 } from './pageSizeStore';
 export { ensureTransactionColumnLayoutHydrated } from './transactionColumnLayoutStore';
-export {
-  readSessionPref,
-  subscribeSessionPref,
-  writeSessionPref,
-} from './sessionPref';
