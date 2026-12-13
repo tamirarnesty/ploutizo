@@ -140,11 +140,6 @@ export const createImportRowClassifier = (
       : classifyExpenseOrRefund(row, context, resolveCsvHints);
 };
 
-export const classifyImportRow = (
-  row: ClassifyImportRowInput,
-  context: ClassifyImportContext
-): ClassifiedImportReviewValues => createImportRowClassifier(context)(row);
-
 export const classifyImportRows = (
   rows: readonly ClassifyImportRowInput[],
   context: ClassifyImportContext

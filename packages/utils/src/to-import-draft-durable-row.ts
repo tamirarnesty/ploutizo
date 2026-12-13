@@ -1,4 +1,4 @@
-import type { ImportDraftRow, ImportReviewRow } from '@ploutizo/types';
+import type { ImportDraftRow } from '@ploutizo/types';
 import type { ImportDraftDurableRow } from './evaluate-import-draft';
 
 export type ImportDraftDurableRowSource = Omit<
@@ -47,9 +47,3 @@ export const toImportDraftDurableRowFromDraftRow = (
     importDraftDurableRowFieldsFrom(row),
     selectedForImport
   );
-
-/** Map a review working-copy row to durable evaluation fields (shared web + API). */
-export const toImportDraftDurableRowFromReview = (
-  row: ImportReviewRow
-): ImportDraftDurableRow =>
-  toImportDraftDurableRowFromDraftRow(row, row.selectedForImport);
