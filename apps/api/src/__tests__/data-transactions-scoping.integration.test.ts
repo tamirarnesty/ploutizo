@@ -262,6 +262,7 @@ describe('data transactions org scoping', () => {
   });
 
   it('create against another org account is rejected and changes nothing', async () => {
+    const countBefore = await countOrgTransactions(orgA(), listParams());
     await expect(
       createTransaction(ORG_A, {
         type: 'expense',
@@ -273,6 +274,7 @@ describe('data transactions org scoping', () => {
         assignees: [{ memberId: memberAId, amountCents: 100, percentage: 100 }],
       })
     ).rejects.toThrow('Account not found');
+    expect(await countOrgTransactions(orgA(), listParams())).toBe(countBefore);
 
     const created = await createTransaction(ORG_A, {
       type: 'expense',
@@ -362,6 +364,10 @@ describe('data transaction assignee and tag replacement org scoping', () => {
   });
 
   it("replacing the caller's tags succeeds", async () => {
+    await replaceTransactionTags(orgA(), txnAId, []);
+    const cleared = await enrichOrgTransactions(orgA(), [{ id: txnAId }]);
+    expect(Object.keys(cleared.tagMap)).toEqual([]);
+
     await replaceTransactionTags(orgA(), txnAId, [tagAId]);
     const { tagMap } = await enrichOrgTransactions(orgA(), [{ id: txnAId }]);
     expect(tagMap[txnAId].map((row) => row.id)).toEqual([tagAId]);

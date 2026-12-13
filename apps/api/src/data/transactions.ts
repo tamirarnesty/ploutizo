@@ -511,7 +511,6 @@ export type TransactionRowUpdate = Partial<
   Omit<typeof transactions.$inferInsert, 'orgId' | 'id' | 'createdAt'>
 >;
 
-// Update scalar columns for a transaction.
 // WHERE: eq(id) + eq(orgId) + isNull(deletedAt) — Pitfall 7: 0 rows → returns null → caller sends 404.
 // Returns the updated row or null if not found / wrong org / already deleted.
 export const updateTransactionRow = async (
@@ -528,17 +527,26 @@ export const updateTransactionRow = async (
   return rows.at(0) ?? null;
 };
 
+const findTransactionInScope = async (
+  exec: DbClient,
+  orgId: string,
+  transactionId: string,
+  accountId?: string
+): Promise<boolean> => {
+  const rows = await exec
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(transactionInOrg(orgId, transactionId, accountId))
+    .limit(1);
+  return rows.length > 0;
+};
+
 export const transactionExistsInOrg = async (
   o: OrgDb | OrgTx,
   transactionId: string
 ): Promise<boolean> => {
   const { exec, orgId } = openOrgDb(o);
-  const rows = await exec
-    .select({ id: transactions.id })
-    .from(transactions)
-    .where(transactionInOrg(orgId, transactionId))
-    .limit(1);
-  return rows.length > 0;
+  return findTransactionInScope(exec, orgId, transactionId);
 };
 
 /**
@@ -552,12 +560,7 @@ export const transactionExistsOnAccount = async (
   accountId: string
 ): Promise<boolean> => {
   const { exec, orgId } = openOrgDb(o);
-  const rows = await exec
-    .select({ id: transactions.id })
-    .from(transactions)
-    .where(transactionInOrg(orgId, transactionId, accountId))
-    .limit(1);
-  return rows.length > 0;
+  return findTransactionInScope(exec, orgId, transactionId, accountId);
 };
 
 /** Transaction ids (including soft-deleted) from the list that exist under the bound org. */
@@ -597,7 +600,6 @@ export const replaceTransactionAssignees = async (
     throw new NotFoundError('Transaction not found.');
   }
   if (
-    assignees.length > 0 &&
     !(await allOrgMembersInOrg(
       o,
       assignees.map((assignee) => assignee.memberId)
@@ -633,7 +635,7 @@ export const replaceTransactionTags = async (
   if (!(await transactionExistsInOrg(o, transactionId))) {
     throw new NotFoundError('Transaction not found.');
   }
-  if (tagIds.length > 0 && !(await allTagsInOrg(o, tagIds))) {
+  if (!(await allTagsInOrg(o, tagIds))) {
     throw new NotFoundError('Tag not found');
   }
   const { exec } = openOrgDb(o);

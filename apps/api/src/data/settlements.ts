@@ -6,16 +6,13 @@ import {
   transactions,
   users,
 } from '@ploutizo/db/schema';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { SETTLEMENT_QUALIFYING_TRANSACTION_TYPE_VALUES } from '@ploutizo/types';
 import type { DbClient } from '@ploutizo/db';
 import type { OrgDb, OrgTx } from '@ploutizo/db/org';
 import type { SQL } from 'drizzle-orm';
-import {
-  accountsForOrg,
-  orgMembersForOrg,
-  transactionsForOrg,
-} from '@/data/scope';
+import { activeAccounts, orgMembersForOrg } from '@/data/scope';
+import { activeTransactions } from '@/data/transactions';
 import {
   aggregateSettlementLedger,
   settlementLedgerPairKey,
@@ -38,10 +35,8 @@ END)::int`;
 /** Settlement balance aggregates: active tx + active credit_card account + qualifying types. */
 const settlementQualifying = (orgId: string): SQL =>
   and(
-    ...transactionsForOrg(orgId),
-    ...accountsForOrg(orgId),
-    isNull(transactions.deletedAt),
-    isNull(accounts.archivedAt),
+    ...activeTransactions(orgId),
+    ...activeAccounts(orgId),
     inArray(transactions.type, SETTLEMENT_QUALIFYING_TRANSACTION_TYPE_VALUES),
     eq(accounts.type, 'credit_card')
   )!;
@@ -63,6 +58,7 @@ const settlementAssigneeCounts = (exec: DbClient, orgId: string) =>
     .groupBy(transactionAssignees.transactionId)
     .as('assignee_counts');
 
+/** One org-scoped scan over qualifying credit-card transactions × assignees (bucketed by the pure ledger). */
 const fetchSettlementScanRows = async (o: OrgDb | OrgTx) => {
   const { exec, orgId } = openOrgDb(o);
   const assigneeCounts = settlementAssigneeCounts(exec, orgId);
@@ -104,13 +100,7 @@ const fetchSettlementCreditCardAccounts = (o: OrgDb | OrgTx) => {
   return exec
     .select(settlementCreditCardSelect)
     .from(accounts)
-    .where(
-      and(
-        ...accountsForOrg(orgId),
-        isNull(accounts.archivedAt),
-        eq(accounts.type, 'credit_card')
-      )
-    );
+    .where(and(...activeAccounts(orgId), eq(accounts.type, 'credit_card')));
 };
 
 const settlementHouseholdMemberSelect = {
@@ -128,15 +118,6 @@ const fetchSettlementHouseholdMembers = (o: OrgDb | OrgTx) => {
     .from(orgMembers)
     .innerJoin(users, eq(users.id, orgMembers.userId))
     .where(and(...orgMembersForOrg(orgId)));
-};
-
-/**
- * One org-scoped scan over qualifying credit-card transactions × assignees;
- * buckets personal, shared balance, and shared participants via the pure ledger.
- */
-const fetchSettlementAggregateParts = async (o: OrgDb | OrgTx) => {
-  const scanRows = await fetchSettlementScanRows(o);
-  return aggregateSettlementLedger(scanRows);
 };
 
 /** Shared participants for one card — used by POST validation. */
@@ -186,7 +167,7 @@ export const listSettlementBalances = async (o: OrgDb | OrgTx) => {
     creditCardAccounts,
     householdMembers,
   ] = await Promise.all([
-    fetchSettlementAggregateParts(o),
+    fetchSettlementScanRows(o).then(aggregateSettlementLedger),
     fetchSettlementCreditCardAccounts(o),
     fetchSettlementHouseholdMembers(o),
   ]);

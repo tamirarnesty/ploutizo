@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@ploutizo/db';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { restoreTransaction, updateTransaction } from '@/services/transactions';
 import {
@@ -54,6 +55,15 @@ const amountOnlyPayload = {
   categoryId: CATEGORY_ID,
 };
 
+vi.mock('@ploutizo/db/org', async (importOriginal) => {
+  const actual = await importOriginal();
+  if (typeof actual !== 'object' || actual === null) {
+    throw new Error('Unexpected @ploutizo/db/org module shape.');
+  }
+  const mod = actual as { legacyOrgDb: typeof legacyOrgDb };
+  return { ...actual, legacyOrgDb: vi.fn(mod.legacyOrgDb) };
+});
+
 vi.mock('@ploutizo/db', () => ({
   db: {
     transaction: vi.fn(async (fn: (tx: typeof mockTx) => Promise<unknown>) =>
@@ -93,6 +103,7 @@ vi.mock('@/data/tags', () => ({
 }));
 
 const expectTxConsistentReads = () => {
+  expect(legacyOrgDb).toHaveBeenCalledWith(ORG_ID, mockTx);
   expect(fetchTransactionById).toHaveBeenCalledWith(expect.anything(), TXN_ID);
   expect(enrichOrgTransactions).toHaveBeenCalledWith(expect.anything(), [
     baseTxRow,
@@ -102,6 +113,7 @@ const expectTxConsistentReads = () => {
 describe('updateTransaction — PATCH split-sum validation', () => {
   beforeEach(() => {
     vi.mocked(db.transaction).mockClear();
+    vi.mocked(legacyOrgDb).mockClear();
     vi.mocked(fetchTransactionById).mockReset();
     vi.mocked(enrichOrgTransactions).mockReset();
     vi.mocked(updateTransactionRow).mockReset();
