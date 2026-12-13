@@ -85,13 +85,16 @@ jobs:
           set -euo pipefail
 
           # Manual dispatch provisions regardless of draft/labels (the
-          # helper ignores them for dispatch); only the open-state check
-          # matters here. Numeric PR validation lives in the helper.
+          # helper ignores them for dispatch), but the fork gate applies:
+          # fetch the head repo so dispatching a fork PR skips like the
+          # event path. Numeric PR validation lives in the helper.
           if [[ "$EVENT_NAME" == "workflow_dispatch" && "$DISPATCH_ACTION" == "provision-pr" ]]; then
-            pr_state=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.state')
-            if [[ "$pr_state" != "open" ]]; then
+            pr_json=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}")
+            if [[ "$(jq -r '.state' <<<"$pr_json")" != "open" ]]; then
               echo "PR ${PR_NUMBER} is not open; skipping preview provision"
               export DISPATCH_ACTION=""
+            else
+              export HEAD_REPO_FULL_NAME="$(jq -r '.head.repo.full_name // empty' <<<"$pr_json")"
             fi
           fi
 
@@ -101,8 +104,13 @@ jobs:
     name: Provision PR preview
     needs: decide
     if: needs.decide.outputs.route == 'provision'
+    # Project-wide group: the Neon branch count-check and creation must
+    # be atomic across PRs, or two previews can both read 9 branches
+    # and create an 11th. Provisions therefore serialize across the
+    # project; deletes keep their per-PR group (they only free slots,
+    # so racing a provision only ever over-counts toward the cap).
     concurrency:
-      group: pr-preview-${{ needs.decide.outputs.pr_number }}
+      group: pr-preview-provision
       cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: preview
@@ -646,22 +654,56 @@ jobs:
           BLOCKED_DB_HOSTS: ${{ vars.NEON_PRODUCTION_HOST != '' && format('{0},{1}', steps.prod-hosts.outputs.hosts, vars.NEON_PRODUCTION_HOST) || steps.prod-hosts.outputs.hosts }}
         run: node .github/scripts/preview-decision.mjs seed-preflight
 
-      # A schema-only branch has an empty financial_institutions catalog,
-      # but accounts seeded below carry institution ids (td, amex, ...)
-      # with a foreign key into it. Restore the catalog rows from
-      # packages/db/drizzle/0002_financial_institution_catalog.sql.
-      # Live production has schema drift: an extra `name text NOT NULL`
-      # column, so insert (id, name) when that column is present and
-      # (id) only otherwise; both paths are idempotent.
-      - name: Seed financial institution catalog
+      # A schema-only branch has empty tables. Two restores are needed
+      # before previews can deploy and seed:
+      # 1. Drizzle migration records: the schema-only copy empties
+      #    drizzle.__drizzle_migrations, and Railway's pre-deploy migrate
+      #    would replay 0000 against existing objects and fail. The
+      #    migrator only compares the latest row's created_at against
+      #    the journal, so restore the latest journal record (hash =
+      #    sha256 of its SQL). Precondition: production is migrated to
+      #    the repo head before recreating preview-seed.
+      # 2. The financial_institutions catalog (from migration 0002),
+      #    which seeded accounts FK into. Live production has schema
+      #    drift: an extra `name text NOT NULL` column, so insert
+      #    (id, name) when that column is present and (id) only
+      #    otherwise; both paths are idempotent.
+      - name: Restore migration records and financial institution catalog
         env:
           DATABASE_URL: ${{ steps.rotate-seed-password.outputs.database_url }}
         run: |
           set -euo pipefail
           cat > packages/db/.preview-catalog-seed.mjs <<'EOF'
           import { neon } from '@neondatabase/serverless';
+          import { createHash } from 'node:crypto';
+          import { readFileSync } from 'node:fs';
 
           const sql = neon(process.env.DATABASE_URL);
+
+          await sql`CREATE SCHEMA IF NOT EXISTS drizzle`;
+          await sql`CREATE TABLE IF NOT EXISTS drizzle.__drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint)`;
+          const journal = JSON.parse(
+            readFileSync(
+              new URL('./drizzle/meta/_journal.json', import.meta.url),
+              'utf8'
+            )
+          );
+          const entries = journal.entries ?? [];
+          if (entries.length === 0) {
+            throw new Error('No drizzle journal entries found');
+          }
+          const latest = entries.reduce((a, b) => (b.when > a.when ? b : a));
+          const latestSql = readFileSync(
+            new URL(`./drizzle/${latest.tag}.sql`, import.meta.url),
+            'utf8'
+          );
+          const hash = createHash('sha256').update(latestSql).digest('hex');
+          const [{ max_created_at: maxCreatedAt }] =
+            await sql`SELECT max(created_at) AS max_created_at FROM drizzle.__drizzle_migrations`;
+          if (maxCreatedAt === null || Number(maxCreatedAt) < latest.when) {
+            await sql`INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES (${hash}, ${latest.when})`;
+          }
+          console.log('Ensured drizzle migration records for copied schema');
           const nameColumns = await sql`
             SELECT column_name
             FROM information_schema.columns

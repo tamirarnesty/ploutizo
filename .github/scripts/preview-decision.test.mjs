@@ -390,14 +390,37 @@ const routeCases = [
     },
     expected: 'delete',
   },
-  // Manual dispatch is maintainer-triggered and unaffected by the fork gate.
+  // Manual dispatch obeys the fork gate too, using the head repo the
+  // workflow fetches for the requested PR.
   {
-    name: 'dispatch provision-pr ignores head repo fields',
+    name: 'dispatch provision-pr for a fork PR skips',
+    input: {
+      eventName: 'workflow_dispatch',
+      action: null,
+      dispatchAction: 'provision-pr',
+      headRepoFullName: 'someone/ploutizo',
+      repository: 'tamirarnesty/ploutizo',
+    },
+    expected: 'skip',
+  },
+  {
+    name: 'dispatch provision-pr with a missing head repo skips',
     input: {
       eventName: 'workflow_dispatch',
       action: null,
       dispatchAction: 'provision-pr',
       headRepoFullName: null,
+      repository: 'tamirarnesty/ploutizo',
+    },
+    expected: 'skip',
+  },
+  {
+    name: 'dispatch provision-pr for a same-repo PR provisions',
+    input: {
+      eventName: 'workflow_dispatch',
+      action: null,
+      dispatchAction: 'provision-pr',
+      headRepoFullName: 'tamirarnesty/ploutizo',
       repository: 'tamirarnesty/ploutizo',
     },
     expected: 'provision',

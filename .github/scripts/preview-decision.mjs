@@ -40,10 +40,11 @@ export const buildPreviewBranchName = (prNumber) => {
  * from a draft PR. Anything else skips.
  *
  * Fork PRs (head repo differs from the base repository, including a
- * missing head repo) always skip: this repo is public and
- * pull_request_target would otherwise run preview provisioning for
- * untrusted fork code. Non-closed events on a closed PR also skip;
- * `closed` itself still routes to delete for same-repo PRs.
+ * missing head repo) always skip, on the event path and on manual
+ * dispatch alike: this repo is public and provisioning would otherwise
+ * wire untrusted fork code into the secrets-holding preview
+ * environment. Non-closed events on a closed PR also skip; `closed`
+ * itself still routes to delete for same-repo PRs.
  */
 export const decideLifecycle = ({
   eventName,
@@ -57,13 +58,13 @@ export const decideLifecycle = ({
   headRepoFullName = null,
   repository = null,
 } = {}) => {
+  if (headRepoFullName !== repository) {
+    return 'skip';
+  }
   if (eventName === 'workflow_dispatch') {
     return dispatchAction === 'provision-pr' ? 'provision' : 'skip';
   }
   if (eventName !== 'pull_request_target') {
-    return 'skip';
-  }
-  if (headRepoFullName !== repository) {
     return 'skip';
   }
   if (action !== 'closed' && state !== 'open') {
@@ -245,9 +246,7 @@ const runDecide = () => {
     headRepoFullName,
     repository,
   });
-  const isForkPr =
-    process.env.EVENT_NAME === 'pull_request_target' &&
-    headRepoFullName !== repository;
+  const isForkPr = headRepoFullName !== repository;
   let prNumber = process.env.PR_NUMBER ?? '';
   if (route === 'provision' || route === 'delete') {
     prNumber = validatedPrNumber();
