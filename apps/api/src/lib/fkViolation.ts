@@ -1,17 +1,6 @@
-/** Detect Postgres foreign_key_violation (23503), including nested Drizzle causes. */
-const walkErrorCauses = (
-  error: unknown,
-  visit: (node: Record<string, unknown>) => boolean
-): boolean => {
-  let current: unknown = error;
-  while (current && typeof current === 'object') {
-    if (visit(current as Record<string, unknown>)) return true;
-    current = 'cause' in current ? (current as { cause: unknown }).cause : null;
-  }
-  return false;
-};
+import { walkErrorCauses } from './errorCauses';
 
-/** Constraint name from a foreign-key violation, or null when not one. */
+/** Constraint name from a foreign-key violation (23503), or null when not one. */
 export const getForeignKeyViolationConstraint = (
   error: unknown
 ): string | null => {

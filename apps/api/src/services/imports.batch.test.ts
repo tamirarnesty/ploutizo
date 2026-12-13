@@ -28,7 +28,7 @@ const CARD = '22222222-2222-4222-8222-222222222222';
 const ROW1 = '33333333-3333-4333-8333-333333333333';
 const ROW2 = '44444444-4444-4444-8444-444444444444';
 const OTHER_ACCOUNT = '55555555-5555-4555-8555-555555555555';
-const UPDATED = new Date('2026-05-20T12:00:00Z');
+const UPDATED = '2026-05-20T12:00:00.000Z';
 
 const makeContext = (
   overrides: Partial<PatchRowContext> = {}
@@ -248,16 +248,11 @@ describe('updateImportDraftRows', () => {
       Object.assign(new Error('wrapper'), { cause: fkError })
     );
 
-    await expect(
-      updateImportDraftRows(ORG, BATCH, {
-        rows: [{ id: ROW1, reviewCategoryId: OTHER_ACCOUNT }],
-      })
-    ).rejects.toBeInstanceOf(NotFoundError);
-    await expect(
-      updateImportDraftRows(ORG, BATCH, {
-        rows: [{ id: ROW1, reviewCategoryId: OTHER_ACCOUNT }],
-      })
-    ).rejects.toMatchObject({ message: 'Category not found' });
+    const error: unknown = await updateImportDraftRows(ORG, BATCH, {
+      rows: [{ id: ROW1, reviewCategoryId: OTHER_ACCOUNT }],
+    }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(NotFoundError);
+    expect(error).toMatchObject({ message: 'Category not found' });
   });
 
   it('returns refundTargetFacts when reviewRefundOf is patched', async () => {

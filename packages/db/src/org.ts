@@ -89,8 +89,6 @@ export const openOrgDb = (o: OrgDb): { exec: DbClient; orgId: string } => {
  * (or the shared pool) as an org-bound handle without opening a transaction.
  */
 export const legacyOrgDb = (orgId: string, exec?: DbClient): OrgDb | OrgTx => {
-  if (exec && exec !== db) {
-    return open({ exec, orgId, closed: false }) as OrgTx;
-  }
+  if (exec) return open({ exec, orgId, closed: false }) as OrgTx;
   return open({ exec: db, orgId, closed: false });
 };

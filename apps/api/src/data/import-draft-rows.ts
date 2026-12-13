@@ -243,7 +243,7 @@ const buildPatchContextSql = (
   `;
 };
 
-/** Advisory transaction lock shared by batch PATCH, Continue, and Finalize. */
+/** Advisory transaction lock shared by batch PATCH and Finalize. */
 export const lockImportDraftBatch = async (
   o: OrgDb,
   draftId: string
@@ -260,9 +260,9 @@ export interface PatchRowContext {
   draftFound: boolean;
   draftAccountId: string | null;
   draftAccountType: string | null;
-  draftAccountArchivedAt: Date | null;
+  draftAccountArchivedAt: string | null;
   rowFound: boolean;
-  storedUpdatedAt: Date;
+  storedUpdatedAt: string | null;
   categoryOk: boolean | null;
   tagsOk: boolean | null;
   membersOk: boolean | null;
@@ -284,8 +284,8 @@ export interface PatchRowContext {
 
 export interface PatchRowDelta {
   id: string;
-  updatedAt: Date;
-  values: Partial<Record<PatchableField, unknown>>;
+  updatedAt: string;
+  values: Partial<UpdateImportDraftRowInput>;
 }
 
 export interface ApplyPatchesOutcome {
@@ -293,36 +293,17 @@ export interface ApplyPatchesOutcome {
   deltas: PatchRowDelta[];
 }
 
-interface PatchStatementRow {
-  seq: number;
-  id: string;
-  draftFound: boolean;
-  draftAccountId: string | null;
-  draftAccountType: string | null;
-  draftAccountArchivedAt: Date | null;
-  rowFound: boolean;
-  storedUpdatedAt: Date;
-  storedReviewType: string | null;
-  parsedType: string | null;
-  storedCounterpartId: string | null;
-  storedCounterpartType: string | null;
-  categoryOk: boolean | null;
-  tagsOk: boolean | null;
-  membersOk: boolean | null;
-  counterpartOk: boolean | null;
-  counterpartType: string | null;
-  refundOfOk: boolean | null;
-  matchFound: boolean | null;
-  matchAccountId: string | null;
-  refundBatchRowOk: boolean | null;
-  patchHasReviewType: boolean;
-  patchReviewType: string | null;
-  patchHasCounterpart: boolean;
-  patchCounterpartId: string | null;
+interface PatchStatementRow extends PatchRowContext {
   deltaId: string | null;
-  deltaUpdatedAt: Date | null;
+  deltaUpdatedAt: string | null;
   [deltaColumn: string]: unknown;
 }
+
+/** Raw driver rows carry timestamptz/date values as strings; normalize to ISO. */
+const toIsoString = (value: unknown): string =>
+  value instanceof Date
+    ? value.toISOString()
+    : new Date(String(value)).toISOString();
 
 const toDateOnlyString = (value: unknown): string | null => {
   if (value == null) return null;
@@ -344,14 +325,10 @@ export const applyImportDraftRowPatches = async (
   const patchJson = JSON.stringify(
     patches.map(({ id, patch }) => ({ id, ...patch }))
   );
-  const result: unknown = await exec.execute(
+  const result = await exec.execute<PatchStatementRow>(
     buildPatchContextSql(orgId, draftId, patchJson)
   );
-  const rows = (
-    Array.isArray(result)
-      ? result
-      : (result as { rows: PatchStatementRow[] }).rows
-  ) as PatchStatementRow[];
+  const rows = result.rows;
 
   const contexts: PatchRowContext[] = rows.map((row) => ({
     seq: row.seq,
@@ -359,9 +336,13 @@ export const applyImportDraftRowPatches = async (
     draftFound: row.draftFound,
     draftAccountId: row.draftAccountId,
     draftAccountType: row.draftAccountType,
-    draftAccountArchivedAt: row.draftAccountArchivedAt,
+    draftAccountArchivedAt:
+      row.draftAccountArchivedAt == null
+        ? null
+        : toIsoString(row.draftAccountArchivedAt),
     rowFound: row.rowFound,
-    storedUpdatedAt: row.storedUpdatedAt,
+    storedUpdatedAt:
+      row.storedUpdatedAt == null ? null : toIsoString(row.storedUpdatedAt),
     categoryOk: row.categoryOk,
     tagsOk: row.tagsOk,
     membersOk: row.membersOk,
@@ -384,13 +365,18 @@ export const applyImportDraftRowPatches = async (
   const deltas: PatchRowDelta[] = [];
   for (const row of rows) {
     if (row.deltaId == null || row.deltaUpdatedAt == null) continue;
-    const values: Partial<Record<PatchableField, unknown>> = {};
+    const values: Partial<UpdateImportDraftRowInput> = {};
+    const valuesRecord = values as Record<string, unknown>;
     for (const spec of PATCH_FIELDS) {
       const raw = row[`delta_${spec.column}`];
-      values[spec.field] =
+      valuesRecord[spec.field] =
         spec.field === 'reviewDate' ? toDateOnlyString(raw) : raw;
     }
-    deltas.push({ id: row.id, updatedAt: row.deltaUpdatedAt, values });
+    deltas.push({
+      id: row.id,
+      updatedAt: toIsoString(row.deltaUpdatedAt),
+      values,
+    });
   }
 
   return { contexts, deltas };

@@ -51,6 +51,14 @@ const applyImportSetProjection = async (
     refundTargetIds: new Set([
       ...facts.existingExpenses.keys(),
       ...prepared.items.map((item) => item.id),
+      // Same-import refunds resolve to the target row's transaction: for a
+      // matched target that is its pre-existing transaction, which neither
+      // existingExpenses nor planned item ids contain.
+      ...projection.flatMap((row) =>
+        row.outcome === 'matched' && row.transactionId
+          ? [row.transactionId]
+          : []
+      ),
     ]),
   };
   await createTransactionsInTx(tx, orgId, prepared.items, preloaded);

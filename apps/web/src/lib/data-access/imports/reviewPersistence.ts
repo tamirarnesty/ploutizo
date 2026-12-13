@@ -4,6 +4,7 @@ import { IMPORT_DRAFT_BATCH_MAX_ROWS } from '@ploutizo/validators';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type {
   ImportDraftPersistedRow,
+  ImportDraftRowPatchDelta,
   UpdateImportDraftRowInput,
   UpdateImportDraftRowResult,
 } from '@ploutizo/validators';
@@ -130,7 +131,7 @@ export const confirmPersistIntoCollection = (
       [key]:
         live !== undefined && liveNewerKeys.has(key)
           ? live[key]
-          : (serverRow as Record<string, unknown>)[key],
+          : serverRow[key as keyof ImportDraftRowPatchDelta],
     });
   }
 

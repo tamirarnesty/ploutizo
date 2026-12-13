@@ -332,8 +332,8 @@ export const firstPatchError = (
 
 /**
  * Validate touched references and apply patches under the draft lock so
- * Continue/Finalize never interleave with the write or the refund-fact
- * read. One data statement (S2) does validation joins plus the guarded
+ * Finalize never interleaves with the write or the refund-fact read.
+ * One data statement (S2) does validation joins plus the guarded
  * write; this service owns error precedence and response assembly.
  */
 export const updateImportDraftRows = async (
@@ -371,9 +371,13 @@ export const updateImportDraftRows = async (
       ({ id, ...patch }, index) => {
         const ctx = outcome.contexts[index];
         const delta = deltasById.get(id);
+        const fallbackUpdatedAt = delta?.updatedAt ?? ctx.storedUpdatedAt;
+        if (!fallbackUpdatedAt) {
+          throw new NotFoundError('Import draft row not found.');
+        }
         const row: Record<string, unknown> = {
           id,
-          updatedAt: delta?.updatedAt ?? ctx.storedUpdatedAt,
+          updatedAt: fallbackUpdatedAt,
         };
         for (const key of Object.keys(patch)) {
           row[key] = delta

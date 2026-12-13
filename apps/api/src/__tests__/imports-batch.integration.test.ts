@@ -10,6 +10,7 @@ import {
 } from '@ploutizo/db/schema';
 import { eq, inArray } from 'drizzle-orm';
 import { createOrgContext, withOrgTx } from '@ploutizo/db/org';
+import { batchUpdateImportDraftRowsSchema } from '@ploutizo/validators';
 import {
   deleteOrg,
   deleteUsers,
@@ -451,6 +452,32 @@ describe('applyImportDraftRowPatches (U1 prototype oracle)', () => {
       })
     ).rejects.toMatchObject({ message: 'Account not found' });
   });
+
+  it('service: clearing a reference returns an own-key null delta', async () => {
+    const result = await updateImportDraftRows(ORG_C, batchCId, {
+      rows: [{ id: rowC1Id, reviewCategoryId: null }],
+    });
+
+    expect(Object.hasOwn(result.rows[0] ?? {}, 'reviewCategoryId')).toBe(true);
+    expect(result.rows[0]?.reviewCategoryId).toBeNull();
+    expect((await getDraftRow(rowC1Id))?.reviewCategoryId).toBeNull();
+  });
+});
+
+describe('batch cap schema', () => {
+  const row = { id: MISSING_UUID, reviewNotes: 'x' };
+  it('accepts 500 rows and rejects 501', () => {
+    expect(
+      batchUpdateImportDraftRowsSchema.safeParse({
+        rows: Array.from({ length: 500 }, () => row),
+      }).success
+    ).toBe(true);
+    expect(
+      batchUpdateImportDraftRowsSchema.safeParse({
+        rows: Array.from({ length: 501 }, () => row),
+      }).success
+    ).toBe(false);
+  });
 });
 
 describe('continue/finalize pipeline (integration oracle)', () => {
@@ -536,5 +563,111 @@ describe('continue/finalize pipeline (integration oracle)', () => {
       .from(transactions)
       .where(eq(transactions.importBatchId, batchDId));
     expect(created).toHaveLength(2);
+  });
+});
+
+describe('finalize same-import refund of a matched row (integration oracle)', () => {
+  const ORG_E = `org_impbatch_e_${suffix}`;
+  let userEId = '';
+  let batchEId = '';
+  let matchedRowEId = '';
+  let refundRowEId = '';
+  let existingTxEId = '';
+
+  beforeAll(async () => {
+    await seedOrg(ORG_E);
+    const user = await seedUser(
+      `impbatch-e-${suffix}`,
+      `impbatch-e-${suffix}@test.dev`
+    );
+    userEId = user.id;
+    const member = await seedOrgMember(ORG_E, user.id);
+    const card = await seedAccount(ORG_E, 'Card E', null, 'credit_card');
+    const category = await seedCategory(ORG_E, 'Refunds E');
+    const batch = await seedImportBatch(ORG_E, card.id);
+    batchEId = batch.id;
+
+    const [existingTx] = await systemDb
+      .insert(transactions)
+      .values({
+        orgId: ORG_E,
+        type: 'expense',
+        accountId: card.id,
+        amount: 4218,
+        date: '2026-05-02',
+        description: 'Coffee',
+      })
+      .returning({ id: transactions.id });
+    existingTxEId = existingTx.id;
+    await systemDb.insert(transactionAssignees).values({
+      transactionId: existingTxEId,
+      memberId: member.id,
+      amountCents: 4218,
+      percentage: '100.000',
+    });
+
+    matchedRowEId = (
+      await seedImportDraftRow(ORG_E, batchEId, 1, {
+        reviewCategoryId: category.id,
+        reviewAssigneeMemberIds: [member.id],
+        reviewMatchedTransactionId: existingTxEId,
+      })
+    ).id;
+    refundRowEId = (
+      await seedImportDraftRow(ORG_E, batchEId, 2, {
+        reviewType: 'refund',
+        reviewCategoryId: category.id,
+        reviewAssigneeMemberIds: [member.id],
+        reviewRefundOfBatchRowId: matchedRowEId,
+        reviewDescription: 'Coffee refund',
+      })
+    ).id;
+  });
+
+  afterAll(async () => {
+    await systemDb
+      .delete(importTransactionLinks)
+      .where(eq(importTransactionLinks.batchId, batchEId));
+    await systemDb
+      .delete(transactions)
+      .where(eq(transactions.importBatchId, batchEId));
+    await systemDb
+      .delete(transactionAssignees)
+      .where(eq(transactionAssignees.transactionId, existingTxEId));
+    await systemDb
+      .delete(transactions)
+      .where(eq(transactions.id, existingTxEId));
+    await deleteOrg(ORG_E);
+    await deleteUsers([userEId]);
+  });
+
+  it('finalizes a same-import refund targeting a matched row', async () => {
+    const request = {
+      orgId: ORG_E,
+      batchId: batchEId,
+      rowIds: [matchedRowEId, refundRowEId],
+    };
+
+    const preview = await continueImportDraft(request);
+    expect(preview.created.map((row) => row.batchRowId)).toEqual([
+      refundRowEId,
+    ]);
+    expect(preview.matched.map((row) => row.batchRowId)).toEqual([
+      matchedRowEId,
+    ]);
+
+    const completed = await finalizeImportDraft(request);
+    expect(completed).toMatchObject({
+      status: 'completed',
+      createdCount: 1,
+      matchedCount: 1,
+    });
+
+    const created = await systemDb
+      .select()
+      .from(transactions)
+      .where(eq(transactions.importBatchId, batchEId));
+    expect(created).toHaveLength(1);
+    expect(created[0]?.refundOf).toBe(existingTxEId);
   });
 });
