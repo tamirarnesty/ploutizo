@@ -4,6 +4,7 @@ import type { Account } from '@ploutizo/validators';
 import { invalidateImportTargetsQuery } from '@/lib/data-access/imports/invalidateImportTargetsQuery';
 import { useOptimisticListMutation } from '@/lib/data-access/optimisticListMutation';
 import { apiFetch } from '@/lib/queryClient';
+import { accountsQueryRootKey } from './useGetAccounts';
 
 export const archiveAccount = async (id: string): Promise<Account> => {
   const r = await apiFetch(
@@ -19,7 +20,7 @@ export const archiveAccount = async (id: string): Promise<Account> => {
 export const useArchiveAccount = () => {
   const qc = useQueryClient();
   return useOptimisticListMutation<Account, string, Account>({
-    queryKey: ['accounts'],
+    queryKey: accountsQueryRootKey,
     mutationFn: archiveAccount,
     updateCache: (items, id) => items.filter((a) => a.id !== id),
     onSettled: () => {

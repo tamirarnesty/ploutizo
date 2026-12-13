@@ -7,7 +7,7 @@ import type {
 import type { QueryKey } from '@tanstack/react-query';
 
 type OptimisticListContext<TItem> = {
-  previous: TItem[] | undefined;
+  snapshots: [QueryKey, TItem[] | undefined][];
 };
 
 type OptimisticListMutationConfig<TItem, TVariables, TData, TError> = {
@@ -24,7 +24,11 @@ type OptimisticListMutationConfig<TItem, TVariables, TData, TError> = {
   'mutationFn' | 'onMutate'
 >;
 
-/** TanStack Query mutation with optimistic list cache update + rollback + invalidate. */
+/**
+ * TanStack Query mutation with optimistic list cache update + rollback + invalidate.
+ * The query key is a prefix: every cached variant under it (for example accounts
+ * with and without archived rows) is updated and snapshotted for rollback.
+ */
 export const useOptimisticListMutation = <
   TItem,
   TVariables,
@@ -49,16 +53,20 @@ export const useOptimisticListMutation = <
     onMutate: async (variables, context: HouseholdMutationFunctionContext) => {
       await qc.cancelQueries({ queryKey });
       context.checkpointWorkingSet();
-      const previous = qc.getQueryData<TItem[]>(queryKey);
-      if (previous) {
-        qc.setQueryData(queryKey, updateCache(previous, variables));
-      }
-      return { previous };
+      const snapshots = qc.getQueriesData<TItem[]>({
+        queryKey,
+      });
+      qc.setQueriesData<TItem[]>({ queryKey }, (old) =>
+        old === undefined ? old : updateCache(old, variables)
+      );
+      return { snapshots };
     },
     onError: (...args) => {
       const context = args[2];
-      if (context?.previous) {
-        qc.setQueryData(queryKey, context.previous);
+      if (context?.snapshots) {
+        for (const [snapshotKey, previous] of context.snapshots) {
+          qc.setQueryData(snapshotKey, previous);
+        }
       }
       userOnError?.(...args);
     },

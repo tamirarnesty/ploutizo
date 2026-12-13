@@ -31,6 +31,9 @@ export const useCreateMerchantRule = () => {
   const qc = useQueryClient();
   return useHouseholdMutation({
     mutationFn: createMerchantRule,
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: merchantRulesQueryKey });
+    },
     onSuccess: (created) => {
       qc.setQueryData<MerchantRule[]>(merchantRulesQueryKey, (items = []) =>
         [...items.filter((r) => r.id !== created.id), created].sort(

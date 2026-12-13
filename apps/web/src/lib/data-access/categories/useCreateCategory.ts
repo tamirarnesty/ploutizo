@@ -26,6 +26,9 @@ export const useCreateCategory = () => {
   const qc = useQueryClient();
   return useHouseholdMutation({
     mutationFn: createCategory,
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: categoriesQueryKey });
+    },
     onSuccess: (created) => {
       qc.setQueryData<Category[]>(categoriesQueryKey, (items = []) =>
         [...items.filter((c) => c.id !== created.id), created].sort(

@@ -6,6 +6,7 @@ import type {
 } from '@ploutizo/validators';
 import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
+import { householdSettingsQueryOptions } from './useGetHouseholdSettings';
 
 export const updateHouseholdSettings = async (
   body: UpdateHouseholdSettingsInput
@@ -22,8 +23,16 @@ export const useUpdateHouseholdSettings = () => {
   const qc = useQueryClient();
   return useHouseholdMutation({
     mutationFn: updateHouseholdSettings,
+    onMutate: async () => {
+      await qc.cancelQueries({
+        queryKey: householdSettingsQueryOptions.queryKey,
+      });
+    },
     onSuccess: (data) => {
-      qc.setQueryData<HouseholdSettings>(['household-settings'], data);
+      qc.setQueryData<HouseholdSettings>(
+        householdSettingsQueryOptions.queryKey,
+        data
+      );
     },
   });
 };
