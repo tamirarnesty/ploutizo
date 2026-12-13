@@ -9,6 +9,7 @@ import { getActiveQueryClient } from '@/lib/access/working-set-registry';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
 import { isImportRowSelectedForImport } from './importReviewSelection';
 import { importDraftQueryKey } from './queryKeys';
+import { publishImportReviewEvaluations } from './importReviewEvaluations';
 
 /** Shared evaluator over working-copy rows + session facts. */
 export const evaluateImportDraftWorkingCopy = (
@@ -83,5 +84,6 @@ export const rederiveImportDraftWorkingCopy = (
       ? options.evaluations
       : evaluateImportDraftWorkingCopy(draftId);
   if (!evaluations) return;
+  publishImportReviewEvaluations(draftId, evaluations);
   applyEvaluationsToCollection(draftId, evaluations, options?.skipIds);
 };

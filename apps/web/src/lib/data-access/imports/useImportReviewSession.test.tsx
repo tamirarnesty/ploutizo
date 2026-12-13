@@ -579,10 +579,14 @@ describe('useImportReviewSession', () => {
     expect(['saving', 'failed']).toContain(autosaveSnapshot().status);
     expect(autosaveSnapshot().status).toBe('saving');
 
-    let flushOk = false;
-    await act(async () => {
-      flushOk = await result.current.flush();
+    let flushPromise: Promise<boolean> | undefined;
+    act(() => {
+      flushPromise = result.current.flush();
     });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
+    });
+    const flushOk = await flushPromise;
 
     expect(flushOk).toBe(true);
     expect(['idle', 'saved']).toContain(autosaveSnapshot().status);

@@ -10,6 +10,7 @@ import {
 } from './import-row-status';
 import { toImportTransactionType } from './import-coercion';
 import {
+  evaluateImportRefundLink,
   evaluateImportRefundLinks,
   isImportRefundLinkBlocked,
   suggestImportRefundLink,
@@ -150,6 +151,47 @@ export const evaluateImportDraftRow = (
     refundLink: refundLink?.linked ? refundLink : null,
     refundSuggestion,
     match,
+  };
+};
+
+/**
+ * Derive only the presentation status for one row. Match and refund-link
+ * blockers are recomputed for this row alone instead of every draft row.
+ */
+export const evaluateImportDraftRowStatus = (
+  row: ImportDraftDurableRow,
+  options: ImportDraftEvaluationOptions & {
+    draftRows: readonly ImportDraftDurableRow[];
+  }
+): { status: ImportRowStatus; invalidReason: string | null } => {
+  const refundLink = evaluateImportRefundLink(row, options.draftRows, options);
+  const match =
+    evaluateImportMatches([row], {
+      targetAccountId: options.targetAccountId,
+      existingTransactions: options.existingTransactions ?? [],
+    }).get(row.id) ?? null;
+  const statusFields = toImportRowStatusFields({
+    reviewDate: row.reviewDate,
+    reviewAmount: row.reviewAmount,
+    reviewType: toImportTransactionType(row.reviewType),
+    reviewDescription: row.reviewDescription,
+    parsedDate: row.parsedDate,
+    parsedAmount: row.parsedAmount,
+    parsedType: toImportTransactionType(row.parsedType),
+    parsedDescription: row.parsedDescription,
+    reviewCategoryId: row.reviewCategoryId,
+    reviewAssigneeMemberIds: [...row.reviewAssigneeMemberIds],
+    reviewCounterpartAccountId: row.reviewCounterpartAccountId,
+    refundLinkBlocked: isImportRefundLinkBlocked(refundLink),
+    matchBlocked: (match?.issues.length ?? 0) > 0,
+  });
+  const evaluation = evaluateImportRow(statusFields);
+  return {
+    status: evaluation.status,
+    invalidReason:
+      evaluation.status === 'invalid'
+        ? formatImportRowStructuralInvalidReason(statusFields)
+        : null,
   };
 };
 

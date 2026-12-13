@@ -327,25 +327,35 @@ describe('Review persistence', () => {
       expect(flushSettled).toBe(false);
 
       rejectFirst(new Error('network'));
-      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
       expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(2);
       expect(flushSettled).toBe(false);
 
+      // The queued save resends the failed field alongside its own change.
+      expect(fetchUpdateImportDraftRows).toHaveBeenLastCalledWith(draftId, [
+        {
+          id: 'row_1',
+          reviewDescription: 'first field',
+          reviewNotes: 'second field',
+        },
+      ]);
+
       resolveSecond(
         savedRow({
+          reviewDescription: 'first field',
           reviewNotes: 'second field',
           updatedAt: '2026-05-20T12:00:03.000Z',
         })
       );
-      await expect(flushed).resolves.toEqual({ ok: false });
+      await expect(flushed).resolves.toEqual({ ok: true });
 
       expect(flushSettled).toBe(true);
       expect(persistence.getSnapshot()).toMatchObject({
-        status: 'failed',
+        status: 'saved',
       });
-      expect(persistence.getSnapshot().failedFieldKeys.get('row_1')).toEqual([
-        'reviewDescription',
-      ]);
+      expect(
+        persistence.getSnapshot().failedFieldKeys.get('row_1')
+      ).toBeUndefined();
       expect(collection.get('row_1')?.reviewDescription).toBe('first field');
       expect(collection.get('row_1')?.reviewNotes).toBe('second field');
     });
@@ -384,7 +394,7 @@ describe('Review persistence', () => {
           updatedAt: '2026-05-20T12:00:04.000Z',
         })
       );
-      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
       expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(2);
 
       rejectSecond(new Error('network'));

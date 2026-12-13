@@ -25,6 +25,7 @@ export { priorRefundsByTargetToRecord } from './prior-refunds-by-target-record';
 export {
   evaluateImportDraft,
   evaluateImportDraftRow,
+  evaluateImportDraftRowStatus,
   buildImportDraftRowView,
   buildImportDraftRowViews,
   toImportDraftEvaluationContext,
