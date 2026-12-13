@@ -1,46 +1,49 @@
 import { matchDecisionsForSelectedRows } from '@ploutizo/utils';
-import type { ImportDraft } from '@ploutizo/validators';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
-import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
+import {
+  getEffectiveImportDraftRows,
+  getImportDraftRowsCollection,
+} from './getImportDraftRowsCollection';
+import {
+  getImportDraftEvaluationContext,
+  upsertImportDraftSelectionEntry,
+} from './importDraftSessionCollections';
 import { importMatchTransactionIdForDraft } from './importMatchTargetOnAccount';
-import { importDraftQueryKey } from './queryKeys';
 import { rederiveImportDraftWorkingCopy } from './rederiveImportDraftWorkingCopy';
 
-/** Session-only selection: writes the working copy and match decisions, never the API. */
+/** Session-only selection: writes overlay entries, never the API or synced rows. */
 export const setImportDraftSelection = (
   draftId: string,
   rowIds: string[],
   selectedForImport: boolean
 ) => {
   if (rowIds.length === 0) return;
-  const importDraft = getActiveQueryClient().getQueryData<ImportDraft>(
-    importDraftQueryKey(draftId)
-  );
-  if (!importDraft?.account.id) return;
+  const context = getImportDraftEvaluationContext(draftId);
+  if (!context) return;
 
-  const collection = getImportDraftRowsCollection(draftId);
+  const effectiveRows = getEffectiveImportDraftRows(draftId);
   const rowIdSet = new Set(rowIds);
-  const nextRows = collection.toArray.map((row) =>
+  const nextRows = effectiveRows.map((row) =>
     rowIdSet.has(row.id) ? { ...row, selectedForImport } : row
   );
   const patches = matchDecisionsForSelectedRows(nextRows, {
     rowIds,
     selectedForImport,
-    targetAccountId: importDraft.account.id,
-    existingTransactions: Object.values(importDraft.matchTargetFacts),
+    targetAccountId: context.targetAccountId,
+    existingTransactions: context.existingTransactions,
   });
+  const durableRows = getImportDraftRowsCollection(draftId);
 
-  void collection.utils.writeBatch(() => {
-    for (const row of nextRows) {
-      if (!rowIdSet.has(row.id)) continue;
-      const decided = patches.get(row.id) ?? null;
-      void collection.utils.writeUpdate({
-        ...row,
-        reviewMatchedTransactionId: decided
-          ? importMatchTransactionIdForDraft(draftId, decided)
-          : null,
-      });
-    }
-  });
+  for (const rowId of rowIds) {
+    const decided = patches.get(rowId) ?? null;
+    upsertImportDraftSelectionEntry(draftId, {
+      id: rowId,
+      selectedForImport,
+      matchedTransactionId: decided
+        ? importMatchTransactionIdForDraft(draftId, decided)
+        : null,
+      baseMatchedTransactionId:
+        durableRows.get(rowId)?.reviewMatchedTransactionId ?? null,
+    });
+  }
   rederiveImportDraftWorkingCopy(draftId);
 };

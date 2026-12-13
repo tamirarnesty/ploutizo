@@ -1,5 +1,7 @@
+import { useCallback, useSyncExternalStore } from 'react';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import type { ImportDraftRowEvaluation } from '@ploutizo/utils';
+import type { ImportRowStatus } from '@ploutizo/types';
 import {
   eachImportDraftReviewRuntime,
   getImportDraftReviewRuntime,
@@ -35,6 +37,40 @@ export const publishImportReviewEvaluations = (
   for (const listener of runtime.evaluationListeners) listener();
 };
 
+/**
+ * Instant single-row status publish from an optimistic edit. Other
+ * evaluation fields keep their previous values until the debounced full
+ * rederive republishes the row.
+ */
+export const publishImportReviewRowStatus = (
+  draftId: string,
+  rowId: string,
+  status: ImportRowStatus,
+  invalidReason: string | null
+) => {
+  const runtime = getImportDraftReviewRuntime(draftId);
+  const previous = runtime.evaluations.get(rowId);
+  if (
+    previous &&
+    previous.status === status &&
+    previous.invalidReason === invalidReason
+  ) {
+    return;
+  }
+  const next: ImportDraftRowEvaluation = previous
+    ? { ...previous, status, invalidReason }
+    : {
+        status,
+        blockers: [],
+        invalidReason,
+        refundLink: null,
+        refundSuggestion: null,
+        match: null,
+      };
+  runtime.evaluations = new Map(runtime.evaluations).set(rowId, next);
+  for (const listener of runtime.evaluationListeners) listener();
+};
+
 export const getImportReviewRowEvaluation = (
   draftId: string,
   rowId: string
@@ -57,4 +93,21 @@ export const endImportReviewEvaluations = () => {
     runtime.evaluations = new Map();
     runtime.evaluationListeners.clear();
   });
+};
+
+/** Per-row evaluation subscription shared by the review context and row cells. */
+export const useImportReviewRowEvaluation = (
+  draftId: string,
+  rowId: string
+): ImportDraftRowEvaluation | null => {
+  const subscribe = useCallback(
+    (onStoreChange: () => void) =>
+      subscribeImportReviewEvaluations(draftId, onStoreChange),
+    [draftId]
+  );
+  const getSnapshot = useCallback(
+    () => getImportReviewRowEvaluation(draftId, rowId),
+    [draftId, rowId]
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 };

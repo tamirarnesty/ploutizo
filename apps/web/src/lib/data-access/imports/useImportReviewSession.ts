@@ -1,21 +1,32 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import { useLiveQuery } from '@tanstack/react-db';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
-import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
-import { getApiErrorCode } from '@/lib/queryClient';
 import { useGetHouseholdSettings } from '@/lib/data-access/household/useGetHouseholdSettings';
 import { releaseImportDraftReviewRuntime } from './releaseImportDraftReviewRuntime';
-import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
+import {
+  getEffectiveImportDraftRows,
+  getImportDraftRowsCollection,
+} from './getImportDraftRowsCollection';
+import {
+  getImportDraftSelectionCollection,
+  resolveEffectiveSelectionFields,
+} from './importDraftSessionCollections';
+import { getImportDraftReviewRuntime } from './importDraftReviewRuntime';
+import { subscribeImportReviewEvaluations } from './importReviewEvaluations';
+import { useImportDraftMeta } from './useImportDraftMeta';
 import {
   applyImportReviewEntrySelection,
   syncImportReviewSelectionOnStatusChange,
 } from './importReviewSelectionSession';
 import { setImportDraftSelection } from './setImportDraftSelection';
 import { getReviewPersistence } from './reviewPersistence';
-import { cancelImportDraftQueryFetches } from './cancelImportDraftQueryFetches';
-import { importDraftQueryOptions } from './useGetImportDraft';
-import { toImportDraftMeta } from './toImportDraftMeta';
 import type { ImportDraftMeta } from './toImportDraftMeta';
 
 export interface ImportReviewSession {
@@ -45,6 +56,10 @@ export const useImportReviewSession = (
     () => getImportDraftRowsCollection(draftId),
     [draftId]
   );
+  const selectionCollection = useMemo(
+    () => getImportDraftSelectionCollection(draftId),
+    [draftId]
+  );
   const settingsQuery = useGetHouseholdSettings();
   const autoCheckImportRowWhenReady =
     settingsQuery.data?.autoCheckImportRowWhenReady ?? false;
@@ -62,18 +77,7 @@ export const useImportReviewSession = (
     };
   }, [draftId]);
 
-  const metaQuery = useHouseholdQuery({
-    ...importDraftQueryOptions(draftId),
-    select: toImportDraftMeta,
-  });
-
-  const draftNotFound =
-    metaQuery.isError && getApiErrorCode(metaQuery.error) === 'NOT_FOUND';
-
-  useEffect(() => {
-    if (!draftNotFound) return;
-    void cancelImportDraftQueryFetches(draftId);
-  }, [draftId, draftNotFound]);
+  const meta = useImportDraftMeta(draftId);
 
   const liveRows = useLiveQuery({
     query: (q) =>
@@ -81,8 +85,82 @@ export const useImportReviewSession = (
         .from({ row: rowsCollection })
         .orderBy(({ row }) => row.rowNumber, 'asc'),
   });
+  const liveSelection = useLiveQuery({
+    query: (q) => q.from({ entry: selectionCollection }),
+  });
+  const selectionByRowId = useMemo(
+    () => new Map(liveSelection.data.map((entry) => [entry.id, entry])),
+    [liveSelection.data]
+  );
 
-  const rows = liveRows.data;
+  const subscribeEvaluations = useCallback(
+    (onStoreChange: () => void) =>
+      subscribeImportReviewEvaluations(draftId, onStoreChange),
+    [draftId]
+  );
+  const getEvaluations = useCallback(
+    () => getImportDraftReviewRuntime(draftId).evaluations,
+    [draftId]
+  );
+  const evaluations = useSyncExternalStore(
+    subscribeEvaluations,
+    getEvaluations,
+    getEvaluations
+  );
+  // Reuse merged objects for rows whose sources are unchanged so one-row
+  // publishes do not invalidate the whole grid's row identities.
+  const mergedRowCacheRef = useRef(
+    new Map<
+      string,
+      {
+        source: ImportReviewRow;
+        entry: ReturnType<typeof selectionByRowId.get>;
+        status: ImportReviewRow['status'] | undefined;
+        invalidReason: string | null | undefined;
+        merged: ImportReviewRow;
+      }
+    >()
+  );
+  const rows = useMemo(
+    () =>
+      liveRows.data.map((row) => {
+        const entry = selectionByRowId.get(row.id);
+        const evaluation = evaluations.get(row.id);
+        const cached = mergedRowCacheRef.current.get(row.id);
+        if (
+          cached &&
+          cached.source === row &&
+          cached.entry === entry &&
+          cached.status === evaluation?.status &&
+          cached.invalidReason === evaluation?.invalidReason
+        ) {
+          return cached.merged;
+        }
+        const effective = {
+          ...row,
+          ...resolveEffectiveSelectionFields(row, entry),
+        };
+        const merged =
+          !evaluation ||
+          (evaluation.status === effective.status &&
+            evaluation.invalidReason === effective.invalidReason)
+            ? effective
+            : {
+                ...effective,
+                status: evaluation.status,
+                invalidReason: evaluation.invalidReason,
+              };
+        mergedRowCacheRef.current.set(row.id, {
+          source: row,
+          entry,
+          status: evaluation?.status,
+          invalidReason: evaluation?.invalidReason,
+          merged,
+        });
+        return merged;
+      }),
+    [liveRows.data, evaluations, selectionByRowId]
+  );
 
   useEffect(() => {
     syncImportReviewSelectionOnStatusChange({
@@ -111,9 +189,11 @@ export const useImportReviewSession = (
   );
 
   const resetSelectionToEntryDefaults = useCallback(() => {
-    const currentRows = rowsCollection.toArray;
-    applyImportReviewEntrySelection(draftId, currentRows);
-  }, [draftId, rowsCollection]);
+    applyImportReviewEntrySelection(
+      draftId,
+      getEffectiveImportDraftRows(draftId)
+    );
+  }, [draftId]);
 
   const retryAutosave = useCallback(() => {
     void getReviewPersistence(draftId).retry();
@@ -124,16 +204,15 @@ export const useImportReviewSession = (
     return ok;
   }, [draftId]);
 
-  // Draft GET failure is authoritative — collection sync may not surface the same error flag.
+  const isError = liveRows.isLoadingError;
   return {
-    meta: metaQuery.data,
+    meta,
     rows,
     isLoading:
-      metaQuery.isPending ||
-      (metaQuery.isSuccess &&
-        rows.length === 0 &&
-        (liveRows.isLoading || !liveRows.isReady)),
-    isError: metaQuery.isError,
+      !isError &&
+      (meta === undefined ||
+        (rows.length === 0 && (liveRows.isLoading || !liveRows.isReady))),
+    isError,
     updateRow,
     setSelection,
     retryAutosave,

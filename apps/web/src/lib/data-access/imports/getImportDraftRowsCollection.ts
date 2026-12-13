@@ -6,15 +6,29 @@ import { getActiveQueryClient } from '@/lib/access/working-set-registry';
 import { shouldRetryApiRequest } from '@/lib/queryClient';
 import { importDraftQueryKey } from './queryKeys';
 import { importDraftClientQueryPolicy } from './importDraftClientQueryPolicy';
+import {
+  applyImportDraftSnapshot,
+  getImportDraftSelectionCollection,
+  releaseImportDraftSessionCollections,
+  resolveEffectiveSelectionFields,
+  waitForCollectionSubscribersToClear,
+} from './importDraftSessionCollections';
+import { getImportDraftReviewRuntime } from './importDraftReviewRuntime';
 import { isImportRowSelectedForImport } from './importReviewSelection';
-import { fetchImportDraft } from './useGetImportDraft';
+import { fetchImportDraft } from './fetchImportDraft';
+import type { VirtualRowProps } from '@tanstack/db';
 
 const createImportDraftRowsCollection = (draftId: string) =>
   createCollection(
     queryCollectionOptions({
       id: `import-draft-rows:${draftId}`,
       queryKey: importDraftQueryKey(draftId),
-      queryFn: ({ signal }) => fetchImportDraft(draftId, signal),
+      // One GET feeds rows here and meta plus facts into session collections.
+      queryFn: async ({ signal }) => {
+        const draft = await fetchImportDraft(draftId, signal);
+        applyImportDraftSnapshot(draftId, draft);
+        return draft;
+      },
       // Direct writes are mirrored into the draft query cache and re-selected,
       // so session selection must survive; server rows start unselected.
       select: (draft): ImportReviewRow[] =>
@@ -43,28 +57,6 @@ const importDraftRowsCollections = new Map<string, ImportDraftRowsCollection>();
 const retentionSubscriptions = new Map<string, { unsubscribe: () => void }>();
 const pendingIdleCleanups = new Map<string, Promise<void>>();
 
-const waitForRowsCollectionSubscribersToClear = (
-  collection: ImportDraftRowsCollection
-) =>
-  new Promise<void>((resolve) => {
-    if (collection.subscriberCount === 0) {
-      resolve();
-      return;
-    }
-
-    const onSubscribersChange = () => {
-      if (collection.subscriberCount > 0) return;
-      collection.off('subscribers:change', onSubscribersChange);
-      resolve();
-    };
-
-    collection.on('subscribers:change', onSubscribersChange);
-    if (collection.subscriberCount === 0) {
-      collection.off('subscribers:change', onSubscribersChange);
-      resolve();
-    }
-  });
-
 export const getImportDraftRowsCollection = (
   draftId: string
 ): ImportDraftRowsCollection => {
@@ -78,6 +70,73 @@ export const getImportDraftRowsCollection = (
     collection.subscribeChanges(() => undefined)
   );
   return collection;
+};
+
+const VIRTUAL_PROP_KEYS: readonly (keyof VirtualRowProps)[] = [
+  '$hasPendingWrites',
+  '$origin',
+  '$key',
+  '$collectionId',
+];
+
+/** Collection rows carry RC virtual props. Effective rows are the plain review shape. */
+const stripImportRowVirtualProps = (row: ImportReviewRow): ImportReviewRow => {
+  const plain: Record<string, unknown> = {
+    ...(row as unknown as Record<string, unknown>),
+  };
+  for (const key of VIRTUAL_PROP_KEYS) {
+    delete plain[key];
+  }
+  return plain as unknown as ImportReviewRow;
+};
+
+const toEffectiveRow = (
+  row: ImportReviewRow,
+  selection: ReturnType<typeof getImportDraftSelectionCollection>,
+  evaluations: ReturnType<typeof getImportDraftReviewRuntime>['evaluations']
+): ImportReviewRow => {
+  const plain = stripImportRowVirtualProps(row);
+  const evaluation = evaluations.get(row.id);
+  return {
+    ...plain,
+    ...resolveEffectiveSelectionFields(plain, selection.get(row.id)),
+    ...(evaluation
+      ? {
+          status: evaluation.status,
+          invalidReason: evaluation.invalidReason,
+        }
+      : null),
+  };
+};
+
+/**
+ * Durable rows with session selection and published evaluations applied.
+ * Imperative readers use this instead of synced collection state, which
+ * never holds selection or derived status.
+ */
+export const getEffectiveImportDraftRows = (
+  draftId: string
+): ImportReviewRow[] => {
+  const collection = getImportDraftRowsCollection(draftId);
+  const selection = getImportDraftSelectionCollection(draftId);
+  const evaluations = getImportDraftReviewRuntime(draftId).evaluations;
+  return collection.toArray.map((row) =>
+    toEffectiveRow(row, selection, evaluations)
+  );
+};
+
+export const getEffectiveImportDraftRow = (
+  draftId: string,
+  rowId: string
+): ImportReviewRow | undefined => {
+  const row = getImportDraftRowsCollection(draftId).get(rowId);
+  return row
+    ? toEffectiveRow(
+        row,
+        getImportDraftSelectionCollection(draftId),
+        getImportDraftReviewRuntime(draftId).evaluations
+      )
+    : undefined;
 };
 
 /**
@@ -108,9 +167,10 @@ export const releaseImportDraftRowsCollection = async (draftId: string) => {
   const subscribersAtRelease = collection.subscriberCount;
   const releasePromise = (async () => {
     if (collection.subscriberCount > 0) {
-      await waitForRowsCollectionSubscribersToClear(collection);
+      await waitForCollectionSubscribersToClear(collection);
     }
     await collection.cleanup();
+    await releaseImportDraftSessionCollections(draftId);
   })().finally(() => {
     pendingIdleCleanups.delete(draftId);
   });

@@ -34,6 +34,8 @@ const evaluationByRowId = vi.hoisted(
 vi.mock('@/lib/data-access/imports/importReviewEvaluations', () => ({
   getImportReviewRowEvaluation: (_draftId: string, rowId: string) =>
     evaluationByRowId.get(rowId) ?? null,
+  useImportReviewRowEvaluation: (_draftId: string, rowId: string) =>
+    evaluationByRowId.get(rowId) ?? null,
   subscribeImportReviewEvaluations: () => () => undefined,
   publishImportReviewEvaluations: vi.fn(),
 }));

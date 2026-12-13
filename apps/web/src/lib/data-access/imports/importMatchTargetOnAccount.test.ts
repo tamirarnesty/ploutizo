@@ -9,6 +9,7 @@ import {
   importMatchTransactionIdForDraft,
   sanitizeImportMatchPatch,
 } from './importMatchTargetOnAccount';
+import { applyImportDraftSnapshot } from './importDraftSessionCollections';
 import { importDraftQueryKey } from './queryKeys';
 
 describe('importMatchTargetOnAccount', () => {
@@ -43,6 +44,7 @@ describe('importMatchTargetOnAccount', () => {
 
   beforeEach(() => {
     getActiveQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
+    applyImportDraftSnapshot(draft.id, draft);
   });
 
   afterEach(() => {

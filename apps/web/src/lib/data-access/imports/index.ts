@@ -57,13 +57,15 @@ export {
   type ImportReviewSession,
 } from './useImportReviewSession';
 export {
+  useImportReviewAutosaveDurable,
   useImportReviewAutosaveHasUnsavedWork,
   useImportReviewAutosaveRowFailed,
   useImportReviewAutosaveStatus,
 } from './useImportReviewAutosave';
 export * from './useGetImportTargets';
 export * from './useGetImportDrafts';
-export * from './useGetImportDraft';
+export * from './fetchImportDraft';
+export { useImportDraftMeta } from './useImportDraftMeta';
 export * from './useGetImportHistory';
 export * from './useCreateImportDraft';
 export * from './useDiscardImportDraft';

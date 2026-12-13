@@ -1,10 +1,9 @@
 import { isImportMatchTargetOnAccount } from '@ploutizo/utils';
-import type {
-  ImportDraft,
-  UpdateImportDraftRowInput,
-} from '@ploutizo/validators';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
-import { importDraftQueryKey } from './queryKeys';
+import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
+import {
+  getImportDraftMatchFactsCollection,
+  getImportDraftMetaCollection,
+} from './importDraftSessionCollections';
 
 /** Persist only match IDs that belong to the draft destination account. */
 export const importMatchTransactionIdForDraft = (
@@ -12,14 +11,10 @@ export const importMatchTransactionIdForDraft = (
   transactionId: string | null
 ): string | null => {
   if (!transactionId) return null;
-  const draft = getActiveQueryClient().getQueryData<ImportDraft>(
-    importDraftQueryKey(draftId)
-  );
-  if (!draft?.account.id) return null;
-  return isImportMatchTargetOnAccount(
-    draft.matchTargetFacts[transactionId],
-    draft.account.id
-  )
+  const meta = getImportDraftMetaCollection(draftId).get(draftId);
+  if (!meta?.account.id) return null;
+  const fact = getImportDraftMatchFactsCollection(draftId).get(transactionId);
+  return isImportMatchTargetOnAccount(fact, meta.account.id)
     ? transactionId
     : null;
 };

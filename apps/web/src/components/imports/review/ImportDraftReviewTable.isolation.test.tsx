@@ -9,9 +9,11 @@ import { getActiveQueryClient } from '@/lib/access/working-set-registry';
 import { confirmPersistIntoCollection } from '@/lib/data-access/imports/reviewPersistence';
 import {
   endImportDraftRowsCollections,
+  getEffectiveImportDraftRows,
   getImportDraftRowsCollection,
 } from '@/lib/data-access/imports/getImportDraftRowsCollection';
 import { endImportDraftReviewRuntime } from '@/lib/data-access/imports/releaseImportDraftReviewRuntime';
+import { applyImportDraftSnapshot } from '@/lib/data-access/imports/importDraftSessionCollections';
 import { importDraftQueryKey } from '@/lib/data-access/imports/queryKeys';
 import { rederiveImportDraftWorkingCopy } from '@/lib/data-access/imports/rederiveImportDraftWorkingCopy';
 import { setImportDraftSelection } from '@/lib/data-access/imports/setImportDraftSelection';
@@ -112,9 +114,14 @@ const rowB = makeImportDraftRow({
   reviewDescription: 'Groceries',
 });
 
+const effectiveSelected = (draftId: string, rowId: string) =>
+  getEffectiveImportDraftRows(draftId).find((row) => row.id === rowId)
+    ?.selectedForImport;
+
 const hydrateDraftRows = async (draftId: string, rows: (typeof rowA)[]) => {
   const draft = makeImportDraft({ id: draftId, rows });
   getActiveQueryClient().setQueryData(importDraftQueryKey(draftId), draft);
+  applyImportDraftSnapshot(draftId, draft);
   const collection = getImportDraftRowsCollection(draftId);
   await collection.preload();
   rederiveImportDraftWorkingCopy(draftId);
@@ -168,7 +175,7 @@ const ReviewTableHarness = ({
     rows: sessionRows,
     setSelection: (rowIds, selectedForImport) => {
       setImportDraftSelection(draftId, rowIds, selectedForImport);
-      setSessionRows(getImportDraftRowsCollection(draftId).toArray);
+      setSessionRows(getEffectiveImportDraftRows(draftId));
     },
   });
 
@@ -252,10 +259,10 @@ describe('ImportDraftReviewTable row isolation', () => {
       name: `Select ${getImportRowLabel(readyRow)}`,
     });
     await user.click(checkbox);
-    expect(collection.get('row_ready')?.selectedForImport).toBe(true);
+    expect(effectiveSelected(draftId, 'row_ready')).toBe(true);
 
     await user.click(checkbox);
-    expect(collection.get('row_ready')?.selectedForImport).toBe(false);
+    expect(effectiveSelected(draftId, 'row_ready')).toBe(false);
   });
 
   it('keeps an open type listbox when another row session snapshot changes', async () => {

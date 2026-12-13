@@ -12,7 +12,6 @@ import {
   setImportFinalizePreviewSession,
 } from '@/lib/data-access/imports/importFinalizePreviewSession';
 import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
-import { useGetImportDraft } from '@/lib/data-access/imports/useGetImportDraft';
 import {
   makeImportDraft,
   makeImportDraftRow,
@@ -22,8 +21,6 @@ import { ImportFinalize } from './ImportFinalize';
 const finalizeMocks = vi.hoisted(() => ({
   draft: {
     data: undefined as ReturnType<typeof makeImportDraft> | undefined,
-    isLoading: false,
-    isError: false,
   },
   finalize: {
     mutateAsync: vi.fn(),
@@ -32,9 +29,16 @@ const finalizeMocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@/lib/data-access/imports/useGetImportDraft', () => ({
-  useGetImportDraft: vi.fn(() => finalizeMocks.draft),
-}));
+vi.mock('@/lib/data-access/imports/useImportDraftMeta', async () => {
+  const { toImportDraftMeta } =
+    await import('@/lib/data-access/imports/toImportDraftMeta');
+  return {
+    useImportDraftMeta: () =>
+      finalizeMocks.draft.data
+        ? toImportDraftMeta(finalizeMocks.draft.data)
+        : undefined,
+  };
+});
 
 vi.mock('@/lib/data-access/imports/useFinalizeImportDraft', () => ({
   useFinalizeImportDraft: () => finalizeMocks.finalize,
@@ -138,8 +142,6 @@ describe('ImportFinalize', () => {
       data: makeImportDraft({
         rows: [makeImportDraftRow({ selectedForImport: true })],
       }),
-      isLoading: false,
-      isError: false,
     };
     finalizeMocks.finalize.mutateAsync.mockResolvedValue(completedResult);
     finalizeMocks.finalize.isPending = false;
@@ -189,8 +191,6 @@ describe('ImportFinalize', () => {
         },
         rows: [makeImportDraftRow({ selectedForImport: true })],
       }),
-      isLoading: false,
-      isError: false,
     };
 
     render(<ImportFinalize draftId="draft_1" />);
@@ -228,27 +228,6 @@ describe('ImportFinalize', () => {
       screen.getByRole('button', { name: 'Back to review' })
     ).toBeDisabled();
     release(completedResult);
-  });
-
-  it('unsubscribes from the draft GET while finalize is pending or succeeded', () => {
-    const { rerender } = render(<ImportFinalize draftId="draft_1" />);
-
-    expect(useGetImportDraft).toHaveBeenCalledWith('draft_1', {
-      enabled: true,
-    });
-
-    finalizeMocks.finalize.isPending = true;
-    rerender(<ImportFinalize draftId="draft_1" />);
-    expect(useGetImportDraft).toHaveBeenLastCalledWith('draft_1', {
-      enabled: false,
-    });
-
-    finalizeMocks.finalize.isPending = false;
-    finalizeMocks.finalize.isSuccess = true;
-    rerender(<ImportFinalize draftId="draft_1" />);
-    expect(useGetImportDraft).toHaveBeenLastCalledWith('draft_1', {
-      enabled: false,
-    });
   });
 
   it('returns to Review import when Back to review is clicked', async () => {

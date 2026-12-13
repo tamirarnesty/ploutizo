@@ -18,10 +18,12 @@ import {
 import { endImportDraftReviewRuntime } from './releaseImportDraftReviewRuntime';
 import { endImportDraftRowsCollections } from './getImportDraftRowsCollection';
 import { importDraftQueryKey } from './queryKeys';
+import { applyImportDraftSnapshot } from './importDraftSessionCollections';
 import { fetchUpdateImportDraftRows } from './fetchUpdateImportDraftRows';
-import { fetchImportDraft } from './useGetImportDraft';
+import { resetPendingImportDraftPatchStoresForTests } from './pendingImportDraftPatches';
+import { fetchImportDraft } from './fetchImportDraft';
 import { useImportReviewSession } from './useImportReviewSession';
-import type * as useGetImportDraftModule from './useGetImportDraft';
+import type * as fetchImportDraftModule from './fetchImportDraft';
 
 vi.mock('@/lib/access/access-context', async () => {
   const { householdAccessProviderMock } =
@@ -29,18 +31,12 @@ vi.mock('@/lib/access/access-context', async () => {
   return householdAccessProviderMock;
 });
 
-vi.mock('./useGetImportDraft', async (importOriginal) => {
-  const actual = await importOriginal<typeof useGetImportDraftModule>();
+vi.mock('./fetchImportDraft', async (importOriginal) => {
+  const actual = await importOriginal<typeof fetchImportDraftModule>();
   const fetchImportDraftMock = vi.fn();
   return {
     ...actual,
     fetchImportDraft: fetchImportDraftMock,
-    importDraftQueryOptions: (id: string) => ({
-      ...actual.importDraftQueryOptions(id),
-      queryFn: ({ signal }: { signal?: AbortSignal }) =>
-        fetchImportDraftMock(id, signal),
-    }),
-    useGetImportDraft: vi.fn(),
   };
 });
 
@@ -88,6 +84,11 @@ const draft = makeImportDraft({
 });
 
 const draftId = 'draft_session_1';
+
+const terminalError = {
+  error: { code: 'VALIDATION', message: 'Rejected' },
+  status: 400,
+};
 const autosaveSnapshot = () => getReviewPersistence(draftId).getSnapshot();
 
 const hydrateSession = async () => {
@@ -137,6 +138,7 @@ describe('useImportReviewSession', () => {
     });
     endImportDraftReviewRuntime();
     await endImportDraftRowsCollections();
+    resetPendingImportDraftPatchStoresForTests();
     getActiveQueryClient().clear();
   });
 
@@ -212,6 +214,7 @@ describe('useImportReviewSession', () => {
       importDraftQueryKey('draft_session_1'),
       draft
     );
+    applyImportDraftSnapshot('draft_session_1', draft);
 
     const { result, unmount } = renderHook(
       () => useImportReviewSession('draft_session_1'),
@@ -232,6 +235,7 @@ describe('useImportReviewSession', () => {
       importDraftQueryKey('draft_session_1'),
       draft
     );
+    applyImportDraftSnapshot('draft_session_1', draft);
 
     const first = renderHook(() => useImportReviewSession('draft_session_1'), {
       wrapper: HouseholdHookWrapper,
@@ -362,13 +366,17 @@ describe('useImportReviewSession', () => {
     });
 
     expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(1);
-    expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(draftId, [
-      {
-        id: 'row_ready',
-        reviewDescription: 'Coffee Shop',
-        reviewCategoryId: 'cat_2',
-      },
-    ]);
+    expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+      draftId,
+      [
+        {
+          id: 'row_ready',
+          reviewDescription: 'Coffee Shop',
+          reviewCategoryId: 'cat_2',
+        },
+      ],
+      expect.any(String)
+    );
     unmount();
   });
 
@@ -390,10 +398,14 @@ describe('useImportReviewSession', () => {
     });
 
     expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(1);
-    expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(draftId, [
-      { id: 'row_ready', reviewDescription: 'Coffee Shop' },
-      { id: 'row_b', reviewDescription: 'Market' },
-    ]);
+    expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+      draftId,
+      [
+        { id: 'row_ready', reviewDescription: 'Coffee Shop' },
+        { id: 'row_b', reviewDescription: 'Market' },
+      ],
+      expect.any(String)
+    );
     unmount();
   });
 
@@ -549,6 +561,7 @@ describe('useImportReviewSession', () => {
   it('applies selection immediately without flushing pending field persists', async () => {
     const { result, unmount } = await hydrateSession();
     getActiveQueryClient().setQueryData(importDraftQueryKey(draftId), draft);
+    applyImportDraftSnapshot(draftId, draft);
 
     act(() => {
       result.current.updateRow('row_ready', {
@@ -566,9 +579,11 @@ describe('useImportReviewSession', () => {
       await result.current.flush();
     });
 
-    expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(draftId, [
-      { id: 'row_ready', reviewDescription: 'Before select' },
-    ]);
+    expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+      draftId,
+      [{ id: 'row_ready', reviewDescription: 'Before select' }],
+      expect.any(String)
+    );
     unmount();
   });
 
@@ -592,9 +607,7 @@ describe('useImportReviewSession', () => {
 
     expect(autosaveSnapshot().status).toBe('saved');
 
-    vi.mocked(fetchUpdateImportDraftRows).mockRejectedValueOnce(
-      new Error('network')
-    );
+    vi.mocked(fetchUpdateImportDraftRows).mockRejectedValueOnce(terminalError);
 
     act(() => {
       result.current.updateRow('row_ready', {
@@ -644,9 +657,7 @@ describe('useImportReviewSession', () => {
   });
 
   it('blocks flush while Failed remains and allows proceed after successful retry', async () => {
-    vi.mocked(fetchUpdateImportDraftRows).mockRejectedValueOnce(
-      new Error('network')
-    );
+    vi.mocked(fetchUpdateImportDraftRows).mockRejectedValueOnce(terminalError);
     const { result, unmount } = await hydrateSession();
     vi.useFakeTimers();
 
@@ -702,9 +713,7 @@ describe('useImportReviewSession', () => {
   });
 
   it('re-persists prior failed fields on the next edit and only then clears Failed', async () => {
-    vi.mocked(fetchUpdateImportDraftRows).mockRejectedValueOnce(
-      new Error('network')
-    );
+    vi.mocked(fetchUpdateImportDraftRows).mockRejectedValueOnce(terminalError);
     const { result, unmount } = await hydrateSession();
     vi.useFakeTimers();
 
@@ -734,13 +743,17 @@ describe('useImportReviewSession', () => {
       await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
     });
 
-    expect(fetchUpdateImportDraftRows).toHaveBeenLastCalledWith(draftId, [
-      {
-        id: 'row_ready',
-        reviewCategoryId: 'cat_failed',
-        reviewDescription: 'After failure',
-      },
-    ]);
+    expect(fetchUpdateImportDraftRows).toHaveBeenLastCalledWith(
+      draftId,
+      [
+        {
+          id: 'row_ready',
+          reviewCategoryId: 'cat_failed',
+          reviewDescription: 'After failure',
+        },
+      ],
+      expect.any(String)
+    );
     expect(autosaveSnapshot().status).toBe('saved');
     expect(autosaveSnapshot().failedFieldKeys.has('row_ready')).toBe(false);
     expect(
@@ -899,9 +912,11 @@ describe('useImportReviewSession', () => {
       await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
     });
 
-    expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(draftId, [
-      { id: 'row_refund', reviewCategoryId: 'cat_2' },
-    ]);
+    expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+      draftId,
+      [{ id: 'row_refund', reviewCategoryId: 'cat_2' }],
+      expect.any(String)
+    );
     expect(
       result.current.rows.find((row) => row.id === 'row_refund')?.status
     ).toBe('needs_review');

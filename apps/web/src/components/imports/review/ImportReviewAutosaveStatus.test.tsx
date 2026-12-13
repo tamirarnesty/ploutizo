@@ -22,4 +22,12 @@ describe('ImportReviewAutosaveStatus', () => {
 
     vi.useRealTimers();
   });
+
+  it('announces queued work as saved locally', () => {
+    render(<ImportReviewAutosaveStatus status="queued" />);
+
+    expect(
+      screen.getByText('Saved locally, waiting to sync')
+    ).toBeInTheDocument();
+  });
 });

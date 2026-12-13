@@ -10,11 +10,10 @@ import {
   releaseImportDraftRowsCollection,
 } from './getImportDraftRowsCollection';
 import { importDraftQueryKey } from './queryKeys';
-import { fetchImportDraft } from './useGetImportDraft';
+import { fetchImportDraft } from './fetchImportDraft';
 
-vi.mock('./useGetImportDraft', () => ({
+vi.mock('./fetchImportDraft', () => ({
   fetchImportDraft: vi.fn(),
-  useGetImportDraft: vi.fn(),
 }));
 
 const draft = makeImportDraft({

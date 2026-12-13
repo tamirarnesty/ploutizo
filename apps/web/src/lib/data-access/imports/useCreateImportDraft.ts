@@ -4,7 +4,8 @@ import { createImportDraftResponseSchema } from '@ploutizo/validators';
 import type { CreateImportDraftInput } from '@ploutizo/validators';
 import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
-import { importDraftQueryKey, importHistoryQueryKey } from './queryKeys';
+import { applyImportDraftSnapshot } from './importDraftSessionCollections';
+import { importHistoryQueryKey } from './queryKeys';
 
 export const useCreateImportDraft = () => {
   const qc = useQueryClient();
@@ -16,9 +17,9 @@ export const useCreateImportDraft = () => {
       }),
     onSuccess: (response) => {
       if (response.kind === 'mapping_required') return;
-      // Active drafts refresh when the user returns to the hub loader; skipping
-      // invalidate here avoids flashing the hub before review navigation.
-      qc.setQueryData(importDraftQueryKey(response.data.id), response.data);
+      // Fan the created draft into session collections before review
+      // navigation; the rows loader re-fetches and re-applies idempotently.
+      applyImportDraftSnapshot(response.data.id, response.data);
       void qc.invalidateQueries({ queryKey: importHistoryQueryKey });
       if (response.meta.reusedExisting) {
         toast.info('Resumed existing draft for this card.');

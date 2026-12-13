@@ -2,58 +2,27 @@ import {
   evaluateImportDraftRowStatus,
   toImportDraftDurableRowFromDraftRow,
 } from '@ploutizo/utils';
-import { updateImportDraftRowSchema } from '@ploutizo/validators';
-import type { ImportReviewRow } from '@ploutizo/types';
-import type {
-  ImportDraft,
-  UpdateImportDraftRowInput,
-} from '@ploutizo/validators';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
-import { objectKeys } from '@/lib/object-keys';
-import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
+import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
+import { getImportDraftEvaluationContext } from './importDraftSessionCollections';
+import {
+  getEffectiveImportDraftRows,
+  getImportDraftRowsCollection,
+} from './getImportDraftRowsCollection';
+import { publishImportReviewRowStatus } from './importReviewEvaluations';
 import { rederiveImportDraftWorkingCopy } from './rederiveImportDraftWorkingCopy';
-import { importDraftQueryKey } from './queryKeys';
-
-const REVIEW_PATCH_KEYS = objectKeys(updateImportDraftRowSchema.shape);
-
-export const toValidatorPatch = (
-  changes: Partial<ImportReviewRow>
-): UpdateImportDraftRowInput => {
-  const patch: Record<string, unknown> = {};
-  for (const key of REVIEW_PATCH_KEYS) {
-    if (Object.hasOwn(changes, key)) {
-      patch[key] = changes[key];
-    }
-  }
-  return patch as UpdateImportDraftRowInput;
-};
-
-export const patchFromLiveKeys = (
-  live: ImportReviewRow,
-  keys: readonly string[]
-): UpdateImportDraftRowInput => {
-  const changes: Record<string, unknown> = {};
-  for (const key of keys) {
-    changes[key] = live[key as keyof ImportReviewRow];
-  }
-  return toValidatorPatch(changes as Partial<ImportReviewRow>);
-};
 
 const REDERIVE_DEBOUNCE_MS = 100;
 
 const rederiveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-export const scheduleImportDraftWorkingCopyRederive = (
-  draftId: string,
-  rederive: () => void
-) => {
+export const scheduleImportDraftWorkingCopyRederive = (draftId: string) => {
   const existing = rederiveTimers.get(draftId);
   if (existing) clearTimeout(existing);
   rederiveTimers.set(
     draftId,
     setTimeout(() => {
       rederiveTimers.delete(draftId);
-      rederive();
+      rederiveImportDraftWorkingCopy(draftId);
     }, REDERIVE_DEBOUNCE_MS)
   );
 };
@@ -81,36 +50,33 @@ export const applyOptimisticRowPatch = (
 ) => {
   const collection = getImportDraftRowsCollection(draftId);
   const live = collection.get(rowId);
+  if (!live) return;
 
-  const draft = getActiveQueryClient().getQueryData<ImportDraft>(
-    importDraftQueryKey(draftId)
-  );
-  const editedStatus =
-    live && draft?.account.id
-      ? evaluateImportDraftRowStatus(
-          rowId,
-          collection.toArray.map((row) =>
-            toImportDraftDurableRowFromDraftRow(
-              row.id === rowId ? { ...row, ...patch } : row,
-              row.selectedForImport
-            )
-          ),
-          {
-            targetAccountId: draft.account.id,
-            existingExpenses: new Map(Object.entries(draft.refundTargetFacts)),
-            existingTransactions: Object.values(draft.matchTargetFacts),
-          }
-        )
-      : null;
+  const context = getImportDraftEvaluationContext(draftId);
+  const editedStatus = context
+    ? evaluateImportDraftRowStatus(
+        rowId,
+        getEffectiveImportDraftRows(draftId).map((row) =>
+          toImportDraftDurableRowFromDraftRow(
+            row.id === rowId ? { ...row, ...patch } : row,
+            row.selectedForImport
+          )
+        ),
+        context
+      )
+    : null;
 
   collection.update(rowId, (draftRow) => {
     Object.assign(draftRow, patch);
-    if (!editedStatus) return;
-    draftRow.status = editedStatus.status;
-    draftRow.invalidReason = editedStatus.invalidReason;
   });
+  if (editedStatus) {
+    publishImportReviewRowStatus(
+      draftId,
+      rowId,
+      editedStatus.status,
+      editedStatus.invalidReason
+    );
+  }
 
-  scheduleImportDraftWorkingCopyRederive(draftId, () => {
-    rederiveImportDraftWorkingCopy(draftId);
-  });
+  scheduleImportDraftWorkingCopyRederive(draftId);
 };

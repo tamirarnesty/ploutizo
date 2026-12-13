@@ -22,10 +22,9 @@ import {
 import {
   classifyImportFinalizeError,
   getImportRequirementFailures,
-  toImportDraftMeta,
   useFinalizeImportDraft,
-  useGetImportDraft,
   useImportDiscardInProgressDraft,
+  useImportDraftMeta,
 } from '@/lib/data-access/imports';
 import {
   importDraftReviewPathname,
@@ -127,13 +126,10 @@ export const ImportFinalize = ({ draftId }: ImportFinalizeProps) => {
       },
     }
   );
-  const draftQuery = useGetImportDraft(draftId, {
-    enabled: !finalizeImport.isPending && !finalizeImport.isSuccess,
-  });
+  const meta = useImportDraftMeta(draftId);
   const session = getImportFinalizePreviewSession(draftId);
   const preview = session?.preview;
   const rowIds = session?.rowIds ?? NO_ROW_IDS;
-  const meta = draftQuery.data ? toImportDraftMeta(draftQuery.data) : undefined;
 
   const returnToReview = useCallback(
     (issues?: ReturnType<typeof getImportRequirementFailures>) => {
@@ -226,18 +222,16 @@ export const ImportFinalize = ({ draftId }: ImportFinalizeProps) => {
           title={
             meta ? (
               formatAccountLabel(meta.account)
-            ) : draftQuery.isLoading ? (
-              <Skeleton className="h-7 w-48" />
             ) : (
-              'Finalize import'
+              <Skeleton className="h-7 w-48" />
             )
           }
           description={
             preview ? (
               <OutcomeCountSummary preview={preview} />
-            ) : draftQuery.isLoading ? (
+            ) : meta ? null : (
               <Skeleton className="h-4 w-72" />
-            ) : null
+            )
           }
           actions={
             <>
