@@ -15,7 +15,10 @@ import {
   isImportRefundLinkBlocked,
   suggestImportRefundLink,
 } from './import-refund-links';
-import { evaluateImportMatches } from './import-matches';
+import {
+  evaluateImportMatchForRow,
+  evaluateImportMatches,
+} from './import-matches';
 import type {
   EvaluateImportRefundLinksOptions,
   ImportRefundLinkDraftRow,
@@ -110,6 +113,36 @@ export const toImportDraftEvaluationContext = (
   };
 };
 
+const statusEvaluationFor = (
+  row: ImportDraftDurableRow,
+  refundLinkBlocked: boolean,
+  matchBlocked: boolean
+) => {
+  const statusFields = toImportRowStatusFields({
+    reviewDate: row.reviewDate,
+    reviewAmount: row.reviewAmount,
+    reviewType: toImportTransactionType(row.reviewType),
+    reviewDescription: row.reviewDescription,
+    parsedDate: row.parsedDate,
+    parsedAmount: row.parsedAmount,
+    parsedType: toImportTransactionType(row.parsedType),
+    parsedDescription: row.parsedDescription,
+    reviewCategoryId: row.reviewCategoryId,
+    reviewAssigneeMemberIds: [...row.reviewAssigneeMemberIds],
+    reviewCounterpartAccountId: row.reviewCounterpartAccountId,
+    refundLinkBlocked,
+    matchBlocked,
+  });
+  const evaluation = evaluateImportRow(statusFields);
+  return {
+    evaluation,
+    invalidReason:
+      evaluation.status === 'invalid'
+        ? formatImportRowStructuralInvalidReason(statusFields)
+        : null,
+  };
+};
+
 /** Derive presentation status for one import draft row. */
 export const evaluateImportDraftRow = (
   row: ImportDraftDurableRow,
@@ -122,27 +155,11 @@ export const evaluateImportDraftRow = (
     existingExpenses: ctx.suggestionTargets,
   });
 
-  const statusFields = toImportRowStatusFields({
-    reviewDate: row.reviewDate,
-    reviewAmount: row.reviewAmount,
-    reviewType: toImportTransactionType(row.reviewType),
-    reviewDescription: row.reviewDescription,
-    parsedDate: row.parsedDate,
-    parsedAmount: row.parsedAmount,
-    parsedType: toImportTransactionType(row.parsedType),
-    parsedDescription: row.parsedDescription,
-    reviewCategoryId: row.reviewCategoryId,
-    reviewAssigneeMemberIds: [...row.reviewAssigneeMemberIds],
-    reviewCounterpartAccountId: row.reviewCounterpartAccountId,
-    refundLinkBlocked: isImportRefundLinkBlocked(refundLink ?? undefined),
-    matchBlocked: (match?.issues.length ?? 0) > 0,
-  });
-
-  const evaluation = evaluateImportRow(statusFields);
-  const invalidReason =
-    evaluation.status === 'invalid'
-      ? formatImportRowStructuralInvalidReason(statusFields)
-      : null;
+  const { evaluation, invalidReason } = statusEvaluationFor(
+    row,
+    isImportRefundLinkBlocked(refundLink ?? undefined),
+    (match?.issues.length ?? 0) > 0
+  );
 
   return {
     status: evaluation.status,
@@ -155,44 +172,30 @@ export const evaluateImportDraftRow = (
 };
 
 /**
- * Derive only the presentation status for one row. Match and refund-link
- * blockers are recomputed for this row alone instead of every draft row.
+ * Derive only the presentation status for one row, with the same result
+ * `evaluateImportDraft` assigns that row.
+ *
+ * Sibling rows are required context. Refund-link totals, match collisions,
+ * and duplicate accepted targets are draft-level facts, so the row cannot
+ * be evaluated alone. Only this row's refund link and match are derived.
  */
 export const evaluateImportDraftRowStatus = (
-  row: ImportDraftDurableRow,
-  options: ImportDraftEvaluationOptions & {
-    draftRows: readonly ImportDraftDurableRow[];
-  }
+  rowId: string,
+  rows: readonly ImportDraftDurableRow[],
+  options: ImportDraftEvaluationOptions
 ): { status: ImportRowStatus; invalidReason: string | null } => {
-  const refundLink = evaluateImportRefundLink(row, options.draftRows, options);
-  const match =
-    evaluateImportMatches([row], {
-      targetAccountId: options.targetAccountId,
-      existingTransactions: options.existingTransactions ?? [],
-    }).get(row.id) ?? null;
-  const statusFields = toImportRowStatusFields({
-    reviewDate: row.reviewDate,
-    reviewAmount: row.reviewAmount,
-    reviewType: toImportTransactionType(row.reviewType),
-    reviewDescription: row.reviewDescription,
-    parsedDate: row.parsedDate,
-    parsedAmount: row.parsedAmount,
-    parsedType: toImportTransactionType(row.parsedType),
-    parsedDescription: row.parsedDescription,
-    reviewCategoryId: row.reviewCategoryId,
-    reviewAssigneeMemberIds: [...row.reviewAssigneeMemberIds],
-    reviewCounterpartAccountId: row.reviewCounterpartAccountId,
-    refundLinkBlocked: isImportRefundLinkBlocked(refundLink),
-    matchBlocked: (match?.issues.length ?? 0) > 0,
+  const row = rows.find((candidate) => candidate.id === rowId)!;
+  const refundLink = evaluateImportRefundLink(row, rows, options);
+  const match = evaluateImportMatchForRow(rowId, rows, {
+    targetAccountId: options.targetAccountId,
+    existingTransactions: options.existingTransactions ?? [],
   });
-  const evaluation = evaluateImportRow(statusFields);
-  return {
-    status: evaluation.status,
-    invalidReason:
-      evaluation.status === 'invalid'
-        ? formatImportRowStructuralInvalidReason(statusFields)
-        : null,
-  };
+  const { evaluation, invalidReason } = statusEvaluationFor(
+    row,
+    isImportRefundLinkBlocked(refundLink),
+    match.issues.length > 0
+  );
+  return { status: evaluation.status, invalidReason };
 };
 
 /** Derive presentation status for every row in a draft. */

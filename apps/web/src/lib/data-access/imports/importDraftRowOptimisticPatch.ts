@@ -88,20 +88,17 @@ export const applyOptimisticRowPatch = (
   const editedStatus =
     live && draft?.account.id
       ? evaluateImportDraftRowStatus(
-          toImportDraftDurableRowFromDraftRow(
-            { ...live, ...patch },
-            live.selectedForImport
+          rowId,
+          collection.toArray.map((row) =>
+            toImportDraftDurableRowFromDraftRow(
+              row.id === rowId ? { ...row, ...patch } : row,
+              row.selectedForImport
+            )
           ),
           {
             targetAccountId: draft.account.id,
             existingExpenses: new Map(Object.entries(draft.refundTargetFacts)),
             existingTransactions: Object.values(draft.matchTargetFacts),
-            draftRows: collection.toArray.map((row) =>
-              toImportDraftDurableRowFromDraftRow(
-                row.id === rowId ? { ...row, ...patch } : row,
-                row.selectedForImport
-              )
-            ),
           }
         )
       : null;

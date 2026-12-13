@@ -292,6 +292,55 @@ describe('useImportReviewSession', () => {
     unmount();
   });
 
+  it('keeps a colliding row in needs_review after an edit and does not auto-select it', async () => {
+    vi.mocked(fetchImportDraft).mockResolvedValue(
+      makeImportDraft({
+        id: draftId,
+        rows: [
+          makeImportDraftRow({
+            id: 'row_collision_a',
+            rowNumber: 2,
+            externalId: 'ext-dup',
+            status: 'needs_review',
+            selectedForImport: false,
+          }),
+          makeImportDraftRow({
+            id: 'row_collision_b',
+            rowNumber: 3,
+            externalId: 'ext-dup',
+            status: 'needs_review',
+            selectedForImport: false,
+          }),
+        ],
+      })
+    );
+    const { result, unmount } = await hydrateSession();
+
+    act(() => {
+      result.current.updateRow('row_collision_a', {
+        reviewDescription: 'Coffee Shop',
+      });
+    });
+
+    const edited = result.current.rows.find(
+      (row) => row.id === 'row_collision_a'
+    );
+    expect(edited?.reviewDescription).toBe('Coffee Shop');
+    expect(edited?.status).toBe('needs_review');
+    expect(edited?.selectedForImport).toBe(false);
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    });
+
+    const rederived = result.current.rows.find(
+      (row) => row.id === 'row_collision_a'
+    );
+    expect(rederived?.status).toBe('needs_review');
+    expect(rederived?.selectedForImport).toBe(false);
+    unmount();
+  });
+
   it('debounces and merges same-row bursts into one row PATCH', async () => {
     const { result, unmount } = await hydrateSession();
     vi.useFakeTimers();

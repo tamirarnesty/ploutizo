@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MatchTargetFact } from '@ploutizo/types';
 import {
   deriveImportMatchReviewUiState,
+  evaluateImportMatchForRow,
   evaluateImportMatches,
   importMatchTargetQueryBounds,
   importMatchTargetQueryInput,
@@ -278,6 +279,77 @@ describe('evaluateImportMatches — same-import collisions', () => {
     );
     expect(evaluations.get('row-a')?.issues).toContain('duplicate_target');
     expect(evaluations.get('row-b')?.issues).toContain('duplicate_target');
+  });
+});
+
+describe('evaluateImportMatchForRow', () => {
+  const expectSingleRowMatchesFull = (
+    rows: ImportMatchDraftRow[],
+    transactions: MatchTargetFact[]
+  ) => {
+    const evaluations = evaluate(rows, transactions);
+    for (const singleRow of rows) {
+      expect(
+        evaluateImportMatchForRow(singleRow.id, rows, {
+          targetAccountId,
+          existingTransactions: transactions,
+        })
+      ).toEqual(evaluations.get(singleRow.id));
+    }
+  };
+
+  it('keeps collision issues that only sibling rows reveal', () => {
+    expectSingleRowMatchesFull(
+      [
+        row({ id: 'row-a', selectedForImport: false }),
+        row({ id: 'row-b', selectedForImport: false }),
+      ],
+      []
+    );
+  });
+
+  it('keeps duplicate_target issues from a sibling accepted match', () => {
+    expectSingleRowMatchesFull(
+      [
+        row({
+          id: 'row-a',
+          externalId: null,
+          selectedForImport: true,
+          reviewMatchedTransactionId: 'tx-shared',
+        }),
+        row({
+          id: 'row-b',
+          externalId: null,
+          selectedForImport: true,
+          reviewMatchedTransactionId: 'tx-shared',
+        }),
+      ],
+      [tx({ id: 'tx-shared', externalId: null })]
+    );
+  });
+
+  it('matches full evaluation for advisory and exact candidates', () => {
+    expectSingleRowMatchesFull(
+      [
+        row({ id: 'row-exact', externalId: 'ext-1' }),
+        row({
+          id: 'row-advisory',
+          externalId: null,
+          reviewAmount: 9999,
+          parsedAmount: 9999,
+        }),
+      ],
+      [
+        tx({ id: 'tx-exact', externalId: 'ext-1' }),
+        tx({
+          id: 'tx-advisory',
+          externalId: null,
+          amount: 9999,
+          description: 'Coffee Shop',
+          rawDescription: 'Coffee Shop',
+        }),
+      ]
+    );
   });
 });
 
