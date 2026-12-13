@@ -348,7 +348,7 @@ export const updateImportDraftRowsQuery = async (
       });
     if (whens.length === 0) continue;
     setValues[field] =
-      sql`case ${column} ${sql.join(whens, sql.raw(' '))} else ${column} end`;
+      sql`case ${importBatchRows.id} ${sql.join(whens, sql.raw(' '))} else ${column} end`;
   }
 
   return client
