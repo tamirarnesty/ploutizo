@@ -2,6 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClerkOrgAdminError } from '../lib/clerkOrgAdmin';
 import { householdsRouter } from '../routes/households';
 import { createRouteTestApp } from './testUtils';
+import {
+  fetchOrgMemberWithUser,
+  listOrgMembers,
+  removeOrgMember,
+} from '@/data/org-members';
+import { fetchOrgById, fetchOrgSettings, updateOrgSettings } from '@/data/orgs';
 
 const { mockClerkOrgAdmin } = vi.hoisted(() => ({
   mockClerkOrgAdmin: {
@@ -27,29 +33,16 @@ vi.mock('../lib/clerkOrgAdmin', async (importOriginal) => {
   };
 });
 
-// Default DB mock — covers settings, update, and members queries
-const mockSelect = vi.fn();
-const mockUpdate = vi.fn();
-const mockDelete = vi.fn();
-
-vi.mock('@ploutizo/db', () => ({
-  db: {
-    get select() {
-      return mockSelect;
-    },
-    get update() {
-      return mockUpdate;
-    },
-    get delete() {
-      return mockDelete;
-    },
-  },
+vi.mock('@/data/orgs', () => ({
+  fetchOrgById: vi.fn(),
+  fetchOrgSettings: vi.fn(),
+  updateOrgSettings: vi.fn(),
 }));
 
-vi.mock('@ploutizo/db/schema', () => ({
-  orgs: {},
-  orgMembers: {},
-  users: {},
+vi.mock('@/data/org-members', () => ({
+  listOrgMembers: vi.fn(),
+  fetchOrgMemberWithUser: vi.fn(),
+  removeOrgMember: vi.fn(),
 }));
 
 const app = createRouteTestApp((testApp) => {
@@ -57,45 +50,33 @@ const app = createRouteTestApp((testApp) => {
 });
 
 beforeEach(() => {
-  vi.resetAllMocks();
-  // Default: select chain returns settlementThreshold for /settings
-  mockSelect.mockReturnValue({
-    from: vi.fn().mockReturnValue({
-      where: vi.fn().mockImplementation(() => ({
-        then: (fn: (rows: unknown[]) => unknown) =>
-          Promise.resolve(fn([{ settlementThreshold: 5000 }])),
-        orderBy: vi.fn().mockResolvedValue([]),
-      })),
-      innerJoin: vi.fn().mockReturnValue({
-        where: vi.fn().mockReturnValue({
-          orderBy: vi.fn().mockResolvedValue([]),
-          then: (fn: (rows: unknown[]) => unknown) => Promise.resolve(fn([])),
-        }),
-      }),
-    }),
+  vi.mocked(fetchOrgById).mockReset();
+  vi.mocked(fetchOrgById).mockResolvedValue({
+    name: 'Smith Family',
+    imageUrl: 'https://example.com/img.png',
   });
-  mockUpdate.mockReturnValue({
-    set: vi.fn().mockReturnValue({
-      where: vi.fn().mockReturnValue({
-        returning: vi.fn().mockResolvedValue([{ settlementThreshold: 10000 }]),
-      }),
-    }),
+  vi.mocked(fetchOrgSettings).mockReset();
+  vi.mocked(fetchOrgSettings).mockResolvedValue({
+    settlementThreshold: 5000,
+    autoCheckImportRowWhenReady: true,
   });
-  mockDelete.mockReturnValue({
-    where: vi.fn().mockResolvedValue([]),
+  vi.mocked(updateOrgSettings).mockReset();
+  vi.mocked(updateOrgSettings).mockResolvedValue({
+    settlementThreshold: 10000,
+    autoCheckImportRowWhenReady: true,
+  } as never);
+  vi.mocked(listOrgMembers).mockReset();
+  vi.mocked(listOrgMembers).mockResolvedValue([]);
+  vi.mocked(fetchOrgMemberWithUser).mockReset();
+  vi.mocked(fetchOrgMemberWithUser).mockResolvedValue({
+    externalId: 'user_clerk_other',
   });
+  vi.mocked(removeOrgMember).mockReset();
+  vi.mocked(removeOrgMember).mockResolvedValue(undefined);
 });
 
 describe('GET /api/households/settings', () => {
   it('returns 200 with settlementThreshold', async () => {
-    mockSelect.mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockReturnValue({
-          then: (fn: (rows: unknown[]) => unknown) =>
-            Promise.resolve(fn([{ settlementThreshold: 5000 }])),
-        }),
-      }),
-    });
     const res = await app.request('/settings');
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -127,27 +108,19 @@ describe('PATCH /api/households/settings', () => {
 
 describe('GET /api/households/members', () => {
   it('returns 200 with members including imageUrl, email, firstName, lastName', async () => {
-    mockSelect.mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        innerJoin: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            orderBy: vi.fn().mockResolvedValue([
-              {
-                id: 'mem_1',
-                orgId: 'org_test123',
-                role: 'admin',
-                joinedAt: new Date().toISOString(),
-                externalId: 'user_ext_1',
-                email: 'alice@example.com',
-                imageUrl: 'https://example.com/alice.jpg',
-                firstName: 'Alice',
-                lastName: 'Smith',
-              },
-            ]),
-          }),
-        }),
-      }),
-    });
+    vi.mocked(listOrgMembers).mockResolvedValueOnce([
+      {
+        id: 'mem_1',
+        orgId: 'org_test123',
+        role: 'admin',
+        joinedAt: new Date().toISOString(),
+        externalId: 'user_ext_1',
+        email: 'alice@example.com',
+        imageUrl: 'https://example.com/alice.jpg',
+        firstName: 'Alice',
+        lastName: 'Smith',
+      } as never,
+    ]);
     const res = await app.request('/members');
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: Record<string, unknown>[] };
@@ -161,21 +134,6 @@ describe('GET /api/households/members', () => {
 
 describe('GET /api/households (overview)', () => {
   it('returns 200 with name and imageUrl', async () => {
-    mockSelect.mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockReturnValue({
-          then: (fn: (rows: unknown[]) => unknown) =>
-            Promise.resolve(
-              fn([
-                {
-                  name: 'Smith Family',
-                  imageUrl: 'https://example.com/img.png',
-                },
-              ])
-            ),
-        }),
-      }),
-    });
     const res = await app.request('/');
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -186,13 +144,7 @@ describe('GET /api/households (overview)', () => {
   });
 
   it('returns null fields when org not found', async () => {
-    mockSelect.mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockReturnValue({
-          then: (fn: (rows: unknown[]) => unknown) => Promise.resolve(fn([])),
-        }),
-      }),
-    });
+    vi.mocked(fetchOrgById).mockResolvedValueOnce(null);
     const res = await app.request('/');
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -351,19 +303,6 @@ describe('DELETE /api/households/members/:memberId', () => {
   });
 
   it('returns 200 { data: { removed: true } } for valid non-self member', async () => {
-    mockSelect.mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        innerJoin: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            then: (fn: (rows: unknown[]) => unknown) =>
-              Promise.resolve(fn([{ externalId: 'user_clerk_other' }])),
-          }),
-        }),
-      }),
-    });
-    mockDelete.mockReturnValue({
-      where: vi.fn().mockResolvedValue([]),
-    });
     const res = await app.request('/members/mem_abc123', { method: 'DELETE' });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { removed: boolean } };
@@ -375,15 +314,8 @@ describe('DELETE /api/households/members/:memberId', () => {
   });
 
   it('returns 403 SELF_REMOVAL_FORBIDDEN when caller tries to remove themselves', async () => {
-    mockSelect.mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        innerJoin: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            then: (fn: (rows: unknown[]) => unknown) =>
-              Promise.resolve(fn([{ externalId: 'user_clerk_abc' }])),
-          }),
-        }),
-      }),
+    vi.mocked(fetchOrgMemberWithUser).mockResolvedValueOnce({
+      externalId: 'user_clerk_abc',
     });
     const res = await app.request('/members/mem_self', { method: 'DELETE' });
     expect(res.status).toBe(403);
@@ -393,15 +325,7 @@ describe('DELETE /api/households/members/:memberId', () => {
   });
 
   it('returns 404 when memberId not found in org', async () => {
-    mockSelect.mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        innerJoin: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            then: (fn: (rows: unknown[]) => unknown) => Promise.resolve(fn([])),
-          }),
-        }),
-      }),
-    });
+    vi.mocked(fetchOrgMemberWithUser).mockResolvedValueOnce(null);
     const res = await app.request('/members/mem_nonexistent', {
       method: 'DELETE',
     });

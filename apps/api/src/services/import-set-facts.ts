@@ -2,19 +2,18 @@ import {
   importMatchTargetQueryInput,
   matchDecisionsForSelectedRows,
 } from '@ploutizo/utils';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type { ImportDraftDurableRow } from '@ploutizo/utils';
 import type { ImportSetFacts } from '@ploutizo/utils/import-set-verification';
 import type { Transaction } from '@ploutizo/db';
 import type { MatchTargetFact } from '@ploutizo/types';
 import type { ImportDraftRowRecord } from '@/lib/queries/imports';
-import type { AccountWriteReference } from '@/lib/queries/scope';
+import type { AccountWriteReference } from '@/data/accounts';
 import { DomainError } from '@/lib/errors';
-import { listOrgMembers } from '@/lib/queries/households';
-import {
-  fetchAccountWriteReference,
-  listCategoryIdsInOrg,
-  listTagIdsInOrg,
-} from '@/lib/queries/scope';
+import { fetchAccountWriteReference } from '@/data/accounts';
+import { listCategoryIdsInOrg } from '@/data/categories';
+import { listOrgMembers } from '@/data/org-members';
+import { listTagIdsInOrg } from '@/data/tags';
 import {
   listActiveExternalIdOwners,
   listImportMatchTargets,
@@ -39,14 +38,13 @@ const loadCounterpartAccounts = async (
   tx: Transaction
 ) => {
   const uniqueIds = [...new Set(counterpartIds)];
-  const accounts = await Promise.all(
-    uniqueIds.map((accountId) =>
-      fetchAccountWriteReference(orgId, accountId, {}, tx)
-    )
+  const o = legacyOrgDb(orgId, tx);
+  const loadedAccounts = await Promise.all(
+    uniqueIds.map((accountId) => fetchAccountWriteReference(o, accountId))
   );
   const counterparts = new Map<string, AccountWriteReference>();
   for (let index = 0; index < uniqueIds.length; index++) {
-    const account = accounts[index];
+    const account = loadedAccounts[index];
     if (account) counterparts.set(uniqueIds[index], account);
   }
   return counterparts;
@@ -101,6 +99,7 @@ export const loadImportSetFacts = async (
     row.reviewCategoryId ? [row.reviewCategoryId] : []
   );
   const tagIds = draftRows.flatMap((row) => row.reviewTagIds);
+  const o = legacyOrgDb(orgId, tx);
 
   const [
     existingExpenses,
@@ -121,8 +120,8 @@ export const loadImportSetFacts = async (
       importMatchTargetQueryInput(draftRows),
       tx
     ),
-    listOrgMembers(orgId, tx),
-    fetchAccountWriteReference(orgId, accountId, {}, tx),
+    listOrgMembers(o),
+    fetchAccountWriteReference(o, accountId),
     loadCounterpartAccounts(orgId, counterpartIds, tx),
     listActiveExternalIdOwners(
       orgId,
@@ -130,8 +129,8 @@ export const loadImportSetFacts = async (
       selectedExternalIds(durableRows),
       tx
     ),
-    listCategoryIdsInOrg(orgId, categoryIds, tx),
-    listTagIdsInOrg(orgId, tagIds, tx),
+    listCategoryIdsInOrg(o, categoryIds),
+    listTagIdsInOrg(o, tagIds),
   ]);
 
   if (!targetAccount) {

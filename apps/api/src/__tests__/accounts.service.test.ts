@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OWNERS_REQUIRED_MESSAGE } from '@ploutizo/validators';
-import { DomainError, NotFoundError } from '@/lib/errors';
-import { allMembersInOrg } from '@/lib/queries/scope';
 import {
-  fetchAccountRecord,
+  fetchAccountById,
   listAccountMemberDetails,
   listAccountMembers,
-  updateAccount as updateAccountQuery,
-} from '@/lib/queries/accounts';
+  updateAccountRow,
+} from '@/data/accounts';
+import { allOrgMembersInOrg } from '@/data/org-members';
+import { DomainError, NotFoundError } from '@/lib/errors';
+
 import { createAccount, updateAccount } from '@/services/accounts';
 
 vi.mock('@ploutizo/db', () => ({
@@ -34,12 +35,12 @@ vi.mock('@ploutizo/db', () => ({
   },
 }));
 
-vi.mock('@/lib/queries/scope', () => ({
-  allMembersInOrg: vi.fn(),
+vi.mock('@/data/org-members', () => ({
+  allOrgMembersInOrg: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/accounts', () => ({
-  fetchAccountRecord: vi.fn().mockResolvedValue({
+vi.mock('@/data/accounts', () => ({
+  fetchAccountById: vi.fn().mockResolvedValue({
     id: 'acct_1',
     orgId: 'org_a',
     name: 'Shared',
@@ -66,13 +67,13 @@ vi.mock('@/lib/queries/accounts', () => ({
     .mockResolvedValue([
       { id: 'am_1', accountId: 'acct_1', memberId: 'mem_1' },
     ]),
-  updateAccount: vi.fn(),
+  updateAccountRow: vi.fn(),
   replaceAccountMembers: vi.fn(),
 }));
 
 describe('accounts service — org-scoped member validation', () => {
   beforeEach(() => {
-    vi.mocked(allMembersInOrg).mockReset();
+    vi.mocked(allOrgMembersInOrg).mockReset();
     vi.mocked(listAccountMemberDetails).mockReset();
     vi.mocked(listAccountMemberDetails).mockResolvedValue([]);
     vi.mocked(listAccountMembers).mockResolvedValue([
@@ -81,7 +82,7 @@ describe('accounts service — org-scoped member validation', () => {
   });
 
   it('rejects create when memberIds include a member from another org', async () => {
-    vi.mocked(allMembersInOrg).mockResolvedValue(false);
+    vi.mocked(allOrgMembersInOrg).mockResolvedValue(false);
 
     const err = await createAccount('org_a', {
       name: 'Shared',
@@ -99,7 +100,7 @@ describe('accounts service — org-scoped member validation', () => {
   });
 
   it('returns owners from listAccountMemberDetails on create', async () => {
-    vi.mocked(allMembersInOrg).mockResolvedValue(true);
+    vi.mocked(allOrgMembersInOrg).mockResolvedValue(true);
     vi.mocked(listAccountMemberDetails).mockResolvedValue([
       {
         accountId: 'acct_new',
@@ -120,11 +121,9 @@ describe('accounts service — org-scoped member validation', () => {
       statementDueDay: null,
     });
 
-    expect(listAccountMemberDetails).toHaveBeenCalledWith(
-      'org_a',
-      ['acct_new'],
-      expect.anything()
-    );
+    expect(listAccountMemberDetails).toHaveBeenCalledWith(expect.anything(), [
+      'acct_new',
+    ]);
     expect(account.owners).toEqual([
       {
         id: 'mem_1',
@@ -137,7 +136,7 @@ describe('accounts service — org-scoped member validation', () => {
   });
 
   it('rolls back create when owner lookup fails inside the transaction', async () => {
-    vi.mocked(allMembersInOrg).mockResolvedValue(true);
+    vi.mocked(allOrgMembersInOrg).mockResolvedValue(true);
     vi.mocked(listAccountMemberDetails).mockRejectedValue(
       new Error('owner lookup failed')
     );
@@ -155,7 +154,7 @@ describe('accounts service — org-scoped member validation', () => {
   });
 
   it('rejects update when memberIds include a member from another org', async () => {
-    vi.mocked(allMembersInOrg).mockResolvedValue(false);
+    vi.mocked(allOrgMembersInOrg).mockResolvedValue(false);
 
     const err = await updateAccount('org_a', 'acct_1', {
       memberIds: ['mem_other_org'],
@@ -173,11 +172,11 @@ describe('accounts service — org-scoped member validation', () => {
 
     expect(err).toBeInstanceOf(DomainError);
     expect((err as DomainError).message).toBe(OWNERS_REQUIRED_MESSAGE);
-    expect(updateAccountQuery).not.toHaveBeenCalled();
+    expect(updateAccountRow).not.toHaveBeenCalled();
   });
 
   it('persists statementDueDay null when changing a card to a non-card type', async () => {
-    vi.mocked(fetchAccountRecord).mockResolvedValue({
+    vi.mocked(fetchAccountById).mockResolvedValue({
       id: 'acct_1',
       orgId: 'org_a',
       name: 'Visa',
@@ -189,7 +188,7 @@ describe('accounts service — org-scoped member validation', () => {
       createdAt: new Date('2026-01-01T00:00:00Z'),
       updatedAt: new Date('2026-01-01T00:00:00Z'),
     });
-    vi.mocked(updateAccountQuery).mockResolvedValue({
+    vi.mocked(updateAccountRow).mockResolvedValue({
       id: 'acct_1',
       orgId: 'org_a',
       name: 'Visa',
@@ -207,9 +206,8 @@ describe('accounts service — org-scoped member validation', () => {
       institutionId: 'td',
     });
 
-    expect(updateAccountQuery).toHaveBeenCalledWith(
+    expect(updateAccountRow).toHaveBeenCalledWith(
       expect.anything(),
-      'org_a',
       'acct_1',
       expect.objectContaining({
         type: 'chequing',
@@ -219,8 +217,8 @@ describe('accounts service — org-scoped member validation', () => {
   });
 
   it('returns owners from listAccountMemberDetails on update', async () => {
-    vi.mocked(allMembersInOrg).mockResolvedValue(true);
-    vi.mocked(updateAccountQuery).mockResolvedValue({
+    vi.mocked(allOrgMembersInOrg).mockResolvedValue(true);
+    vi.mocked(updateAccountRow).mockResolvedValue({
       id: 'acct_1',
       orgId: 'org_a',
       name: 'Shared',
@@ -247,11 +245,9 @@ describe('accounts service — org-scoped member validation', () => {
       memberIds: ['mem_1'],
     });
 
-    expect(listAccountMemberDetails).toHaveBeenCalledWith(
-      'org_a',
-      ['acct_1'],
-      expect.anything()
-    );
+    expect(listAccountMemberDetails).toHaveBeenCalledWith(expect.anything(), [
+      'acct_1',
+    ]);
     expect(account.owners).toEqual([
       {
         id: 'mem_1',

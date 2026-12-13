@@ -47,7 +47,7 @@ Opaque org-bound database / transaction handles passed into data modules, opened
 _Avoid_: Passing a bare org id to a data module, opening either handle outside `apps/api/src/data/**`
 
 **systemDb**:
-Privileged unscoped database handle for cross-household and global tables (`orgs`, `users`, webhooks, Clerk mirror, seeds, test fixtures). Never passed into data modules.
+Privileged unscoped database handle for cross-household and global tables (`users`, webhooks, Clerk mirror, seeds, test fixtures, and creating an org row). Reading or updating the bound org's own `orgs` row goes through `data/orgs.ts` with an `OrgDb`. Never passed into data modules.
 _Avoid_: Using it for household-scoped reads or writes
 
 ### Settlement domain

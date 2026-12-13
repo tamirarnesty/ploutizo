@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SettlementBalanceRow } from '@/lib/queries/settlements';
+import { listAccountMemberDetails } from '@/data/accounts';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import {
   fetchAccountForSettlement,
@@ -7,7 +8,7 @@ import {
   fetchSharedParticipantIds,
   memberBelongsToOrg,
 } from '@/lib/queries/settlements';
-import { listAccountMemberDetails } from '@/lib/queries/accounts';
+
 import {
   createSettlement,
   getSettlementBalances,
@@ -21,7 +22,7 @@ vi.mock('@/lib/queries/settlements', () => ({
   memberBelongsToOrg: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/accounts', () => ({
+vi.mock('@/data/accounts', () => ({
   listAccountMemberDetails: vi.fn(),
 }));
 
@@ -204,7 +205,7 @@ describe('getSettlementBalances service', () => {
       },
     ]);
     const r = await getSettlementBalances('org_test123');
-    expect(listAccountMemberDetails).toHaveBeenCalledWith('org_test123', [
+    expect(listAccountMemberDetails).toHaveBeenCalledWith(expect.anything(), [
       'a1',
     ]);
     expect(r.accounts[0]?.account.owners).toEqual([

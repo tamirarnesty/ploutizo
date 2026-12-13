@@ -1,25 +1,26 @@
 import { db } from '@ploutizo/db';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type {
   createCategorySchema,
   updateCategorySchema,
 } from '@ploutizo/validators';
 import { NotFoundError } from '../lib/errors';
+import type { z } from 'zod';
 import {
   archiveCategory,
   insertCategory,
-  listCategories as listCategoriesQuery,
-  reorderCategories as reorderCategoriesQuery,
+  listOrgCategories,
+  reorderOrgCategories,
   restoreCategory,
-  updateCategory as updateCategoryQuery,
-} from '../lib/queries/categories';
-import type { z } from 'zod';
+  updateCategoryRow,
+} from '@/data/categories';
 
 export const reorderCategories = async (
   orgId: string,
   orderedIds: string[]
 ) => {
   await db.transaction(async (tx) => {
-    await reorderCategoriesQuery(tx, orgId, orderedIds);
+    await reorderOrgCategories(legacyOrgDb(orgId, tx), orderedIds);
   });
 };
 
@@ -27,14 +28,14 @@ export const listCategories = async (
   orgId: string,
   options?: { includeArchived?: boolean }
 ) => {
-  return listCategoriesQuery(orgId, options);
+  return listOrgCategories(legacyOrgDb(orgId), options);
 };
 
 export const createCategory = async (
   orgId: string,
   data: z.infer<typeof createCategorySchema>
 ) => {
-  return insertCategory(orgId, data);
+  return insertCategory(legacyOrgDb(orgId), data);
 };
 
 export const updateCategory = async (
@@ -42,19 +43,19 @@ export const updateCategory = async (
   orgId: string,
   data: z.infer<typeof updateCategorySchema>
 ) => {
-  const updated = await updateCategoryQuery(id, orgId, data);
+  const updated = await updateCategoryRow(legacyOrgDb(orgId), id, data);
   if (!updated) throw new NotFoundError('Category not found.');
   return updated;
 };
 
 export const archiveCategoryById = async (id: string, orgId: string) => {
-  const updated = await archiveCategory(id, orgId);
+  const updated = await archiveCategory(legacyOrgDb(orgId), id);
   if (!updated) throw new NotFoundError('Category not found.');
   return updated;
 };
 
 export const restoreCategoryById = async (id: string, orgId: string) => {
-  const updated = await restoreCategory(id, orgId);
+  const updated = await restoreCategory(legacyOrgDb(orgId), id);
   if (!updated) {
     throw new NotFoundError('Category not found or already active.');
   }

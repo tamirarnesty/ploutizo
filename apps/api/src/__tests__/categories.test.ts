@@ -1,65 +1,56 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { categoriesRouter } from '../routes/categories';
 import { createRouteTestApp } from './testUtils';
+import {
+  archiveCategory,
+  insertCategory,
+  listOrgCategories,
+  reorderOrgCategories,
+  restoreCategory,
+  updateCategoryRow,
+} from '@/data/categories';
 
 vi.mock('@clerk/hono', () => ({
   getAuth: vi.fn(() => ({ orgId: 'org_test123' })),
 }));
 vi.mock('@ploutizo/db', () => ({
   db: {
-    select: vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi
-          .fn()
-          .mockReturnValue({ orderBy: vi.fn().mockResolvedValue([]) }),
-      }),
-    }),
-    insert: vi.fn().mockReturnValue({
-      values: vi.fn().mockReturnValue({
-        returning: vi.fn().mockResolvedValue([
-          {
-            id: 'cat_1',
-            orgId: 'org_test123',
-            name: 'Food',
-            icon: 'UtensilsCrossed',
-            colour: 'green-500',
-            sortOrder: 0,
-            archivedAt: null,
-            createdAt: new Date().toISOString(),
-          },
-        ]),
-      }),
-    }),
-    update: vi.fn().mockReturnValue({
-      set: vi.fn().mockReturnValue({
-        where: vi.fn().mockReturnValue({
-          returning: vi.fn().mockResolvedValue([
-            {
-              id: 'cat_1',
-              orgId: 'org_test123',
-              name: 'Food Updated',
-              icon: null,
-              colour: 'green-500',
-              sortOrder: 0,
-              archivedAt: null,
-              createdAt: new Date().toISOString(),
-            },
-          ]),
-        }),
-      }),
-    }),
-    transaction: vi.fn((fn) =>
-      fn({
-        update: vi.fn().mockReturnValue({
-          set: vi
-            .fn()
-            .mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
-        }),
-      })
-    ),
+    transaction: vi.fn((fn: (tx: unknown) => Promise<unknown>) => fn({})),
   },
 }));
-vi.mock('@ploutizo/db/schema', () => ({ categories: {} }));
+vi.mock('@/data/categories', () => ({
+  listOrgCategories: vi.fn(),
+  insertCategory: vi.fn(),
+  updateCategoryRow: vi.fn(),
+  archiveCategory: vi.fn(),
+  restoreCategory: vi.fn(),
+  reorderOrgCategories: vi.fn(),
+}));
+
+const categoryRow = {
+  id: 'cat_1',
+  orgId: 'org_test123',
+  name: 'Food',
+  icon: 'UtensilsCrossed',
+  colour: 'green-500',
+  sortOrder: 0,
+  archivedAt: null,
+  createdAt: new Date().toISOString(),
+};
+
+beforeEach(() => {
+  vi.mocked(listOrgCategories).mockReset();
+  vi.mocked(listOrgCategories).mockResolvedValue([]);
+  vi.mocked(insertCategory).mockResolvedValue(categoryRow as never);
+  vi.mocked(updateCategoryRow).mockResolvedValue({
+    ...categoryRow,
+    name: 'Food Updated',
+    icon: null,
+  } as never);
+  vi.mocked(archiveCategory).mockResolvedValue(categoryRow as never);
+  vi.mocked(restoreCategory).mockResolvedValue(categoryRow as never);
+  vi.mocked(reorderOrgCategories).mockResolvedValue(undefined);
+});
 
 const app = createRouteTestApp((testApp) => {
   testApp.route('/', categoriesRouter);

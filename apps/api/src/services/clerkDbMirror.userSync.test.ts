@@ -1,5 +1,3 @@
-import { and, eq } from 'drizzle-orm';
-import { orgMembers } from '@ploutizo/db/schema';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   updateLocalUserFromUserJson,
@@ -16,8 +14,8 @@ const { mockOnConflictDoUpdate, mockValues, mockUpdateSet, mockSelect } =
     mockSelect: vi.fn(),
   }));
 
-vi.mock('@ploutizo/db', () => ({
-  db: {
+vi.mock('@ploutizo/db/system', () => ({
+  systemDb: {
     insert: vi.fn().mockReturnValue({
       values: mockValues,
     }),
@@ -26,6 +24,13 @@ vi.mock('@ploutizo/db', () => ({
     }),
     select: (...args: unknown[]) => mockSelect(...args),
   },
+}));
+
+const mockUpdateRoleByClerkMembershipId = vi.hoisted(() => vi.fn());
+
+vi.mock('@/data/org-members', () => ({
+  updateOrgMemberRoleByClerkId: mockUpdateRoleByClerkMembershipId,
+  deleteOrgMemberByClerkId: vi.fn(),
 }));
 
 vi.mock('@ploutizo/db/schema', () => ({
@@ -143,11 +148,9 @@ describe('upsertLocalUser', () => {
 });
 
 describe('updateOrgMemberFromMembershipJson', () => {
-  const mockUpdateWhere = vi.fn().mockResolvedValue(undefined);
-
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUpdateSet.mockReturnValue({ where: mockUpdateWhere });
+    mockUpdateRoleByClerkMembershipId.mockResolvedValue(undefined);
     chainSelect([{ id: 'app_user_1' }]);
   });
 
@@ -156,7 +159,7 @@ describe('updateOrgMemberFromMembershipJson', () => {
 
     await updateOrgMemberFromMembershipJson(buildMembershipJson());
 
-    expect(mockUpdateSet).not.toHaveBeenCalled();
+    expect(mockUpdateRoleByClerkMembershipId).not.toHaveBeenCalled();
   });
 
   it('writes mapped role for the household membership and not a name', async () => {
@@ -174,13 +177,11 @@ describe('updateOrgMemberFromMembershipJson', () => {
       })
     );
 
-    expect(mockUpdateSet).toHaveBeenCalledWith({ role: 'admin' });
-    expect(mockUpdateWhere).toHaveBeenCalledWith(
-      and(
-        eq(orgMembers.orgId, 'org_household'),
-        eq(orgMembers.userId, 'app_user_1'),
-        eq(orgMembers.externalId, 'orgmem_1')
-      )
+    expect(mockUpdateRoleByClerkMembershipId).toHaveBeenCalledWith(
+      expect.anything(),
+      'app_user_1',
+      'orgmem_1',
+      'admin'
     );
   });
 });

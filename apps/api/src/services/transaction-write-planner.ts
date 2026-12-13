@@ -20,7 +20,8 @@ import type {
   CreateTransactionInput,
   UpdateTransactionServiceInput,
 } from '@ploutizo/validators';
-import type { AccountWriteReference } from '@/lib/queries/scope';
+import type { AccountWriteReference } from '@/data/accounts';
+
 import { DomainError } from '@/lib/errors';
 import { isExternalIdUniqueViolation } from '@/lib/isUniqueViolation';
 import {

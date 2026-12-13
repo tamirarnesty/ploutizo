@@ -1,41 +1,42 @@
-import { db } from '@ploutizo/db';
+import { openOrgDb } from '@ploutizo/db/org';
 import { merchantRuleTags, merchantRules } from '@ploutizo/db/schema';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, inArray } from 'drizzle-orm';
+import type { OrgDb } from '@ploutizo/db/org';
 import type { ImportClassificationMerchantRule } from '@ploutizo/types';
-import type { Transaction } from '@ploutizo/db';
+import { merchantRuleInOrg, merchantRulesForOrg } from '@/data/scope';
 
 // PATCH /reorder — update priority for each id in sequence
-export const reorderMerchantRules = async (
-  tx: Transaction,
-  orgId: string,
+export const reorderOrgMerchantRules = async (
+  o: OrgDb,
   orderedIds: string[]
 ) => {
+  const { exec, orgId } = openOrgDb(o);
   for (let i = 0; i < orderedIds.length; i++) {
-    await tx
+    await exec
       .update(merchantRules)
       .set({ priority: i })
-      .where(
-        and(eq(merchantRules.id, orderedIds[i]), eq(merchantRules.orgId, orgId))
-      );
+      .where(merchantRuleInOrg(orgId, orderedIds[i]));
   }
 };
 
 // GET / — list all rules for org ordered by priority
-export const listMerchantRules = async (orgId: string) => {
-  return db
+export const listOrgMerchantRules = async (o: OrgDb) => {
+  const { exec, orgId } = openOrgDb(o);
+  return exec
     .select()
     .from(merchantRules)
-    .where(eq(merchantRules.orgId, orgId))
+    .where(and(...merchantRulesForOrg(orgId)))
     .orderBy(merchantRules.priority);
 };
 
 export const listMerchantRulesWithTags = async (
-  orgId: string
+  o: OrgDb
 ): Promise<ImportClassificationMerchantRule[]> => {
-  const rules = await listMerchantRules(orgId);
+  const { exec } = openOrgDb(o);
+  const rules = await listOrgMerchantRules(o);
   if (rules.length === 0) return [];
 
-  const tagRows = await db
+  const tagRows = await exec
     .select({
       ruleId: merchantRuleTags.ruleId,
       tagId: merchantRuleTags.tagId,
@@ -67,13 +68,14 @@ export const listMerchantRulesWithTags = async (
 
 // POST / — insert rule; returns inserted row
 export const insertMerchantRule = async (
-  orgId: string,
+  o: OrgDb,
   data: Omit<
     typeof merchantRules.$inferInsert,
     'orgId' | 'id' | 'createdAt' | 'updatedAt'
   >
 ) => {
-  const [row] = await db
+  const { exec, orgId } = openOrgDb(o);
+  const [row] = await exec
     .insert(merchantRules)
     .values({ orgId, ...data })
     .returning();
@@ -81,24 +83,28 @@ export const insertMerchantRule = async (
 };
 
 // PATCH /:id — update rule fields; returns updated row or null
-export const updateMerchantRule = async (
+export const updateMerchantRuleRow = async (
+  o: OrgDb,
   id: string,
-  orgId: string,
-  data: Partial<typeof merchantRules.$inferInsert>
+  data: Partial<
+    Omit<typeof merchantRules.$inferInsert, 'orgId' | 'id' | 'createdAt'>
+  >
 ) => {
-  const rows = await db
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .update(merchantRules)
     .set(data)
-    .where(and(eq(merchantRules.id, id), eq(merchantRules.orgId, orgId)))
+    .where(merchantRuleInOrg(orgId, id))
     .returning();
   return rows.at(0) ?? null;
 };
 
 // DELETE /:id — hard delete rule
-export const deleteMerchantRule = async (id: string, orgId: string) => {
-  const rows = await db
+export const removeMerchantRule = async (o: OrgDb, id: string) => {
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .delete(merchantRules)
-    .where(and(eq(merchantRules.id, id), eq(merchantRules.orgId, orgId)))
+    .where(merchantRuleInOrg(orgId, id))
     .returning({ id: merchantRules.id });
   return rows.at(0) ?? null;
 };

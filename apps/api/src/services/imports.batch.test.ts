@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@ploutizo/db';
+import { fetchAccountWriteReference } from '@/data/accounts';
+import { listOrgMembers } from '@/data/org-members';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { updateImportDraftRows } from '@/services/imports';
 import {
@@ -12,12 +14,11 @@ import {
 } from '@/lib/queries/imports';
 import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
 import { listRefundTargetExpensesByIds } from '@/lib/queries/import-refund-targets';
+
 import {
-  fetchAccountWriteReference,
   transactionExistsInOrg,
   transactionExistsOnAccount,
-} from '@/lib/queries/scope';
-import { listOrgMembers } from '@/lib/queries/households';
+} from '@/data/scope';
 
 vi.mock('@ploutizo/db', () => ({
   db: { transaction: vi.fn() },
@@ -40,14 +41,17 @@ vi.mock('@/lib/assertOrgWriteReferences', () => ({
   assertOrgWriteReferences: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/scope', () => ({
+vi.mock('@/data/accounts', () => ({
   fetchAccountWriteReference: vi.fn(),
-  transactionExistsInOrg: vi.fn(),
-  transactionExistsOnAccount: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/households', () => ({
+vi.mock('@/data/org-members', () => ({
   listOrgMembers: vi.fn(),
+}));
+
+vi.mock('@/data/scope', () => ({
+  transactionExistsInOrg: vi.fn(),
+  transactionExistsOnAccount: vi.fn(),
 }));
 
 const summaryRow = {

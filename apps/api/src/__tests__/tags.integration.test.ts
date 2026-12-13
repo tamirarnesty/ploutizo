@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createOrgContext, withOrgDb, withOrgTx } from '@ploutizo/db/org';
 import type { OrgTx } from '@ploutizo/db/org';
 import { deleteOrg, getTagById, seedOrg, seedTag } from './data';
-import * as tags from '@/data/tags';
+import { archiveTag, insertTag, listActiveTags } from '@/data/tags';
 
 const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 const ORG_A = `org_plo158_a_${suffix}`;
@@ -28,14 +28,14 @@ afterAll(async () => {
 describe('data/tags org scoping', () => {
   it("listActive returns only the caller's non-archived tags ordered by name", async () => {
     const o = withOrgDb(createOrgContext(ORG_A));
-    const rows = await tags.listActive(o);
+    const rows = await listActiveTags(o);
     expect(rows.map((row) => row.name)).toEqual(['alpha', 'zeta']);
     expect(rows.every((row) => row.orgId === ORG_A)).toBe(true);
   });
 
   it('archive returns null for a tag in another org and leaves it unarchived', async () => {
     const o = withOrgDb(createOrgContext(ORG_A));
-    const result = await tags.archive(o, orgBTagId);
+    const result = await archiveTag(o, orgBTagId);
     expect(result).toBeNull();
     const untouched = await getTagById(orgBTagId);
     expect(untouched?.archivedAt).toBeNull();
@@ -43,7 +43,7 @@ describe('data/tags org scoping', () => {
 
   it("insert stores the caller's org on the row", async () => {
     const o = withOrgDb(createOrgContext(ORG_A));
-    const row = await tags.insert(o, { name: 'inserted-a', colour: null });
+    const row = await insertTag(o, { name: 'inserted-a', colour: null });
     expect(row.orgId).toBe(ORG_A);
     const stored = await getTagById(row.id);
     expect(stored?.orgId).toBe(ORG_A);
@@ -53,13 +53,13 @@ describe('data/tags org scoping', () => {
     const ctx = createOrgContext(ORG_A);
     await expect(
       withOrgTx(ctx, async (o) => {
-        await tags.insert(o, { name: 'tx-one', colour: null });
-        await tags.insert(o, { name: 'tx-two', colour: null });
+        await insertTag(o, { name: 'tx-one', colour: null });
+        await insertTag(o, { name: 'tx-two', colour: null });
         throw new Error('boom');
       })
     ).rejects.toThrow('boom');
 
-    const rows = await tags.listActive(withOrgDb(ctx));
+    const rows = await listActiveTags(withOrgDb(ctx));
     expect(rows.map((row) => row.name)).not.toContain('tx-one');
     expect(rows.map((row) => row.name)).not.toContain('tx-two');
   });
@@ -67,11 +67,11 @@ describe('data/tags org scoping', () => {
   it('two writes inside one withOrgTx persist after commit', async () => {
     const ctx = createOrgContext(ORG_A);
     await withOrgTx(ctx, async (o) => {
-      await tags.insert(o, { name: 'tx-commit-one', colour: null });
-      await tags.insert(o, { name: 'tx-commit-two', colour: null });
+      await insertTag(o, { name: 'tx-commit-one', colour: null });
+      await insertTag(o, { name: 'tx-commit-two', colour: null });
     });
 
-    const rows = await tags.listActive(withOrgDb(ctx));
+    const rows = await listActiveTags(withOrgDb(ctx));
     const names = rows.map((row) => row.name);
     expect(names).toContain('tx-commit-one');
     expect(names).toContain('tx-commit-two');
@@ -85,7 +85,7 @@ describe('data/tags org scoping', () => {
       return Promise.resolve();
     });
 
-    await expect(tags.listActive(escaped!)).rejects.toThrow(
+    await expect(listActiveTags(escaped!)).rejects.toThrow(
       'OrgTx used after its transaction finished'
     );
   });

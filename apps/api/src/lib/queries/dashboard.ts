@@ -4,7 +4,7 @@ import { categories, transactions } from '@ploutizo/db/schema';
 import type { ColourToken, DashboardOverviewGrain } from '@ploutizo/types';
 import type { DbClient } from '@ploutizo/db';
 import type { SQL } from 'drizzle-orm';
-import { activeTransactions, categoriesForOrg } from '@/lib/queries/scope';
+import { activeTransactions, categoriesForOrg } from '@/data/scope';
 
 const netSpendAmountSql = sql<number>`coalesce(sum(
   case

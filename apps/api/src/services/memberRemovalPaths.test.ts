@@ -3,16 +3,20 @@ import { deleteOrgMemberIfPresent } from './clerkDbMirror';
 import { handleOrgMembershipDeleted } from './webhooks';
 import type { ClerkOrgAdminPort } from '@/lib/clerkOrgAdmin';
 import type { OrganizationMembershipJSON } from '@clerk/backend';
-import {
-  deleteOrgMember,
-  fetchOrgMemberWithUser,
-} from '@/lib/queries/households';
+import { fetchOrgMemberWithUser, removeOrgMember } from '@/data/org-members';
+
 import { removeMember } from '@/services/households';
 
-vi.mock('@/lib/queries/households', () => ({
-  deleteOrgMember: vi.fn(),
+vi.mock('@/data/org-members', () => ({
   fetchOrgMemberWithUser: vi.fn(),
   listOrgMembers: vi.fn(),
+  removeOrgMember: vi.fn(),
+}));
+
+vi.mock('@/data/orgs', () => ({
+  fetch: vi.fn(),
+  fetchOrgSettings: vi.fn(),
+  updateOrgSettings: vi.fn(),
 }));
 
 vi.mock('./clerkDbMirror', () => ({
@@ -36,7 +40,7 @@ const membershipDeletedPayload = (): OrganizationMembershipJSON =>
 describe('member removal paths', () => {
   beforeEach(() => {
     vi.mocked(fetchOrgMemberWithUser).mockReset();
-    vi.mocked(deleteOrgMember).mockReset();
+    vi.mocked(removeOrgMember).mockReset();
     vi.mocked(deleteOrgMemberIfPresent).mockReset();
     vi.mocked(deleteOrgMemberIfPresent).mockResolvedValue(undefined);
   });
@@ -46,14 +50,14 @@ describe('member removal paths', () => {
     vi.mocked(fetchOrgMemberWithUser).mockResolvedValue({
       externalId: 'user_other',
     });
-    vi.mocked(deleteOrgMember).mockResolvedValue(undefined);
+    vi.mocked(removeOrgMember).mockResolvedValue(undefined);
 
     await removeMember('mem_1', 'org_1', 'user_caller', orgAdmin);
     await expect(
       handleOrgMembershipDeleted(membershipDeletedPayload())
     ).resolves.toBeUndefined();
 
-    expect(deleteOrgMember).toHaveBeenCalledWith('mem_1');
+    expect(removeOrgMember).toHaveBeenCalledWith(expect.anything(), 'mem_1');
     expect(deleteOrgMemberIfPresent).toHaveBeenCalledWith({
       orgId: 'org_1',
       clerkUserId: 'user_other',

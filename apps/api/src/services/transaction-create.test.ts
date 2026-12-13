@@ -18,8 +18,9 @@ import {
   roundTrips,
   seedOrg,
 } from '@/__tests__/transaction-write-harness';
+import { lockAccountWriteReferences } from '@/data/accounts';
 import { DomainError, NotFoundError } from '@/lib/errors';
-import { lockAccountWriteReferences } from '@/lib/queries/scope';
+
 import {
   createTransaction,
   createTransactionsInTx,
@@ -229,7 +230,7 @@ describe('createTransactionsInTx', () => {
     ]);
 
     expect(lockAccountWriteReferences).toHaveBeenCalledOnce();
-    expect(lockAccountWriteReferences).toHaveBeenCalledWith(tx, ORG, [
+    expect(lockAccountWriteReferences).toHaveBeenCalledWith(expect.anything(), [
       FUNDING,
       OTHER_ACCOUNT,
     ]);

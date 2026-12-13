@@ -25,16 +25,19 @@ import {
 import { listRefundTargetExpensesByIds } from '@/lib/queries/import-refund-targets';
 import { listImportMatchTargets } from '@/lib/queries/import-match-targets';
 import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
-import { listAccountMemberDetails } from '@/lib/queries/accounts';
-import { listOrgMembers } from '@/lib/queries/households';
-import { listCategories } from '@/lib/queries/categories';
-import { listMerchantRulesWithTags } from '@/lib/queries/merchant-rules';
+
 import {
-  fetchAccountWriteReference,
   transactionExistsInOrg,
   transactionExistsOnAccount,
-} from '@/lib/queries/scope';
-import * as tagsData from '@/data/tags';
+} from '@/data/scope';
+import {
+  fetchAccountWriteReference,
+  listAccountMemberDetails,
+} from '@/data/accounts';
+import { listOrgCategories } from '@/data/categories';
+import { listMerchantRulesWithTags } from '@/data/merchant-rules';
+import { listOrgMembers } from '@/data/org-members';
+import { listActiveTags } from '@/data/tags';
 
 vi.mock('@ploutizo/db', () => ({
   db: {
@@ -63,24 +66,25 @@ vi.mock('@/lib/queries/import-match-targets', () => ({
   listImportMatchTargets: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/accounts', () => ({
+vi.mock('@/data/accounts', () => ({
+  fetchAccountWriteReference: vi.fn(),
   listAccountMemberDetails: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/households', () => ({
+vi.mock('@/data/org-members', () => ({
   listOrgMembers: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/categories', () => ({
-  listCategories: vi.fn(),
+vi.mock('@/data/categories', () => ({
+  listOrgCategories: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/merchant-rules', () => ({
+vi.mock('@/data/merchant-rules', () => ({
   listMerchantRulesWithTags: vi.fn(),
 }));
 
 vi.mock('@/data/tags', () => ({
-  listActive: vi.fn(),
+  listActiveTags: vi.fn(),
 }));
 
 vi.mock('@ploutizo/db/org', () => ({
@@ -91,8 +95,7 @@ vi.mock('@/lib/assertOrgWriteReferences', () => ({
   assertOrgWriteReferences: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/scope', () => ({
-  fetchAccountWriteReference: vi.fn(),
+vi.mock('@/data/scope', () => ({
   transactionExistsInOrg: vi.fn(),
   transactionExistsOnAccount: vi.fn(),
 }));
@@ -176,7 +179,7 @@ describe('import service', () => {
         lastName: 'Arnesty',
       },
     ]);
-    vi.mocked(listCategories).mockResolvedValue([
+    vi.mocked(listOrgCategories).mockResolvedValue([
       {
         id: '55555555-5555-4555-8555-555555555555',
         orgId: 'org_1',
@@ -188,7 +191,7 @@ describe('import service', () => {
         createdAt: new Date('2026-01-01T00:00:00Z'),
       },
     ]);
-    vi.mocked(tagsData.listActive).mockResolvedValue([]);
+    vi.mocked(listActiveTags).mockResolvedValue([]);
     vi.mocked(listMerchantRulesWithTags).mockResolvedValue([]);
     vi.mocked(listAccountMemberDetails).mockResolvedValue([]);
     vi.mocked(assertOrgWriteReferences).mockResolvedValue(undefined);
@@ -288,8 +291,8 @@ describe('import service', () => {
     expect(result.data.rows).toHaveLength(1);
     expect(result.data.validRowCount).toBe(1);
     expect(result.data.invalidRowCount).toBe(0);
-    expect(listMerchantRulesWithTags).toHaveBeenCalledWith('org_1');
-    expect(listAccountMemberDetails).toHaveBeenCalledWith('org_1', [
+    expect(listMerchantRulesWithTags).toHaveBeenCalledWith(expect.anything());
+    expect(listAccountMemberDetails).toHaveBeenCalledWith(expect.anything(), [
       summaryRow.accountId,
     ]);
   });

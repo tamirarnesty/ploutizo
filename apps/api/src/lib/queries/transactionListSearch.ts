@@ -8,7 +8,7 @@ import {
 } from '@ploutizo/db/schema';
 import { and, eq, ilike, inArray, or } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
-import { categoriesForOrg } from '@/lib/queries/scope';
+import { categoriesForOrg } from '@/data/scope';
 
 const escapeIlikeLiteral = (value: string) =>
   value.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');

@@ -1,61 +1,50 @@
-import { describe, expect, it, vi } from 'vitest';
-import { db } from '@ploutizo/db';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { merchantRulesRouter } from '../routes/merchant-rules';
 import { createRouteTestApp } from './testUtils';
+import {
+  insertMerchantRule,
+  listOrgMerchantRules,
+  removeMerchantRule,
+  reorderOrgMerchantRules,
+  updateMerchantRuleRow,
+} from '@/data/merchant-rules';
 
 vi.mock('@clerk/hono', () => ({
   getAuth: vi.fn(() => ({ orgId: 'org_test123' })),
 }));
 vi.mock('@ploutizo/db', () => ({
   db: {
-    select: vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi
-          .fn()
-          .mockReturnValue({ orderBy: vi.fn().mockResolvedValue([]) }),
-      }),
-    }),
-    insert: vi.fn().mockReturnValue({
-      values: vi.fn().mockReturnValue({
-        returning: vi.fn().mockResolvedValue([
-          {
-            id: 'rule_1',
-            orgId: 'org_test123',
-            pattern: 'AMAZON',
-            matchType: 'contains',
-            renameTo: 'Amazon',
-            categoryId: null,
-            assigneeId: null,
-            priority: 0,
-            createdAt: new Date().toISOString(),
-          },
-        ]),
-      }),
-    }),
-    update: vi.fn().mockReturnValue({
-      set: vi.fn().mockReturnValue({
-        where: vi
-          .fn()
-          .mockReturnValue({ returning: vi.fn().mockResolvedValue([{}]) }),
-      }),
-    }),
-    delete: vi.fn().mockReturnValue({
-      where: vi.fn().mockReturnValue({
-        returning: vi.fn().mockResolvedValue([{ id: 'rule_1' }]),
-      }),
-    }),
-    transaction: vi.fn((fn) =>
-      fn({
-        update: vi.fn().mockReturnValue({
-          set: vi
-            .fn()
-            .mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
-        }),
-      })
-    ),
+    transaction: vi.fn((fn: (tx: unknown) => Promise<unknown>) => fn({})),
   },
 }));
-vi.mock('@ploutizo/db/schema', () => ({ merchantRules: {} }));
+vi.mock('@/data/merchant-rules', () => ({
+  listOrgMerchantRules: vi.fn(),
+  insertMerchantRule: vi.fn(),
+  updateMerchantRuleRow: vi.fn(),
+  removeMerchantRule: vi.fn(),
+  reorderOrgMerchantRules: vi.fn(),
+}));
+
+const ruleRow = {
+  id: 'rule_1',
+  orgId: 'org_test123',
+  pattern: 'AMAZON',
+  matchType: 'contains',
+  renameTo: 'Amazon',
+  categoryId: null,
+  assigneeId: null,
+  priority: 0,
+  createdAt: new Date().toISOString(),
+};
+
+beforeEach(() => {
+  vi.mocked(listOrgMerchantRules).mockReset();
+  vi.mocked(listOrgMerchantRules).mockResolvedValue([]);
+  vi.mocked(insertMerchantRule).mockResolvedValue(ruleRow as never);
+  vi.mocked(updateMerchantRuleRow).mockResolvedValue(ruleRow as never);
+  vi.mocked(removeMerchantRule).mockResolvedValue({ id: 'rule_1' });
+  vi.mocked(reorderOrgMerchantRules).mockResolvedValue(undefined);
+});
 
 const app = createRouteTestApp((testApp) => {
   testApp.route('/', merchantRulesRouter);
@@ -121,11 +110,7 @@ describe('DELETE /api/merchant-rules/:id', () => {
   });
 
   it('returns 404 when rule is missing', async () => {
-    vi.mocked(db.delete).mockReturnValueOnce({
-      where: vi.fn().mockReturnValue({
-        returning: vi.fn().mockResolvedValue([]),
-      }),
-    } as never);
+    vi.mocked(removeMerchantRule).mockResolvedValueOnce(null);
 
     const res = await app.request('/rule_missing', { method: 'DELETE' });
     expect(res.status).toBe(404);

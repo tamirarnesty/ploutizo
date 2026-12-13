@@ -4,18 +4,17 @@ import {
   transactionTags,
   transactions,
 } from '@ploutizo/db/schema';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type { Transaction } from '@ploutizo/db';
 import type { CreateTransactionInput } from '@ploutizo/validators';
-import type { AccountWriteReference } from '@/lib/queries/scope';
+import type { AccountWriteReference } from '@/data/accounts';
 import { NotFoundError } from '@/lib/errors';
 import { fetchImportBatchInOrg } from '@/lib/queries/imports';
-import {
-  listCategoryIdsInOrg,
-  listMemberIdsInOrg,
-  listTagIdsInOrg,
-  listTransactionIdsInOrg,
-  lockAccountWriteReferences,
-} from '@/lib/queries/scope';
+import { listTransactionIdsInOrg } from '@/data/scope';
+import { lockAccountWriteReferences } from '@/data/accounts';
+import { listCategoryIdsInOrg } from '@/data/categories';
+import { listOrgMemberIdsInOrg } from '@/data/org-members';
+import { listTagIdsInOrg } from '@/data/tags';
 import {
   assertArchivedAccountAvailability,
   assertTransactionAccountPolicy,
@@ -95,27 +94,24 @@ const loadCreateFacts = async (
   const refs = planned.map((plan) => plan.refs);
   const batchIds = new Set(planned.map((plan) => plan.id));
 
-  const accounts = await lockAccountWriteReferences(
-    tx,
-    orgId,
+  const o = legacyOrgDb(orgId, tx);
+  const lockedAccounts = await lockAccountWriteReferences(
+    o,
     distinctIds(
       refs.flatMap((ref) => [ref.accountId, ref.counterpartAccountId])
     )
   );
   const categoryIds = await listCategoryIdsInOrg(
-    orgId,
-    distinctIds(refs.map((ref) => ref.categoryId)),
-    tx
+    o,
+    distinctIds(refs.map((ref) => ref.categoryId))
   );
   const tagIds = await listTagIdsInOrg(
-    orgId,
-    distinctIds(refs.flatMap((ref) => ref.tagIds)),
-    tx
+    o,
+    distinctIds(refs.flatMap((ref) => ref.tagIds))
   );
-  const memberIds = await listMemberIdsInOrg(
-    orgId,
-    distinctIds(refs.flatMap((ref) => ref.memberIds)),
-    tx
+  const memberIds = await listOrgMemberIdsInOrg(
+    o,
+    distinctIds(refs.flatMap((ref) => ref.memberIds))
   );
   const existingRefundTargetIds = await listTransactionIdsInOrg(
     orgId,
@@ -134,7 +130,9 @@ const loadCreateFacts = async (
   }
 
   return {
-    accountsById: new Map(accounts.map((account) => [account.id, account])),
+    accountsById: new Map(
+      lockedAccounts.map((account) => [account.id, account])
+    ),
     categoryIds,
     tagIds,
     memberIds,
@@ -173,9 +171,9 @@ const assertCreatePolicy = (plan: PlannedCreate, facts: CreateFacts) => {
     throw new NotFoundError('Member not found in this household');
   }
 
-  const accounts = { account, counterpartAccount };
-  assertTransactionAccountPolicy(plan.transactionData.type, accounts);
-  assertArchivedAccountAvailability(plan.transactionData.date, accounts);
+  const writeAccounts = { account, counterpartAccount };
+  assertTransactionAccountPolicy(plan.transactionData.type, writeAccounts);
+  assertArchivedAccountAvailability(plan.transactionData.date, writeAccounts);
 };
 
 const chunkRows = <T>(rows: readonly T[]): T[][] => {

@@ -1,41 +1,29 @@
-import { db } from '@ploutizo/db';
+import { systemDb } from '@ploutizo/db/system';
+import { createOrgContext, withOrgDb } from '@ploutizo/db/org';
 import { orgMembers, users } from '@ploutizo/db/schema';
-import { and, eq, isNull, lt, or } from 'drizzle-orm';
+import { eq, isNull, lt, or } from 'drizzle-orm';
 import { mapClerkOrgRoleToAppRole } from './clerkRoleMapping';
 import type {
   OrganizationMembershipJSON,
   User,
   UserJSON,
 } from '@clerk/backend';
+import {
+  deleteOrgMemberByClerkId,
+  updateOrgMemberRoleByClerkId,
+} from '@/data/org-members';
 
 /** Resolve local `users.id` from a Clerk user id; `undefined` when no mirror row exists. */
 export const findLocalUserIdByClerkId = async (
   clerkUserId: string
 ): Promise<string | undefined> => {
-  const row = await db
+  const row = await systemDb
     .select({ id: users.id })
     .from(users)
     .where(eq(users.externalId, clerkUserId))
     .limit(1)
     .then((rows) => rows.at(0));
   return row?.id;
-};
-
-/** Hard-delete `org_members` when the stored Clerk membership id matches. */
-export const deleteOrgMemberByClerkMembershipId = async (params: {
-  orgId: string;
-  appUserId: string;
-  clerkMembershipId: string;
-}): Promise<void> => {
-  await db
-    .delete(orgMembers)
-    .where(
-      and(
-        eq(orgMembers.orgId, params.orgId),
-        eq(orgMembers.userId, params.appUserId),
-        eq(orgMembers.externalId, params.clerkMembershipId)
-      )
-    );
 };
 
 /**
@@ -103,13 +91,13 @@ export const upsertLocalUser = async (
     imageUrl: row.imageUrl,
   };
   if (conflict === 'ignore') {
-    await db
+    await systemDb
       .insert(users)
       .values(values)
       .onConflictDoNothing({ target: users.externalId });
     return;
   }
-  await db.insert(users).values(values).onConflictDoUpdate({
+  await systemDb.insert(users).values(values).onConflictDoUpdate({
     target: users.externalId,
     set: values,
   });
@@ -144,7 +132,7 @@ export const insertOrgMemberIfAbsent = async (params: {
     orgId: params.orgId,
     appUserId: params.appUserId,
   });
-  await db
+  await systemDb
     .insert(orgMembers)
     .values({
       orgId: params.orgId,
@@ -180,11 +168,11 @@ export const deleteOrgMemberIfPresent = async (params: {
   const appUserId = await findLocalUserIdByClerkId(params.clerkUserId);
   if (!appUserId) return;
 
-  await deleteOrgMemberByClerkMembershipId({
-    orgId: params.orgId,
+  await deleteOrgMemberByClerkId(
+    withOrgDb(createOrgContext(params.orgId)),
     appUserId,
-    clerkMembershipId: params.clerkMembershipId,
-  });
+    params.clerkMembershipId
+  );
 };
 
 /**
@@ -218,14 +206,10 @@ export const updateOrgMemberFromMembershipJson = async (
     appUserId,
   });
 
-  await db
-    .update(orgMembers)
-    .set({ role })
-    .where(
-      and(
-        eq(orgMembers.orgId, data.organization.id),
-        eq(orgMembers.userId, appUserId),
-        eq(orgMembers.externalId, data.id)
-      )
-    );
+  await updateOrgMemberRoleByClerkId(
+    withOrgDb(createOrgContext(data.organization.id)),
+    appUserId,
+    data.id,
+    role
+  );
 };

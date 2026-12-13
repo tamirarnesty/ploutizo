@@ -30,6 +30,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import { TRANSACTION_FILTER_SENTINELS } from '@ploutizo/types';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type { Transaction } from '@ploutizo/db';
 import type {
   DateRangeOperator,
@@ -38,11 +39,8 @@ import type {
   TransactionType,
 } from '@ploutizo/types';
 import type { SQL } from 'drizzle-orm';
-import {
-  activeTransactions,
-  fetchAccountWriteReference,
-  transactionExistsInOrg,
-} from '@/lib/queries/scope';
+import { activeTransactions, transactionExistsInOrg } from '@/data/scope';
+import { fetchAccountWriteReference } from '@/data/accounts';
 import { searchMatchesCondition } from '@/lib/queries/transactionListSearch';
 
 // Alias for counterpart account join (D-23) — left join to accounts using counterpartAccountId FK
@@ -410,12 +408,9 @@ export const counterpartAccountBelongsToOrg = async (
   tx?: Transaction
 ): Promise<boolean> =>
   Boolean(
-    await fetchAccountWriteReference(
-      orgId,
-      accountId,
-      { requireActive: false },
-      tx
-    )
+    await fetchAccountWriteReference(legacyOrgDb(orgId, tx), accountId, {
+      requireActive: false,
+    })
   );
 
 // Validate that a refundOf transaction ID exists in the same org (D-13)
