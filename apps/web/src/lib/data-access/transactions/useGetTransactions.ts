@@ -22,9 +22,11 @@ export interface TransactionQueryParams {
   importLink?: { batchId: string; outcome: 'created' | 'matched' };
 }
 
+export const transactionsQueryRootKey = ['transactions'] as const;
+
 export const transactionsQueryOptions = (params: TransactionQueryParams) =>
   queryOptions({
-    queryKey: ['transactions', params],
+    queryKey: [...transactionsQueryRootKey, params],
     queryFn: ({ signal }) => fetchTransactions(params, signal),
     placeholderData: keepPreviousData,
   });

@@ -3,7 +3,7 @@ import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import type { QueryKey, UseMutationOptions } from '@tanstack/react-query';
 
 type OptimisticListContext<TItem> = {
-  snapshots: [QueryKey, TItem[] | undefined][];
+  snapshots: [QueryKey, TItem[]][];
 };
 
 type OptimisticListMutationConfig<TItem, TVariables, TData, TError> = {
@@ -48,14 +48,17 @@ export const useOptimisticListMutation = <
     mutationFn,
     onMutate: async (variables) => {
       await qc.cancelQueries({ queryKey });
-      const snapshots = qc.getQueriesData<TItem[]>({
-        queryKey,
-      });
-      if (updateCache) {
-        qc.setQueriesData<TItem[]>({ queryKey }, (old) =>
-          old === undefined ? old : updateCache(old, variables)
-        );
+      if (!updateCache) {
+        return { snapshots: [] };
       }
+      const snapshots = qc
+        .getQueriesData<TItem[]>({ queryKey })
+        .filter(
+          (entry): entry is [QueryKey, TItem[]] => entry[1] !== undefined
+        );
+      qc.setQueriesData<TItem[]>({ queryKey }, (old) =>
+        old === undefined ? old : updateCache(old, variables)
+      );
       return { snapshots };
     },
     onError: (...args) => {

@@ -17,11 +17,14 @@ export const fetchAccountMembers = async (
   return r.data;
 };
 
+export const accountMembersQueryKey = (accountId: string | null) =>
+  ['account-members', accountId] as const;
+
 export const useGetAccountMembers = (
   accountId: string | null
 ): UseQueryResult<AccountMember[]> => {
   return useHouseholdQuery({
-    queryKey: ['account-members', accountId],
+    queryKey: accountMembersQueryKey(accountId),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       fetchAccountMembers(accountId as string, signal),
     enabled: accountId !== null,

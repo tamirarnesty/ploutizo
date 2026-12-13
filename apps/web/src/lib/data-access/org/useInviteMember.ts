@@ -1,6 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
+import { householdMembersQueryOptions } from '@/lib/data-access/household/useGetHouseholdMembers';
 import { apiSend } from '@/lib/queryClient';
+import { orgInvitationsQueryKey } from './useGetOrgInvitations';
 
 export const useInviteMember = () => {
   const qc = useQueryClient();
@@ -10,11 +12,11 @@ export const useInviteMember = () => {
         method: 'POST',
         body: JSON.stringify({ email }),
       }),
-    onSettled: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['members'] }),
-        qc.invalidateQueries({ queryKey: ['invitations'] }),
-      ]);
+    onSettled: () => {
+      void qc.invalidateQueries({
+        queryKey: householdMembersQueryOptions.queryKey,
+      });
+      void qc.invalidateQueries({ queryKey: orgInvitationsQueryKey });
     },
   });
 };

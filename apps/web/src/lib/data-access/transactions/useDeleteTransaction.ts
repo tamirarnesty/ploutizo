@@ -3,12 +3,13 @@ import type { TransactionListResponse } from '@ploutizo/validators';
 import { invalidateSpendQueries } from '@/lib/data-access/invalidateSpendQueries';
 import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import { apiSend } from '@/lib/queryClient';
+import { transactionsQueryRootKey } from './useGetTransactions';
+import type { QueryKey } from '@tanstack/react-query';
 
-type Snapshot = [unknown[], TransactionListResponse | undefined][];
+type Snapshot = [QueryKey, TransactionListResponse | undefined][];
 
 export const useDeleteTransaction = () => {
   const qc = useQueryClient();
-  const transactionsQueryKey = ['transactions'];
   return useHouseholdMutation({
     mutationFn: (id: string) =>
       apiSend(`/api/transactions/${id}`, {
@@ -16,15 +17,16 @@ export const useDeleteTransaction = () => {
       }),
 
     onMutate: async (id: string): Promise<{ snapshots: Snapshot }> => {
-      await qc.cancelQueries({ queryKey: transactionsQueryKey });
+      await qc.cancelQueries({ queryKey: transactionsQueryRootKey });
 
       const snapshots = qc.getQueriesData<TransactionListResponse>({
-        queryKey: transactionsQueryKey,
-      }) as Snapshot;
+        queryKey: transactionsQueryRootKey,
+      });
 
       qc.setQueriesData<TransactionListResponse>(
-        { queryKey: transactionsQueryKey },
+        { queryKey: transactionsQueryRootKey },
         (old) => {
+          // Search queries cache TransactionRow[] under the same prefix. Skip those entries.
           if (!old || !Array.isArray(old.data)) return old;
           return {
             ...old,

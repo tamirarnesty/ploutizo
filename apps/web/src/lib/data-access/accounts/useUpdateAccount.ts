@@ -4,6 +4,7 @@ import type { Account } from '@ploutizo/validators';
 import { invalidateImportTargetsQuery } from '@/lib/data-access/imports/invalidateImportTargetsQuery';
 import { useOptimisticListMutation } from '@/lib/data-access/optimisticListMutation';
 import { apiFetch } from '@/lib/queryClient';
+import { accountMembersQueryKey } from './useGetAccountMembers';
 import { accountsQueryRootKey } from './useGetAccounts';
 
 interface UpdateAccountBody {
@@ -52,7 +53,7 @@ export const useUpdateAccount = (id: string) => {
           : a
       ),
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ['account-members', id] });
+      void qc.invalidateQueries({ queryKey: accountMembersQueryKey(id) });
       invalidateImportTargetsQuery(qc);
     },
   });

@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { dashboardOverviewResponseSchema } from '@ploutizo/validators';
 import type { ResolvedDashboardPeriod } from '@ploutizo/utils/dashboard-period';
 import type { GetDashboardOverviewResponse } from '@ploutizo/validators';
@@ -36,7 +36,7 @@ export const dashboardOverviewQueryOptions = (
         dashboardOverviewResponseSchema,
         { signal }
       ),
-    placeholderData: (previousData) => previousData,
+    placeholderData: keepPreviousData,
   });
 };
 
