@@ -2,10 +2,7 @@ import {
   evaluateImportDraftRowStatus,
   toImportDraftDurableRowFromDraftRow,
 } from '@ploutizo/utils';
-import { updateImportDraftRowSchema } from '@ploutizo/validators';
-import type { ImportReviewRow } from '@ploutizo/types';
 import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
-import { objectKeys } from '@/lib/object-keys';
 import { getImportDraftEvaluationContext } from './importDraftSessionCollections';
 import {
   getEffectiveImportDraftRows,
@@ -13,31 +10,6 @@ import {
 } from './getImportDraftRowsCollection';
 import { publishImportReviewRowStatus } from './importReviewEvaluations';
 import { rederiveImportDraftWorkingCopy } from './rederiveImportDraftWorkingCopy';
-
-const REVIEW_PATCH_KEYS = objectKeys(updateImportDraftRowSchema.shape);
-
-export const toValidatorPatch = (
-  changes: Partial<ImportReviewRow>
-): UpdateImportDraftRowInput => {
-  const patch: Record<string, unknown> = {};
-  for (const key of REVIEW_PATCH_KEYS) {
-    if (Object.hasOwn(changes, key)) {
-      patch[key] = changes[key];
-    }
-  }
-  return patch as UpdateImportDraftRowInput;
-};
-
-export const patchFromLiveKeys = (
-  live: ImportReviewRow,
-  keys: readonly string[]
-): UpdateImportDraftRowInput => {
-  const changes: Record<string, unknown> = {};
-  for (const key of keys) {
-    changes[key] = live[key as keyof ImportReviewRow];
-  }
-  return toValidatorPatch(changes as Partial<ImportReviewRow>);
-};
 
 const REDERIVE_DEBOUNCE_MS = 100;
 
