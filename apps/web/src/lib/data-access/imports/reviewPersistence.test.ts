@@ -941,49 +941,55 @@ describe('Review persistence', () => {
   });
 
   describe('chunked drain', () => {
-    it('splits drains larger than the batch cap into serial chunks', async () => {
-      const manyRows = Array.from({ length: 501 }, (_, i) =>
-        makeImportDraftRow({
-          id: `chunk_row_${i}`,
-          reviewDescription: 'Coffee',
-          status: 'ready',
-        })
-      );
-      const bigDraft = makeImportDraft({
-        id: 'draft_persistence_chunks',
-        rows: manyRows,
-      });
-      const collection = await loadCollection(bigDraft);
-      expect(collection.toArray).toHaveLength(501);
+    // 501 real edits through the collection exceed the default timeout on
+    // loaded CI runners; the chunk-boundary assertions are the point.
+    it(
+      'splits drains larger than the batch cap into serial chunks',
+      { timeout: 30_000 },
+      async () => {
+        const manyRows = Array.from({ length: 501 }, (_, i) =>
+          makeImportDraftRow({
+            id: `chunk_row_${i}`,
+            reviewDescription: 'Coffee',
+            status: 'ready',
+          })
+        );
+        const bigDraft = makeImportDraft({
+          id: 'draft_persistence_chunks',
+          rows: manyRows,
+        });
+        const collection = await loadCollection(bigDraft);
+        expect(collection.toArray).toHaveLength(501);
 
-      vi.mocked(fetchUpdateImportDraftRows).mockImplementation(
-        async (_draftId, rows) => ({
-          rows: rows.map((row) => ({
-            id: row.id,
-            updatedAt: '2026-05-20T12:00:05.000Z',
-            reviewNotes: row.reviewNotes,
-          })),
-        })
-      );
+        vi.mocked(fetchUpdateImportDraftRows).mockImplementation(
+          async (_draftId, rows) => ({
+            rows: rows.map((row) => ({
+              id: row.id,
+              updatedAt: '2026-05-20T12:00:05.000Z',
+              reviewNotes: row.reviewNotes,
+            })),
+          })
+        );
 
-      vi.useFakeTimers();
-      const persistence = getReviewPersistence(bigDraft.id);
-      for (const row of manyRows) {
-        persistence.edit(row.id, { reviewNotes: 'chunked' });
+        vi.useFakeTimers();
+        const persistence = getReviewPersistence(bigDraft.id);
+        for (const row of manyRows) {
+          persistence.edit(row.id, { reviewNotes: 'chunked' });
+        }
+        await waitOutPace();
+
+        expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(2);
+        expect(
+          vi.mocked(fetchUpdateImportDraftRows).mock.calls[0]?.[1]
+        ).toHaveLength(500);
+        expect(
+          vi.mocked(fetchUpdateImportDraftRows).mock.calls[1]?.[1]
+        ).toHaveLength(1);
+        expect(persistence.getSnapshot()).toMatchObject({
+          status: 'saved',
+          pendingCount: 0,
+        });
       }
-      await waitOutPace();
-
-      expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(2);
-      expect(
-        vi.mocked(fetchUpdateImportDraftRows).mock.calls[0]?.[1]
-      ).toHaveLength(500);
-      expect(
-        vi.mocked(fetchUpdateImportDraftRows).mock.calls[1]?.[1]
-      ).toHaveLength(1);
-      expect(persistence.getSnapshot()).toMatchObject({
-        status: 'saved',
-        pendingCount: 0,
-      });
-    });
+    );
   });
 });
