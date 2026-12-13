@@ -38,6 +38,8 @@ export interface ReviewPersistenceSnapshot {
   status: ReviewPersistenceStatus;
   failedFieldKeys: ReadonlyMap<string, string[]>;
   pendingCount: number;
+  /** True only when pending edits persist in IndexedDB and survive reloads. */
+  durable: boolean;
 }
 
 /**
@@ -186,6 +188,22 @@ interface DrainAttempt {
   original: ImportReviewRow;
 }
 
+/**
+ * Field-level union of two pending entries for one row. Overlay fields win
+ * per-field; prior values union so neither side loses its pre-edit baseline.
+ */
+const mergePendingEntries = (
+  base: PendingImportDraftPatch,
+  overlay: PendingImportDraftPatch
+): PendingImportDraftPatch => ({
+  rowId: base.rowId,
+  patch: { ...base.patch, ...overlay.patch },
+  originalValues: { ...base.originalValues, ...overlay.originalValues },
+  rev: overlay.rev,
+  updatedAt: overlay.updatedAt,
+  error: overlay.error ?? base.error,
+});
+
 const createReviewPersistence = (draftId: string): ReviewPersistence => {
   let released = false;
   const isReleased = () => released;
@@ -201,12 +219,15 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
 
   const strategy = debounceStrategy({ wait: REVIEW_PERSISTENCE_PACE_WAIT_MS });
 
+  let storeKind: 'indexeddb' | 'memory' | undefined;
+
   const deriveSnapshot = (): ReviewPersistenceSnapshot => {
     if (released) {
       return {
         status: 'idle',
         failedFieldKeys: new Map(),
         pendingCount: entries.size,
+        durable: storeKind === 'indexeddb',
       };
     }
     const active = [...entries.values()];
@@ -229,6 +250,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
         failedEntries.map((entry) => [entry.rowId, Object.keys(entry.patch)])
       ),
       pendingCount: active.length,
+      durable: storeKind === 'indexeddb',
     };
   };
 
@@ -258,11 +280,55 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     retryTimer = undefined;
   };
 
+  const channel =
+    typeof BroadcastChannel !== 'undefined'
+      ? new BroadcastChannel(`ploutizo-pending-import:${draftId}`)
+      : null;
+
   const persistEntry = (entry: PendingImportDraftPatch) => {
     void rawStorePromise
       .then((resolvedStore) => resolvedStore.put(entry))
       .catch(() => undefined);
+    try {
+      channel?.postMessage(entry);
+    } catch {
+      // Another tab receiving is best effort; the shared store still merges on load.
+    }
   };
+
+  const persistMergedSilently = (entry: PendingImportDraftPatch) => {
+    void rawStorePromise
+      .then((resolvedStore) => resolvedStore.put(entry))
+      .catch(() => undefined);
+  };
+
+  if (channel) {
+    channel.onmessage = (event: MessageEvent<unknown>) => {
+      if (isReleased()) return;
+      const data = event.data as {
+        rowId?: unknown;
+        patch?: unknown;
+      } | null;
+      if (
+        !data ||
+        typeof data.rowId !== 'string' ||
+        typeof data.patch !== 'object' ||
+        data.patch === null
+      ) {
+        return;
+      }
+      const incoming = data as unknown as PendingImportDraftPatch;
+      const existing = entries.get(incoming.rowId);
+      const merged = existing
+        ? mergePendingEntries(existing, incoming)
+        : incoming;
+      if (existing && merged.rev === existing.rev) return;
+      entries.set(incoming.rowId, merged);
+      persistMergedSilently(merged);
+      notify();
+      void drainNow();
+    };
+  }
 
   const removeEntry = (rowId: string, rev: string) => {
     if (entries.get(rowId)?.rev !== rev) return;
@@ -437,12 +503,22 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
 
   const rawStorePromise = getPendingImportDraftPatchStore(draftId);
   const storePromise = rawStorePromise.then(async (resolvedStore) => {
+    storeKind = resolvedStore.kind;
     const loaded = await resolvedStore.list().catch(() => []);
     for (const entry of loaded) {
-      if (!entries.has(entry.rowId)) {
+      const existing = entries.get(entry.rowId);
+      if (!existing) {
         entries.set(entry.rowId, entry);
+        continue;
       }
+      // Edits accepted while the store was opening must not clobber the
+      // stored entry for the same row. Union both field sets and write the
+      // merged entry back so the on-disk copy converges too.
+      const merged = mergePendingEntries(entry, existing);
+      entries.set(entry.rowId, merged);
+      persistMergedSilently(merged);
     }
+    notify();
     return resolvedStore;
   });
 
@@ -543,6 +619,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', onOnline);
     }
+    channel?.close();
     if (latestTx?.state === 'pending') latestTx.rollback();
     latestTx = null;
     abortDirtySignal();

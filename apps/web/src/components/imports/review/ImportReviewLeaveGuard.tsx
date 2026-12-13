@@ -1,4 +1,7 @@
-import { useImportReviewAutosaveHasUnsavedWork } from '@/lib/data-access/imports/useImportReviewAutosave';
+import {
+  useImportReviewAutosaveDurable,
+  useImportReviewAutosaveHasUnsavedWork,
+} from '@/lib/data-access/imports/useImportReviewAutosave';
 import { useImportReviewLeaveGuard } from './useImportReviewLeaveGuard';
 
 interface ImportReviewLeaveGuardProps {
@@ -12,6 +15,7 @@ export const ImportReviewLeaveGuard = ({
   flush,
 }: ImportReviewLeaveGuardProps) => {
   const hasUnsavedWork = useImportReviewAutosaveHasUnsavedWork(draftId);
-  useImportReviewLeaveGuard({ hasUnsavedWork, flush });
+  const durable = useImportReviewAutosaveDurable(draftId);
+  useImportReviewLeaveGuard({ hasUnsavedWork, durable, flush });
   return null;
 };

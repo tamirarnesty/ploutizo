@@ -38,6 +38,10 @@ export const useImportReviewAutosaveHasUnsavedWork = (
   draftId: string
 ): boolean => useReviewPersistenceSlice(draftId, selectHasUnsavedWork);
 
+/** True only when pending edits survive reloads (IndexedDB-backed store). */
+export const useImportReviewAutosaveDurable = (draftId: string): boolean =>
+  useReviewPersistenceSlice(draftId, (snapshot) => snapshot.durable);
+
 /** Per-row persist failure for status icons without draft-wide array subscriptions. */
 export const useImportReviewAutosaveRowFailed = (
   draftId: string,

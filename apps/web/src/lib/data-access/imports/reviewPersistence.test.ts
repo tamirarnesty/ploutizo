@@ -552,6 +552,94 @@ describe('Review persistence', () => {
     });
   });
 
+  describe('recovery and cross-tab merge', () => {
+    it('merges edits made during recovery with stored pending fields', async () => {
+      await loadCollection();
+      const store = await getPendingImportDraftPatchStore(draftId);
+      await store.put({
+        rowId: 'row_1',
+        patch: { reviewDescription: 'Stored desc' },
+        originalValues: { reviewDescription: 'Coffee' },
+        rev: 'stored-rev',
+        updatedAt: '2026-05-20T12:00:00.000Z',
+        error: null,
+      });
+      vi.mocked(fetchUpdateImportDraftRows).mockResolvedValue(
+        savedRow({
+          reviewDescription: 'Stored desc',
+          reviewNotes: 'Live notes',
+          updatedAt: '2026-05-20T12:00:17.000Z',
+        })
+      );
+
+      vi.useFakeTimers();
+      const persistence = getReviewPersistence(draftId);
+      // Edit in the same tick, before the stored list resolves.
+      persistence.edit('row_1', { reviewNotes: 'Live notes' });
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS + 1000);
+
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+        draftId,
+        [
+          {
+            id: 'row_1',
+            reviewDescription: 'Stored desc',
+            reviewNotes: 'Live notes',
+          },
+        ],
+        expect.any(String)
+      );
+      expect(persistence.getSnapshot()).toMatchObject({
+        status: 'saved',
+        pendingCount: 0,
+      });
+      expect(await store.list()).toEqual([]);
+    });
+
+    it('merges fields edited in another tab', async () => {
+      if (typeof BroadcastChannel === 'undefined') return;
+      await loadCollection();
+      vi.mocked(fetchUpdateImportDraftRows).mockResolvedValue(
+        savedRow({
+          reviewDescription: 'Tab A',
+          reviewNotes: 'Tab B',
+          updatedAt: '2026-05-20T12:00:19.000Z',
+        })
+      );
+
+      const persistence = getReviewPersistence(draftId);
+      persistence.edit('row_1', { reviewDescription: 'Tab A' });
+      const otherTab = new BroadcastChannel(
+        `ploutizo-pending-import:${draftId}`
+      );
+      otherTab.postMessage({
+        rowId: 'row_1',
+        patch: { reviewNotes: 'Tab B' },
+        originalValues: { reviewNotes: null },
+        rev: 'tab-b-rev',
+        updatedAt: new Date().toISOString(),
+        error: null,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      otherTab.close();
+
+      await persistence.flush();
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+        draftId,
+        [{ id: 'row_1', reviewDescription: 'Tab A', reviewNotes: 'Tab B' }],
+        expect.any(String)
+      );
+      expect(persistence.getSnapshot().pendingCount).toBe(0);
+    });
+
+    it('reports durable false when the store is memory-backed', async () => {
+      await loadCollection();
+      const persistence = getReviewPersistence(draftId);
+      await persistence.flush();
+      expect(persistence.getSnapshot().durable).toBe(false);
+    });
+  });
+
   describe('subscribe', () => {
     it('notifies subscribers when work is queued and stops after unsubscribe', async () => {
       await loadCollection();
@@ -750,25 +838,15 @@ describe('Review persistence', () => {
         getImportDraftRowsCollection(draftId).get('row_1')
       ).toBeUndefined();
 
-      // The pending entry survives and drains under the new scope.
-      vi.mocked(fetchUpdateImportDraftRows).mockResolvedValue(
-        savedRow({
-          reviewDescription: 'Held across switch',
-          updatedAt: '2026-05-20T12:00:06.000Z',
-        })
-      );
-      const restored = getReviewPersistence(draftId);
-      await restored.flush();
-      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
-
-      expect(restored.getSnapshot()).toMatchObject({
-        status: 'saved',
+      // Working-set replacement ends the session: pending stores clear so
+      // edited field values never sit at rest beyond their owning session.
+      await vi.advanceTimersByTimeAsync(0);
+      const store = await getPendingImportDraftPatchStore(draftId);
+      expect(await store.list()).toEqual([]);
+      expect(getReviewPersistence(draftId).getSnapshot()).toMatchObject({
+        status: 'idle',
         pendingCount: 0,
       });
-      expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(2);
-      expect(
-        getImportDraftRowsCollection(draftId).get('row_1')?.updatedAt
-      ).toBe('2026-05-20T12:00:06.000Z');
     });
   });
 });

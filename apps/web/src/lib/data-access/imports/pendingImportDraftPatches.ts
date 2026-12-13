@@ -23,6 +23,8 @@ export interface PendingImportDraftPatch {
 }
 
 export interface PendingImportDraftPatchStore {
+  /** IndexedDB survives reloads. Memory is page-lifetime only. */
+  kind: 'indexeddb' | 'memory';
   list: () => Promise<PendingImportDraftPatch[]>;
   put: (entry: PendingImportDraftPatch) => Promise<void>;
   remove: (rowId: string, rev: string) => Promise<void>;
@@ -40,6 +42,7 @@ const createMemoryStore = (draftId: string): PendingImportDraftPatchStore => {
   }
   const store = entries;
   return {
+    kind: 'memory',
     list: async () => [...store.values()],
     put: async (entry) => {
       store.set(entry.rowId, entry);
@@ -74,6 +77,7 @@ const createIndexedDbStore = async (
   });
   const db = await Promise.race([opened, timeout]);
   return {
+    kind: 'indexeddb',
     list: () =>
       executeTransaction(db, STORE_NAME, 'readonly', (_tx, stores) =>
         getAll<PendingImportDraftPatch>(stores[STORE_NAME])
@@ -108,6 +112,7 @@ const createIndexedDbStore = async (
 };
 
 const storePromises = new Map<string, Promise<PendingImportDraftPatchStore>>();
+const openedDraftIds = new Set<string>();
 
 /**
  * One store per draft. IndexedDB when available, in-memory otherwise
@@ -117,6 +122,7 @@ const storePromises = new Map<string, Promise<PendingImportDraftPatchStore>>();
 export const getPendingImportDraftPatchStore = (
   draftId: string
 ): Promise<PendingImportDraftPatchStore> => {
+  openedDraftIds.add(draftId);
   const existing = storePromises.get(draftId);
   if (existing) return existing;
   const created = createIndexedDbStore(draftId).catch(() =>
@@ -126,8 +132,28 @@ export const getPendingImportDraftPatchStore = (
   return created;
 };
 
+/**
+ * Working-set replacement (sign-out or household switch) ends the session
+ * that owned these edits. Clear every opened draft's store so field values
+ * never sit at rest beyond the session that created them.
+ */
+export const clearAllPendingImportDraftPatchStores = async () => {
+  const draftIds = [...openedDraftIds];
+  await Promise.all(
+    draftIds.map(async (draftId) => {
+      const created = storePromises.get(draftId);
+      storePromises.delete(draftId);
+      memoryStores.delete(draftId);
+      if (!created) return;
+      const store = await created.catch(() => undefined);
+      await store?.clear().catch(() => undefined);
+    })
+  );
+};
+
 /** Test seam: drop cached store handles so a fresh backend can be chosen. */
 export const resetPendingImportDraftPatchStoresForTests = () => {
   storePromises.clear();
   memoryStores.clear();
+  openedDraftIds.clear();
 };
