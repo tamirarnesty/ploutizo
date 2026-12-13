@@ -537,51 +537,27 @@ jobs:
 
       # Schema-only copy of production: structure with zero rows. The seed
       # script below then fills preview-seed with fixture data only.
+      # branch_type: schema-only is supported by create-branch-action v6;
+      # db_url is the direct (non-pooled) connection string for seeding.
       - name: Create schema-only preview-seed from production
         id: create-seed
-        env:
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
-        run: |
-          set -euo pipefail
-          branches_json=$(curl -sf \
-            "https://console.neon.tech/api/v2/projects/${NEON_PROJECT_ID}/branches" \
-            -H "Authorization: Bearer ${NEON_API_KEY}")
-          production_id=$(jq -r \
-            '.branches[] | select(.name == "production") | .id' \
-            <<<"$branches_json")
-          if [[ -z "$production_id" ]]; then
-            echo "Neon production branch not found" >&2
-            exit 1
-          fi
-          payload=$(jq -n --arg parent_id "$production_id" '{
-            branch: {name: "preview-seed"},
-            endpoints: [{type: "read_write"}],
-            init_source: {type: "schema-only", parent_id: $parent_id}
-          }')
-          curl -sf -X POST \
-            "https://console.neon.tech/api/v2/projects/${NEON_PROJECT_ID}/branches" \
-            -H "Authorization: Bearer ${NEON_API_KEY}" \
-            -H "Content-Type: application/json" \
-            -d "$payload" \
-            -o "$RUNNER_TEMP/create-preview-seed.json"
-          database_url=$(jq -r '.connection_uris[0].connection_uri // empty' \
-            "$RUNNER_TEMP/create-preview-seed.json")
-          if [[ -z "$database_url" ]]; then
-            echo "Neon create-branch response contained no connection URI" >&2
-            exit 1
-          fi
-          echo "::add-mask::${database_url}"
-          echo "database_url=${database_url}" >> "$GITHUB_OUTPUT"
+        uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch_name: preview-seed
+          parent_branch: production
+          branch_type: schema-only
+          database: ploutizo
+          api_key: ${{ secrets.NEON_API_KEY }}
 
       # Defense in depth before seeding: the database must be a non-prod
       # Neon host and both Clerk keys must be test keys. Values are never
       # printed; the helper reports only which variable failed.
       - name: Check seed preflight
         env:
-          DATABASE_URL: ${{ steps.create-seed.outputs.database_url }}
-          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
-          CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
+          DATABASE_URL: ${{ steps.create-seed.outputs.db_url }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY || secrets.CLERK_SECRET_KEY }}
+          CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY || secrets.CLERK_PUBLISHABLE_KEY }}
           BLOCKED_DB_HOSTS: ${{ vars.NEON_PRODUCTION_HOST }}
         run: node .github/scripts/preview-decision.mjs seed-preflight
 
@@ -589,25 +565,40 @@ jobs:
       # but accounts seeded below carry institution ids (td, amex, ...)
       # with a foreign key into it. Restore the catalog rows from
       # packages/db/drizzle/0002_financial_institution_catalog.sql.
+      # Live production has schema drift: an extra `name text NOT NULL`
+      # column, so insert (id, name) when that column is present and
+      # (id) only otherwise; both paths are idempotent.
       - name: Seed financial institution catalog
         env:
-          DATABASE_URL: ${{ steps.create-seed.outputs.database_url }}
+          DATABASE_URL: ${{ steps.create-seed.outputs.db_url }}
         run: |
           set -euo pipefail
           cat > packages/db/.preview-catalog-seed.mjs <<'EOF'
           import { neon } from '@neondatabase/serverless';
 
           const sql = neon(process.env.DATABASE_URL);
+          const nameColumns = await sql`
+            SELECT column_name
+            FROM information_schema.columns
+            WHERE table_name = 'financial_institutions'
+              AND column_name = 'name'
+              AND is_nullable = 'NO'
+          `;
+          const needsName = nameColumns.length > 0;
           const catalog = [
-            'amex',
-            'cibc',
-            'pc_financial',
-            'td',
-            'rbc',
-            'wealthsimple',
+            { id: 'amex', name: 'American Express' },
+            { id: 'cibc', name: 'CIBC' },
+            { id: 'pc_financial', name: 'PC Financial' },
+            { id: 'td', name: 'TD' },
+            { id: 'rbc', name: 'RBC' },
+            { id: 'wealthsimple', name: 'Wealthsimple' },
           ];
-          for (const id of catalog) {
-            await sql`INSERT INTO financial_institutions (id) VALUES (${id}) ON CONFLICT (id) DO NOTHING`;
+          for (const { id, name } of catalog) {
+            if (needsName) {
+              await sql`INSERT INTO financial_institutions (id, name) VALUES (${id}, ${name}) ON CONFLICT (id) DO NOTHING`;
+            } else {
+              await sql`INSERT INTO financial_institutions (id) VALUES (${id}) ON CONFLICT (id) DO NOTHING`;
+            }
           }
           console.log('Ensured financial_institutions catalog rows');
           EOF
@@ -616,9 +607,9 @@ jobs:
 
       - name: Write cloud-environments seed env file
         env:
-          DATABASE_URL: ${{ steps.create-seed.outputs.database_url }}
-          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
-          CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
+          DATABASE_URL: ${{ steps.create-seed.outputs.db_url }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY || secrets.CLERK_SECRET_KEY }}
+          CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY || secrets.CLERK_PUBLISHABLE_KEY }}
           CLERK_WEBHOOK_SECRET: ${{ secrets.CLERK_WEBHOOK_SECRET }}
         run: |
           set -euo pipefail
