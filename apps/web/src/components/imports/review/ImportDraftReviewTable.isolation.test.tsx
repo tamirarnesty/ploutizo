@@ -6,7 +6,7 @@ import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account, Category, OrgMember } from '@ploutizo/validators';
 import { getActiveQueryClient } from '@/lib/access/working-set-registry';
-import { confirmPersistIntoCollection } from '@/lib/data-access/imports/persistImportDraftBatch';
+import { confirmPersistIntoCollection } from '@/lib/data-access/imports/reviewPersistence';
 import {
   endImportDraftRowsCollections,
   getImportDraftRowsCollection,
