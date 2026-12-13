@@ -19,8 +19,10 @@ export const fetchAccounts = async (
   return r.data;
 };
 
+export const accountsQueryRootKey = ['accounts'] as const;
+
 export const accountsQueryKey = (includeArchived = false) => [
-  'accounts',
+  ...accountsQueryRootKey,
   { includeArchived },
 ];
 

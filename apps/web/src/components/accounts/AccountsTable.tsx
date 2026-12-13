@@ -23,18 +23,7 @@ import {
 } from '@/components/data-grid/dataGridSharedLayout';
 import { MemberAvatarGroup } from '@/components/members/MemberAvatarGroup';
 import { usePersistedPageSize } from '@/hooks/persistedPageSize';
-import { useEffectiveTablePageSize } from '@/hooks/useEffectiveTablePageSize';
 import type { ColumnDef } from '@tanstack/react-table';
-
-const countClientPageRows = (
-  totalRows: number,
-  pageIndex: number,
-  pageSize: number
-): number => {
-  if (totalRows === 0) return 0;
-  const remaining = totalRows - pageIndex * pageSize;
-  return Math.min(pageSize, Math.max(0, remaining));
-};
 
 interface AccountsTableProps {
   accounts: Account[];
@@ -50,29 +39,6 @@ export const AccountsTable = ({
   onAddClick,
 }: AccountsTableProps) => {
   const { pagination, setPagination } = usePersistedPageSize('accounts');
-
-  const loadedVisibleRowCount = isLoading
-    ? 0
-    : countClientPageRows(
-        accounts.length,
-        pagination.pageIndex,
-        pagination.pageSize
-      );
-
-  const effectivePageSize = useEffectiveTablePageSize(
-    'accounts',
-    pagination.pageSize,
-    loadedVisibleRowCount,
-    isLoading
-  );
-
-  const tablePagination = useMemo(
-    () =>
-      effectivePageSize === pagination.pageSize
-        ? pagination
-        : { ...pagination, pageSize: effectivePageSize },
-    [pagination, effectivePageSize]
-  );
 
   const columns = useMemo<ColumnDef<DataGridFeatures, Account>[]>(
     () => [
@@ -189,7 +155,7 @@ export const AccountsTable = ({
     features: dataGridFeatures,
     data: accounts,
     columns,
-    state: { pagination: tablePagination },
+    state: { pagination },
     onPaginationChange: setPagination,
   });
 

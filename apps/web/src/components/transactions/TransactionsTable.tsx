@@ -20,7 +20,6 @@ import {
   DATA_GRID_PAGINATION_ROW_CLASSNAME,
   PAGINATED_DATA_GRID_SCROLL_ORIENTATION,
 } from '@/components/data-grid/dataGridSharedLayout';
-import { useEffectiveTablePageSize } from '@/hooks/useEffectiveTablePageSize';
 import { usePreloadLucideIcons } from '@/components/categories/usePreloadLucideIcons';
 import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
 import { TRANSACTION_COLUMN_PINNING } from '@/lib/prefs/transactionColumnLayout';
@@ -119,13 +118,6 @@ export const TransactionsTable = ({
     [moveColumn]
   );
 
-  const effectivePageSize = useEffectiveTablePageSize(
-    'transactions',
-    limit,
-    isLoading ? 0 : transactions.length,
-    isLoading
-  );
-
   const renderRowContextMenu = useCallback(
     (transaction: TransactionRow) => (
       <TransactionRowActionMenuItems
@@ -147,7 +139,7 @@ export const TransactionsTable = ({
     manualSorting: true,
     rowCount: total,
     state: {
-      pagination: { pageIndex: page - 1, pageSize: effectivePageSize },
+      pagination: { pageIndex: page - 1, pageSize: limit },
       sorting: [{ id: sort ?? 'date', desc: order === 'desc' }],
       columnOrder,
       columnPinning: TRANSACTION_COLUMN_PINNING,

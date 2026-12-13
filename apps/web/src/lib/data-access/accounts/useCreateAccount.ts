@@ -1,8 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { accountSchema, dataEnvelope } from '@ploutizo/validators';
 import type { Account } from '@ploutizo/validators';
 import { invalidateImportTargetsQuery } from '@/lib/data-access/imports/invalidateImportTargetsQuery';
-import { useInvalidatingMutation } from '@/lib/data-access/useInvalidatingMutation';
+import { useOptimisticListMutation } from '@/lib/data-access/optimisticListMutation';
 import { apiFetch } from '@/lib/queryClient';
+import { accountsQueryRootKey } from './useGetAccounts';
 
 interface CreateAccountBody {
   name: string;
@@ -23,8 +25,22 @@ export const createAccount = async (
   return r.data;
 };
 
-export const useCreateAccount = () =>
-  useInvalidatingMutation(createAccount, [
-    ['accounts'],
-    invalidateImportTargetsQuery,
-  ]);
+export const useCreateAccount = () => {
+  const qc = useQueryClient();
+  return useOptimisticListMutation<Account, CreateAccountBody, Account>({
+    queryKey: accountsQueryRootKey,
+    mutationFn: createAccount,
+    onSuccess: (created) => {
+      qc.setQueriesData<Account[]>(
+        { queryKey: accountsQueryRootKey },
+        (items) =>
+          items === undefined || items.some((a) => a.id === created.id)
+            ? items
+            : [...items, created]
+      );
+    },
+    onSettled: () => {
+      invalidateImportTargetsQuery(qc);
+    },
+  });
+};

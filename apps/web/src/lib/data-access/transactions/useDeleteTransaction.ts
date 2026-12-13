@@ -3,37 +3,30 @@ import type { TransactionListResponse } from '@ploutizo/validators';
 import { invalidateSpendQueries } from '@/lib/data-access/invalidateSpendQueries';
 import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import { apiSend } from '@/lib/queryClient';
+import { transactionsQueryRootKey } from './useGetTransactions';
+import type { QueryKey } from '@tanstack/react-query';
 
-type Snapshot = [unknown[], TransactionListResponse | undefined][];
+type Snapshot = [QueryKey, TransactionListResponse | undefined][];
 
 export const useDeleteTransaction = () => {
   const qc = useQueryClient();
-  const transactionsQueryKey = ['transactions'];
   return useHouseholdMutation({
     mutationFn: (id: string) =>
       apiSend(`/api/transactions/${id}`, {
         method: 'DELETE',
       }),
 
-    onMutate: async (_id: string): Promise<{ snapshots: Snapshot }> => {
-      // Cancel any in-flight refetches so they don't overwrite the optimistic update
-      await qc.cancelQueries({ queryKey: transactionsQueryKey });
+    onMutate: async (id: string): Promise<{ snapshots: Snapshot }> => {
+      await qc.cancelQueries({ queryKey: transactionsQueryRootKey });
 
-      // Snapshot every currently-cached transactions page/filter combo
       const snapshots = qc.getQueriesData<TransactionListResponse>({
-        queryKey: transactionsQueryKey,
-      }) as Snapshot;
+        queryKey: transactionsQueryRootKey,
+      });
 
-      return { snapshots };
-      // NOTE: setQueriesData moved to onSuccess so row disappears after toast/close
-    },
-
-    onSuccess: (_data, id) => {
-      // Remove the deleted row from all list caches after toast and sheet close have fired
       qc.setQueriesData<TransactionListResponse>(
-        { queryKey: transactionsQueryKey },
+        { queryKey: transactionsQueryRootKey },
         (old) => {
-          // Skip detail queries (TransactionRow shape) — only update list responses
+          // Search queries cache TransactionRow[] under the same prefix. Skip those entries.
           if (!old || !Array.isArray(old.data)) return old;
           return {
             ...old,
@@ -42,6 +35,8 @@ export const useDeleteTransaction = () => {
           };
         }
       );
+
+      return { snapshots };
     },
 
     onError: (_err, _id, context) => {

@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import type { DateRangeOperator } from '@ploutizo/types';
 import type { TransactionListResponse } from '@ploutizo/validators';
 import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
@@ -22,10 +22,13 @@ export interface TransactionQueryParams {
   importLink?: { batchId: string; outcome: 'created' | 'matched' };
 }
 
+export const transactionsQueryRootKey = ['transactions'] as const;
+
 export const transactionsQueryOptions = (params: TransactionQueryParams) =>
   queryOptions({
-    queryKey: ['transactions', params],
+    queryKey: [...transactionsQueryRootKey, params],
     queryFn: ({ signal }) => fetchTransactions(params, signal),
+    placeholderData: keepPreviousData,
   });
 
 export const useGetTransactions = (

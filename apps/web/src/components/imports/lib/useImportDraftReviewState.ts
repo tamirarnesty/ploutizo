@@ -118,21 +118,3 @@ export const useImportDraftReviewState = ({
     isLoading,
   };
 };
-
-export const countImportReviewPageRows = (
-  totalRows: number,
-  pageIndex: number,
-  pageSize: number
-): number => {
-  if (totalRows === 0) return 0;
-  const remaining = totalRows - pageIndex * pageSize;
-  return Math.min(pageSize, Math.max(0, remaining));
-};
-
-export const resolveImportReviewTablePagination = (
-  pagination: PaginationState,
-  effectivePageSize: number
-): PaginationState =>
-  effectivePageSize === pagination.pageSize
-    ? pagination
-    : { ...pagination, pageSize: effectivePageSize };

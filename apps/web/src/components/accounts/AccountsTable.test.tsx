@@ -10,10 +10,6 @@ vi.mock('@/hooks/persistedPageSize', () => ({
   }),
 }));
 
-vi.mock('@/hooks/useEffectiveTablePageSize', () => ({
-  useEffectiveTablePageSize: () => 25,
-}));
-
 describe('AccountsTable', () => {
   it('shows the account creation call to action for a loaded empty account list', async () => {
     const user = userEvent.setup();

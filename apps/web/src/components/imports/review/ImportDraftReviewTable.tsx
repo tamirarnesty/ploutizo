@@ -23,14 +23,9 @@ import {
   VIEWPORT_FILLED_DATA_GRID_SCROLL_ORIENTATION,
   VIEWPORT_FILLED_DATA_GRID_SHELL_CLASSNAME,
 } from '@/components/data-grid/dataGridSharedLayout';
-import { useEffectiveTablePageSize } from '@/hooks/useEffectiveTablePageSize';
 import { IMPORT_REVIEW_PAGE_SIZE_OPTIONS } from '@/lib/prefs';
 import { shouldDefaultExpandImportRow } from '../lib/importPresentation';
 import { sortImportReviewRows } from '../lib/sortImportReviewRows';
-import {
-  countImportReviewPageRows,
-  resolveImportReviewTablePagination,
-} from '../lib/useImportDraftReviewState';
 import { useOptionalImportDraftReviewContext } from './ImportDraftReviewContext';
 import {
   ImportReviewColumnsRuntimeContext,
@@ -242,24 +237,6 @@ export const ImportDraftReviewTable = ({
     isLoading,
   } = reviewState;
 
-  const { pageIndex, pageSize } = pagination;
-
-  const loadedVisibleRowCount = isLoading
-    ? 0
-    : countImportReviewPageRows(rows.length, pageIndex, pageSize);
-
-  const effectivePageSize = useEffectiveTablePageSize(
-    'import-review',
-    pageSize,
-    loadedVisibleRowCount,
-    isLoading
-  );
-
-  const tablePagination = useMemo(
-    () => resolveImportReviewTablePagination(pagination, effectivePageSize),
-    [pagination, effectivePageSize]
-  );
-
   const reviewContext = useOptionalImportDraftReviewContext();
   // A newly focused row clears the sort so the row shows where the issue list points.
   const [sortingState, setSortingState] = useState<{
@@ -361,8 +338,8 @@ export const ImportDraftReviewTable = ({
       <ImportDraftReviewGrid
         draftId={draftId ?? ''}
         tableRows={tableRows}
-        pageIndex={tablePagination.pageIndex}
-        pageSize={tablePagination.pageSize}
+        pageIndex={pagination.pageIndex}
+        pageSize={pagination.pageSize}
         sorting={sorting}
         recordCount={rows.length}
         isLoading={isLoading}
