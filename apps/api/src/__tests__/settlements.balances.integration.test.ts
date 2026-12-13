@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '@ploutizo/db';
 import {
@@ -16,6 +16,7 @@ const ORG_ID = `org_settlements_${crypto.randomUUID()}`;
 type MemberKey = 'alice' | 'bob' | 'carol' | 'dave';
 
 const memberIds = {} as Record<MemberKey, string>;
+const createdUserIds: string[] = [];
 let cardAId = '';
 let cardBId = '';
 
@@ -29,6 +30,7 @@ const insertMember = async (key: MemberKey, firstName: string) => {
       lastName: 'Settlement',
     })
     .returning({ id: users.id });
+  createdUserIds.push(user.id);
   const [member] = await db
     .insert(orgMembers)
     .values({ orgId: ORG_ID, userId: user.id })
@@ -167,6 +169,41 @@ describe('fetchSettlementBalances — bucketing (integration oracle)', () => {
       description: 'B bob personal',
       assignees: [{ member: 'bob', amountCents: 700 }],
     });
+    // Card B large buckets: each total exceeds the signed 32-bit int range.
+    await insertTx({
+      accountId: cardBId,
+      type: 'expense',
+      amount: 1_500_000_000,
+      description: 'B dave large 1',
+      assignees: [{ member: 'dave', amountCents: 1_500_000_000 }],
+    });
+    await insertTx({
+      accountId: cardBId,
+      type: 'expense',
+      amount: 1_500_000_000,
+      description: 'B dave large 2',
+      assignees: [{ member: 'dave', amountCents: 1_500_000_000 }],
+    });
+    await insertTx({
+      accountId: cardBId,
+      type: 'expense',
+      amount: 1_500_000_000,
+      description: 'B shared large 1',
+      assignees: [
+        { member: 'bob', amountCents: 750_000_000 },
+        { member: 'carol', amountCents: 750_000_000 },
+      ],
+    });
+    await insertTx({
+      accountId: cardBId,
+      type: 'expense',
+      amount: 1_500_000_000,
+      description: 'B shared large 2',
+      assignees: [
+        { member: 'bob', amountCents: 750_000_000 },
+        { member: 'carol', amountCents: 750_000_000 },
+      ],
+    });
     // Non-qualifying account type: ignored everywhere.
     await insertTx({
       accountId: chequing.id,
@@ -179,6 +216,7 @@ describe('fetchSettlementBalances — bucketing (integration oracle)', () => {
 
   afterAll(async () => {
     await db.delete(orgs).where(eq(orgs.id, ORG_ID));
+    await db.delete(users).where(inArray(users.id, createdUserIds));
   });
 
   const rowFor = async (accountId: string, member: MemberKey) => {
@@ -196,13 +234,20 @@ describe('fetchSettlementBalances — bucketing (integration oracle)', () => {
     expect((await rowFor(cardAId, 'bob')).personalBalanceCents).toBe(0);
     expect((await rowFor(cardBId, 'bob')).personalBalanceCents).toBe(700);
     expect((await rowFor(cardBId, 'alice')).personalBalanceCents).toBe(0);
+    // 2 × 1.5B exceeds int4 max (2,147,483,647) — must not overflow.
+    expect((await rowFor(cardBId, 'dave')).personalBalanceCents).toBe(
+      3_000_000_000
+    );
   });
 
   it('counts each shared transaction once, with refund signing', async () => {
     // 3000 + 1200 - 600 + 900, each counted once despite multiple assignees.
     expect((await rowFor(cardAId, 'alice')).sharedBalanceCents).toBe(4500);
     expect((await rowFor(cardAId, 'bob')).sharedBalanceCents).toBe(4500);
-    expect((await rowFor(cardBId, 'bob')).sharedBalanceCents).toBe(0);
+    // Card B: 2 × 1.5B shared, also beyond int4 — must not overflow.
+    expect((await rowFor(cardBId, 'bob')).sharedBalanceCents).toBe(
+      3_000_000_000
+    );
   });
 
   it('unions and sorts shared participants; personal-only members excluded', async () => {
@@ -215,7 +260,15 @@ describe('fetchSettlementBalances — bucketing (integration oracle)', () => {
     expect((await rowFor(cardAId, 'dave')).sharedParticipantIds).toEqual(
       expected
     );
-    expect((await rowFor(cardBId, 'bob')).sharedParticipantIds).toEqual([]);
+    const expectedB = [memberIds.bob, memberIds.carol].sort((a, b) =>
+      a.localeCompare(b)
+    );
+    expect((await rowFor(cardBId, 'bob')).sharedParticipantIds).toEqual(
+      expectedB
+    );
+    expect((await rowFor(cardBId, 'alice')).sharedParticipantIds).toEqual(
+      expectedB
+    );
   });
 
   it('card identity: personal total + shared equals unique signed amounts', async () => {
