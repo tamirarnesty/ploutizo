@@ -1,10 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
-import type {
-  HouseholdMutationFunctionContext,
-  HouseholdMutationOptions,
-} from '@/lib/data-access/useHouseholdQuery';
-import type { QueryKey } from '@tanstack/react-query';
+import type { QueryKey, UseMutationOptions } from '@tanstack/react-query';
 
 type OptimisticListContext<TItem> = {
   snapshots: [QueryKey, TItem[] | undefined][];
@@ -15,12 +11,7 @@ type OptimisticListMutationConfig<TItem, TVariables, TData, TError> = {
   mutationFn: (variables: TVariables) => Promise<TData>;
   updateCache?: (items: TItem[], variables: TVariables) => TItem[];
 } & Omit<
-  HouseholdMutationOptions<
-    TData,
-    TError,
-    TVariables,
-    OptimisticListContext<TItem>
-  >,
+  UseMutationOptions<TData, TError, TVariables, OptimisticListContext<TItem>>,
   'mutationFn' | 'onMutate'
 >;
 
@@ -55,9 +46,8 @@ export const useOptimisticListMutation = <
   return useHouseholdMutation({
     ...rest,
     mutationFn,
-    onMutate: async (variables, context: HouseholdMutationFunctionContext) => {
+    onMutate: async (variables) => {
       await qc.cancelQueries({ queryKey });
-      context.checkpointWorkingSet();
       const snapshots = qc.getQueriesData<TItem[]>({
         queryKey,
       });
