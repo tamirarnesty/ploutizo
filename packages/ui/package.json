@@ -62,7 +62,6 @@
     "./components/*": "./src/components/*.tsx",
     "./components/badge-variants": "./src/components/badge-variants.ts",
     "./components/button-variants": "./src/components/button-variants.ts",
-    "./components/button-group-variants": "./src/components/button-group-variants.ts",
     "./components/toggle-variants": "./src/components/toggle-variants.ts",
     "./components/tabs-variants": "./src/components/tabs-variants.ts",
     "./components/sonner-api": "./src/components/sonner-api.ts",
