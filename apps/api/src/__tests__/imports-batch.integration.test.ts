@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { systemDb } from '@ploutizo/db/system';
 import {
+  accounts as accountsTable,
   importBatchRows,
+  importBatches,
+  importTransactionLinks,
   transactionAssignees,
   transactions,
 } from '@ploutizo/db/schema';
@@ -25,6 +28,8 @@ import {
   lockImportDraftBatch,
 } from '@/data/import-draft-rows';
 import { updateImportDraftRows } from '@/services/imports';
+import { continueImportDraft } from '@/services/import-continue';
+import { finalizeImportDraft } from '@/services/import-finalize';
 
 const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 const ORG_A = `org_impbatch_a_${suffix}`;
@@ -241,6 +246,7 @@ describe('applyImportDraftRowPatches (U1 prototype oracle)', () => {
   let rowC3Id = '';
   let categoryCId = '';
   let tagCId = '';
+  let cardCId = '';
 
   const applyC = async (
     patches: Parameters<typeof applyImportDraftRowPatches>[2]
@@ -255,6 +261,8 @@ describe('applyImportDraftRowPatches (U1 prototype oracle)', () => {
     const member = await seedOrgMember(ORG_C, userId);
     expect(member.id).toBeTruthy();
     const card = await seedAccount(ORG_C, 'Card C', null, 'credit_card');
+    cardCId = card.id;
+    await seedAccount(ORG_C, 'Chequing C');
     const batch = await seedImportBatch(ORG_C, card.id);
     batchCId = batch.id;
     categoryCId = (await seedCategory(ORG_C, 'Cafe')).id;
@@ -377,5 +385,156 @@ describe('applyImportDraftRowPatches (U1 prototype oracle)', () => {
       patchReviewType: 'settlement',
       patchHasCounterpart: true,
     });
+  });
+
+  it('service: notes patch succeeds over a dangling stored assignee', async () => {
+    const result = await updateImportDraftRows(ORG_C, batchCId, {
+      rows: [{ id: rowC2Id, reviewNotes: 'service notes' }],
+    });
+    expect(result.rows[0]?.reviewNotes).toBe('service notes');
+    expect((await getDraftRow(rowC2Id))?.reviewNotes).toBe('service notes');
+  });
+
+  it('service: first failure in input order wins', async () => {
+    await expect(
+      updateImportDraftRows(ORG_C, batchCId, {
+        rows: [
+          { id: rowC1Id, reviewCategoryId: MISSING_UUID },
+          { id: MISSING_UUID, reviewNotes: 'x' },
+        ],
+      })
+    ).rejects.toMatchObject({ message: 'Category not found' });
+  });
+
+  it('service: no-op patch returns stored updatedAt and writes nothing', async () => {
+    const result = await updateImportDraftRows(ORG_C, batchCId, {
+      rows: [{ id: rowC3Id, reviewNotes: null }],
+    });
+    expect(new Date(result.rows[0]?.updatedAt ?? '').toISOString()).toBe(
+      '2026-01-01T00:00:00.000Z'
+    );
+    expect((await getDraftRow(rowC3Id))?.updatedAt.toISOString()).toBe(
+      '2026-01-01T00:00:00.000Z'
+    );
+  });
+
+  it('service: settlement policy violation on counterpart touch', async () => {
+    await expect(
+      updateImportDraftRows(ORG_C, batchCId, {
+        rows: [
+          {
+            id: rowC1Id,
+            reviewType: 'settlement',
+            reviewCounterpartAccountId: cardCId,
+          },
+        ],
+      })
+    ).rejects.toMatchObject({
+      code: 'TRANSACTION_ACCOUNT_POLICY_VIOLATION',
+    });
+    expect((await getDraftRow(rowC1Id))?.reviewType).toBe('expense');
+  });
+
+  it('service: type touch over an archived stored counterpart 404s', async () => {
+    const funding = await seedAccount(ORG_C, 'Funding C');
+    const row = await seedImportDraftRow(ORG_C, batchCId, 4, {
+      reviewCounterpartAccountId: funding.id,
+    });
+    await systemDb
+      .update(accountsTable)
+      .set({ archivedAt: new Date() })
+      .where(eq(accountsTable.id, funding.id));
+
+    await expect(
+      updateImportDraftRows(ORG_C, batchCId, {
+        rows: [{ id: row.id, reviewType: 'settlement' }],
+      })
+    ).rejects.toMatchObject({ message: 'Account not found' });
+  });
+});
+
+describe('continue/finalize pipeline (integration oracle)', () => {
+  const ORG_D = `org_impbatch_d_${suffix}`;
+  let batchDId = '';
+  let rowD1Id = '';
+  let rowD2Id = '';
+
+  beforeAll(async () => {
+    await seedOrg(ORG_D);
+    const memberD = await seedOrgMember(ORG_D, userId);
+    const card = await seedAccount(ORG_D, 'Card D', null, 'credit_card');
+    const category = await seedCategory(ORG_D, 'Groceries');
+    const batch = await seedImportBatch(ORG_D, card.id);
+    batchDId = batch.id;
+    rowD1Id = (
+      await seedImportDraftRow(ORG_D, batchDId, 1, {
+        reviewCategoryId: category.id,
+        reviewAssigneeMemberIds: [memberD.id],
+      })
+    ).id;
+    rowD2Id = (
+      await seedImportDraftRow(ORG_D, batchDId, 2, {
+        reviewCategoryId: category.id,
+        reviewAssigneeMemberIds: [memberD.id],
+        reviewDescription: 'Tea',
+      })
+    ).id;
+  });
+
+  afterAll(async () => {
+    await systemDb
+      .delete(importTransactionLinks)
+      .where(eq(importTransactionLinks.batchId, batchDId));
+    await systemDb
+      .delete(transactions)
+      .where(eq(transactions.importBatchId, batchDId));
+    await deleteOrg(ORG_D);
+  });
+
+  it('previews lock-free, then finalizes and creates transactions once', async () => {
+    const request = {
+      orgId: ORG_D,
+      batchId: batchDId,
+      rowIds: [rowD1Id, rowD2Id],
+    };
+
+    const preview = await continueImportDraft(request);
+    expect(preview.created).toHaveLength(2);
+
+    const completed = await finalizeImportDraft(request);
+    expect(completed).toMatchObject({ status: 'completed', createdCount: 2 });
+
+    const created = await systemDb
+      .select()
+      .from(transactions)
+      .where(eq(transactions.importBatchId, batchDId));
+    expect(created).toHaveLength(2);
+
+    const links = await systemDb
+      .select()
+      .from(importTransactionLinks)
+      .where(eq(importTransactionLinks.batchId, batchDId));
+    expect(links).toHaveLength(2);
+
+    const batchRows = await systemDb
+      .select()
+      .from(importBatches)
+      .where(eq(importBatches.id, batchDId));
+    expect(batchRows[0]?.status).toBe('completed');
+  });
+
+  it('finalize again is idempotent and creates nothing new', async () => {
+    const completed = await finalizeImportDraft({
+      orgId: ORG_D,
+      batchId: batchDId,
+      rowIds: [rowD1Id, rowD2Id],
+    });
+    expect(completed).toMatchObject({ status: 'completed', createdCount: 2 });
+
+    const created = await systemDb
+      .select()
+      .from(transactions)
+      .where(eq(transactions.importBatchId, batchDId));
+    expect(created).toHaveLength(2);
   });
 });

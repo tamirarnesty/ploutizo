@@ -23,6 +23,7 @@ import type {
 import type {
   ImportDraftRowRecord,
   ImportDraftSummaryRow,
+  ImportDraftVerificationRow,
 } from '@/lib/queries/imports';
 import {
   listRefundTargetExpensesByIds,
@@ -54,7 +55,7 @@ export const refundTargetFactsRecordFromMap = (
 };
 
 export const toImportDraftDurableRowFromRecord = (
-  row: ImportDraftRowRecord,
+  row: ImportDraftRowRecord | ImportDraftVerificationRow,
   selectedForImport: boolean
 ): ImportDraftDurableRow =>
   toImportDraftDurableRow(

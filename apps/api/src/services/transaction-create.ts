@@ -53,6 +53,14 @@ type PlannedCreate = ReturnType<typeof planCreateTransactionWrite> & {
   refs: CreateReferences;
 };
 
+/** Facts already loaded by import verification, reused instead of reloading. */
+export interface PreloadedCreateFacts {
+  categoryIds: ReadonlySet<string>;
+  tagIds: ReadonlySet<string>;
+  memberIds: ReadonlySet<string>;
+  refundTargetIds: ReadonlySet<string>;
+}
+
 type CreateFacts = {
   accountsById: ReadonlyMap<string, AccountWriteReference>;
   categoryIds: ReadonlySet<string>;
@@ -89,7 +97,8 @@ const distinctIds = (ids: readonly (string | null)[]): string[] =>
 const loadCreateFacts = async (
   tx: Transaction,
   orgId: string,
-  planned: readonly PlannedCreate[]
+  planned: readonly PlannedCreate[],
+  preloaded?: PreloadedCreateFacts
 ): Promise<CreateFacts> => {
   const refs = planned.map((plan) => plan.refs);
   const batchIds = new Set(planned.map((plan) => plan.id));
@@ -101,24 +110,29 @@ const loadCreateFacts = async (
       refs.flatMap((ref) => [ref.accountId, ref.counterpartAccountId])
     )
   );
-  const categoryIds = await listCategoryIdsInOrg(
-    o,
-    distinctIds(refs.map((ref) => ref.categoryId))
-  );
-  const tagIds = await listTagIdsInOrg(
-    o,
-    distinctIds(refs.flatMap((ref) => ref.tagIds))
-  );
-  const memberIds = await listOrgMemberIdsInOrg(
-    o,
-    distinctIds(refs.flatMap((ref) => ref.memberIds))
-  );
-  const existingRefundTargetIds = await listTransactionIdsInOrg(
-    o,
-    distinctIds(refs.map((ref) => ref.refundOf)).filter(
-      (id) => !batchIds.has(id)
-    )
-  );
+  const categoryIds =
+    preloaded?.categoryIds ??
+    (await listCategoryIdsInOrg(
+      o,
+      distinctIds(refs.map((ref) => ref.categoryId))
+    ));
+  const tagIds =
+    preloaded?.tagIds ??
+    (await listTagIdsInOrg(o, distinctIds(refs.flatMap((ref) => ref.tagIds))));
+  const memberIds =
+    preloaded?.memberIds ??
+    (await listOrgMemberIdsInOrg(
+      o,
+      distinctIds(refs.flatMap((ref) => ref.memberIds))
+    ));
+  const existingRefundTargetIds = preloaded
+    ? new Set<string>()
+    : await listTransactionIdsInOrg(
+        o,
+        distinctIds(refs.map((ref) => ref.refundOf)).filter(
+          (id) => !batchIds.has(id)
+        )
+      );
   const importBatchIds = new Set<string>();
   for (const importBatchId of distinctIds(
     refs.map((ref) => ref.importBatchId)
@@ -135,7 +149,9 @@ const loadCreateFacts = async (
     categoryIds,
     tagIds,
     memberIds,
-    refundTargetIds: new Set([...existingRefundTargetIds, ...batchIds]),
+    refundTargetIds: preloaded
+      ? preloaded.refundTargetIds
+      : new Set([...existingRefundTargetIds, ...batchIds]),
     importBatchIds,
   };
 };
@@ -249,11 +265,12 @@ const insertPlanned = async (
 export const createTransactionsInTx = async (
   tx: Transaction,
   orgId: string,
-  items: readonly TransactionCreate[]
+  items: readonly TransactionCreate[],
+  preloaded?: PreloadedCreateFacts
 ): Promise<CreatedTransaction[]> => {
   if (items.length === 0) return [];
   const planned = items.map(planCreate);
-  const facts = await loadCreateFacts(tx, orgId, planned);
+  const facts = await loadCreateFacts(tx, orgId, planned, preloaded);
   for (const plan of planned) assertCreatePolicy(plan, facts);
 
   const rows = await insertPlanned(tx, orgId, planned);

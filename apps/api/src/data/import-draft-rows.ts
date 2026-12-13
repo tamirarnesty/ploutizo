@@ -144,6 +144,7 @@ const buildPatchContextSql = (
         r.review_type AS stored_review_type,
         r.parsed_type AS parsed_type,
         r.review_counterpart_account_id AS stored_counterpart_id,
+        sa.type AS stored_counterpart_type,
         CASE WHEN NOT p.has_review_category_id OR p.review_category_id IS NULL THEN NULL
              ELSE c.id IS NOT NULL END AS category_ok,
         ${arrayFlagSql(orgId, 'has_review_tag_ids', 'review_tag_ids', 'tags')} AS tags_ok,
@@ -180,6 +181,8 @@ const buildPatchContextSql = (
         ON a.id = p.review_counterpart_account_id AND a.org_id = ${orgId} AND a.archived_at IS NULL
       LEFT JOIN accounts da
         ON da.id = b.account_id AND da.org_id = ${orgId}
+      LEFT JOIN accounts sa
+        ON sa.id = r.review_counterpart_account_id AND sa.org_id = ${orgId} AND sa.archived_at IS NULL
       LEFT JOIN transactions rt
         ON rt.id = p.review_refund_of AND rt.org_id = ${orgId}
       LEFT JOIN transactions m
@@ -211,6 +214,7 @@ const buildPatchContextSql = (
       ctx.stored_review_type AS "storedReviewType",
       ctx.parsed_type AS "parsedType",
       ctx.stored_counterpart_id AS "storedCounterpartId",
+      ctx.stored_counterpart_type AS "storedCounterpartType",
       ctx.category_ok AS "categoryOk",
       ctx.tags_ok AS "tagsOk",
       ctx.members_ok AS "membersOk",
@@ -272,6 +276,7 @@ export interface PatchRowContext {
   patchHasReviewType: boolean;
   patchReviewType: string | null;
   storedCounterpartId: string | null;
+  storedCounterpartType: string | null;
   patchHasCounterpart: boolean;
   patchCounterpartId: string | null;
   counterpartType: string | null;
@@ -300,6 +305,7 @@ interface PatchStatementRow {
   storedReviewType: string | null;
   parsedType: string | null;
   storedCounterpartId: string | null;
+  storedCounterpartType: string | null;
   categoryOk: boolean | null;
   tagsOk: boolean | null;
   membersOk: boolean | null;
@@ -369,6 +375,7 @@ export const applyImportDraftRowPatches = async (
     patchHasReviewType: row.patchHasReviewType,
     patchReviewType: row.patchReviewType,
     storedCounterpartId: row.storedCounterpartId,
+    storedCounterpartType: row.storedCounterpartType,
     patchHasCounterpart: row.patchHasCounterpart,
     patchCounterpartId: row.patchCounterpartId,
     counterpartType: row.counterpartType,

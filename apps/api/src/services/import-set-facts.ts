@@ -3,14 +3,18 @@ import {
   matchDecisionsForSelectedRows,
 } from '@ploutizo/utils';
 import { legacyOrgDb } from '@ploutizo/db/org';
+import type { OrgDb } from '@ploutizo/db/org';
 import type { ImportDraftDurableRow } from '@ploutizo/utils';
 import type { ImportSetFacts } from '@ploutizo/utils/import-set-verification';
-import type { Transaction } from '@ploutizo/db';
+import type { DbClient } from '@ploutizo/db';
 import type { MatchTargetFact } from '@ploutizo/types';
-import type { ImportDraftRowRecord } from '@/lib/queries/imports';
+import type { ImportDraftVerificationRow } from '@/lib/queries/imports';
 import type { AccountWriteReference } from '@/data/accounts';
 import { DomainError } from '@/lib/errors';
-import { fetchAccountWriteReference } from '@/data/accounts';
+import {
+  fetchAccountWriteReference,
+  listAccountWriteReferences,
+} from '@/data/accounts';
 import { listCategoryIdsInOrg } from '@/data/categories';
 import { listOrgMembers } from '@/data/org-members';
 import { listTagIdsInOrg } from '@/data/tags';
@@ -28,26 +32,19 @@ export interface ImportSetFactsInput {
   orgId: string;
   accountId: string;
   rowCount: number;
-  draftRows: readonly ImportDraftRowRecord[];
+  draftRows: readonly ImportDraftVerificationRow[];
   selectedRowIds: ReadonlySet<string>;
 }
 
 const loadCounterpartAccounts = async (
-  orgId: string,
-  counterpartIds: readonly string[],
-  tx: Transaction
+  o: OrgDb,
+  counterpartIds: readonly string[]
 ) => {
   const uniqueIds = [...new Set(counterpartIds)];
-  const o = legacyOrgDb(orgId, tx);
-  const loadedAccounts = await Promise.all(
-    uniqueIds.map((accountId) => fetchAccountWriteReference(o, accountId))
+  const loadedAccounts = await listAccountWriteReferences(o, uniqueIds);
+  return new Map<string, AccountWriteReference>(
+    loadedAccounts.map((account) => [account.id, account])
   );
-  const counterparts = new Map<string, AccountWriteReference>();
-  for (let index = 0; index < uniqueIds.length; index++) {
-    const account = loadedAccounts[index];
-    if (account) counterparts.set(uniqueIds[index], account);
-  }
-  return counterparts;
 };
 
 const selectedExternalIds = (rows: readonly ImportDraftDurableRow[]) =>
@@ -82,7 +79,7 @@ export const applySelectionMatchDecisionsForImportSet = (
 
 /** Load durable draft rows plus current external facts for import set verification. */
 export const loadImportSetFacts = async (
-  tx: Transaction,
+  exec: DbClient,
   input: ImportSetFactsInput
 ): Promise<ImportSetFacts> => {
   const { orgId, accountId, draftRows, selectedRowIds } = input;
@@ -99,7 +96,7 @@ export const loadImportSetFacts = async (
     row.reviewCategoryId ? [row.reviewCategoryId] : []
   );
   const tagIds = draftRows.flatMap((row) => row.reviewTagIds);
-  const o = legacyOrgDb(orgId, tx);
+  const o = legacyOrgDb(orgId, exec);
 
   const [
     existingExpenses,
@@ -112,22 +109,22 @@ export const loadImportSetFacts = async (
     validCategoryIds,
     validTagIds,
   ] = await Promise.all([
-    listRefundTargetExpensesByIds(orgId, refundOfIds, tx),
-    sumPriorRefundTotalsByTransactionTarget(orgId, refundOfIds, tx),
+    listRefundTargetExpensesByIds(orgId, refundOfIds, exec),
+    sumPriorRefundTotalsByTransactionTarget(orgId, refundOfIds, exec),
     listImportMatchTargets(
       orgId,
       accountId,
       importMatchTargetQueryInput(draftRows),
-      tx
+      exec
     ),
     listOrgMembers(o),
     fetchAccountWriteReference(o, accountId),
-    loadCounterpartAccounts(orgId, counterpartIds, tx),
+    loadCounterpartAccounts(o, counterpartIds),
     listActiveExternalIdOwners(
       orgId,
       accountId,
       selectedExternalIds(durableRows),
-      tx
+      exec
     ),
     listCategoryIdsInOrg(o, categoryIds),
     listTagIdsInOrg(o, tagIds),

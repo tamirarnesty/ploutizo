@@ -7,8 +7,8 @@ import { createTransactionsInTx } from '@/services/transaction-create';
 import {
   completeImportBatch,
   fetchImportBatchSummaryById,
-  lockImportDraftBatch,
 } from '@/lib/queries/imports';
+import { lockImportDraftBatch } from '@/data/import-draft-rows';
 import { insertImportTransactionLinks } from '@/lib/queries/import-transaction-links';
 
 const mockTx = {
@@ -36,9 +36,12 @@ vi.mock('@/lib/queries/imports', async (importOriginal) => {
     ...actual,
     fetchImportBatchSummaryById: vi.fn(),
     completeImportBatch: vi.fn(),
-    lockImportDraftBatch: vi.fn(),
   };
 });
+
+vi.mock('@/data/import-draft-rows', () => ({
+  lockImportDraftBatch: vi.fn(),
+}));
 
 vi.mock('@/lib/queries/import-transaction-links', () => ({
   insertImportTransactionLinks: vi.fn(),
@@ -188,6 +191,12 @@ describe('finalizeImportDraft', () => {
       ready: true,
       draft: draftBatch as never,
       projection: mixedOutcomes,
+      facts: {
+        validCategoryIds: new Set<string>(),
+        validTagIds: new Set<string>(),
+        validAssigneeMemberIds: new Set<string>(),
+        existingExpenses: new Map(),
+      } as never,
     });
     vi.mocked(createTransactionsInTx).mockResolvedValue([]);
     vi.mocked(insertImportTransactionLinks).mockResolvedValue([]);
@@ -205,7 +214,7 @@ describe('finalizeImportDraft', () => {
       rowIds: SELECTED_ROW_IDS,
     });
 
-    expect(lockImportDraftBatch).toHaveBeenCalledWith(mockTx, ORG, BATCH);
+    expect(lockImportDraftBatch).toHaveBeenCalledWith(expect.anything(), BATCH);
     expect(createTransactionsInTx).toHaveBeenCalledOnce();
     const [item] = createdItems();
     expect(createdItems()).toEqual([
@@ -353,6 +362,12 @@ describe('finalizeImportDraft', () => {
       ready: true,
       draft: { ...draftBatch, rowCount: 2 } as never,
       projection: refundProjection,
+      facts: {
+        validCategoryIds: new Set<string>(),
+        validTagIds: new Set<string>(),
+        validAssigneeMemberIds: new Set<string>(),
+        existingExpenses: new Map(),
+      } as never,
     });
     vi.mocked(fetchImportBatchSummaryById)
       .mockResolvedValueOnce({ ...draftBatch, rowCount: 2 } as never)
@@ -409,6 +424,12 @@ describe('finalizeImportDraft', () => {
       ready: true,
       draft: { ...draftBatch, rowCount: 2 } as never,
       projection: matchedRefundProjection,
+      facts: {
+        validCategoryIds: new Set<string>(),
+        validTagIds: new Set<string>(),
+        validAssigneeMemberIds: new Set<string>(),
+        existingExpenses: new Map(),
+      } as never,
     });
     vi.mocked(fetchImportBatchSummaryById)
       .mockResolvedValueOnce({ ...draftBatch, rowCount: 2 } as never)

@@ -3,7 +3,10 @@ import { verifyImportSet } from '@ploutizo/utils/import-set-verification';
 import type { ImportDraftDurableRow } from '@ploutizo/utils';
 import type { ImportSetFacts } from '@ploutizo/utils/import-set-verification';
 import type { ImportDraftRowRecord } from '@/lib/queries/imports';
-import { fetchAccountWriteReference } from '@/data/accounts';
+import {
+  fetchAccountWriteReference,
+  listAccountWriteReferences,
+} from '@/data/accounts';
 import { listCategoryIdsInOrg } from '@/data/categories';
 import { listOrgMembers } from '@/data/org-members';
 import { listTagIdsInOrg } from '@/data/tags';
@@ -14,6 +17,7 @@ import {
 
 vi.mock('@/data/accounts', () => ({
   fetchAccountWriteReference: vi.fn(),
+  listAccountWriteReferences: vi.fn(),
 }));
 
 vi.mock('@/data/categories', () => ({
@@ -160,6 +164,7 @@ describe('loadImportSetFacts', () => {
       type: 'credit_card',
       archivedAt: null,
     });
+    vi.mocked(listAccountWriteReferences).mockResolvedValue([]);
     vi.mocked(listCategoryIdsInOrg).mockResolvedValue(new Set(['cat-1']));
     vi.mocked(listTagIdsInOrg).mockResolvedValue(new Set(['tag-1']));
     const tx = {} as never;

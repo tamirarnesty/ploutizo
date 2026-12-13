@@ -1,5 +1,6 @@
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { createTransaction, deepEquals, safeRandomUUID } from '@tanstack/db';
+import { IMPORT_DRAFT_BATCH_MAX_ROWS } from '@ploutizo/validators';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type {
   ImportDraftPersistedRow,
@@ -129,7 +130,7 @@ export const confirmPersistIntoCollection = (
       [key]:
         live !== undefined && liveNewerKeys.has(key)
           ? live[key]
-          : serverRow[key as keyof ImportDraftPersistedRow],
+          : (serverRow as Record<string, unknown>)[key],
     });
   }
 
@@ -374,100 +375,117 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
     if (attempts.length === 0) return;
     if (!scope.isCurrent()) return;
 
-    const rows: ImportDraftRowBatchUpdate[] = attempts.map(({ entry }) => ({
-      id: entry.rowId,
-      ...entry.patch,
-    }));
-    try {
-      const result = await fetchUpdateImportDraftRows(
-        draftId,
-        rows,
-        safeRandomUUID()
+    let allConfirmedOverall = true;
+    for (
+      let chunkStart = 0;
+      chunkStart < attempts.length;
+      chunkStart += IMPORT_DRAFT_BATCH_MAX_ROWS
+    ) {
+      const chunkAttempts = attempts.slice(
+        chunkStart,
+        chunkStart + IMPORT_DRAFT_BATCH_MAX_ROWS
       );
-      if (isReleased() || !scope.isCurrent()) return;
+      const rows: ImportDraftRowBatchUpdate[] = chunkAttempts.map(
+        ({ entry }) => ({
+          id: entry.rowId,
+          ...entry.patch,
+        })
+      );
+      try {
+        const result = await fetchUpdateImportDraftRows(
+          draftId,
+          rows,
+          safeRandomUUID()
+        );
+        if (isReleased() || !scope.isCurrent()) return;
 
-      const serverById = new Map(result.rows.map((row) => [row.id, row]));
-      void collection.utils.writeBatch(() => {
-        for (const { entry, attempted, original } of attempts) {
-          const serverRow = serverById.get(entry.rowId);
-          confirmPersistIntoCollection(
-            collection,
-            serverRow ? { row: serverRow } : null,
-            attempted,
-            original,
-            entry.patch,
-            draftId,
-            { skipRederive: true, skipRefundFacts: true }
-          );
-        }
-      });
-      let allConfirmed = true;
-      const rowsForRefundDelta = collection.toArray;
-      for (const { entry, original } of attempts) {
-        if (!serverById.has(entry.rowId)) {
-          allConfirmed = false;
-          markEntryFailed(entry, 'Row missing from server response');
-          continue;
-        }
-        removeEntry(entry.rowId, entry.rev);
-        if (Object.hasOwn(entry.patch, 'reviewRefundOf')) {
-          applyImportDraftRefundTargetFactDelta(draftId, {
-            merge: result.refundTargetFacts,
-            previousRefundOf: original.reviewRefundOf,
-            nextRefundOf: entry.patch.reviewRefundOf,
-            rows: rowsForRefundDelta,
-          });
-        }
-      }
-      if (
-        result.refundTargetFacts &&
-        attempts.every((a) => !Object.hasOwn(a.entry.patch, 'reviewRefundOf'))
-      ) {
-        applyImportDraftRefundTargetFactDelta(draftId, {
-          merge: result.refundTargetFacts,
-          rows: collection.toArray,
+        const serverById = new Map(result.rows.map((row) => [row.id, row]));
+        void collection.utils.writeBatch(() => {
+          for (const { entry, attempted, original } of chunkAttempts) {
+            const serverRow = serverById.get(entry.rowId);
+            confirmPersistIntoCollection(
+              collection,
+              serverRow ? { row: serverRow } : null,
+              attempted,
+              original,
+              entry.patch,
+              draftId,
+              { skipRederive: true, skipRefundFacts: true }
+            );
+          }
         });
-      }
-      if (allConfirmed) {
-        everSaved = true;
-        resetBackoff();
-      }
-      rederiveImportDraftWorkingCopy(draftId);
-    } catch (error) {
-      if (isReleased() || !scope.isCurrent()) return;
-      void collection.utils.writeBatch(() => {
-        for (const { entry, attempted, original } of attempts) {
-          confirmPersistIntoCollection(
-            collection,
-            null,
-            attempted,
-            original,
-            entry.patch,
-            draftId,
-            { skipRederive: true, skipRefundFacts: true }
-          );
-        }
-      });
-      const terminal = isTerminalSaveError(error);
-      for (const { entry, original } of attempts) {
-        const current = entries.get(entry.rowId);
-        if (!current || current.rev !== entry.rev) continue;
-        if (terminal) {
-          markEntryFailed(entry, getApiErrorMessage(error, 'Save failed'));
-        }
-        if (Object.hasOwn(entry.patch, 'reviewRefundOf')) {
-          const removeIds = resolveRefundTargetFactRemovals(
-            original.reviewRefundOf,
-            entry.patch.reviewRefundOf,
-            collection.toArray
-          );
-          if (removeIds.length > 0) {
-            mergeImportDraftRefundTargetFacts(draftId, { removeIds });
+        let allConfirmed = true;
+        const rowsForRefundDelta = collection.toArray;
+        for (const { entry, original } of chunkAttempts) {
+          if (!serverById.has(entry.rowId)) {
+            allConfirmed = false;
+            markEntryFailed(entry, 'Row missing from server response');
+            continue;
+          }
+          removeEntry(entry.rowId, entry.rev);
+          if (Object.hasOwn(entry.patch, 'reviewRefundOf')) {
+            applyImportDraftRefundTargetFactDelta(draftId, {
+              merge: result.refundTargetFacts,
+              previousRefundOf: original.reviewRefundOf,
+              nextRefundOf: entry.patch.reviewRefundOf,
+              rows: rowsForRefundDelta,
+            });
           }
         }
+        if (
+          result.refundTargetFacts &&
+          chunkAttempts.every(
+            (a) => !Object.hasOwn(a.entry.patch, 'reviewRefundOf')
+          )
+        ) {
+          applyImportDraftRefundTargetFactDelta(draftId, {
+            merge: result.refundTargetFacts,
+            rows: collection.toArray,
+          });
+        }
+        allConfirmedOverall = allConfirmedOverall && allConfirmed;
+        rederiveImportDraftWorkingCopy(draftId);
+      } catch (error) {
+        if (isReleased() || !scope.isCurrent()) return;
+        void collection.utils.writeBatch(() => {
+          for (const { entry, attempted, original } of chunkAttempts) {
+            confirmPersistIntoCollection(
+              collection,
+              null,
+              attempted,
+              original,
+              entry.patch,
+              draftId,
+              { skipRederive: true, skipRefundFacts: true }
+            );
+          }
+        });
+        const terminal = isTerminalSaveError(error);
+        for (const { entry, original } of chunkAttempts) {
+          const current = entries.get(entry.rowId);
+          if (!current || current.rev !== entry.rev) continue;
+          if (terminal) {
+            markEntryFailed(entry, getApiErrorMessage(error, 'Save failed'));
+          }
+          if (Object.hasOwn(entry.patch, 'reviewRefundOf')) {
+            const removeIds = resolveRefundTargetFactRemovals(
+              original.reviewRefundOf,
+              entry.patch.reviewRefundOf,
+              collection.toArray
+            );
+            if (removeIds.length > 0) {
+              mergeImportDraftRefundTargetFacts(draftId, { removeIds });
+            }
+          }
+        }
+        if (!terminal) scheduleRetry();
+        rederiveImportDraftWorkingCopy(draftId);
+        break;
       }
-      if (!terminal) scheduleRetry();
-      rederiveImportDraftWorkingCopy(draftId);
+    }
+    if (allConfirmedOverall) {
+      everSaved = true;
+      resetBackoff();
     }
   };
 
@@ -486,7 +504,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
       };
       do {
         drainDirty = false;
-        // eslint-disable-next-line react-doctor/async-await-in-loop -- serial drain preserves patch ordering; concurrent sends would break last-write sequencing
+
         await drainOnce();
       } while (takeDirty() && !isReleased());
     })()
