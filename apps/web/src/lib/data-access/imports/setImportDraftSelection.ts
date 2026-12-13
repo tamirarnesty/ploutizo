@@ -1,9 +1,7 @@
 import { matchDecisionsForSelectedRows } from '@ploutizo/utils';
-import type { ImportDraft } from '@ploutizo/validators';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
+import { getImportDraftEvaluationContext } from './importDraftSessionCollections';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
 import { importMatchTransactionIdForDraft } from './importMatchTargetOnAccount';
-import { importDraftQueryKey } from './queryKeys';
 import { rederiveImportDraftWorkingCopy } from './rederiveImportDraftWorkingCopy';
 
 /** Session-only selection: writes the working copy and match decisions, never the API. */
@@ -13,10 +11,8 @@ export const setImportDraftSelection = (
   selectedForImport: boolean
 ) => {
   if (rowIds.length === 0) return;
-  const importDraft = getActiveQueryClient().getQueryData<ImportDraft>(
-    importDraftQueryKey(draftId)
-  );
-  if (!importDraft?.account.id) return;
+  const context = getImportDraftEvaluationContext(draftId);
+  if (!context) return;
 
   const collection = getImportDraftRowsCollection(draftId);
   const rowIdSet = new Set(rowIds);
@@ -26,8 +22,8 @@ export const setImportDraftSelection = (
   const patches = matchDecisionsForSelectedRows(nextRows, {
     rowIds,
     selectedForImport,
-    targetAccountId: importDraft.account.id,
-    existingTransactions: Object.values(importDraft.matchTargetFacts),
+    targetAccountId: context.targetAccountId,
+    existingTransactions: context.existingTransactions,
   });
 
   void collection.utils.writeBatch(() => {

@@ -16,17 +16,17 @@ import {
   endImportDraftRowsCollections,
   getImportDraftRowsCollection,
 } from './getImportDraftRowsCollection';
+import { applyImportDraftSnapshot } from './importDraftSessionCollections';
 import { importDraftQueryKey } from './queryKeys';
 import {
   REVIEW_PERSISTENCE_PACE_WAIT_MS,
   getReviewPersistence,
   releaseAllReviewPersistence,
 } from './reviewPersistence';
-import { fetchImportDraft } from './useGetImportDraft';
+import { fetchImportDraft } from './fetchImportDraft';
 
-vi.mock('./useGetImportDraft', () => ({
+vi.mock('./fetchImportDraft', () => ({
   fetchImportDraft: vi.fn(),
-  useGetImportDraft: vi.fn(),
 }));
 
 vi.mock('./fetchUpdateImportDraftRows', () => ({
@@ -55,6 +55,7 @@ const savedRow = (
 
 const loadCollection = async (source = draft) => {
   getActiveQueryClient().setQueryData(importDraftQueryKey(source.id), source);
+  applyImportDraftSnapshot(source.id, source);
   vi.mocked(fetchImportDraft).mockResolvedValue(source);
   const collection = getImportDraftRowsCollection(source.id);
   await collection.preload();

@@ -5,13 +5,12 @@ import {
 } from '@/components/imports/test-fixtures/importDraft';
 import { getActiveQueryClient } from '@/lib/access/working-set-registry';
 import { importDraftQueryKey } from './queryKeys';
-import { fetchImportDraft } from './useGetImportDraft';
+import { fetchImportDraft } from './fetchImportDraft';
 import { releaseImportDraftSession } from './releaseImportDraftSession';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
 
-vi.mock('./useGetImportDraft', () => ({
+vi.mock('./fetchImportDraft', () => ({
   fetchImportDraft: vi.fn(),
-  useGetImportDraft: vi.fn(),
 }));
 
 const draft = makeImportDraft({

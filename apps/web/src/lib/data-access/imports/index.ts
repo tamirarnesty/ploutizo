@@ -63,7 +63,8 @@ export {
 } from './useImportReviewAutosave';
 export * from './useGetImportTargets';
 export * from './useGetImportDrafts';
-export * from './useGetImportDraft';
+export * from './fetchImportDraft';
+export { useImportDraftMeta } from './useImportDraftMeta';
 export * from './useGetImportHistory';
 export * from './useCreateImportDraft';
 export * from './useDiscardImportDraft';

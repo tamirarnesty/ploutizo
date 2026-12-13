@@ -8,16 +8,16 @@ import {
   endImportDraftRowsCollections,
   getImportDraftRowsCollection,
 } from './getImportDraftRowsCollection';
+import { applyImportDraftSnapshot } from './importDraftSessionCollections';
 import { importDraftQueryKey } from './queryKeys';
 import {
   evaluateImportDraftWorkingCopy,
   rederiveImportDraftWorkingCopy,
 } from './rederiveImportDraftWorkingCopy';
-import { fetchImportDraft } from './useGetImportDraft';
+import { fetchImportDraft } from './fetchImportDraft';
 
-vi.mock('./useGetImportDraft', () => ({
+vi.mock('./fetchImportDraft', () => ({
   fetchImportDraft: vi.fn(),
-  useGetImportDraft: vi.fn(),
 }));
 
 describe('rederiveImportDraftWorkingCopy', () => {
@@ -62,6 +62,7 @@ describe('rederiveImportDraftWorkingCopy', () => {
     });
 
     getActiveQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
+    applyImportDraftSnapshot(draft.id, draft);
     vi.mocked(fetchImportDraft).mockResolvedValue(draft);
     const collection = getImportDraftRowsCollection(draft.id);
     await collection.preload();
@@ -103,6 +104,7 @@ describe('rederiveImportDraftWorkingCopy', () => {
     });
 
     getActiveQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
+    applyImportDraftSnapshot(draft.id, draft);
     vi.mocked(fetchImportDraft).mockResolvedValue(draft);
     const collection = getImportDraftRowsCollection(draft.id);
     await collection.preload();

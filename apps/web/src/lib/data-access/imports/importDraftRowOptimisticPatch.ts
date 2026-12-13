@@ -4,15 +4,11 @@ import {
 } from '@ploutizo/utils';
 import { updateImportDraftRowSchema } from '@ploutizo/validators';
 import type { ImportReviewRow } from '@ploutizo/types';
-import type {
-  ImportDraft,
-  UpdateImportDraftRowInput,
-} from '@ploutizo/validators';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
+import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
 import { objectKeys } from '@/lib/object-keys';
+import { getImportDraftEvaluationContext } from './importDraftSessionCollections';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
 import { rederiveImportDraftWorkingCopy } from './rederiveImportDraftWorkingCopy';
-import { importDraftQueryKey } from './queryKeys';
 
 const REVIEW_PATCH_KEYS = objectKeys(updateImportDraftRowSchema.shape);
 
@@ -82,11 +78,9 @@ export const applyOptimisticRowPatch = (
   const collection = getImportDraftRowsCollection(draftId);
   const live = collection.get(rowId);
 
-  const draft = getActiveQueryClient().getQueryData<ImportDraft>(
-    importDraftQueryKey(draftId)
-  );
+  const context = getImportDraftEvaluationContext(draftId);
   const editedStatus =
-    live && draft?.account.id
+    live && context
       ? evaluateImportDraftRowStatus(
           rowId,
           collection.toArray.map((row) =>
@@ -95,11 +89,7 @@ export const applyOptimisticRowPatch = (
               row.selectedForImport
             )
           ),
-          {
-            targetAccountId: draft.account.id,
-            existingExpenses: new Map(Object.entries(draft.refundTargetFacts)),
-            existingTransactions: Object.values(draft.matchTargetFacts),
-          }
+          context
         )
       : null;
 

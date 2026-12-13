@@ -18,10 +18,11 @@ import {
 import { endImportDraftReviewRuntime } from './releaseImportDraftReviewRuntime';
 import { endImportDraftRowsCollections } from './getImportDraftRowsCollection';
 import { importDraftQueryKey } from './queryKeys';
+import { applyImportDraftSnapshot } from './importDraftSessionCollections';
 import { fetchUpdateImportDraftRows } from './fetchUpdateImportDraftRows';
-import { fetchImportDraft } from './useGetImportDraft';
+import { fetchImportDraft } from './fetchImportDraft';
 import { useImportReviewSession } from './useImportReviewSession';
-import type * as useGetImportDraftModule from './useGetImportDraft';
+import type * as fetchImportDraftModule from './fetchImportDraft';
 
 vi.mock('@/lib/access/access-context', async () => {
   const { householdAccessProviderMock } =
@@ -29,18 +30,12 @@ vi.mock('@/lib/access/access-context', async () => {
   return householdAccessProviderMock;
 });
 
-vi.mock('./useGetImportDraft', async (importOriginal) => {
-  const actual = await importOriginal<typeof useGetImportDraftModule>();
+vi.mock('./fetchImportDraft', async (importOriginal) => {
+  const actual = await importOriginal<typeof fetchImportDraftModule>();
   const fetchImportDraftMock = vi.fn();
   return {
     ...actual,
     fetchImportDraft: fetchImportDraftMock,
-    importDraftQueryOptions: (id: string) => ({
-      ...actual.importDraftQueryOptions(id),
-      queryFn: ({ signal }: { signal?: AbortSignal }) =>
-        fetchImportDraftMock(id, signal),
-    }),
-    useGetImportDraft: vi.fn(),
   };
 });
 
@@ -212,6 +207,7 @@ describe('useImportReviewSession', () => {
       importDraftQueryKey('draft_session_1'),
       draft
     );
+    applyImportDraftSnapshot('draft_session_1', draft);
 
     const { result, unmount } = renderHook(
       () => useImportReviewSession('draft_session_1'),
@@ -232,6 +228,7 @@ describe('useImportReviewSession', () => {
       importDraftQueryKey('draft_session_1'),
       draft
     );
+    applyImportDraftSnapshot('draft_session_1', draft);
 
     const first = renderHook(() => useImportReviewSession('draft_session_1'), {
       wrapper: HouseholdHookWrapper,
@@ -549,6 +546,7 @@ describe('useImportReviewSession', () => {
   it('applies selection immediately without flushing pending field persists', async () => {
     const { result, unmount } = await hydrateSession();
     getActiveQueryClient().setQueryData(importDraftQueryKey(draftId), draft);
+    applyImportDraftSnapshot(draftId, draft);
 
     act(() => {
       result.current.updateRow('row_ready', {

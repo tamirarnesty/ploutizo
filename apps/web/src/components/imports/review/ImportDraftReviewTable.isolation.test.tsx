@@ -12,6 +12,7 @@ import {
   getImportDraftRowsCollection,
 } from '@/lib/data-access/imports/getImportDraftRowsCollection';
 import { endImportDraftReviewRuntime } from '@/lib/data-access/imports/releaseImportDraftReviewRuntime';
+import { applyImportDraftSnapshot } from '@/lib/data-access/imports/importDraftSessionCollections';
 import { importDraftQueryKey } from '@/lib/data-access/imports/queryKeys';
 import { rederiveImportDraftWorkingCopy } from '@/lib/data-access/imports/rederiveImportDraftWorkingCopy';
 import { setImportDraftSelection } from '@/lib/data-access/imports/setImportDraftSelection';
@@ -115,6 +116,7 @@ const rowB = makeImportDraftRow({
 const hydrateDraftRows = async (draftId: string, rows: (typeof rowA)[]) => {
   const draft = makeImportDraft({ id: draftId, rows });
   getActiveQueryClient().setQueryData(importDraftQueryKey(draftId), draft);
+  applyImportDraftSnapshot(draftId, draft);
   const collection = getImportDraftRowsCollection(draftId);
   await collection.preload();
   rederiveImportDraftWorkingCopy(draftId);

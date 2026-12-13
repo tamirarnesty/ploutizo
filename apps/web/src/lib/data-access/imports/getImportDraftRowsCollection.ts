@@ -6,15 +6,24 @@ import { getActiveQueryClient } from '@/lib/access/working-set-registry';
 import { shouldRetryApiRequest } from '@/lib/queryClient';
 import { importDraftQueryKey } from './queryKeys';
 import { importDraftClientQueryPolicy } from './importDraftClientQueryPolicy';
+import {
+  applyImportDraftSnapshot,
+  releaseImportDraftSessionCollections,
+} from './importDraftSessionCollections';
 import { isImportRowSelectedForImport } from './importReviewSelection';
-import { fetchImportDraft } from './useGetImportDraft';
+import { fetchImportDraft } from './fetchImportDraft';
 
 const createImportDraftRowsCollection = (draftId: string) =>
   createCollection(
     queryCollectionOptions({
       id: `import-draft-rows:${draftId}`,
       queryKey: importDraftQueryKey(draftId),
-      queryFn: ({ signal }) => fetchImportDraft(draftId, signal),
+      // One GET feeds rows here and meta plus facts into session collections.
+      queryFn: async ({ signal }) => {
+        const draft = await fetchImportDraft(draftId, signal);
+        applyImportDraftSnapshot(draftId, draft);
+        return draft;
+      },
       // Direct writes are mirrored into the draft query cache and re-selected,
       // so session selection must survive; server rows start unselected.
       select: (draft): ImportReviewRow[] =>
@@ -111,6 +120,7 @@ export const releaseImportDraftRowsCollection = async (draftId: string) => {
       await waitForRowsCollectionSubscribersToClear(collection);
     }
     await collection.cleanup();
+    await releaseImportDraftSessionCollections(draftId);
   })().finally(() => {
     pendingIdleCleanups.delete(draftId);
   });

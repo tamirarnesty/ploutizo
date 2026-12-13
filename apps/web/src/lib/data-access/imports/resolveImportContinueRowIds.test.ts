@@ -9,16 +9,16 @@ import {
   endImportDraftRowsCollections,
   getImportDraftRowsCollection,
 } from './getImportDraftRowsCollection';
+import { applyImportDraftSnapshot } from './importDraftSessionCollections';
 import { importDraftQueryKey } from './queryKeys';
 import {
   resolveImportContinueRowIds,
   resolveImportContinueRows,
 } from './resolveImportContinueRowIds';
-import { fetchImportDraft } from './useGetImportDraft';
+import { fetchImportDraft } from './fetchImportDraft';
 
-vi.mock('./useGetImportDraft', () => ({
+vi.mock('./fetchImportDraft', () => ({
   fetchImportDraft: vi.fn(),
-  useGetImportDraft: vi.fn(),
 }));
 
 const draft = makeImportDraft({
@@ -41,6 +41,7 @@ describe('resolveImportContinueRowIds', () => {
     getActiveQueryClient().clear();
     vi.mocked(fetchImportDraft).mockResolvedValue(draft);
     getActiveQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
+    applyImportDraftSnapshot(draft.id, draft);
   });
 
   afterEach(async () => {

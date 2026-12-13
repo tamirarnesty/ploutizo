@@ -1,7 +1,6 @@
 import type { ImportDraftRow } from '@ploutizo/types';
-import type { ImportDraft, RefundTargetFact } from '@ploutizo/validators';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
-import { importDraftQueryKey } from './queryKeys';
+import type { RefundTargetFact } from '@ploutizo/validators';
+import { mergeImportDraftRefundFacts } from './importDraftSessionCollections';
 
 export interface MergeImportDraftRefundTargetFactsInput {
   merge?: Record<string, RefundTargetFact>;
@@ -12,22 +11,11 @@ export const mergeImportDraftRefundTargetFacts = (
   draftId: string,
   update: MergeImportDraftRefundTargetFactsInput
 ) => {
-  getActiveQueryClient().setQueryData<ImportDraft>(
-    importDraftQueryKey(draftId),
-    (prev) => {
-      if (!prev) return prev;
-      const nextFacts = { ...prev.refundTargetFacts };
-      for (const id of update.removeIds ?? []) {
-        delete nextFacts[id];
-      }
-      Object.assign(nextFacts, update.merge ?? {});
-      return { ...prev, refundTargetFacts: nextFacts };
-    }
-  );
+  mergeImportDraftRefundFacts(draftId, update);
 };
 
 /**
- * Ids to drop from the facts bag when a refund link is cleared or retargeted.
+ * Ids to drop from the facts collection when a refund link is cleared or retargeted.
  * `previousRefundOf === undefined` means the patch did not touch the link.
  */
 export const resolveRefundTargetFactRemovals = (
@@ -61,7 +49,7 @@ export const applyImportDraftRefundTargetFactDelta = (
     input.rows
   );
   if (!input.merge && removeIds.length === 0) return;
-  mergeImportDraftRefundTargetFacts(draftId, {
+  mergeImportDraftRefundFacts(draftId, {
     merge: input.merge,
     removeIds,
   });

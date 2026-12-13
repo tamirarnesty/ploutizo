@@ -4,11 +4,9 @@ import {
 } from '@ploutizo/utils';
 import type { ImportDraftRowEvaluation } from '@ploutizo/utils';
 import type { ImportReviewRow } from '@ploutizo/types';
-import type { ImportDraft } from '@ploutizo/validators';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
+import { getImportDraftEvaluationContext } from './importDraftSessionCollections';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
 import { isImportRowSelectedForImport } from './importReviewSelection';
-import { importDraftQueryKey } from './queryKeys';
 import { publishImportReviewEvaluations } from './importReviewEvaluations';
 
 /** Shared evaluator over working-copy rows + session facts. */
@@ -16,10 +14,8 @@ export const evaluateImportDraftWorkingCopy = (
   draftId: string,
   rows?: readonly ImportReviewRow[]
 ): Map<string, ImportDraftRowEvaluation> | null => {
-  const draft = getActiveQueryClient().getQueryData<ImportDraft>(
-    importDraftQueryKey(draftId)
-  );
-  if (!draft?.account.id) return null;
+  const context = getImportDraftEvaluationContext(draftId);
+  if (!context) return null;
 
   const workingRows = rows ?? getImportDraftRowsCollection(draftId).toArray;
   if (workingRows.length === 0) return null;
@@ -31,11 +27,7 @@ export const evaluateImportDraftWorkingCopy = (
     )
   );
 
-  return evaluateImportDraft(durableRows, {
-    targetAccountId: draft.account.id,
-    existingExpenses: new Map(Object.entries(draft.refundTargetFacts)),
-    existingTransactions: Object.values(draft.matchTargetFacts),
-  });
+  return evaluateImportDraft(durableRows, context);
 };
 
 const applyEvaluationsToCollection = (

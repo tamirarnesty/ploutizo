@@ -2,20 +2,16 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useLiveQuery } from '@tanstack/react-db';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
-import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
-import { getApiErrorCode } from '@/lib/queryClient';
 import { useGetHouseholdSettings } from '@/lib/data-access/household/useGetHouseholdSettings';
 import { releaseImportDraftReviewRuntime } from './releaseImportDraftReviewRuntime';
 import { getImportDraftRowsCollection } from './getImportDraftRowsCollection';
+import { useImportDraftMeta } from './useImportDraftMeta';
 import {
   applyImportReviewEntrySelection,
   syncImportReviewSelectionOnStatusChange,
 } from './importReviewSelectionSession';
 import { setImportDraftSelection } from './setImportDraftSelection';
 import { getReviewPersistence } from './reviewPersistence';
-import { cancelImportDraftQueryFetches } from './cancelImportDraftQueryFetches';
-import { importDraftQueryOptions } from './useGetImportDraft';
-import { toImportDraftMeta } from './toImportDraftMeta';
 import type { ImportDraftMeta } from './toImportDraftMeta';
 
 export interface ImportReviewSession {
@@ -62,18 +58,7 @@ export const useImportReviewSession = (
     };
   }, [draftId]);
 
-  const metaQuery = useHouseholdQuery({
-    ...importDraftQueryOptions(draftId),
-    select: toImportDraftMeta,
-  });
-
-  const draftNotFound =
-    metaQuery.isError && getApiErrorCode(metaQuery.error) === 'NOT_FOUND';
-
-  useEffect(() => {
-    if (!draftNotFound) return;
-    void cancelImportDraftQueryFetches(draftId);
-  }, [draftId, draftNotFound]);
+  const meta = useImportDraftMeta(draftId);
 
   const liveRows = useLiveQuery({
     query: (q) =>
@@ -124,16 +109,15 @@ export const useImportReviewSession = (
     return ok;
   }, [draftId]);
 
-  // Draft GET failure is authoritative — collection sync may not surface the same error flag.
+  const isError = liveRows.isLoadingError;
   return {
-    meta: metaQuery.data,
+    meta,
     rows,
     isLoading:
-      metaQuery.isPending ||
-      (metaQuery.isSuccess &&
-        rows.length === 0 &&
-        (liveRows.isLoading || !liveRows.isReady)),
-    isError: metaQuery.isError,
+      !isError &&
+      (meta === undefined ||
+        (rows.length === 0 && (liveRows.isLoading || !liveRows.isReady))),
+    isError,
     updateRow,
     setSelection,
     retryAutosave,
