@@ -200,6 +200,21 @@ describe('updateTransaction — PATCH split-sum validation', () => {
     expect(enrichOrgTransactions).not.toHaveBeenCalled();
   });
 
+  it('rejects duplicate member ids on PATCH before any write', async () => {
+    const error = await updateTransaction(ORG_ID, TXN_ID, {
+      ...expensePayload,
+      assignees: [
+        { memberId: MEMBER_A, amountCents: 2500, percentage: 50 },
+        { memberId: MEMBER_A, amountCents: 2500, percentage: 50 },
+      ],
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(DomainError);
+    expect((error as DomainError).statusCode).toBe(400);
+    expect(updateTransactionRow).not.toHaveBeenCalled();
+    expect(replaceTransactionAssignees).not.toHaveBeenCalled();
+  });
+
   it('replaces assignees after successful split validation without loading persisted rows', async () => {
     const newAssignees = [
       { memberId: MEMBER_A, amountCents: 3000, percentage: 60 },

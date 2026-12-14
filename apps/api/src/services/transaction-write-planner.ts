@@ -86,6 +86,15 @@ export const assertSplitSum = (
   if (splitError) throw new DomainError(400, splitError, 'BAD_REQUEST');
 };
 
+const assertUniqueAssigneeMemberIds = (
+  assignees: readonly { memberId: string }[]
+): void => {
+  const memberIds = assignees.map((a) => a.memberId);
+  if (new Set(memberIds).size !== memberIds.length) {
+    throw new DomainError(400, 'Duplicate assignee member ids.', 'BAD_REQUEST');
+  }
+};
+
 export const invalidCounterpartAccountError = () =>
   new DomainError(
     400,
@@ -179,6 +188,7 @@ export const assertTransactionWriteOrgRefs = async (
 
 export const planCreateTransactionWrite = (data: CreateTransactionInput) => {
   const { assignees, tagIds, ...transactionData } = data;
+  assertUniqueAssigneeMemberIds(assignees);
   assertSplitSum(transactionData.amount, assignees);
   return {
     transactionData,
@@ -196,6 +206,10 @@ export const planUpdateTransactionWrite = (
 ) => {
   const { assignees, tagIds, ...updateData } = data;
   Object.assign(updateData, typeSpecificNullsForWrite(data.type));
+
+  if (assignees !== undefined) {
+    assertUniqueAssigneeMemberIds(assignees);
+  }
 
   const rowsForSplitCheck = assigneeRowsForPatchSplitSum(
     data.assignees,

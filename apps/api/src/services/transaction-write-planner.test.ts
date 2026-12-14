@@ -149,6 +149,18 @@ describe('planCreateTransactionWrite', () => {
       })
     ).toThrow(SPLIT_SUM_MISMATCH_MESSAGE);
   });
+
+  it('rejects duplicate member ids even when their amounts sum correctly', () => {
+    expect(() =>
+      planCreateTransactionWrite({
+        ...expenseInput,
+        assignees: [
+          { memberId: MEMBER_A, amountCents: 2500, percentage: 50 },
+          { memberId: MEMBER_A, amountCents: 2500, percentage: 50 },
+        ],
+      })
+    ).toThrow('Duplicate assignee member ids.');
+  });
 });
 
 describe('planUpdateTransactionWrite', () => {
@@ -173,6 +185,21 @@ describe('planUpdateTransactionWrite', () => {
     });
     expect(plan.updateData).not.toHaveProperty('categoryId', null);
     expect(plan.normalizedAssignees).toEqual(matchingAssignees);
+  });
+
+  it('rejects duplicate member ids even when their amounts sum correctly', () => {
+    expect(() =>
+      planUpdateTransactionWrite(
+        {
+          ...expenseUpdate,
+          assignees: [
+            { memberId: MEMBER_A, amountCents: 2500, percentage: 50 },
+            { memberId: MEMBER_A, amountCents: 2500, percentage: 50 },
+          ],
+        },
+        []
+      )
+    ).toThrow('Duplicate assignee member ids.');
   });
 
   it('validates persisted assignees when the payload omits them', () => {
