@@ -46,6 +46,7 @@ The org-bound data-access workstream and the offline/PWA workstream stay indepen
 
 ## P1. Replace the icon cache with DynamicIcon
 
+- [x] Done. Landed in commit `cfc276b`.
 - [ ] Depends on nothing.
 - [ ] Files. Delete `apps/web/src/components/categories/lucideIconCache.ts` and `usePreloadLucideIcons.ts`. Rewrite `CachedLucideIcon.tsx` body only as a thin wrapper over `DynamicIcon` from `lucide-react/dynamic`, keeping the component name, props contract (`name: string | null`, `size = 16`, `className`), `memo`, and `displayName`. Rewrite `CachedLucideIcon.test.tsx` for the wrapper. Remove preload imports, memos, and calls from `TransactionsTable.tsx`, `RecentTransactionsCard.tsx`, and `CategoriesList.tsx`. Remove `usePreloadLucideIcons` mocks from the three `TransactionsTable` test files. Keep `lucideIconNames.ts`, `LucideIconPicker.tsx`, `CategoryRow.tsx`, `transactionColumnFactories.tsx`, and `useTransactionFilterOptions.tsx` unchanged.
 - [ ] Data shape. Stored `category.icon` values are Pascal-case strings. Convert with `toLucideIconName(pascalToKebab(name))`. Null or unknown results render `Tag`. Otherwise render `DynamicIcon` with `name`, `size`, `className`, `aria-hidden`, and `fallback` as a zero-argument closure rendering a blank sized `span` at `size` and `className`, because `DynamicIcon` calls `fallback` with no props.
@@ -66,8 +67,19 @@ The org-bound data-access workstream and the offline/PWA workstream stay indepen
 - [ ] Unit check. The new probe test, the full `useImportReviewSession.test.tsx` file, and `ImportDraftReviewTable.isolation.test.tsx` all pass.
 - [ ] Perf box. Metric is unrelated row-scope renders per single-row edit on the real session. Fail threshold is 1 or more unrelated renders or any unrelated `session.rows` identity churn.
 
+### P2 outcome on 2026-12-14
+
+- [x] Done after Exit B diagnosis and fix. Fix landed in commit `7443b5f`.
+- Exit B measured numbers. The first probe recorded 199 of 199 unrelated renders and 199 of 199 identity churn. All of it landed at the 100ms first publish. The optimistic point recorded 0 unrelated renders and 0 identity churn. The drain recorded 0 additional unrelated renders and 0 additional identity churn.
+- Root cause. The evaluations map is empty until the first rederive publishes after an edit. That publish creates evaluation objects for all 200 rows at once. Two consumers keyed on raw evaluation presence or object identity instead of effective values. The merged row cache compared the cached status against `evaluation?.status`. The per-row hook memo depended on the whole evaluation object.
+- Fix. `useImportReviewSession.ts` now caches and compares with `merged.status` and `merged.invalidReason`, the values actually stored in the merged row. `useImportReviewRow.ts` now memoizes an effective row from the row and selection entry, derives merged status and invalid reason from that effective row, and memoizes the return on those merged primitives. Absent evaluation and matching evaluation return the identical effective row object.
+- Probe rerun. The probe in `useImportReviewSession.test.tsx` drives two edits to `row_100` on the real session with a clean settle and an autosave saved assertion between edits. Edit 1 recorded 0 unrelated render delta, 199 of 199 unchanged identities, and updated edited text. Edit 2 recorded the same 0 unrelated render delta, 199 of 199 unchanged identities, and updated edited text.
+- Harness note. The probe mock returns a fresh `updatedAt` per PATCH. A fixed timestamp made the second confirm a no-op write in the harness and the edited text reverted even though the confirm log showed the patch, attempted, live, server, and next texts all carrying the new value. Monotonic timestamps made the second edit stick. That separated the mock artifact from the product path.
+- Unit check. The full `useImportReviewSession.test.tsx` file and `ImportDraftReviewTable.isolation.test.tsx` passed together with 25 tests.
+
 ## P3. Delete unused money locale surface
 
+- [x] Done. Landed in commit `9e58749`. The grep probe for `useMoneyLocale` and `MoneyLocaleProvider` in `apps/web/src` returns zero hits.
 - [ ] Depends on P2 passing (Exit A). Approved by operator decision on 2026-12-14.
 - [ ] Files. Delete `apps/web/src/lib/money/money-locale.tsx` and `PercentInput.locale.test.tsx`. Unwrap `MoneyLocaleProvider` in `AppAuthShell.tsx`. Remove `locale` and `currency` parameters from every exported `packages/utils/src/currency.ts` function that takes them, keeping fraction digits positional (`formatCurrency(cents, fractionDigits?)`, `formatCurrencyInput(cents, fractionDigits?)`) and `getCurrencySymbol()` zero-argument. Make locale and currency private module constants and remove `DEFAULT_CURRENCY` and `DEFAULT_MONEY_LOCALE` exports and re-exports from `packages/utils/src/index.ts`. Update all four production callers: `CurrencyInput.tsx`, `PercentInput.tsx`, `HouseholdSettingsForm.tsx`, and `apps/web/src/components/dashboard/dashboardFormat.ts`.
 - [ ] Dashboard whole-dollar requirement. `formatWholeCurrency` in `apps/web/src/components/dashboard/dashboardFormat.ts` becomes `formatCurrency(amountCents, { maximumFractionDigits: 0 })` and its whole-dollar output must stay unchanged.
