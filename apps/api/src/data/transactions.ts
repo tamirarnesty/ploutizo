@@ -32,7 +32,7 @@ import {
 } from 'drizzle-orm';
 import { TRANSACTION_FILTER_SENTINELS } from '@ploutizo/types';
 import type { DbClient } from '@ploutizo/db';
-import type { OrgDb, OrgTx } from '@ploutizo/db/org';
+import type { OrgDb } from '@ploutizo/db/org';
 import type {
   DateRangeOperator,
   SortOrder,
@@ -42,6 +42,7 @@ import type {
 import type { SQL } from 'drizzle-orm';
 import {
   accountsForOrg,
+  activeTransactions,
   categoriesForOrg,
   importTransactionLinksForOrg,
   orgMembersForOrg,
@@ -53,18 +54,11 @@ import { allOrgMembersInOrg } from '@/data/org-members';
 import { allTagsInOrg } from '@/data/tags';
 import { DomainError, NotFoundError } from '@/lib/errors';
 
-// Alias for counterpart account join (D-23) — left join to accounts using counterpartAccountId FK
+// Aliases for the counterpart-account join and the refund self-join.
 const counterpartAccounts = alias(accounts, 'counterpart_accounts');
-// Alias for refund self-join (D-24) — flat fields, no nested object
 const refundSource = alias(transactions, 'refund_source');
 
-/** Active transactions for an org: org_id + not soft-deleted. */
-export const activeTransactions = (orgId: string): SQL[] => [
-  ...transactionsForOrg(orgId),
-  isNull(transactions.deletedAt),
-];
-
-// D-04: full column projection for joined transaction rows
+// Full column projection for joined transaction rows
 const TX_COLUMNS = {
   id: transactions.id,
   orgId: transactions.orgId,
@@ -108,7 +102,7 @@ export type TransactionListParams = {
   categoryIds?: string[];
   assigneeIds?: string[];
   tagIds?: string[];
-  /** Case-insensitive substring match on description, rawDescription, category, account, and tag names (T-03.4-01). Not assignee, amount, or date. */
+  /** Case-insensitive substring match on description, rawDescription, category, account, and tag names. Not assignee, amount, or date. */
   search?: string;
   dateRange_op?: DateRangeOperator;
   importLink?: { batchId: string; outcome: 'created' | 'matched' };
@@ -131,7 +125,7 @@ const searchMatchesCondition = (
     .select({ id: accounts.id })
     .from(accounts)
     .where(and(...accountsForOrg(orgId), ilike(accounts.name, pattern)));
-  const condition = or(
+  return or(
     ilike(transactions.description, pattern),
     ilike(transactions.rawDescription, pattern),
     inArray(
@@ -151,11 +145,7 @@ const searchMatchesCondition = (
         .innerJoin(tags, eq(transactionTags.tagId, tags.id))
         .where(and(...tagsForOrg(orgId), ilike(tags.name, pattern)))
     )
-  );
-  if (condition === undefined) {
-    throw new Error('searchMatchesCondition: expected at least one OR branch');
-  }
-  return condition;
+  )!;
 };
 
 const importTransactionLinkExists = (
@@ -323,9 +313,9 @@ const buildConditions = (
   return conditions;
 };
 
-// Paginated base rows query with joins to categories + accounts
+// Paginated base rows, joined to categories + accounts
 export const listOrgTransactions = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   params: TransactionListParams
 ) => {
   const { exec, orgId } = openOrgDb(o);
@@ -359,9 +349,9 @@ export const listOrgTransactions = async (
     .offset(offset);
 };
 
-// Count query — returns total matching rows for pagination envelope (D-07)
+// Total matching rows for the pagination envelope
 export const countOrgTransactions = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   params: TransactionListParams
 ): Promise<number> => {
   const { exec, orgId } = openOrgDb(o);
@@ -373,8 +363,8 @@ export const countOrgTransactions = async (
   return total;
 };
 
-// Single transaction by id — same column projection as list (D-05)
-export const fetchTransactionById = async (o: OrgDb | OrgTx, id: string) => {
+// Single transaction by id — same column projection as list
+export const fetchTransactionById = async (o: OrgDb, id: string) => {
   const { exec, orgId } = openOrgDb(o);
   const rows = await exec
     .select(TX_COLUMNS)
@@ -391,10 +381,10 @@ export const fetchTransactionById = async (o: OrgDb | OrgTx, id: string) => {
   return rows.at(0) ?? null;
 };
 
-// Enrich a page of base rows with assignees and tags via parallel sub-queries.
-// Avoids cartesian product from multi-level left joins (RESEARCH.md Pitfall 1).
+// Enrich a page of base rows with assignees and tags via parallel sub-queries,
+// avoiding a cartesian product from multi-level left joins.
 export const enrichOrgTransactions = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   baseRows: { id: string }[]
 ) => {
   const { exec, orgId } = openOrgDb(o);
@@ -406,7 +396,7 @@ export const enrichOrgTransactions = async (
     };
   }
 
-  // Pitfall 6: guard against inArray([]) which generates invalid SQL
+  // Guard against inArray([]) which generates invalid SQL
   const [assigneeRows, tagRows] = await Promise.all([
     exec
       .select({
@@ -469,11 +459,11 @@ export const enrichOrgTransactions = async (
   return { assigneeMap, tagMap };
 };
 
-// Soft-delete a transaction by setting deletedAt = now() (D-15).
+// Soft-delete a transaction by setting deletedAt = now().
 // WHERE: eq(id) + eq(orgId) + isNull(deletedAt) — prevents cross-org and double-delete.
 // Returns {id} on success or null if not found / wrong org / already deleted.
 export const softDeleteTransactionById = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   id: string
 ): Promise<{ id: string } | null> => {
   const { exec, orgId } = openOrgDb(o);
@@ -485,11 +475,11 @@ export const softDeleteTransactionById = async (
   return rows.at(0) ?? null;
 };
 
-// Restore a soft-deleted transaction by setting deletedAt = null (D-15).
-// WHERE: eq(id) + eq(orgId) + isNotNull(deletedAt) — only restores actually-deleted rows (T-03.3-05).
+// Restore a soft-deleted transaction by setting deletedAt = null.
+// WHERE: eq(id) + eq(orgId) + isNotNull(deletedAt) — only restores actually-deleted rows.
 // Returns {id} on success or null if not found / wrong org / already active.
 export const restoreTransactionById = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   id: string
 ): Promise<{ id: string } | null> => {
   const { exec, orgId } = openOrgDb(o);
@@ -507,14 +497,31 @@ export const restoreTransactionById = async (
   return rows.at(0) ?? null;
 };
 
+/**
+ * Columns the PATCH write owns. Soft-delete state (`deletedAt`) has dedicated
+ * writers; import provenance (`importBatchId`, `externalId`, `rawDescription`)
+ * is immutable after create, so none of them are writable here.
+ */
 export type TransactionRowUpdate = Partial<
-  Omit<typeof transactions.$inferInsert, 'orgId' | 'id' | 'createdAt'>
+  Pick<
+    typeof transactions.$inferInsert,
+    | 'type'
+    | 'amount'
+    | 'date'
+    | 'description'
+    | 'categoryId'
+    | 'refundOf'
+    | 'incomeType'
+    | 'counterpartAccountId'
+    | 'accountId'
+    | 'notes'
+  >
 >;
 
-// WHERE: eq(id) + eq(orgId) + isNull(deletedAt) — Pitfall 7: 0 rows → returns null → caller sends 404.
+// WHERE: eq(id) + eq(orgId) + isNull(deletedAt) — 0 rows → returns null → caller sends 404.
 // Returns the updated row or null if not found / wrong org / already deleted.
 export const updateTransactionRow = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   id: string,
   data: TransactionRowUpdate
 ) => {
@@ -542,7 +549,7 @@ const findTransactionInScope = async (
 };
 
 export const transactionExistsInOrg = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   transactionId: string
 ): Promise<boolean> => {
   const { exec, orgId } = openOrgDb(o);
@@ -555,7 +562,7 @@ export const transactionExistsInOrg = async (
  * review evaluation explains `deleted_target`.
  */
 export const transactionExistsOnAccount = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   transactionId: string,
   accountId: string
 ): Promise<boolean> => {
@@ -565,7 +572,7 @@ export const transactionExistsOnAccount = async (
 
 /** Transaction ids (including soft-deleted) from the list that exist under the bound org. */
 export const listTransactionIdsInOrg = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   transactionIds: readonly string[]
 ): Promise<Set<string>> => {
   const { exec, orgId } = openOrgDb(o);
@@ -587,15 +594,14 @@ export const listTransactionIdsInOrg = async (
  * with a 400 validation error, and ownership of the transaction and every
  * member is verified, all before existing rows are deleted — so an invalid
  * payload throws and leaves valid links intact.
- * D-03: always deletes existing rows first; inserts new ones if assignees is non-empty.
+ * Always deletes existing rows first; inserts new ones if assignees is non-empty.
  * percentage column is numeric — Drizzle expects string.
  *
  * Must run inside a transaction so validation, delete, and insert commit or
- * roll back together; the handle narrows to `OrgTx` in the stage 3
- * `withOrgTx` migration.
+ * roll back together.
  */
 export const replaceTransactionAssignees = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   transactionId: string,
   assignees: {
     memberId: string;
@@ -634,14 +640,13 @@ export const replaceTransactionAssignees = async (
  * tag is verified before existing rows are deleted, so a foreign tagId
  * throws and leaves valid links intact. Duplicate tagIds are deduplicated
  * before insert.
- * D-03: always deletes existing rows first; inserts new ones if tagIds is non-empty.
+ * Always deletes existing rows first; inserts new ones if tagIds is non-empty.
  *
  * Must run inside a transaction so validation, delete, and insert commit or
- * roll back together; the handle narrows to `OrgTx` in the stage 3
- * `withOrgTx` migration.
+ * roll back together.
  */
 export const replaceTransactionTags = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   transactionId: string,
   tagIds: string[]
 ): Promise<void> => {

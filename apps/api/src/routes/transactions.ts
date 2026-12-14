@@ -117,8 +117,7 @@ transactionsRouter.get('/', async (c) => {
     importLink = parsed.data;
   }
 
-  const params: TransactionListParams & { orgId: string } = {
-    orgId,
+  const params: TransactionListParams = {
     page,
     limit,
     sort,
@@ -135,7 +134,7 @@ transactionsRouter.get('/', async (c) => {
     importLink,
   };
 
-  const result = await listTransactions(params);
+  const result = await listTransactions(orgId, params);
   return c.json(result);
 });
 

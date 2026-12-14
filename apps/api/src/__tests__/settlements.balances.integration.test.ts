@@ -9,7 +9,7 @@ import {
   transactions,
   users,
 } from '@ploutizo/db/schema';
-import { legacyOrgDb } from '@ploutizo/db/org';
+import { createOrgContext, withOrgDb } from '@ploutizo/db/org';
 import { listSettlementBalances } from '@/data/settlements';
 
 const ORG_ID = `org_settlements_${crypto.randomUUID()}`;
@@ -221,7 +221,9 @@ describe('listSettlementBalances — bucketing (integration oracle)', () => {
   });
 
   const rowFor = async (accountId: string, member: MemberKey) => {
-    const rows = await listSettlementBalances(legacyOrgDb(ORG_ID));
+    const rows = await listSettlementBalances(
+      withOrgDb(createOrgContext(ORG_ID))
+    );
     const row = rows.find(
       (r) => r.accountId === accountId && r.memberId === memberIds[member]
     );

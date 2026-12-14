@@ -2,10 +2,9 @@ import { openOrgDb } from '@ploutizo/db/org';
 import { and, eq, gte, lte, sql } from 'drizzle-orm';
 import { categories, transactions } from '@ploutizo/db/schema';
 import type { ColourToken, DashboardOverviewGrain } from '@ploutizo/types';
-import type { OrgDb, OrgTx } from '@ploutizo/db/org';
+import type { OrgDb } from '@ploutizo/db/org';
 import type { SQL } from 'drizzle-orm';
-import { categoriesForOrg } from '@/data/scope';
-import { activeTransactions } from '@/data/transactions';
+import { activeTransactions, categoriesForOrg } from '@/data/scope';
 
 const netSpendAmountSql = sql<number>`coalesce(sum(
   case
@@ -44,7 +43,7 @@ export type SpendTrendBucketRow = {
 };
 
 export const fetchNetSpendByBucket = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   grain: DashboardOverviewGrain,
   window: SpendWindow
 ): Promise<SpendTrendBucketRow[]> => {
@@ -63,7 +62,7 @@ export const fetchNetSpendByBucket = async (
 
 /** First and last day with spend; both null when there is none. */
 export const fetchSpendDateBounds = async (
-  o: OrgDb | OrgTx
+  o: OrgDb
 ): Promise<{ first: string | null; last: string | null }> => {
   const { exec, orgId } = openOrgDb(o);
   const [bounds] = await exec
@@ -95,7 +94,7 @@ export type NetSpendByCategory = {
 
 /** Net spend per category, plus the net spend with no category, in one grouped query. */
 export const fetchNetSpendByCategory = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   window: SpendWindow
 ): Promise<NetSpendByCategory> => {
   const { exec, orgId } = openOrgDb(o);

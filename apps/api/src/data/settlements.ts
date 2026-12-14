@@ -9,10 +9,13 @@ import {
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { SETTLEMENT_QUALIFYING_TRANSACTION_TYPE_VALUES } from '@ploutizo/types';
 import type { DbClient } from '@ploutizo/db';
-import type { OrgDb, OrgTx } from '@ploutizo/db/org';
+import type { OrgDb } from '@ploutizo/db/org';
 import type { SQL } from 'drizzle-orm';
-import { activeAccounts, orgMembersForOrg } from '@/data/scope';
-import { activeTransactions } from '@/data/transactions';
+import {
+  activeAccounts,
+  activeTransactions,
+  orgMembersForOrg,
+} from '@/data/scope';
 
 const signedAssigneeAmountSql = sql<number>`(CASE
   WHEN ${transactions.type} = 'expense' THEN ${transactionAssignees.amountCents}
@@ -169,7 +172,7 @@ const fetchSharedParticipants = async (exec: DbClient, orgId: string) => {
  * Settlement buckets aggregated in SQL: personal balances (assignee count 1),
  * shared balances (count >= 2, transaction counted once), shared participants.
  */
-export const fetchSettlementAggregateParts = async (o: OrgDb | OrgTx) => {
+const fetchSettlementAggregateParts = async (o: OrgDb) => {
   const { exec, orgId } = openOrgDb(o);
   const personalByPair = await fetchPersonalBalances(exec, orgId);
   const sharedByAccount = await fetchSharedBalances(exec, orgId);
@@ -209,7 +212,7 @@ const fetchSettlementHouseholdMembers = (exec: DbClient, orgId: string) =>
 
 /** Shared participants for one card — used by POST validation. */
 export const fetchSettlementSharedParticipantIds = async (
-  o: OrgDb | OrgTx,
+  o: OrgDb,
   accountId: string
 ): Promise<string[]> => {
   const { exec, orgId } = openOrgDb(o);
@@ -250,7 +253,7 @@ export const fetchSettlementSharedParticipantIds = async (
  * Callers wrap in a repeatable-read read-only transaction so every read feeding
  * the response shares one snapshot.
  */
-export const listSettlementBalances = async (o: OrgDb | OrgTx) => {
+export const listSettlementBalances = async (o: OrgDb) => {
   const { exec, orgId } = openOrgDb(o);
   const { personalByPair, sharedByAccount, participantsByAccount } =
     await fetchSettlementAggregateParts(o);

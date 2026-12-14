@@ -100,13 +100,13 @@ const loadTransactionWriteReferences = async (
 };
 
 export const listTransactions = async (
-  params: TransactionListParams & { orgId: string }
+  orgId: string,
+  params: TransactionListParams
 ) => {
-  const { orgId, ...listParams } = params;
   const o = legacyOrgDb(orgId);
   const [baseRows, total] = await Promise.all([
-    listOrgTransactions(o, listParams),
-    countOrgTransactions(o, listParams),
+    listOrgTransactions(o, params),
+    countOrgTransactions(o, params),
   ]);
   const { assigneeMap, tagMap } = await enrichOrgTransactions(o, baseRows);
   const data = baseRows.map((row) => ({

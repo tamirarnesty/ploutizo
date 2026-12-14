@@ -20,6 +20,12 @@ export const transactionsForOrg = (orgId: string): SQL[] => [
   eq(transactions.orgId, orgId),
 ];
 
+/** Active transactions for an org: org_id + not soft-deleted. */
+export const activeTransactions = (orgId: string): SQL[] => [
+  ...transactionsForOrg(orgId),
+  isNull(transactions.deletedAt),
+];
+
 /** Import transaction links for an org. */
 export const importTransactionLinksForOrg = (orgId: string): SQL[] => [
   eq(importTransactionLinks.orgId, orgId),
