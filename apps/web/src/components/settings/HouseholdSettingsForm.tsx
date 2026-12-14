@@ -29,7 +29,6 @@ import {
 } from '@/lib/forms/useEntityForm';
 import { FormSubmitError } from '@/components/FormSubmitError';
 import { CurrencyInput } from '@/components/currency/CurrencyInput';
-import { useMoneyLocale } from '@/lib/money/money-locale';
 import {
   useGetHouseholdSettings,
   useUpdateHouseholdSettings,
@@ -96,11 +95,8 @@ const HouseholdSettingsFormFields = ({
   autoCheckImportRowWhenReady,
 }: HouseholdSettingsFormFieldsProps) => {
   const mutation = useUpdateHouseholdSettings();
-  const { locale, currency } = useMoneyLocale();
   const defaultThresholdLabel = formatCurrency(
     DEFAULT_SETTLEMENT_THRESHOLD_CENTS,
-    currency,
-    locale,
     { minimumFractionDigits: 0, maximumFractionDigits: 0 }
   );
 

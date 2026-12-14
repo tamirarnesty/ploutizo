@@ -14,7 +14,6 @@ import {
   tryParsePercentFromEdit,
 } from '@ploutizo/utils/currency';
 import { useDecimalDisplayInput } from '@/components/currency/useDecimalDisplayInput';
-import { useMoneyLocale } from '@/lib/money/money-locale';
 import { useRegisterInputFlush } from '@/lib/money/pending-input-flush';
 import type { ComponentProps, FocusEvent } from 'react';
 
@@ -41,44 +40,35 @@ export const PercentInput = ({
   onPaste,
   ...inputProps
 }: PercentInputProps) => {
-  const { locale } = useMoneyLocale();
-
   const commitOnBlur = useCallback(
     (display: string, currentValue: number): number => {
-      const sanitized = sanitizeDecimalEditString(display, locale);
-      if (isIncompleteDecimalEdit(sanitized, locale)) {
+      const sanitized = sanitizeDecimalEditString(display);
+      if (isIncompleteDecimalEdit(sanitized)) {
         return currentValue;
       }
-      const parsed = tryParsePercentFromEdit(sanitized, locale);
+      const parsed = tryParsePercentFromEdit(sanitized);
       if (parsed === undefined) {
         return currentValue;
       }
       return roundPercentToOneDecimal(parsed);
     },
-    [locale]
+    []
   );
 
   const formatBlur = useCallback(
-    (percent: number) => formatPercentBlurDisplay(percent, locale),
-    [locale]
+    (percent: number) => formatPercentBlurDisplay(percent),
+    []
   );
 
   const sanitize = useCallback(
-    (input: string) => sanitizeDecimalEditString(input, locale),
-    [locale]
+    (input: string) => sanitizeDecimalEditString(input),
+    []
   );
 
   const mergePaste = useCallback(
     (display: string, start: number, end: number, pasted: string) =>
-      mergeDecimalEditPaste(
-        display,
-        start,
-        end,
-        pasted,
-        sanitizePercentPaste,
-        locale
-      ),
-    [locale]
+      mergeDecimalEditPaste(display, start, end, pasted, sanitizePercentPaste),
+    []
   );
 
   const {
