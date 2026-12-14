@@ -4,11 +4,14 @@ import type { ImportSetFacts } from '@ploutizo/utils/import-set-verification';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { verifyImportSetForDraft } from '@/services/import-set';
 import { loadImportSetFacts } from '@/services/import-set-facts';
-import { fetchDraftSummaryById, listDraftRows } from '@/lib/queries/imports';
+import {
+  fetchDraftSummaryById,
+  listDraftRowsForVerification,
+} from '@/lib/queries/imports';
 
 vi.mock('@/lib/queries/imports', () => ({
   fetchDraftSummaryById: vi.fn(),
-  listDraftRows: vi.fn(),
+  listDraftRowsForVerification: vi.fn(),
 }));
 
 vi.mock('@/services/import-set-facts', () => ({
@@ -64,7 +67,7 @@ describe('verifyImportSetForDraft', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(fetchDraftSummaryById).mockResolvedValue(draft as never);
-    vi.mocked(listDraftRows).mockResolvedValue([
+    vi.mocked(listDraftRowsForVerification).mockResolvedValue([
       { id: 'row-1', batchId: 'batch-1' },
     ] as never);
     vi.mocked(loadImportSetFacts).mockResolvedValue(readyFacts());
@@ -119,6 +122,7 @@ describe('verifyImportSetForDraft', () => {
           outcome: 'created',
         }),
       ],
+      facts: readyFacts(),
     });
   });
 

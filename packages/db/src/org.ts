@@ -1,5 +1,5 @@
 import { db } from './client';
-import type { DbClient, Transaction } from './client';
+import type { DbClient } from './client';
 
 declare const orgBrand: unique symbol;
 
@@ -88,10 +88,7 @@ export const openOrgDb = (o: OrgDb): { exec: DbClient; orgId: string } => {
  * @deprecated Temporary bridge until Stage 3: wraps an existing raw executor
  * (or the shared pool) as an org-bound handle without opening a transaction.
  */
-export const legacyOrgDb = (
-  orgId: string,
-  exec?: Transaction
-): OrgDb | OrgTx => {
+export const legacyOrgDb = (orgId: string, exec?: DbClient): OrgDb | OrgTx => {
   if (exec) return open({ exec, orgId, closed: false }) as OrgTx;
   return open({ exec: db, orgId, closed: false });
 };

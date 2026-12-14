@@ -10,6 +10,7 @@ export type ImportRefundLinkDraftRow = ImportRowResolvableFields & {
   id: string;
   selectedForImport: boolean;
   sourceDescription?: string | null;
+  reviewMatchedTransactionId?: string | null;
 };
 
 export interface ExistingRefundTargetExpense {
@@ -86,6 +87,18 @@ const isSameImportExpenseFinalizable = (
   return values.amount != null && values.amount > 0;
 };
 
+const resolveRefundTargetKey = (
+  values: ReviewedImportValues,
+  draftRowsById: ReadonlyMap<string, ImportRefundLinkDraftRow>
+): string | null => {
+  if (values.refundOf) return `tx:${values.refundOf}`;
+  if (!values.refundOfBatchRowId) return null;
+  const matchedId = draftRowsById.get(
+    values.refundOfBatchRowId
+  )?.reviewMatchedTransactionId;
+  return matchedId ? `tx:${matchedId}` : `row:${values.refundOfBatchRowId}`;
+};
+
 /**
  * Cumulative selected refund amounts toward each target key.
  * Keys are `tx:${id}` or `row:${id}`.
@@ -94,16 +107,17 @@ export const sumSelectedRefundsByTarget = (
   rows: readonly ImportRefundLinkDraftRow[]
 ): Map<string, number> => {
   const totals = new Map<string, number>();
+  const draftRowsById = new Map(rows.map((row) => [row.id, row]));
   for (const row of rows) {
     const values = resolveReviewedImportValues(row);
     if (values.type !== 'refund' || !row.selectedForImport) continue;
+    // A refund row with an accepted match creates no new transaction; its
+    // existing transaction already sits in prior external refund totals
+    // under the target expense key. Counting it here would double-count.
+    if (row.reviewMatchedTransactionId) continue;
     if (values.amount == null || values.amount <= 0) continue;
 
-    const key = values.refundOf
-      ? `tx:${values.refundOf}`
-      : values.refundOfBatchRowId
-        ? `row:${values.refundOfBatchRowId}`
-        : null;
+    const key = resolveRefundTargetKey(values, draftRowsById);
     if (!key) continue;
     totals.set(key, (totals.get(key) ?? 0) + values.amount);
   }
@@ -158,7 +172,6 @@ export const evaluateImportRefundLink = (
   }
 
   if (hasSameImport && values.refundOfBatchRowId) {
-    targetKey = `row:${values.refundOfBatchRowId}`;
     if (values.refundOfBatchRowId === row.id) {
       issues.push('self_link');
     }
@@ -180,7 +193,21 @@ export const evaluateImportRefundLink = (
       }
       inheritedCategoryId = targetValues.categoryId;
       inheritedAssigneeMemberIds = [...targetValues.assigneeMemberIds];
-      targetAmount = targetValues.amount;
+      if (!hasExisting) {
+        // Explicit links win the cumulative key. Same-import refunds key
+        // by the target row's matched transaction when present so prior
+        // external refunds count; the cap is that expense's amount.
+        const matchedId = target.reviewMatchedTransactionId ?? null;
+        targetKey = matchedId
+          ? `tx:${matchedId}`
+          : `row:${values.refundOfBatchRowId}`;
+        const matchedExpense = matchedId
+          ? options.existingExpenses?.get(matchedId)
+          : undefined;
+        targetAmount = matchedExpense
+          ? matchedExpense.amount
+          : targetValues.amount;
+      }
     }
   }
 

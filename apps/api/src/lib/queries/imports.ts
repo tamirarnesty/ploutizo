@@ -224,6 +224,52 @@ export const listDraftRows = async (
     )
     .orderBy(importBatchRows.rowNumber);
 
+/**
+ * Narrow projection for import-set verification: every field verification
+ * and create-projection consume, excluding `rawData` and source provenance
+ * columns the durable-row mapping does not read.
+ */
+export const listDraftRowsForVerification = async (
+  orgId: string,
+  draftId: string,
+  client: DbClient = db
+) =>
+  client
+    .select({
+      id: importBatchRows.id,
+      reviewDate: importBatchRows.reviewDate,
+      reviewAmount: importBatchRows.reviewAmount,
+      reviewType: importBatchRows.reviewType,
+      reviewDescription: importBatchRows.reviewDescription,
+      parsedDate: importBatchRows.parsedDate,
+      parsedAmount: importBatchRows.parsedAmount,
+      parsedType: importBatchRows.parsedType,
+      parsedDescription: importBatchRows.parsedDescription,
+      reviewCategoryId: importBatchRows.reviewCategoryId,
+      reviewAssigneeMemberIds: importBatchRows.reviewAssigneeMemberIds,
+      reviewCounterpartAccountId: importBatchRows.reviewCounterpartAccountId,
+      reviewRefundOf: importBatchRows.reviewRefundOf,
+      reviewRefundOfBatchRowId: importBatchRows.reviewRefundOfBatchRowId,
+      reviewNotes: importBatchRows.reviewNotes,
+      reviewTagIds: importBatchRows.reviewTagIds,
+      externalId: importBatchRows.externalId,
+      sourceDescription: importBatchRows.sourceDescription,
+      reviewMatchedTransactionId: importBatchRows.reviewMatchedTransactionId,
+      reviewMatchDismissed: importBatchRows.reviewMatchDismissed,
+    })
+    .from(importBatchRows)
+    .where(
+      and(
+        eq(importBatchRows.orgId, orgId),
+        eq(importBatchRows.batchId, draftId)
+      )
+    )
+    .orderBy(importBatchRows.rowNumber);
+
+export type ImportDraftVerificationRow = Awaited<
+  ReturnType<typeof listDraftRowsForVerification>
+>[number];
+
 export const listDraftRowsForBatches = async (
   orgId: string,
   batchIds: readonly string[],
@@ -293,48 +339,6 @@ export const discardImportDraftQuery = async (
   return rows.at(0) ?? null;
 };
 
-export const updateImportDraftRowQuery = async (
-  orgId: string,
-  rowId: string,
-  values: Partial<typeof importBatchRows.$inferInsert>,
-  client: DbClient = db
-) => {
-  const rows = await client
-    .update(importBatchRows)
-    .set({ ...values, updatedAt: new Date() })
-    .where(
-      and(
-        eq(importBatchRows.id, rowId),
-        eq(importBatchRows.orgId, orgId),
-        exists(
-          db
-            .select({ one: sql`1` })
-            .from(importBatches)
-            .where(
-              and(
-                eq(importBatches.id, importBatchRows.batchId),
-                eq(importBatches.orgId, orgId),
-                eq(importBatches.status, 'draft')
-              )
-            )
-        )
-      )
-    )
-    .returning();
-  return rows.at(0) ?? null;
-};
-
-/** Advisory lock for Continue/Finalize on one import draft. */
-export const lockImportDraftBatch = async (
-  tx: Transaction,
-  orgId: string,
-  batchId: string
-) => {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(abs(hashtext(${`import-draft:${orgId}:${batchId}`})::bigint))`
-  );
-};
-
 const draftRowInActiveDraftCondition = (orgId: string) =>
   exists(
     db
@@ -348,44 +352,6 @@ const draftRowInActiveDraftCondition = (orgId: string) =>
         )
       )
   );
-
-export const listAllDraftRowIdsForDraft = async (
-  orgId: string,
-  draftId: string,
-  client: DbClient = db
-) => {
-  const rows = await client
-    .select({ id: importBatchRows.id })
-    .from(importBatchRows)
-    .where(
-      and(
-        eq(importBatchRows.orgId, orgId),
-        eq(importBatchRows.batchId, draftId)
-      )
-    );
-  return rows.map((row) => row.id);
-};
-
-export const listDraftRowsByIds = async (
-  orgId: string,
-  draftId: string,
-  rowIds: readonly string[],
-  client: DbClient = db
-) => {
-  if (rowIds.length === 0) return [];
-  return client
-    .select()
-    .from(importBatchRows)
-    .where(
-      and(
-        eq(importBatchRows.orgId, orgId),
-        eq(importBatchRows.batchId, draftId),
-        inArray(importBatchRows.id, [...rowIds]),
-        draftRowInActiveDraftCondition(orgId)
-      )
-    )
-    .orderBy(importBatchRows.rowNumber);
-};
 
 export const listDraftRowIdsForDraft = async (
   orgId: string,

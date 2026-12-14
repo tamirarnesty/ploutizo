@@ -155,8 +155,14 @@ const importDraftRowIdSchema = z.object({
   id: z.string().uuid(),
 });
 
+/** Max rows per batch PATCH request; the web drain chunks to this bound. */
+export const IMPORT_DRAFT_BATCH_MAX_ROWS = 500;
+
 export const batchUpdateImportDraftRowsSchema = z.object({
-  rows: z.array(importDraftRowIdSchema.and(updateImportDraftRowSchema)).min(1),
+  rows: z
+    .array(importDraftRowIdSchema.and(updateImportDraftRowSchema))
+    .min(1)
+    .max(IMPORT_DRAFT_BATCH_MAX_ROWS),
 });
 
 export type BatchUpdateImportDraftRowsInput = z.infer<
@@ -312,21 +318,36 @@ export type CreateImportDraftResponse = z.infer<
   typeof createImportDraftResponseSchema
 >;
 
+/**
+ * One row of a batch PATCH response: id, updatedAt, and post-write values
+ * for exactly the fields the patch presented. Explicit nulls are present
+ * keys; absent keys were not patched.
+ */
+export const importDraftRowPatchDeltaSchema = z.object({
+  id: z.string().uuid(),
+  updatedAt: isoTimestampSchema,
+  ...updateImportDraftRowSchema.shape,
+});
+
+export type ImportDraftRowPatchDelta = z.infer<
+  typeof importDraftRowPatchDeltaSchema
+>;
+
 /** `PATCH /api/imports/drafts/:id/rows` body; `refundTargetFacts` is omitted when there are none. */
 export const updateImportDraftRowsResponseSchema = z.object({
-  data: z.array(importDraftPersistedRowSchema),
+  data: z.array(importDraftRowPatchDeltaSchema),
   refundTargetFacts: refundTargetFactsSchema.optional(),
 });
 
 /** Batch row PATCH outcome as the API service returns it and the web review session consumes it. */
 export interface BatchUpdateImportDraftRowsResult {
-  rows: ImportDraftPersistedRow[];
+  rows: ImportDraftRowPatchDelta[];
   refundTargetFacts?: Record<string, RefundTargetFact>;
 }
 
 /** One row of a batch PATCH, as the review session reconciles it. */
 export interface UpdateImportDraftRowResult {
-  row: ImportDraftPersistedRow;
+  row: ImportDraftRowPatchDelta;
   refundTargetFacts?: Record<string, RefundTargetFact>;
 }
 

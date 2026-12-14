@@ -1,6 +1,10 @@
 import { db } from '@ploutizo/db';
 import { countImportOutcomes } from '@ploutizo/types';
-import type { ImportRowProjection } from '@ploutizo/utils/import-set-verification';
+import { legacyOrgDb } from '@ploutizo/db/org';
+import type {
+  ImportRowProjection,
+  ImportSetFacts,
+} from '@ploutizo/utils/import-set-verification';
 import type { Transaction } from '@ploutizo/db';
 import type { ImportRequirementFailureDetails } from '@ploutizo/types';
 import type { ImportCompletedResult } from '@ploutizo/validators';
@@ -8,12 +12,13 @@ import type {
   ImportSetRequest,
   VerifiedImportDraft,
 } from '@/services/import-set';
+import type { PreloadedCreateFacts } from '@/services/transaction-create';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import {
   completeImportBatch,
   fetchImportBatchSummaryById,
-  lockImportDraftBatch,
 } from '@/lib/queries/imports';
+import { lockImportDraftBatch } from '@/data/import-draft-rows';
 import { verifyImportSetForDraft } from '@/services/import-set';
 import { insertImportTransactionLinks } from '@/lib/queries/import-transaction-links';
 import { prepareImportTransactionCreates } from '@/services/import-create-input';
@@ -31,14 +36,32 @@ const applyImportSetProjection = async (
   tx: Transaction,
   orgId: string,
   draft: VerifiedImportDraft,
-  projection: readonly ImportRowProjection[]
+  projection: readonly ImportRowProjection[],
+  facts: ImportSetFacts
 ): Promise<ImportCompletedResult> => {
   const prepared = prepareImportTransactionCreates({
     orgId,
     draft,
     projection,
   });
-  await createTransactionsInTx(tx, orgId, prepared.items);
+  const preloaded: PreloadedCreateFacts = {
+    categoryIds: facts.validCategoryIds,
+    tagIds: facts.validTagIds,
+    memberIds: facts.validAssigneeMemberIds,
+    refundTargetIds: new Set([
+      ...facts.existingExpenses.keys(),
+      ...prepared.items.map((item) => item.id),
+      // Same-import refunds resolve to the target row's transaction: for a
+      // matched target that is its pre-existing transaction, which neither
+      // existingExpenses nor planned item ids contain.
+      ...projection.flatMap((row) =>
+        row.outcome === 'matched' && row.transactionId
+          ? [row.transactionId]
+          : []
+      ),
+    ]),
+  };
+  await createTransactionsInTx(tx, orgId, prepared.items, preloaded);
   await insertImportTransactionLinks(tx, prepared.links);
 
   const counts = countImportOutcomes(projection);
@@ -68,7 +91,7 @@ export const finalizeImportDraft = async (
 ): Promise<ImportCompletedResult> =>
   db.transaction(async (tx) => {
     const { orgId, batchId } = request;
-    await lockImportDraftBatch(tx, orgId, batchId);
+    await lockImportDraftBatch(legacyOrgDb(orgId, tx), batchId);
 
     const batch = await fetchImportBatchSummaryById(orgId, batchId, tx, {
       forUpdate: true,
@@ -95,6 +118,7 @@ export const finalizeImportDraft = async (
       tx,
       orgId,
       verified.draft,
-      verified.projection
+      verified.projection,
+      verified.facts
     );
   });

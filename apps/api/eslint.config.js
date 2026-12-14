@@ -174,6 +174,7 @@ export default [
       'src/services/merchant-rules.ts',
       'src/services/households.ts',
       'src/services/import-set-facts.ts',
+      'src/services/import-finalize.ts',
       'src/services/transactions.ts',
       'src/services/transaction-create.ts',
       'src/services/transaction-write-planner.ts',

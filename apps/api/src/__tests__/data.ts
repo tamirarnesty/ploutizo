@@ -3,6 +3,8 @@ import {
   accountMembers,
   accounts,
   categories,
+  importBatchRows,
+  importBatches,
   merchantRules,
   orgMembers,
   orgs,
@@ -209,9 +211,66 @@ export const getTransactionById = async (id: string) => {
   return rows.at(0) ?? null;
 };
 
+/** Seeds an import batch through `systemDb` (test fixture only). */
+export const seedImportBatch = async (
+  orgId: string,
+  accountId: string,
+  overrides: Partial<typeof importBatches.$inferInsert> = {}
+) => {
+  const [row] = await systemDb
+    .insert(importBatches)
+    .values({
+      orgId,
+      accountId,
+      status: 'draft',
+      fileName: 'statement.csv',
+      importedAt: new Date('2026-05-20T12:00:00Z'),
+      rowCount: 2,
+      ...overrides,
+    })
+    .returning();
+  return row;
+};
+
+/** Seeds one import draft row through `systemDb` (test fixture only). */
+export const seedImportDraftRow = async (
+  orgId: string,
+  batchId: string,
+  rowNumber: number,
+  overrides: Partial<typeof importBatchRows.$inferInsert> = {}
+) => {
+  const [row] = await systemDb
+    .insert(importBatchRows)
+    .values({
+      orgId,
+      batchId,
+      rowNumber,
+      rawData: { date: '2026-05-02', amount: '-42.18' },
+      sourceDate: '2026-05-02',
+      sourceAmount: '42.18',
+      sourceDescription: 'Coffee',
+      sourceType: 'expense',
+      parsedDate: '2026-05-02',
+      parsedAmount: 4218,
+      parsedType: 'expense',
+      parsedDescription: 'Coffee',
+      reviewDate: '2026-05-02',
+      reviewAmount: 4218,
+      reviewType: 'expense',
+      reviewDescription: 'Coffee',
+      ...overrides,
+    })
+    .returning();
+  return row;
+};
+
 /** Deletes an org and its org-scoped rows through `systemDb` (test fixture only). */
 export const deleteOrg = async (orgId: string) => {
   await systemDb.delete(transactions).where(eq(transactions.orgId, orgId));
+  await systemDb
+    .delete(importBatchRows)
+    .where(eq(importBatchRows.orgId, orgId));
+  await systemDb.delete(importBatches).where(eq(importBatches.orgId, orgId));
   await systemDb.delete(tags).where(eq(tags.orgId, orgId));
   await systemDb.delete(merchantRules).where(eq(merchantRules.orgId, orgId));
   await systemDb.delete(categories).where(eq(categories.orgId, orgId));

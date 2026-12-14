@@ -4,20 +4,18 @@ import { createImportRowClassifier } from '@ploutizo/utils';
 import { resolveReviewedImportValues } from '@ploutizo/utils/reviewed-import-values';
 import { validateTransactionAccountPolicy } from '@ploutizo/utils/transaction-policy';
 import { legacyOrgDb } from '@ploutizo/db/org';
-import type { Transaction } from '@ploutizo/db';
+import type { AccountType } from '@ploutizo/types';
 import type {
   BatchUpdateImportDraftRowsInput,
   BatchUpdateImportDraftRowsResult,
   CreateImportDraftInput,
   CreateImportDraftResponse,
   ImportDraft,
-  ImportDraftPersistedRow,
+  ImportDraftRowPatchDelta,
   ImportDraftSummary,
   ImportTargetAccount,
-  UpdateImportDraftRowInput,
 } from '@ploutizo/validators';
-import type { ImportDraftRowRecord } from '@/lib/queries/imports';
-import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
+import type { PatchRowContext } from '@/data/import-draft-rows';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { isUniqueViolation } from '@/lib/isUniqueViolation';
 import {
@@ -28,26 +26,20 @@ import {
   insertImportBatch,
   insertImportBatchRows,
   listActiveImportDraftSummaries,
-  listAllDraftRowIdsForDraft,
   listDraftRows,
-  listDraftRowsByIds,
   listDraftRowsForBatches,
   listImportTargetAccounts,
-  lockImportDraftBatch,
-  updateImportDraftRowQuery,
 } from '@/lib/queries/imports';
-import {
-  transactionExistsInOrg,
-  transactionExistsOnAccount,
-} from '@/data/transactions';
-import {
-  fetchAccountWriteReference,
-  listAccountMemberDetails,
-} from '@/data/accounts';
+import { listAccountMemberDetails } from '@/data/accounts';
 import { listOrgCategories } from '@/data/categories';
+import {
+  applyImportDraftRowPatches,
+  lockImportDraftBatch,
+} from '@/data/import-draft-rows';
 import { listMerchantRulesWithTags } from '@/data/merchant-rules';
 import { listOrgMembers } from '@/data/org-members';
 import { listActiveTags } from '@/data/tags';
+import { getForeignKeyViolationConstraint } from '@/lib/fkViolation';
 import { parseImportUpload } from '@/lib/imports/parse';
 import { toImportTargetAccount } from '@/lib/accounts/accountResponse';
 import { toImportDraftSummary } from '@/services/import-batch-mappers';
@@ -57,23 +49,8 @@ import {
   collectReviewRefundOfIds,
   loadDraftEvaluationContext,
   refundTargetFactsRecordFromMap,
-  toImportDraftPersistedRow,
   withLiveImportReviewCounts,
 } from '@/services/import-draft-view';
-
-const requireMatchTargetOnDraftAccount = async (
-  orgId: string,
-  transactionId: string,
-  accountId: string,
-  tx?: Transaction
-) => {
-  const ok = await transactionExistsOnAccount(
-    legacyOrgDb(orgId, tx),
-    transactionId,
-    accountId
-  );
-  if (!ok) throw new NotFoundError('Transaction not found');
-};
 
 export const listImportTargets = async (
   orgId: string
@@ -230,79 +207,139 @@ export const discardImportDraft = async (orgId: string, draftId: string) => {
   return row;
 };
 
-const validateImportDraftRowPatch = async (
-  tx: Transaction,
-  orgId: string,
-  existing: ImportDraftRowRecord,
-  draftRowIds: ReadonlySet<string>,
-  draftAccountId: string,
-  input: UpdateImportDraftRowInput
-) => {
-  const merged = { ...existing, ...input };
-  const o = legacyOrgDb(orgId, tx);
+const FK_CONSTRAINT_ERRORS: readonly (readonly [string, string])[] = [
+  [
+    'import_batch_rows_review_category_id_org_id_categories_id_org_id_fk',
+    'Category not found',
+  ],
+  [
+    'import_batch_rows_review_counterpart_account_id_org_id_accounts_id_org_id_fk',
+    'Account not found',
+  ],
+  [
+    'import_batch_rows_review_refund_of_org_id_transactions_id_org_id_fk',
+    'Transaction not found',
+  ],
+  [
+    'import_batch_rows_review_matched_transaction_id_org_id_transactions_id_org_id_fk',
+    'Transaction not found',
+  ],
+  [
+    'import_batch_rows_review_refund_of_batch_row_id_org_id_fk',
+    'Import draft row not found.',
+  ],
+];
 
-  await assertOrgWriteReferences(
-    orgId,
-    {
-      categoryId: merged.reviewCategoryId ?? null,
-      tagIds: merged.reviewTagIds,
-      memberIds: merged.reviewAssigneeMemberIds,
-    },
-    tx
+const fkViolationError = (error: unknown): NotFoundError | null => {
+  const constraint = getForeignKeyViolationConstraint(error);
+  if (!constraint) return null;
+  // Postgres truncates identifiers at 63 bytes (NAMEDATALEN - 1), so the
+  // stored constraint names are truncated forms of the canonical names.
+  const match = FK_CONSTRAINT_ERRORS.find(
+    ([name]) => constraint.slice(0, 63) === name.slice(0, 63)
   );
+  return match ? new NotFoundError(match[1]) : null;
+};
 
-  if (merged.reviewCounterpartAccountId) {
-    const funding = await fetchAccountWriteReference(
-      o,
-      merged.reviewCounterpartAccountId
-    );
-    if (!funding) throw new NotFoundError('Account not found');
+/**
+ * Pure precedence mapping over patch contexts from the S2 statement.
+ * Strict input order; within a row: existence, category, tags, members,
+ * counterpart/settlement policy, refund target, match, same-batch refund.
+ * Reference flags are null when the patch did not touch the field, so
+ * untouched stored references are never re-proven here.
+ */
+export const firstPatchError = (
+  contexts: readonly PatchRowContext[]
+): DomainError | NotFoundError | null => {
+  for (const ctx of contexts) {
+    if (!ctx.draftFound) {
+      return new NotFoundError('Import draft not found.');
+    }
+    if (!ctx.rowFound) {
+      return new NotFoundError('Import draft row not found.');
+    }
+    if (ctx.categoryOk === false) {
+      return new NotFoundError('Category not found');
+    }
+    if (ctx.tagsOk === false) {
+      return new NotFoundError('Tag not found');
+    }
+    if (ctx.membersOk === false) {
+      return new NotFoundError('Member not found in this household');
+    }
 
-    const { type } = resolveReviewedImportValues(merged);
-    if (type === 'settlement') {
-      const card = await fetchAccountWriteReference(o, draftAccountId);
-      if (!card) throw new NotFoundError('Account not found');
+    const mergedCounterpartId = ctx.patchHasCounterpart
+      ? ctx.patchCounterpartId
+      : ctx.storedCounterpartId;
+    const mergedType = resolveReviewedImportValues({
+      reviewType: ctx.patchHasReviewType
+        ? ctx.patchReviewType
+        : ctx.storedReviewType,
+      parsedType: ctx.parsedType,
+      reviewCounterpartAccountId: mergedCounterpartId,
+    }).type;
+    const touchesPair = ctx.patchHasReviewType || ctx.patchHasCounterpart;
+    if (mergedCounterpartId && touchesPair && mergedType === 'settlement') {
+      const fundingType = ctx.patchHasCounterpart
+        ? ctx.counterpartType
+        : ctx.storedCounterpartType;
+      if (!fundingType) {
+        return new NotFoundError('Account not found');
+      }
+      if (
+        !ctx.draftAccountId ||
+        !ctx.draftAccountType ||
+        ctx.draftAccountArchivedAt
+      ) {
+        return new NotFoundError('Account not found');
+      }
       const policy = validateTransactionAccountPolicy({
         type: 'settlement',
-        account: card,
-        counterpartAccount: funding,
+        account: {
+          id: ctx.draftAccountId,
+          type: ctx.draftAccountType as AccountType,
+        },
+        counterpartAccount: {
+          id: mergedCounterpartId,
+          type: fundingType as AccountType,
+        },
       });
       if (!policy.valid) {
-        throw new DomainError(
+        return new DomainError(
           400,
           policy.violations.map((v) => v.message).join(' '),
           'TRANSACTION_ACCOUNT_POLICY_VIOLATION'
         );
       }
+    } else if (
+      ctx.patchHasCounterpart &&
+      mergedCounterpartId &&
+      ctx.counterpartOk === false
+    ) {
+      return new NotFoundError('Account not found');
+    }
+    if (ctx.refundOfOk === false) {
+      return new NotFoundError('Transaction not found');
+    }
+    if (
+      ctx.matchFound !== null &&
+      (!ctx.matchFound || ctx.matchAccountId !== ctx.draftAccountId)
+    ) {
+      return new NotFoundError('Transaction not found');
+    }
+    if (ctx.refundBatchRowOk === false) {
+      return new NotFoundError('Import draft row not found.');
     }
   }
-
-  if (merged.reviewRefundOf) {
-    const ok = await transactionExistsInOrg(
-      legacyOrgDb(orgId, tx),
-      merged.reviewRefundOf
-    );
-    if (!ok) throw new NotFoundError('Transaction not found');
-  }
-
-  if (input.reviewMatchedTransactionId) {
-    await requireMatchTargetOnDraftAccount(
-      orgId,
-      input.reviewMatchedTransactionId,
-      draftAccountId,
-      tx
-    );
-  }
-
-  if (
-    input.reviewRefundOfBatchRowId &&
-    !draftRowIds.has(input.reviewRefundOfBatchRowId)
-  ) {
-    throw new NotFoundError('Import draft row not found.');
-  }
+  return null;
 };
 
-/** Load, validate, write, and read refund facts under the draft lock so Continue/Finalize never interleave. */
+/**
+ * Validate touched references and apply patches under the draft lock so
+ * Finalize never interleaves with the write or the refund-fact read.
+ * One data statement (S2) does validation joins plus the guarded
+ * write; this service owns error precedence and response assembly.
+ */
 export const updateImportDraftRows = async (
   orgId: string,
   draftId: string,
@@ -314,41 +351,46 @@ export const updateImportDraftRows = async (
   }
 
   return db.transaction(async (tx) => {
-    await lockImportDraftBatch(tx, orgId, draftId);
+    const o = legacyOrgDb(orgId, tx);
+    await lockImportDraftBatch(o, draftId);
 
-    const draft = await fetchDraftSummaryById(orgId, draftId, tx);
-    if (!draft?.accountId) throw new NotFoundError('Import draft not found.');
-
-    const existingRows = await listDraftRowsByIds(
-      orgId,
-      draftId,
-      input.rows.map((row) => row.id),
-      tx
-    );
-    const existingById = new Map(existingRows.map((row) => [row.id, row]));
-    const draftRowIds = new Set(
-      await listAllDraftRowIdsForDraft(orgId, draftId, tx)
-    );
-
-    for (const { id, ...patch } of input.rows) {
-      const existing = existingById.get(id);
-      if (!existing) throw new NotFoundError('Import draft row not found.');
-      await validateImportDraftRowPatch(
-        tx,
-        orgId,
-        existing,
-        draftRowIds,
-        draft.accountId,
-        patch
+    let outcome;
+    try {
+      outcome = await applyImportDraftRowPatches(
+        o,
+        draftId,
+        input.rows.map(({ id, ...patch }) => ({ id, patch }))
       );
+    } catch (error) {
+      const fkError = fkViolationError(error);
+      if (fkError) throw fkError;
+      throw error;
     }
 
-    const rows: ImportDraftPersistedRow[] = [];
-    for (const { id, ...patch } of input.rows) {
-      const next = await updateImportDraftRowQuery(orgId, id, patch, tx);
-      if (!next) throw new NotFoundError('Import draft row not found.');
-      rows.push(toImportDraftPersistedRow(next));
-    }
+    const error = firstPatchError(outcome.contexts);
+    if (error) throw error;
+
+    const deltasById = new Map(outcome.deltas.map((d) => [d.id, d]));
+    const rows: ImportDraftRowPatchDelta[] = input.rows.map(
+      ({ id, ...patch }, index) => {
+        const ctx = outcome.contexts[index];
+        const delta = deltasById.get(id);
+        const fallbackUpdatedAt = delta?.updatedAt ?? ctx.storedUpdatedAt;
+        if (!fallbackUpdatedAt) {
+          throw new NotFoundError('Import draft row not found.');
+        }
+        const row: Record<string, unknown> = {
+          id,
+          updatedAt: fallbackUpdatedAt,
+        };
+        for (const key of Object.keys(patch)) {
+          row[key] = delta
+            ? delta.values[key as keyof typeof patch]
+            : (patch as Record<string, unknown>)[key];
+        }
+        return row as unknown as ImportDraftRowPatchDelta;
+      }
+    );
 
     const refundOfIds = collectReviewRefundOfIds(input.rows);
     if (refundOfIds.length === 0) return { rows };
