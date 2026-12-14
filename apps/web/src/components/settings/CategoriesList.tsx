@@ -1,7 +1,5 @@
-import { useMemo } from 'react';
 import { Text } from '@ploutizo/ui/components/text';
 import type { Category } from '@ploutizo/validators';
-import { usePreloadLucideIcons } from '@/components/categories/usePreloadLucideIcons';
 import { CategoryRow } from './CategoryRow';
 import { SortableSettingsList } from './SortableSettingsList';
 
@@ -20,13 +18,6 @@ export const CategoriesList = ({
   onEdit,
   onArchive,
 }: CategoriesListProps) => {
-  const categoryIcons = useMemo(
-    () => categories.map((category) => category.icon),
-    [categories]
-  );
-
-  usePreloadLucideIcons(categoryIcons);
-
   return (
     <SortableSettingsList
       isLoading={isLoading}

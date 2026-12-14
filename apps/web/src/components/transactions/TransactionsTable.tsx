@@ -20,7 +20,6 @@ import {
   DATA_GRID_PAGINATION_ROW_CLASSNAME,
   PAGINATED_DATA_GRID_SCROLL_ORIENTATION,
 } from '@/components/data-grid/dataGridSharedLayout';
-import { usePreloadLucideIcons } from '@/components/categories/usePreloadLucideIcons';
 import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
 import { TRANSACTION_COLUMN_PINNING } from '@/lib/prefs/transactionColumnLayout';
 import { useTransactionColumnLayout } from './useTransactionColumnLayout';
@@ -86,13 +85,6 @@ export const TransactionsTable = ({
       },
     });
   };
-
-  const categoryIcons = useMemo(
-    () => transactions.map((transaction) => transaction.categoryIcon),
-    [transactions]
-  );
-
-  usePreloadLucideIcons(categoryIcons);
 
   const columns = useMemo(
     () => buildColumns(setDeleteId, onEdit, onOpenOriginal),

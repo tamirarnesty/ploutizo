@@ -1,13 +1,9 @@
-import { memo, useLayoutEffect, useSyncExternalStore } from 'react';
+import { memo } from 'react';
 import { Tag } from 'lucide-react';
+import { DynamicIcon } from 'lucide-react/dynamic';
 import {
-  getLucideIconCacheSnapshot,
-  loadLucideIcon,
-  subscribeLucideIconCache,
-} from '@/components/categories/lucideIconCache';
-import {
-  isKnownLucideIcon,
   pascalToKebab,
+  toLucideIconName,
 } from '@/components/categories/lucideIconNames';
 
 type CachedLucideIconProps = {
@@ -18,38 +14,27 @@ type CachedLucideIconProps = {
 
 export const CachedLucideIcon = memo(
   ({ name, size = 16, className }: CachedLucideIconProps) => {
-    const kebabName = name ? pascalToKebab(name) : null;
-    const isKnown = name ? isKnownLucideIcon(name) : false;
+    const iconName = name ? toLucideIconName(pascalToKebab(name)) : null;
 
-    useLayoutEffect(() => {
-      if (kebabName && isKnown) loadLucideIcon(kebabName);
-    }, [kebabName, isKnown]);
-
-    const entry = useSyncExternalStore(
-      subscribeLucideIconCache,
-      () =>
-        kebabName && isKnown
-          ? getLucideIconCacheSnapshot(kebabName)
-          : ('missing' as const),
-      () => 'pending' as const
-    );
-
-    if (!name || !isKnown || entry === 'missing') {
+    if (!iconName) {
       return <Tag size={size} className={className} aria-hidden="true" />;
     }
 
-    if (entry === 'pending') {
-      return (
-        <span
-          className={className}
-          style={{ width: size, height: size, display: 'inline-block' }}
-          aria-hidden="true"
-        />
-      );
-    }
-
-    const Icon = entry;
-    return <Icon size={size} className={className} aria-hidden="true" />;
+    return (
+      <DynamicIcon
+        name={iconName}
+        size={size}
+        className={className}
+        aria-hidden="true"
+        fallback={() => (
+          <span
+            className={className}
+            style={{ width: size, height: size, display: 'inline-block' }}
+            aria-hidden="true"
+          />
+        )}
+      />
+    );
   }
 );
 

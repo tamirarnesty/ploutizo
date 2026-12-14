@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTable } from '@tanstack/react-table';
 import { Button } from '@ploutizo/ui/components/button';
@@ -12,7 +11,6 @@ import { dataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-gr
 import type { TransactionRow } from '@ploutizo/validators';
 import { DASHBOARD_RECENT_TRANSACTIONS_PARAMS } from '@/lib/data-access/transactions/dashboardRecentTransactions';
 import type { DashboardRecentTransactionsQuery } from '@/lib/data-access/transactions/dashboardRecentTransactions';
-import { usePreloadLucideIcons } from '@/components/categories/usePreloadLucideIcons';
 import {
   DashboardLiveDataGrid,
   DashboardLiveDataGridScrollTable,
@@ -21,7 +19,6 @@ import { getDashboardQueryLiveState } from '@/components/dashboard/dashboardQuer
 import { RECENT_TRANSACTION_COLUMNS } from '@/components/transactions/transactionColumnFactories';
 
 const EMPTY_TRANSACTION_ROWS: TransactionRow[] = [];
-const EMPTY_CATEGORY_ICONS: TransactionRow['categoryIcon'][] = [];
 
 type RecentTransactionsCardProps = {
   query: DashboardRecentTransactionsQuery;
@@ -38,15 +35,6 @@ export const RecentTransactionsCard = ({
   const rows = data?.data ?? EMPTY_TRANSACTION_ROWS;
   const recentLimit = DASHBOARD_RECENT_TRANSACTIONS_PARAMS.limit;
   const isEmpty = !showError && !isBusy && rows.length === 0;
-
-  const categoryIcons = useMemo(
-    () =>
-      data === undefined
-        ? EMPTY_CATEGORY_ICONS
-        : rows.map((transaction) => transaction.categoryIcon),
-    [data, rows]
-  );
-  usePreloadLucideIcons(categoryIcons);
 
   const table = useTable({
     features: dataGridFeatures,
