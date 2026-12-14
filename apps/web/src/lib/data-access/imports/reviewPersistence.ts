@@ -393,6 +393,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
         })
       );
       try {
+        // eslint-disable-next-line react-doctor/async-await-in-loop -- chunks send serially to preserve per-chunk confirm, stop-on-failure, and single-in-flight drain pacing
         const result = await fetchUpdateImportDraftRows(
           draftId,
           rows,
