@@ -39,7 +39,7 @@ import {
 import {
   transactionExistsInOrg,
   transactionExistsOnAccount,
-} from '@/data/scope';
+} from '@/data/transactions';
 import {
   fetchAccountWriteReference,
   listAccountMemberDetails,
@@ -68,10 +68,9 @@ const requireMatchTargetOnDraftAccount = async (
   tx?: Transaction
 ) => {
   const ok = await transactionExistsOnAccount(
-    orgId,
+    legacyOrgDb(orgId, tx),
     transactionId,
-    accountId,
-    tx
+    accountId
   );
   if (!ok) throw new NotFoundError('Transaction not found');
 };
@@ -279,7 +278,10 @@ const validateImportDraftRowPatch = async (
   }
 
   if (merged.reviewRefundOf) {
-    const ok = await transactionExistsInOrg(orgId, merged.reviewRefundOf, tx);
+    const ok = await transactionExistsInOrg(
+      legacyOrgDb(orgId, tx),
+      merged.reviewRefundOf
+    );
     if (!ok) throw new NotFoundError('Transaction not found');
   }
 

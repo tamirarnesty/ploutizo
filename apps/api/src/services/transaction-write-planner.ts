@@ -14,6 +14,7 @@ import {
   validateArchivedAccountAvailability,
   validateTransactionAccountPolicy,
 } from '@ploutizo/utils/transaction-policy';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type { Transaction } from '@ploutizo/db';
 import type { TransactionType } from '@ploutizo/types';
 import type {
@@ -24,10 +25,8 @@ import type { AccountWriteReference } from '@/data/accounts';
 
 import { DomainError } from '@/lib/errors';
 import { isExternalIdUniqueViolation } from '@/lib/isUniqueViolation';
-import {
-  counterpartAccountBelongsToOrg,
-  refundOfExists,
-} from '@/lib/queries/transactions';
+import { fetchAccountWriteReference } from '@/data/accounts';
+import { transactionExistsInOrg } from '@/data/transactions';
 
 export type TransactionWriteAccounts = {
   account: AccountWriteReference;
@@ -85,6 +84,15 @@ export const assertSplitSum = (
 ): void => {
   const splitError = validateSplitSum(amount, assignees);
   if (splitError) throw new DomainError(400, splitError, 'BAD_REQUEST');
+};
+
+const assertUniqueAssigneeMemberIds = (
+  assignees: readonly { memberId: string }[]
+): void => {
+  const memberIds = assignees.map((a) => a.memberId);
+  if (new Set(memberIds).size !== memberIds.length) {
+    throw new DomainError(400, 'Duplicate assignee member ids.', 'BAD_REQUEST');
+  }
 };
 
 export const invalidCounterpartAccountError = () =>
@@ -162,23 +170,25 @@ export const assertTransactionWriteOrgRefs = async (
   data: CreateTransactionInput | UpdateTransactionServiceInput,
   tx?: Transaction
 ): Promise<void> => {
+  const o = legacyOrgDb(orgId, tx);
   if ('counterpartAccountId' in data && data.counterpartAccountId) {
-    const valid = await counterpartAccountBelongsToOrg(
-      orgId,
-      data.counterpartAccountId,
-      tx
+    const valid = Boolean(
+      await fetchAccountWriteReference(o, data.counterpartAccountId, {
+        requireActive: false,
+      })
     );
     if (!valid) throw invalidCounterpartAccountError();
   }
 
   if ('refundOf' in data && data.refundOf) {
-    const owned = await refundOfExists(orgId, data.refundOf, tx);
+    const owned = await transactionExistsInOrg(o, data.refundOf);
     if (!owned) throw invalidRefundReferenceError();
   }
 };
 
 export const planCreateTransactionWrite = (data: CreateTransactionInput) => {
   const { assignees, tagIds, ...transactionData } = data;
+  assertUniqueAssigneeMemberIds(assignees);
   assertSplitSum(transactionData.amount, assignees);
   return {
     transactionData,
@@ -196,6 +206,10 @@ export const planUpdateTransactionWrite = (
 ) => {
   const { assignees, tagIds, ...updateData } = data;
   Object.assign(updateData, typeSpecificNullsForWrite(data.type));
+
+  if (assignees !== undefined) {
+    assertUniqueAssigneeMemberIds(assignees);
+  }
 
   const rowsForSplitCheck = assigneeRowsForPatchSplitSum(
     data.assignees,

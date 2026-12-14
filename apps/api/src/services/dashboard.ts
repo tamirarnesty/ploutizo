@@ -3,6 +3,7 @@ import {
   dashboardPriorRange,
   dashboardRangeGrain,
 } from '@ploutizo/utils/dashboard-period';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type { DashboardRangedShortcut } from '@ploutizo/utils/dashboard-period';
 import type {
   DashboardOverviewQuery,
@@ -13,19 +14,20 @@ import type {
   CalendarDateRange,
   DashboardOverviewGrain,
 } from '@ploutizo/types';
+import type { OrgDb } from '@ploutizo/db/org';
 import {
   fetchNetSpendByBucket,
   fetchNetSpendByCategory,
   fetchSpendDateBounds,
-} from '@/lib/queries/dashboard';
+} from '@/data/dashboard';
 import { buildOverviewCategories } from '@/services/dashboard-categories';
 
 const fetchAmountsByBucket = async (
-  orgId: string,
+  o: OrgDb,
   grain: DashboardOverviewGrain,
   range: Partial<CalendarDateRange>
 ): Promise<Map<string, number>> => {
-  const rows = await fetchNetSpendByBucket(orgId, grain, range);
+  const rows = await fetchNetSpendByBucket(o, grain, range);
   return new Map(rows.map((row) => [row.bucketStart, row.amountCents]));
 };
 
@@ -51,7 +53,7 @@ const buildTrend = (
 };
 
 const getRangedOverview = async (
-  orgId: string,
+  o: OrgDb,
   range: CalendarDateRange,
   shortcut: DashboardRangedShortcut | null
 ): Promise<GetDashboardOverviewResponse> => {
@@ -59,10 +61,10 @@ const getRangedOverview = async (
   const prior = dashboardPriorRange(range, shortcut);
   const [amounts, priorAmounts, categorySpend, priorCategorySpend] =
     await Promise.all([
-      fetchAmountsByBucket(orgId, grain, range),
-      fetchAmountsByBucket(orgId, grain, prior),
-      fetchNetSpendByCategory(orgId, range),
-      fetchNetSpendByCategory(orgId, prior),
+      fetchAmountsByBucket(o, grain, range),
+      fetchAmountsByBucket(o, grain, prior),
+      fetchNetSpendByCategory(o, range),
+      fetchNetSpendByCategory(o, prior),
     ]);
 
   return {
@@ -79,12 +81,12 @@ const getRangedOverview = async (
 };
 
 const getAllTimeOverview = async (
-  orgId: string
+  o: OrgDb
 ): Promise<GetDashboardOverviewResponse> => {
   const [{ first, last }, amounts, categorySpend] = await Promise.all([
-    fetchSpendDateBounds(orgId),
-    fetchAmountsByBucket(orgId, 'month', {}),
-    fetchNetSpendByCategory(orgId, {}),
+    fetchSpendDateBounds(o),
+    fetchAmountsByBucket(o, 'month', {}),
+    fetchNetSpendByCategory(o, {}),
   ]);
   if (first === null || last === null) {
     return { meta: { kind: 'all', range: null }, trend: [], categories: [] };
@@ -104,11 +106,9 @@ const getAllTimeOverview = async (
 export const getDashboardOverview = async (
   orgId: string,
   query: DashboardOverviewQuery
-): Promise<GetDashboardOverviewResponse> =>
-  query.kind === 'ranged'
-    ? getRangedOverview(
-        orgId,
-        { from: query.from, to: query.to },
-        query.shortcut
-      )
-    : getAllTimeOverview(orgId);
+): Promise<GetDashboardOverviewResponse> => {
+  const o = legacyOrgDb(orgId);
+  return query.kind === 'ranged'
+    ? getRangedOverview(o, { from: query.from, to: query.to }, query.shortcut)
+    : getAllTimeOverview(o);
+};

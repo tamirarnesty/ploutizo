@@ -8,8 +8,8 @@ import { DomainError } from '@/lib/errors';
 import { updateTransaction } from '@/services/transactions';
 import {
   fetchTransactionById,
-  updateTransactionScalarsQuery,
-} from '@/lib/queries/transactions';
+  updateTransactionRow,
+} from '@/data/transactions';
 
 const mockTx = {};
 
@@ -21,18 +21,17 @@ vi.mock('@ploutizo/db', () => ({
   },
 }));
 
-vi.mock('@/lib/queries/transactions', () => ({
-  enrichTransactions: vi.fn(),
+vi.mock('@/data/transactions', () => ({
+  enrichOrgTransactions: vi.fn(),
   fetchTransactionById: vi.fn(),
-  updateTransactionScalarsQuery: vi.fn(),
-  replaceAssignees: vi.fn(),
-  replaceTags: vi.fn(),
-  buildListQuery: vi.fn(),
-  countQuery: vi.fn(),
-  counterpartAccountBelongsToOrg: vi.fn().mockResolvedValue(true),
-  refundOfExists: vi.fn().mockResolvedValue(true),
-  softDeleteTransactionQuery: vi.fn(),
-  restoreTransactionQuery: vi.fn(),
+  updateTransactionRow: vi.fn(),
+  replaceTransactionAssignees: vi.fn(),
+  replaceTransactionTags: vi.fn(),
+  listOrgTransactions: vi.fn(),
+  countOrgTransactions: vi.fn(),
+  transactionExistsInOrg: vi.fn().mockResolvedValue(true),
+  softDeleteTransactionById: vi.fn(),
+  restoreTransactionById: vi.fn(),
 }));
 
 vi.mock('@/data/accounts', () => ({
@@ -49,10 +48,6 @@ vi.mock('@/data/org-members', () => ({
 
 vi.mock('@/data/tags', () => ({
   allTagsInOrg: vi.fn(),
-}));
-
-vi.mock('@/data/scope', () => ({
-  transactionExistsInOrg: vi.fn(),
 }));
 
 const ORG_A = 'org_a';
@@ -83,7 +78,7 @@ describe('updateTransaction — account policy and archived dates', () => {
     vi.mocked(allOrgMembersInOrg).mockReset();
     vi.mocked(categoryExistsInOrg).mockReset();
     vi.mocked(fetchTransactionById).mockReset();
-    vi.mocked(updateTransactionScalarsQuery).mockReset();
+    vi.mocked(updateTransactionRow).mockReset();
     vi.mocked(allOrgMembersInOrg).mockResolvedValue(true);
     vi.mocked(categoryExistsInOrg).mockResolvedValue(true);
     vi.mocked(fetchTransactionById).mockResolvedValue({
@@ -95,7 +90,7 @@ describe('updateTransaction — account policy and archived dates', () => {
       accountId: ACCOUNT_A,
       description: 'Historical',
     } as never);
-    vi.mocked(updateTransactionScalarsQuery).mockResolvedValue({
+    vi.mocked(updateTransactionRow).mockResolvedValue({
       id: 'tx_1',
     } as never);
   });
@@ -119,7 +114,7 @@ describe('updateTransaction — account policy and archived dates', () => {
     expect((err as DomainError).code).toBe(
       'TRANSACTION_ACCOUNT_POLICY_VIOLATION'
     );
-    expect(updateTransactionScalarsQuery).not.toHaveBeenCalled();
+    expect(updateTransactionRow).not.toHaveBeenCalled();
     expect(fetchAccountWriteReference).toHaveBeenCalledWith(
       expect.anything(),
       ACCOUNT_A,
@@ -147,7 +142,7 @@ describe('updateTransaction — account policy and archived dates', () => {
     });
 
     expect(result).toMatchObject({ id: 'tx_1' });
-    expect(updateTransactionScalarsQuery).toHaveBeenCalled();
+    expect(updateTransactionRow).toHaveBeenCalled();
   });
 
   it('rejects editing a historical transaction onto a date after the archive date', async () => {
@@ -171,6 +166,6 @@ describe('updateTransaction — account policy and archived dates', () => {
 
     expect(err).toBeInstanceOf(DomainError);
     expect((err as DomainError).code).toBe('ARCHIVED_ACCOUNT_DATE');
-    expect(updateTransactionScalarsQuery).not.toHaveBeenCalled();
+    expect(updateTransactionRow).not.toHaveBeenCalled();
   });
 });

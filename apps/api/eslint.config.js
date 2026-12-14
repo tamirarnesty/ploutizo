@@ -176,10 +176,11 @@ export default [
       'src/services/import-set-facts.ts',
       'src/services/transactions.ts',
       'src/services/transaction-create.ts',
+      'src/services/transaction-write-planner.ts',
+      'src/services/settlements.ts',
+      'src/services/dashboard.ts',
       'src/lib/assertOrgWriteReferences.ts',
       'src/lib/accounts/accountResponse.ts',
-      'src/lib/queries/transactions.ts',
-      'src/lib/queries/settlements.ts',
     ],
     linterOptions: {
       noInlineConfig: true,
@@ -222,9 +223,6 @@ export default [
       'src/lib/queries/import-match-targets.ts',
       'src/lib/queries/import-refund-targets.ts',
       'src/lib/queries/imports.ts',
-      'src/lib/queries/settlements.ts',
-      'src/lib/queries/transactionListSearch.ts',
-      'src/lib/queries/transactions.ts',
     ],
     rules: {
       'ploutizo/no-inline-org-filter': 'off',

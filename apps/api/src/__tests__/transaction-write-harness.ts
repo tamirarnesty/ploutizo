@@ -16,7 +16,10 @@ import { allTagsInOrg, listTagIdsInOrg } from '@/data/tags';
 
 import { fetchImportBatchInOrg } from '@/lib/queries/imports';
 
-import { listTransactionIdsInOrg, transactionExistsInOrg } from '@/data/scope';
+import {
+  listTransactionIdsInOrg,
+  transactionExistsInOrg,
+} from '@/data/transactions';
 
 export const ORG = 'org_a';
 export const ACCOUNT = '550e8400-e29b-41d4-a716-446655440010';
@@ -88,18 +91,18 @@ vi.mock('@ploutizo/db', () => ({
   },
 }));
 
-vi.mock('@/lib/queries/transactions', () => ({
-  enrichTransactions: vi.fn(),
+vi.mock('@/data/transactions', () => ({
+  enrichOrgTransactions: vi.fn(),
   fetchTransactionById: vi.fn(),
-  updateTransactionScalarsQuery: vi.fn(),
-  replaceAssignees: vi.fn(),
-  replaceTags: vi.fn(),
-  buildListQuery: vi.fn(),
-  countQuery: vi.fn(),
-  counterpartAccountBelongsToOrg: vi.fn().mockResolvedValue(true),
-  refundOfExists: vi.fn().mockResolvedValue(true),
-  softDeleteTransactionQuery: vi.fn(),
-  restoreTransactionQuery: vi.fn(),
+  updateTransactionRow: vi.fn(),
+  replaceTransactionAssignees: vi.fn(),
+  replaceTransactionTags: vi.fn(),
+  listOrgTransactions: vi.fn(),
+  countOrgTransactions: vi.fn(),
+  transactionExistsInOrg: vi.fn(),
+  listTransactionIdsInOrg: vi.fn(),
+  softDeleteTransactionById: vi.fn(),
+  restoreTransactionById: vi.fn(),
 }));
 
 vi.mock('@/data/accounts', () => ({
@@ -120,11 +123,6 @@ vi.mock('@/data/org-members', () => ({
 vi.mock('@/data/tags', () => ({
   allTagsInOrg: vi.fn(),
   listTagIdsInOrg: vi.fn(),
-}));
-
-vi.mock('@/data/scope', () => ({
-  transactionExistsInOrg: vi.fn(),
-  listTransactionIdsInOrg: vi.fn(),
 }));
 
 vi.mock('@/lib/queries/imports', async (importOriginal) => {
@@ -185,7 +183,7 @@ export const seedOrg = (state: OrgState) => {
   vi.mocked(fetchAccountWriteReference).mockImplementation((_o, id) =>
     Promise.resolve(accounts.get(id) ?? null)
   );
-  vi.mocked(transactionExistsInOrg).mockImplementation((_orgId, id) =>
+  vi.mocked(transactionExistsInOrg).mockImplementation((_o, id) =>
     Promise.resolve(Boolean(state.transactionIds?.includes(id)))
   );
   vi.mocked(categoryExistsInOrg).mockImplementation((_o, id) =>

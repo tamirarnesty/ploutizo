@@ -1,21 +1,23 @@
 import { lrmSplit } from '@ploutizo/utils/assignee-split';
 import { formatSettlementDescription } from '@ploutizo/utils/transaction-policy';
 import { toFinancialInstitutionId } from '@ploutizo/types';
+import { db } from '@ploutizo/db';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type {
   CreateSettlementInput,
   GetSettlementBalancesResponse,
   SettlementAccountRow,
   SettlementMemberRow,
 } from '@ploutizo/validators';
-import type { SettlementBalanceRow } from '@/lib/queries/settlements';
+import type { SettlementBalanceRow } from '@/data/settlements';
 import { fetchOwnersByAccountId } from '@/lib/accounts/accountResponse';
 import { DomainError, NotFoundError } from '@/lib/errors';
+import { fetchAccountById } from '@/data/accounts';
+import { orgMemberExistsInOrg } from '@/data/org-members';
 import {
-  fetchAccountForSettlement,
-  fetchSettlementBalances,
-  fetchSharedParticipantIds,
-  memberBelongsToOrg,
-} from '@/lib/queries/settlements';
+  fetchSettlementSharedParticipantIds,
+  listSettlementBalances,
+} from '@/data/settlements';
 import { computeNextDueDate } from '@/lib/settlement-due-date';
 import { createTransaction } from '@/services/transaction-create';
 
@@ -42,7 +44,12 @@ export const getSettlementBalances = async (
   orgId: string,
   now: Date = new Date()
 ): Promise<GetSettlementBalancesResponse> => {
-  const rows: SettlementBalanceRow[] = await fetchSettlementBalances(orgId);
+  // One repeatable-read snapshot for every read feeding the response: a concurrent
+  // edit (assignee change, new member, archived card) cannot be half-visible.
+  const rows: SettlementBalanceRow[] = await db.transaction(
+    async (tx) => listSettlementBalances(legacyOrgDb(orgId, tx)),
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  );
 
   const byAccount = new Map<
     string,
@@ -147,7 +154,8 @@ export const createSettlement = async (
   orgId: string,
   data: CreateSettlementInput
 ) => {
-  const account = await fetchAccountForSettlement(orgId, data.accountId);
+  const o = legacyOrgDb(orgId);
+  const account = await fetchAccountById(o, data.accountId);
   if (!account) throw new NotFoundError('Account not found');
   if (account.archivedAt !== null) {
     // RFC A4: settle keeps a blanket reject on archived cards. Calendar-date
@@ -167,7 +175,7 @@ export const createSettlement = async (
   }
 
   for (const assignee of data.assignees) {
-    const memberOk = await memberBelongsToOrg(orgId, assignee.memberId);
+    const memberOk = await orgMemberExistsInOrg(o, assignee.memberId);
     if (!memberOk) {
       throw new NotFoundError('Member not found in this household');
     }
@@ -181,10 +189,7 @@ export const createSettlement = async (
     );
   }
 
-  const counterpart = await fetchAccountForSettlement(
-    orgId,
-    data.counterpartAccountId
-  );
+  const counterpart = await fetchAccountById(o, data.counterpartAccountId);
   if (!counterpart) {
     throw new NotFoundError('Paid-from account not found');
   }
@@ -204,7 +209,10 @@ export const createSettlement = async (
       },
     ];
   } else {
-    const expectedIds = await fetchSharedParticipantIds(orgId, data.accountId);
+    const expectedIds = await fetchSettlementSharedParticipantIds(
+      o,
+      data.accountId
+    );
     const submittedIds = data.assignees.map((a) => a.memberId);
     if (!sameMemberIdSet(submittedIds, expectedIds)) {
       throw new DomainError(

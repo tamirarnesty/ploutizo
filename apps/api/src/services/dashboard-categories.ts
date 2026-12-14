@@ -1,8 +1,5 @@
 import type { DashboardOverviewCategoryRow } from '@ploutizo/validators';
-import type {
-  CategoryNetSpendRow,
-  NetSpendByCategory,
-} from '@/lib/queries/dashboard';
+import type { CategoryNetSpendRow, NetSpendByCategory } from '@/data/dashboard';
 
 const TOP_CATEGORY_COUNT = 8;
 

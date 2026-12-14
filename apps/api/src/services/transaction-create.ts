@@ -10,7 +10,7 @@ import type { CreateTransactionInput } from '@ploutizo/validators';
 import type { AccountWriteReference } from '@/data/accounts';
 import { NotFoundError } from '@/lib/errors';
 import { fetchImportBatchInOrg } from '@/lib/queries/imports';
-import { listTransactionIdsInOrg } from '@/data/scope';
+import { listTransactionIdsInOrg } from '@/data/transactions';
 import { lockAccountWriteReferences } from '@/data/accounts';
 import { listCategoryIdsInOrg } from '@/data/categories';
 import { listOrgMemberIdsInOrg } from '@/data/org-members';
@@ -114,11 +114,10 @@ const loadCreateFacts = async (
     distinctIds(refs.flatMap((ref) => ref.memberIds))
   );
   const existingRefundTargetIds = await listTransactionIdsInOrg(
-    orgId,
+    o,
     distinctIds(refs.map((ref) => ref.refundOf)).filter(
       (id) => !batchIds.has(id)
-    ),
-    tx
+    )
   );
   const importBatchIds = new Set<string>();
   for (const importBatchId of distinctIds(
