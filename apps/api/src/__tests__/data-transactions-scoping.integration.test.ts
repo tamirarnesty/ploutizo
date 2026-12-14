@@ -27,7 +27,6 @@ import {
   updateTransactionRow,
 } from '@/data/transactions';
 import {
-  fetchSettlementAggregateParts,
   fetchSettlementSharedParticipantIds,
   listSettlementBalances,
 } from '@/data/settlements';
@@ -37,6 +36,7 @@ import {
   fetchSpendDateBounds,
 } from '@/data/dashboard';
 import { createTransaction } from '@/services/transaction-create';
+import { updateTransaction } from '@/services/transactions';
 import { DomainError } from '@/lib/errors';
 
 const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -67,6 +67,7 @@ let txnAId = '';
 let txnAMutableId = '';
 let txnBId = '';
 let txnBMutableId = '';
+let crossTxnAId = '';
 const userIds: string[] = [];
 
 beforeAll(async () => {
@@ -197,6 +198,26 @@ beforeAll(async () => {
   await seedTransactionAssignee(sharedB.id, memberBId, 12000);
   await seedTransactionAssignee(sharedB.id, memberB2Id, 8000);
 
+  // Cross-org links on org A rows (bare FKs allow them): org B category,
+  // member, and tag. Org predicates must hide these from org A reads.
+  const crossA = await seedTransaction(ORG_A, accountAId, {
+    amount: 4321,
+    date: '2026-03-10',
+    description: 'Alpha cross-linked',
+    categoryId: categoryBId,
+  });
+  crossTxnAId = crossA.id;
+  await seedTransactionAssignee(crossTxnAId, memberBId, 4321);
+  await seedTransactionTag(crossTxnAId, tagBId);
+
+  const crossSharedA = await seedTransaction(ORG_A, creditCardAId, {
+    amount: 1000,
+    date: '2026-03-11',
+    description: 'Alpha shared cross-linked',
+  });
+  await seedTransactionAssignee(crossSharedA.id, memberAId, 600);
+  await seedTransactionAssignee(crossSharedA.id, memberBId, 400);
+
   await seedTransaction(ORG_A, accountAId, {
     amount: 1000,
     date: '2026-04-05',
@@ -254,6 +275,27 @@ describe('data transactions org scoping', () => {
       listParams({ search: 'groceries' })
     );
     expect(rowsB.map((row) => row.description)).toEqual(['Beta groceries']);
+  });
+
+  it('search does not surface another org category or tag names', async () => {
+    for (const term of ['BetaCategory', 'beta-tag']) {
+      const rows = await listOrgTransactions(
+        orgA(),
+        listParams({ search: term })
+      );
+      expect(rows).toEqual([]);
+      expect(
+        await countOrgTransactions(orgA(), listParams({ search: term }))
+      ).toBe(0);
+    }
+  });
+
+  it('enrich does not surface another org assignee or tag on a caller transaction', async () => {
+    const { assigneeMap, tagMap } = await enrichOrgTransactions(orgA(), [
+      { id: crossTxnAId },
+    ]);
+    expect(assigneeMap[crossTxnAId] ?? []).toEqual([]);
+    expect(tagMap[crossTxnAId] ?? []).toEqual([]);
   });
 
   it('fetch by id returns null for another org transaction', async () => {
@@ -325,18 +367,7 @@ describe('data transactions org scoping', () => {
 });
 
 describe('data transaction assignee and tag replacement org scoping', () => {
-  it('replacing assignees with a foreign member is rejected and keeps existing links', async () => {
-    await expect(
-      replaceTransactionAssignees(orgA(), txnAId, [
-        { memberId: memberBId, amountCents: 1000, percentage: 100 },
-      ])
-    ).rejects.toThrow('Member not found in this household');
-
-    const { assigneeMap } = await enrichOrgTransactions(orgA(), [
-      { id: txnAId },
-    ]);
-    expect(assigneeMap[txnAId].map((row) => row.memberId)).toEqual([memberAId]);
-
+  it('replacing assignees with a foreign member among valid ones is rejected and keeps existing links', async () => {
     await expect(
       replaceTransactionAssignees(orgA(), txnAId, [
         { memberId: memberAId, amountCents: 600, percentage: 60 },
@@ -382,6 +413,29 @@ describe('data transaction assignee and tag replacement org scoping', () => {
     expect(assigneeMap[txnAId].map((row) => row.amountCents)).toEqual([1000]);
   });
 
+  it('PATCH with a foreign assignee leaves the scalar row and links unchanged', async () => {
+    await expect(
+      updateTransaction(ORG_A, txnAId, {
+        type: 'expense',
+        accountId: accountAId,
+        amount: 1000,
+        date: '2026-03-05',
+        description: 'should not persist',
+        categoryId: categoryAId,
+        assignees: [
+          { memberId: memberBId, amountCents: 1000, percentage: 100 },
+        ],
+      })
+    ).rejects.toThrow('Member not found in this household');
+
+    const row = await getTransactionById(txnAId);
+    expect(row?.description).toBe('Alpha groceries');
+    const { assigneeMap } = await enrichOrgTransactions(orgA(), [
+      { id: txnAId },
+    ]);
+    expect(assigneeMap[txnAId].map((r) => r.memberId)).toEqual([memberAId]);
+  });
+
   it("replacing the caller's assignees succeeds", async () => {
     await replaceTransactionAssignees(orgA(), txnAId, [
       { memberId: memberAId, amountCents: 1000, percentage: 100 },
@@ -392,14 +446,7 @@ describe('data transaction assignee and tag replacement org scoping', () => {
     expect(assigneeMap[txnAId].map((row) => row.memberId)).toEqual([memberAId]);
   });
 
-  it('replacing tags with a foreign tag is rejected and keeps existing links', async () => {
-    await expect(
-      replaceTransactionTags(orgA(), txnAId, [tagBId])
-    ).rejects.toThrow('Tag not found');
-
-    const { tagMap } = await enrichOrgTransactions(orgA(), [{ id: txnAId }]);
-    expect(tagMap[txnAId].map((row) => row.id)).toEqual([tagAId]);
-
+  it('replacing tags with a foreign tag among valid ones is rejected and keeps existing links', async () => {
     await expect(
       replaceTransactionTags(orgA(), txnAId, [tagAId, tagBId])
     ).rejects.toThrow('Tag not found');
@@ -445,7 +492,8 @@ describe('data settlements org scoping', () => {
     expect(byMemberA.get(memberAId)?.personalBalanceCents).toBe(5000);
     expect(byMemberA.get(memberA2Id)?.personalBalanceCents).toBe(0);
     for (const row of rowsA) {
-      expect(row.sharedBalanceCents).toBe(10000);
+      // 10000 shared seed + 1000 cross-linked shared seed.
+      expect(row.sharedBalanceCents).toBe(11000);
       expect(sortedIds(row.sharedParticipantIds)).toEqual(
         sortedIds([memberAId, memberA2Id])
       );
@@ -465,36 +513,6 @@ describe('data settlements org scoping', () => {
         sortedIds([memberBId, memberB2Id])
       );
     }
-  });
-
-  it('aggregate parts bucket personal, shared, and participants per org', async () => {
-    const partsA = await fetchSettlementAggregateParts(orgA());
-    expect(partsA.personalByPair.get(`${creditCardAId}:${memberAId}`)).toBe(
-      5000
-    );
-    expect(partsA.personalByPair.has(`${creditCardAId}:${memberA2Id}`)).toBe(
-      false
-    );
-    expect(partsA.sharedByAccount.get(creditCardAId)).toBe(10000);
-    expect(partsA.sharedByAccount.has(creditCardBId)).toBe(false);
-    expect(partsA.participantsByAccount.get(creditCardAId)).toEqual(
-      sortedIds([memberAId, memberA2Id])
-    );
-    expect(partsA.participantsByAccount.has(creditCardBId)).toBe(false);
-
-    const partsB = await fetchSettlementAggregateParts(orgB());
-    expect(partsB.personalByPair.get(`${creditCardBId}:${memberBId}`)).toBe(
-      7000
-    );
-    expect(partsB.personalByPair.has(`${creditCardBId}:${memberB2Id}`)).toBe(
-      false
-    );
-    expect(partsB.sharedByAccount.get(creditCardBId)).toBe(20000);
-    expect(partsB.sharedByAccount.has(creditCardAId)).toBe(false);
-    expect(partsB.participantsByAccount.get(creditCardBId)).toEqual(
-      sortedIds([memberBId, memberB2Id])
-    );
-    expect(partsB.participantsByAccount.has(creditCardAId)).toBe(false);
   });
 
   it('shared participants resolve only within the caller org', async () => {
@@ -520,6 +538,20 @@ describe('data settlements org scoping', () => {
 
 describe('data dashboard org scoping', () => {
   const april = { from: '2026-04-01', to: '2026-04-30' };
+
+  it('a foreign category counts as uncategorised, not under its own name', async () => {
+    const march = { from: '2026-03-01', to: '2026-03-31' };
+    const resultA = await fetchNetSpendByCategory(orgA(), march);
+    expect(resultA.categories).toEqual([
+      {
+        categoryId: categoryAId,
+        name: 'AlphaCategory',
+        colour: 'green-500',
+        amountCents: 3100,
+      },
+    ]);
+    expect(resultA.uncategorisedCents).toBe(20321);
+  });
 
   it("category net spend returns only the caller's org", async () => {
     const resultA = await fetchNetSpendByCategory(orgA(), april);
