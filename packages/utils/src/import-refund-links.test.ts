@@ -335,4 +335,42 @@ describe('matched same-import refunds', () => {
     expect(evaluation?.valid).toBe(false);
     expect(evaluation?.issues).toContain('dual_link');
   });
+
+  it('excludes matched refund rows from draft totals', () => {
+    const matchedRefundRow = {
+      ...refundRow({ id: 'refund-matched', reviewAmount: 6000 }),
+      reviewMatchedTransactionId: 'tx-refund-1',
+    };
+    const totals = sumSelectedRefundsByTarget([
+      matchedExpenseRow,
+      matchedRefundRow,
+      refundRow({ id: 'refund-new', reviewAmount: 4000 }),
+    ]);
+
+    expect(totals.get('tx:tx-9')).toBe(4000);
+  });
+
+  it('does not double-count a matched refund against prior totals', () => {
+    const matchedRefundRow = {
+      ...refundRow({ id: 'refund-matched', reviewAmount: 6000 }),
+      reviewMatchedTransactionId: 'tx-refund-1',
+    };
+    const evaluations = evaluateImportRefundLinks(
+      [
+        matchedExpenseRow,
+        matchedRefundRow,
+        refundRow({ id: 'refund-new', reviewAmount: 4000 }),
+      ],
+      {
+        targetAccountId: 'account-1',
+        existingExpenses: new Map([['tx-9', matchedExpenseFact(10000)]]),
+        priorRefundsByTarget: new Map([['tx:tx-9', 6000]]),
+      }
+    );
+
+    expect(evaluations.get('refund-new')?.valid).toBe(true);
+    expect(evaluations.get('refund-matched')?.issues).not.toContain(
+      'cumulative_exceeds'
+    );
+  });
 });

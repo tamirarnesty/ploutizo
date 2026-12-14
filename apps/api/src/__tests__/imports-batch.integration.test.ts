@@ -840,3 +840,151 @@ describe('matched same-import refund prior totals (integration oracle)', () => {
     expect(created[0]?.refundOf).toBe(existingTxFId);
   });
 });
+
+describe('matched refund rows and prior totals (integration oracle)', () => {
+  const ORG_G = `org_impbatch_g_${suffix}`;
+  let userGId = '';
+  let batchGId = '';
+  let expenseRowGId = '';
+  let matchedRefundRowGId = '';
+  let newRefundRowGId = '';
+  let expenseTxGId = '';
+  let priorRefundTxGId = '';
+
+  beforeAll(async () => {
+    await seedOrg(ORG_G);
+    const user = await seedUser(
+      `impbatch-g-${suffix}`,
+      `impbatch-g-${suffix}@test.dev`
+    );
+    userGId = user.id;
+    const member = await seedOrgMember(ORG_G, user.id);
+    const card = await seedAccount(ORG_G, 'Card G', null, 'credit_card');
+    const category = await seedCategory(ORG_G, 'Refunds G');
+    const batch = await seedImportBatch(ORG_G, card.id, { rowCount: 3 });
+    batchGId = batch.id;
+
+    const [expenseTx] = await systemDb
+      .insert(transactions)
+      .values({
+        orgId: ORG_G,
+        type: 'expense',
+        accountId: card.id,
+        amount: 10000,
+        date: '2026-05-02',
+        description: 'Coffee',
+      })
+      .returning({ id: transactions.id });
+    expenseTxGId = expenseTx.id;
+    await systemDb.insert(transactionAssignees).values({
+      transactionId: expenseTxGId,
+      memberId: member.id,
+      amountCents: 10000,
+      percentage: '100.000',
+    });
+
+    const [priorRefund] = await systemDb
+      .insert(transactions)
+      .values({
+        orgId: ORG_G,
+        type: 'refund',
+        accountId: card.id,
+        amount: 6000,
+        date: '2026-05-02',
+        description: 'Coffee refund',
+        refundOf: expenseTxGId,
+      })
+      .returning({ id: transactions.id });
+    priorRefundTxGId = priorRefund.id;
+    await systemDb.insert(transactionAssignees).values({
+      transactionId: priorRefundTxGId,
+      memberId: member.id,
+      amountCents: 6000,
+      percentage: '100.000',
+    });
+
+    expenseRowGId = (
+      await seedImportDraftRow(ORG_G, batchGId, 1, {
+        reviewAmount: 10000,
+        parsedAmount: 10000,
+        reviewCategoryId: category.id,
+        reviewAssigneeMemberIds: [member.id],
+        reviewMatchedTransactionId: expenseTxGId,
+      })
+    ).id;
+    matchedRefundRowGId = (
+      await seedImportDraftRow(ORG_G, batchGId, 2, {
+        reviewType: 'refund',
+        reviewAmount: 6000,
+        reviewCategoryId: category.id,
+        reviewAssigneeMemberIds: [member.id],
+        reviewMatchedTransactionId: priorRefundTxGId,
+        reviewRefundOfBatchRowId: expenseRowGId,
+        reviewDescription: 'Coffee refund',
+      })
+    ).id;
+    newRefundRowGId = (
+      await seedImportDraftRow(ORG_G, batchGId, 3, {
+        reviewType: 'refund',
+        reviewAmount: 4000,
+        reviewCategoryId: category.id,
+        reviewAssigneeMemberIds: [member.id],
+        reviewRefundOfBatchRowId: expenseRowGId,
+        reviewDescription: 'Coffee refund',
+      })
+    ).id;
+  });
+
+  afterAll(async () => {
+    await systemDb
+      .delete(importTransactionLinks)
+      .where(eq(importTransactionLinks.batchId, batchGId));
+    await systemDb
+      .delete(transactions)
+      .where(eq(transactions.importBatchId, batchGId));
+    await systemDb
+      .delete(transactionAssignees)
+      .where(
+        inArray(transactionAssignees.transactionId, [
+          expenseTxGId,
+          priorRefundTxGId,
+        ])
+      );
+    await systemDb
+      .delete(transactions)
+      .where(inArray(transactions.id, [expenseTxGId, priorRefundTxGId]));
+    await deleteOrg(ORG_G);
+    await deleteUsers([userGId]);
+  });
+
+  it('finalizes a new refund alongside a matched refund without double-counting', async () => {
+    const request = {
+      orgId: ORG_G,
+      batchId: batchGId,
+      rowIds: [expenseRowGId, matchedRefundRowGId, newRefundRowGId],
+    };
+
+    const preview = await continueImportDraft(request);
+    expect(preview.created.map((row) => row.batchRowId)).toEqual([
+      newRefundRowGId,
+    ]);
+    expect(preview.matched.map((row) => row.batchRowId)).toEqual([
+      expenseRowGId,
+      matchedRefundRowGId,
+    ]);
+
+    const completed = await finalizeImportDraft(request);
+    expect(completed).toMatchObject({
+      status: 'completed',
+      createdCount: 1,
+      matchedCount: 2,
+    });
+
+    const created = await systemDb
+      .select()
+      .from(transactions)
+      .where(eq(transactions.importBatchId, batchGId));
+    expect(created).toHaveLength(1);
+    expect(created[0]?.refundOf).toBe(expenseTxGId);
+  });
+});

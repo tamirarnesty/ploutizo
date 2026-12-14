@@ -111,6 +111,10 @@ export const sumSelectedRefundsByTarget = (
   for (const row of rows) {
     const values = resolveReviewedImportValues(row);
     if (values.type !== 'refund' || !row.selectedForImport) continue;
+    // A refund row with an accepted match creates no new transaction; its
+    // existing transaction already sits in prior external refund totals
+    // under the target expense key. Counting it here would double-count.
+    if (row.reviewMatchedTransactionId) continue;
     if (values.amount == null || values.amount <= 0) continue;
 
     const key = resolveRefundTargetKey(values, draftRowsById);
