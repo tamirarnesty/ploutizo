@@ -126,16 +126,6 @@ export const useImportReviewSession = (
       liveRows.data.map((row) => {
         const entry = selectionByRowId.get(row.id);
         const evaluation = evaluations.get(row.id);
-        const cached = mergedRowCacheRef.current.get(row.id);
-        if (
-          cached &&
-          cached.source === row &&
-          cached.entry === entry &&
-          cached.status === evaluation?.status &&
-          cached.invalidReason === evaluation?.invalidReason
-        ) {
-          return cached.merged;
-        }
         const effective = {
           ...row,
           ...resolveEffectiveSelectionFields(row, entry),
@@ -150,11 +140,21 @@ export const useImportReviewSession = (
                 status: evaluation.status,
                 invalidReason: evaluation.invalidReason,
               };
+        const cached = mergedRowCacheRef.current.get(row.id);
+        if (
+          cached &&
+          cached.source === row &&
+          cached.entry === entry &&
+          cached.status === merged.status &&
+          cached.invalidReason === merged.invalidReason
+        ) {
+          return cached.merged;
+        }
         mergedRowCacheRef.current.set(row.id, {
           source: row,
           entry,
-          status: evaluation?.status,
-          invalidReason: evaluation?.invalidReason,
+          status: merged.status,
+          invalidReason: merged.invalidReason,
           merged,
         });
         return merged;

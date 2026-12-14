@@ -56,23 +56,38 @@ export const useImportReviewRow = (
 
   const row = liveRow.data;
   const entry = liveEntry.data;
-  return useMemo(() => {
+  const effectiveRow = useMemo(() => {
     if (!row) return undefined;
-    const effective = {
+    return {
       ...row,
       ...resolveEffectiveSelectionFields(row, entry),
     };
+  }, [row, entry]);
+  const evaluationDiffers =
+    effectiveRow !== undefined &&
+    evaluation !== null &&
+    (evaluation.status !== effectiveRow.status ||
+      evaluation.invalidReason !== effectiveRow.invalidReason);
+  const mergedStatus = evaluationDiffers
+    ? evaluation.status
+    : effectiveRow?.status;
+  const mergedInvalidReason = evaluationDiffers
+    ? evaluation.invalidReason
+    : effectiveRow?.invalidReason;
+  return useMemo(() => {
+    if (!effectiveRow) return undefined;
     if (
-      !evaluation ||
-      (evaluation.status === effective.status &&
-        evaluation.invalidReason === effective.invalidReason)
+      mergedStatus === undefined ||
+      mergedInvalidReason === undefined ||
+      (mergedStatus === effectiveRow.status &&
+        mergedInvalidReason === effectiveRow.invalidReason)
     ) {
-      return effective;
+      return effectiveRow;
     }
     return {
-      ...effective,
-      status: evaluation.status,
-      invalidReason: evaluation.invalidReason,
+      ...effectiveRow,
+      status: mergedStatus,
+      invalidReason: mergedInvalidReason,
     };
-  }, [row, entry, evaluation]);
+  }, [effectiveRow, mergedStatus, mergedInvalidReason]);
 };

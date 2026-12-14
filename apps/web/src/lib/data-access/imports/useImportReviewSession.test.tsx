@@ -1,5 +1,13 @@
 import '@/lib/access/working-set-cleanup';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
+import {
+  act,
+  cleanup,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BatchUpdateImportDraftRowsResult } from '@ploutizo/validators';
 import {
@@ -11,6 +19,10 @@ import { getActiveQueryClient } from '@/lib/access/working-set-registry';
 import '@/test/mockTanstackRouter';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 
+import {
+  ImportReviewRowScope,
+  useImportReviewRowScope,
+} from '@/components/imports/review/ImportReviewRowScope';
 import {
   REVIEW_PERSISTENCE_PACE_WAIT_MS,
   getReviewPersistence,
@@ -924,6 +936,160 @@ describe('useImportReviewSession', () => {
       result.current.rows.find((row) => row.id === 'row_refund')
         ?.reviewCategoryId
     ).toBe('cat_2');
+    unmount();
+  });
+
+  it('keeps unrelated rows isolated at 200 rows on the real session', async () => {
+    const probeRows = Array.from({ length: 200 }, (_, index) =>
+      makeImportDraftRow({
+        id: `row_${index}`,
+        rowNumber: index + 2,
+        reviewDescription: `Row ${index}`,
+      })
+    );
+    const probeDraft = makeImportDraft({ id: draftId, rows: probeRows });
+    vi.mocked(fetchImportDraft).mockResolvedValue(probeDraft);
+    let persistCallCount = 0;
+    vi.mocked(fetchUpdateImportDraftRows).mockImplementation(
+      (_draftId, updates) => {
+        persistCallCount += 1;
+        const rows = updates.map((entry) => {
+          const { id, ...body } = entry;
+          const row = probeRows.find((r) => r.id === id);
+          if (!row) throw new Error(`missing row ${id}`);
+          return toPersistedImportDraftRow(row, {
+            ...body,
+            // Server returns a fresh updatedAt per PATCH.
+            updatedAt: new Date(
+              Date.UTC(2026, 4, 20, 12, 0, 1) + (persistCallCount - 1) * 1000
+            ).toISOString(),
+          });
+        });
+        return Promise.resolve({
+          rows,
+        } satisfies BatchUpdateImportDraftRowsResult);
+      }
+    );
+
+    const counters = new Map<string, number>();
+    const ProbeRow = ({ rowId }: { rowId: string }) => {
+      const { row } = useImportReviewRowScope();
+      useEffect(() => {
+        counters.set(rowId, (counters.get(rowId) ?? 0) + 1);
+      });
+      return <span>{row.reviewDescription}</span>;
+    };
+    const sessionRef: {
+      current: ReturnType<typeof useImportReviewSession> | undefined;
+    } = { current: undefined };
+    const ProbeHarness = () => {
+      const session = useImportReviewSession(draftId);
+      useEffect(() => {
+        sessionRef.current = session;
+      });
+      return (
+        <>
+          {probeRows.map((row) => (
+            <ImportReviewRowScope key={row.id} draftId={draftId} rowId={row.id}>
+              <ProbeRow rowId={row.id} />
+            </ImportReviewRowScope>
+          ))}
+        </>
+      );
+    };
+
+    const { unmount } = render(
+      <HouseholdHookWrapper>
+        <ProbeHarness />
+      </HouseholdHookWrapper>
+    );
+
+    await waitFor(
+      () => {
+        expect(sessionRef.current?.rows).toHaveLength(200);
+        expect(sessionRef.current?.meta).toBeDefined();
+        expect(counters.size).toBe(200);
+      },
+      { timeout: 3000 }
+    );
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 250);
+      });
+    });
+    expect(sessionRef.current?.rows).toHaveLength(200);
+
+    const snapshotCounters = () => new Map(counters);
+    const snapshotIdentities = () =>
+      new Map((sessionRef.current?.rows ?? []).map((row) => [row.id, row]));
+    const unrelatedDeltaSum = (before: Map<string, number>) =>
+      probeRows
+        .filter((row) => row.id !== 'row_100')
+        .reduce(
+          (sum, row) =>
+            sum + ((counters.get(row.id) ?? 0) - (before.get(row.id) ?? 0)),
+          0
+        );
+    const unchangedIdentityCount = (
+      before: Map<string, (typeof probeRows)[number]>
+    ) =>
+      probeRows.filter((row) => {
+        if (row.id === 'row_100') return false;
+        const current = (sessionRef.current?.rows ?? []).find(
+          (sessionRow) => sessionRow.id === row.id
+        );
+        return current !== undefined && current === before.get(row.id);
+      }).length;
+
+    vi.useFakeTimers();
+
+    const beforeEdit1Counters = snapshotCounters();
+    const beforeEdit1Identities = snapshotIdentities();
+    act(() => {
+      sessionRef.current?.updateRow('row_100', {
+        reviewDescription: 'Edited row 100',
+      });
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
+    });
+
+    expect(
+      sessionRef.current?.rows.find((row) => row.id === 'row_100')
+        ?.reviewDescription
+    ).toBe('Edited row 100');
+    expect(screen.getByText('Edited row 100')).toBeInTheDocument();
+    expect(unrelatedDeltaSum(beforeEdit1Counters)).toBe(0);
+    expect(unchangedIdentityCount(beforeEdit1Identities)).toBe(199);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      await sessionRef.current?.flush();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(autosaveSnapshot().status).toBe('saved');
+
+    const beforeEdit2Counters = snapshotCounters();
+    const beforeEdit2Identities = snapshotIdentities();
+    act(() => {
+      sessionRef.current?.updateRow('row_100', {
+        reviewDescription: 'Edited row 100 again',
+      });
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
+    });
+    expect(
+      sessionRef.current?.rows.find((row) => row.id === 'row_100')
+        ?.reviewDescription
+    ).toBe('Edited row 100 again');
+    expect(screen.getByText('Edited row 100 again')).toBeInTheDocument();
+    expect(unrelatedDeltaSum(beforeEdit2Counters)).toBe(0);
+    expect(unchangedIdentityCount(beforeEdit2Identities)).toBe(199);
     unmount();
   });
 });
