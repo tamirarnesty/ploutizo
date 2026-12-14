@@ -58,9 +58,16 @@ vi.mock('@/lib/queries/imports', () => ({
   listImportTargetAccounts: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/import-refund-targets', () => ({
-  listRefundTargetExpensesByIds: vi.fn(),
-}));
+vi.mock('@/lib/queries/import-refund-targets', async (importOriginal) => {
+  const actual = await importOriginal();
+  if (typeof actual !== 'object' || actual === null) {
+    throw new Error('Unexpected refund-targets module shape.');
+  }
+  return {
+    ...actual,
+    listRefundTargetExpensesByIds: vi.fn(),
+  };
+});
 
 vi.mock('@/lib/queries/import-match-targets', () => ({
   listImportMatchTargets: vi.fn(),

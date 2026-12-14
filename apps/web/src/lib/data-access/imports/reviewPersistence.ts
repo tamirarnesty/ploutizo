@@ -448,6 +448,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
         rederiveImportDraftWorkingCopy(draftId);
       } catch (error) {
         if (isReleased() || !scope.isCurrent()) return;
+        allConfirmedOverall = false;
         void collection.utils.writeBatch(() => {
           for (const { entry, attempted, original } of chunkAttempts) {
             confirmPersistIntoCollection(

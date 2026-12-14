@@ -229,3 +229,110 @@ describe('suggestImportRefundLink', () => {
     expect(suggestion).toBeNull();
   });
 });
+
+describe('matched same-import refunds', () => {
+  const matchedExpenseRow = {
+    ...expenseRow,
+    reviewMatchedTransactionId: 'tx-9',
+  };
+  const matchedExpenseFact = (amount: number) => ({
+    id: 'tx-9',
+    accountId: 'account-1',
+    amount,
+    categoryId: 'cat-1',
+    assigneeMemberIds: ['member-1'],
+    type: 'expense',
+    deleted: false,
+  });
+
+  it('sums same-import refunds under the matched transaction key', () => {
+    const totals = sumSelectedRefundsByTarget([
+      matchedExpenseRow,
+      refundRow({ reviewAmount: 2000 }),
+    ]);
+
+    expect(totals.get('tx:tx-9')).toBe(2000);
+    expect(totals.has('row:expense-1')).toBe(false);
+  });
+
+  it('counts prior external refunds against a matched target', () => {
+    const evaluations = evaluateImportRefundLinks(
+      [matchedExpenseRow, refundRow({ reviewAmount: 2000 })],
+      {
+        targetAccountId: 'account-1',
+        existingExpenses: new Map([['tx-9', matchedExpenseFact(5000)]]),
+        priorRefundsByTarget: new Map([['tx:tx-9', 3500]]),
+      }
+    );
+
+    expect(evaluations.get('refund-1')?.issues).toContain('cumulative_exceeds');
+  });
+
+  it('caps by the matched expense amount when it is below the row amount', () => {
+    const evaluations = evaluateImportRefundLinks(
+      [matchedExpenseRow, refundRow({ reviewAmount: 4000 })],
+      {
+        targetAccountId: 'account-1',
+        existingExpenses: new Map([['tx-9', matchedExpenseFact(1000)]]),
+      }
+    );
+
+    expect(evaluations.get('refund-1')?.issues).toContain('cumulative_exceeds');
+  });
+
+  it('allows refunds up to the matched expense amount above the row amount', () => {
+    const evaluations = evaluateImportRefundLinks(
+      [
+        { ...matchedExpenseRow, reviewAmount: 1000, parsedAmount: 1000 },
+        refundRow({ reviewAmount: 4000 }),
+      ],
+      {
+        targetAccountId: 'account-1',
+        existingExpenses: new Map([['tx-9', matchedExpenseFact(5000)]]),
+      }
+    );
+
+    expect(evaluations.get('refund-1')?.valid).toBe(true);
+  });
+
+  it('accumulates explicit and same-import refunds under one matched key', () => {
+    const evaluations = evaluateImportRefundLinks(
+      [
+        matchedExpenseRow,
+        refundRow({
+          id: 'refund-explicit',
+          reviewAmount: 2000,
+          reviewRefundOf: 'tx-9',
+          reviewRefundOfBatchRowId: null,
+        }),
+        refundRow({ id: 'refund-same-import', reviewAmount: 2000 }),
+      ],
+      {
+        targetAccountId: 'account-1',
+        existingExpenses: new Map([['tx-9', matchedExpenseFact(5000)]]),
+        priorRefundsByTarget: new Map([['tx:tx-9', 1500]]),
+      }
+    );
+
+    expect(evaluations.get('refund-explicit')?.issues).toContain(
+      'cumulative_exceeds'
+    );
+    expect(evaluations.get('refund-same-import')?.issues).toContain(
+      'cumulative_exceeds'
+    );
+  });
+
+  it('keeps dual-link rows invalid with explicit winning the cumulative key', () => {
+    const evaluations = evaluateImportRefundLinks(
+      [matchedExpenseRow, refundRow({ reviewRefundOf: 'tx-9' })],
+      {
+        targetAccountId: 'account-1',
+        existingExpenses: new Map([['tx-9', matchedExpenseFact(5000)]]),
+      }
+    );
+
+    const evaluation = evaluations.get('refund-1');
+    expect(evaluation?.valid).toBe(false);
+    expect(evaluation?.issues).toContain('dual_link');
+  });
+});

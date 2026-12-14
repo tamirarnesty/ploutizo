@@ -23,6 +23,7 @@ import {
   listImportMatchTargets,
 } from '@/lib/queries/import-match-targets';
 import {
+  collectRefundTargetTransactionIds,
   listRefundTargetExpensesByIds,
   sumPriorRefundTotalsByTransactionTarget,
 } from '@/lib/queries/import-refund-targets';
@@ -86,9 +87,6 @@ export const loadImportSetFacts = async (
   const durableRows = draftRows.map((row) =>
     toImportDraftDurableRowFromRecord(row, selectedRowIds.has(row.id))
   );
-  const refundOfIds = draftRows.flatMap((row) =>
-    row.reviewRefundOf ? [row.reviewRefundOf] : []
-  );
   const counterpartIds = draftRows.flatMap((row) =>
     row.reviewCounterpartAccountId ? [row.reviewCounterpartAccountId] : []
   );
@@ -98,10 +96,27 @@ export const loadImportSetFacts = async (
   const tagIds = draftRows.flatMap((row) => row.reviewTagIds);
   const o = legacyOrgDb(orgId, exec);
 
+  // Match targets load first: selection decisions can synthetically match
+  // a refund target row, and the refund-target union must include the
+  // resulting matched transaction ids.
+  const existingTransactions = await listImportMatchTargets(
+    orgId,
+    accountId,
+    importMatchTargetQueryInput(draftRows),
+    exec
+  );
+  const matchTargets = [...existingTransactions.values()];
+  const decidedRows = applySelectionMatchDecisionsForImportSet(
+    durableRows,
+    selectedRowIds,
+    accountId,
+    matchTargets
+  );
+  const refundTargetIds = collectRefundTargetTransactionIds(decidedRows);
+
   const [
     existingExpenses,
     priorRefundsByTarget,
-    existingTransactions,
     members,
     targetAccount,
     counterpartAccounts,
@@ -109,21 +124,15 @@ export const loadImportSetFacts = async (
     validCategoryIds,
     validTagIds,
   ] = await Promise.all([
-    listRefundTargetExpensesByIds(orgId, refundOfIds, exec),
-    sumPriorRefundTotalsByTransactionTarget(orgId, refundOfIds, exec),
-    listImportMatchTargets(
-      orgId,
-      accountId,
-      importMatchTargetQueryInput(draftRows),
-      exec
-    ),
+    listRefundTargetExpensesByIds(orgId, refundTargetIds, exec),
+    sumPriorRefundTotalsByTransactionTarget(orgId, refundTargetIds, exec),
     listOrgMembers(o),
     fetchAccountWriteReference(o, accountId),
     loadCounterpartAccounts(o, counterpartIds),
     listActiveExternalIdOwners(
       orgId,
       accountId,
-      selectedExternalIds(durableRows),
+      selectedExternalIds(decidedRows),
       exec
     ),
     listCategoryIdsInOrg(o, categoryIds),
@@ -134,7 +143,6 @@ export const loadImportSetFacts = async (
     throw new DomainError(500, 'Import target account is not writable.');
   }
 
-  const matchTargets = [...existingTransactions.values()];
   return {
     rowCount: input.rowCount,
     targetAccount,
@@ -146,11 +154,6 @@ export const loadImportSetFacts = async (
     existingExpenses,
     priorRefundsByTarget,
     activeExternalIdOwners,
-    rows: applySelectionMatchDecisionsForImportSet(
-      durableRows,
-      selectedRowIds,
-      accountId,
-      matchTargets
-    ),
+    rows: decidedRows,
   };
 };

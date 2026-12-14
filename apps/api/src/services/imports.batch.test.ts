@@ -18,9 +18,16 @@ vi.mock('@/data/import-draft-rows', () => ({
   lockImportDraftBatch: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/import-refund-targets', () => ({
-  listRefundTargetExpensesByIds: vi.fn(),
-}));
+vi.mock('@/lib/queries/import-refund-targets', async (importOriginal) => {
+  const actual = await importOriginal();
+  if (typeof actual !== 'object' || actual === null) {
+    throw new Error('Unexpected refund-targets module shape.');
+  }
+  return {
+    ...actual,
+    listRefundTargetExpensesByIds: vi.fn(),
+  };
+});
 
 const ORG = 'org_1';
 const BATCH = '11111111-1111-4111-8111-111111111111';
@@ -238,21 +245,46 @@ describe('updateImportDraftRows', () => {
     ).rejects.toMatchObject({ message: 'Account not found' });
   });
 
-  it('maps foreign-key violations to domain errors', async () => {
-    const fkError = Object.assign(new Error('fk failed'), {
-      code: '23503',
-      constraint:
-        'import_batch_rows_review_category_id_org_id_categories_id_org_id_fk',
-    });
-    vi.mocked(applyImportDraftRowPatches).mockRejectedValue(
-      Object.assign(new Error('wrapper'), { cause: fkError })
-    );
+  it('maps truncated foreign-key constraint names to domain errors', async () => {
+    // Postgres truncates identifiers at 63 bytes; these are the stored forms.
+    const cases: readonly (readonly [string, string])[] = [
+      [
+        'import_batch_rows_review_category_id_org_id_categories_id_org_i',
+        'Category not found',
+      ],
+      [
+        'import_batch_rows_review_counterpart_account_id_org_id_accounts',
+        'Account not found',
+      ],
+      [
+        'import_batch_rows_review_refund_of_org_id_transactions_id_org_i',
+        'Transaction not found',
+      ],
+      [
+        'import_batch_rows_review_matched_transaction_id_org_id_transact',
+        'Transaction not found',
+      ],
+      [
+        'import_batch_rows_review_refund_of_batch_row_id_org_id_fk',
+        'Import draft row not found.',
+      ],
+    ];
 
-    const error: unknown = await updateImportDraftRows(ORG, BATCH, {
-      rows: [{ id: ROW1, reviewCategoryId: OTHER_ACCOUNT }],
-    }).catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(NotFoundError);
-    expect(error).toMatchObject({ message: 'Category not found' });
+    for (const [constraint, message] of cases) {
+      const fkError = Object.assign(new Error('fk failed'), {
+        code: '23503',
+        constraint,
+      });
+      vi.mocked(applyImportDraftRowPatches).mockRejectedValueOnce(
+        Object.assign(new Error('wrapper'), { cause: fkError })
+      );
+
+      const error: unknown = await updateImportDraftRows(ORG, BATCH, {
+        rows: [{ id: ROW1, reviewCategoryId: OTHER_ACCOUNT }],
+      }).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(NotFoundError);
+      expect(error).toMatchObject({ message });
+    }
   });
 
   it('returns refundTargetFacts when reviewRefundOf is patched', async () => {

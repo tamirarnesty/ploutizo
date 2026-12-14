@@ -671,3 +671,172 @@ describe('finalize same-import refund of a matched row (integration oracle)', ()
     expect(created[0]?.refundOf).toBe(existingTxEId);
   });
 });
+
+describe('matched same-import refund prior totals (integration oracle)', () => {
+  const ORG_F = `org_impbatch_f_${suffix}`;
+  let userFId = '';
+  let batchFId = '';
+  let matchedRowFId = '';
+  let refundRowFId = '';
+  let syntheticRowFId = '';
+  let syntheticRefundRowFId = '';
+  let existingTxFId = '';
+  let priorRefundTxFId = '';
+
+  const failureKeys = (error: unknown): string[] => {
+    const details = (error as { details?: { rows?: { key: string }[] } })
+      .details;
+    return (details?.rows ?? []).map((row) => row.key);
+  };
+
+  beforeAll(async () => {
+    await seedOrg(ORG_F);
+    const user = await seedUser(
+      `impbatch-f-${suffix}`,
+      `impbatch-f-${suffix}@test.dev`
+    );
+    userFId = user.id;
+    const member = await seedOrgMember(ORG_F, user.id);
+    const card = await seedAccount(ORG_F, 'Card F', null, 'credit_card');
+    const category = await seedCategory(ORG_F, 'Refunds F');
+    const batch = await seedImportBatch(ORG_F, card.id, { rowCount: 4 });
+    batchFId = batch.id;
+
+    const [existingTx] = await systemDb
+      .insert(transactions)
+      .values({
+        orgId: ORG_F,
+        type: 'expense',
+        accountId: card.id,
+        amount: 4218,
+        date: '2026-05-02',
+        description: 'Coffee',
+      })
+      .returning({ id: transactions.id });
+    existingTxFId = existingTx.id;
+    await systemDb.insert(transactionAssignees).values({
+      transactionId: existingTxFId,
+      memberId: member.id,
+      amountCents: 4218,
+      percentage: '100.000',
+    });
+    const [priorRefund] = await systemDb
+      .insert(transactions)
+      .values({
+        orgId: ORG_F,
+        type: 'refund',
+        accountId: card.id,
+        amount: 4000,
+        date: '2026-05-03',
+        description: 'Prior refund',
+        refundOf: existingTxFId,
+      })
+      .returning({ id: transactions.id });
+    priorRefundTxFId = priorRefund.id;
+
+    matchedRowFId = (
+      await seedImportDraftRow(ORG_F, batchFId, 1, {
+        reviewCategoryId: category.id,
+        reviewAssigneeMemberIds: [member.id],
+        reviewMatchedTransactionId: existingTxFId,
+      })
+    ).id;
+    refundRowFId = (
+      await seedImportDraftRow(ORG_F, batchFId, 2, {
+        reviewType: 'refund',
+        reviewCategoryId: category.id,
+        reviewAssigneeMemberIds: [member.id],
+        reviewRefundOfBatchRowId: matchedRowFId,
+        reviewDescription: 'Coffee refund',
+      })
+    ).id;
+
+    syntheticRowFId = (
+      await seedImportDraftRow(ORG_F, batchFId, 3, {
+        reviewCategoryId: category.id,
+        reviewAssigneeMemberIds: [member.id],
+      })
+    ).id;
+    syntheticRefundRowFId = (
+      await seedImportDraftRow(ORG_F, batchFId, 4, {
+        reviewType: 'refund',
+        reviewCategoryId: category.id,
+        reviewAssigneeMemberIds: [member.id],
+        reviewRefundOfBatchRowId: syntheticRowFId,
+        reviewDescription: 'Coffee refund',
+      })
+    ).id;
+  });
+
+  afterAll(async () => {
+    await systemDb
+      .delete(importTransactionLinks)
+      .where(eq(importTransactionLinks.batchId, batchFId));
+    await systemDb
+      .delete(transactions)
+      .where(eq(transactions.importBatchId, batchFId));
+    await systemDb
+      .delete(transactionAssignees)
+      .where(eq(transactionAssignees.transactionId, existingTxFId));
+    await systemDb
+      .delete(transactions)
+      .where(inArray(transactions.id, [existingTxFId, priorRefundTxFId]));
+    await deleteOrg(ORG_F);
+    await deleteUsers([userFId]);
+  });
+
+  it('rejects a same-import refund that exceeds the matched expense after priors', async () => {
+    const error: unknown = await continueImportDraft({
+      orgId: ORG_F,
+      batchId: batchFId,
+      rowIds: [matchedRowFId, refundRowFId],
+    }).catch((caught: unknown) => caught);
+
+    expect(
+      failureKeys(error).some((key) => key.endsWith('cumulative_exceeds'))
+    ).toBe(true);
+  });
+
+  it('rejects a synthetic-match same-import refund after priors', async () => {
+    const error: unknown = await continueImportDraft({
+      orgId: ORG_F,
+      batchId: batchFId,
+      rowIds: [syntheticRowFId, syntheticRefundRowFId],
+    }).catch((caught: unknown) => caught);
+
+    expect(
+      failureKeys(error).some((key) => key.endsWith('cumulative_exceeds'))
+    ).toBe(true);
+  });
+
+  it('finalizes a same-import refund within the remaining cap', async () => {
+    await systemDb
+      .update(importBatchRows)
+      .set({ reviewAmount: 218 })
+      .where(eq(importBatchRows.id, refundRowFId));
+
+    const request = {
+      orgId: ORG_F,
+      batchId: batchFId,
+      rowIds: [matchedRowFId, refundRowFId],
+    };
+    const preview = await continueImportDraft(request);
+    expect(preview.created.map((row) => row.batchRowId)).toEqual([
+      refundRowFId,
+    ]);
+
+    const completed = await finalizeImportDraft(request);
+    expect(completed).toMatchObject({
+      status: 'completed',
+      createdCount: 1,
+      matchedCount: 1,
+    });
+
+    const created = await systemDb
+      .select()
+      .from(transactions)
+      .where(eq(transactions.importBatchId, batchFId));
+    expect(created).toHaveLength(1);
+    expect(created[0]?.refundOf).toBe(existingTxFId);
+  });
+});

@@ -523,6 +523,38 @@ describe('Review persistence', () => {
       expect(secondKey).not.toBe(firstKey);
     });
 
+    it('grows the retry delay across repeated transient failures', async () => {
+      await loadCollection();
+      vi.mocked(fetchUpdateImportDraftRows)
+        .mockRejectedValueOnce(new Error('network'))
+        .mockRejectedValueOnce(new Error('network'))
+        .mockResolvedValue(
+          savedRow({
+            reviewDescription: 'Offline edit',
+            updatedAt: '2026-05-20T12:00:13.000Z',
+          })
+        );
+
+      vi.useFakeTimers();
+      const persistence = getReviewPersistence(draftId);
+      persistence.edit('row_1', { reviewDescription: 'Offline edit' });
+
+      // Attempt 1 at pace expiry, attempt 2 after the 1s first backoff.
+      await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS + 1000);
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(2);
+
+      // Backoff doubled to 2s: no attempt 1s after the second failure.
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(2);
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(3);
+      expect(persistence.getSnapshot()).toMatchObject({
+        status: 'saved',
+        pendingCount: 0,
+      });
+    });
+
     it('replays the identical absolute patch after a lost response', async () => {
       await loadCollection();
       const applied: Record<string, unknown>[] = [];

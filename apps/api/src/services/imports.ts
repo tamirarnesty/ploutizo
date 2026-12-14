@@ -233,7 +233,11 @@ const FK_CONSTRAINT_ERRORS: readonly (readonly [string, string])[] = [
 const fkViolationError = (error: unknown): NotFoundError | null => {
   const constraint = getForeignKeyViolationConstraint(error);
   if (!constraint) return null;
-  const match = FK_CONSTRAINT_ERRORS.find(([name]) => constraint === name);
+  // Postgres truncates identifiers at 63 bytes (NAMEDATALEN - 1), so the
+  // stored constraint names are truncated forms of the canonical names.
+  const match = FK_CONSTRAINT_ERRORS.find(
+    ([name]) => constraint.slice(0, 63) === name.slice(0, 63)
+  );
   return match ? new NotFoundError(match[1]) : null;
 };
 

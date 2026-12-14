@@ -5,6 +5,34 @@ import type { DbClient } from '@ploutizo/db';
 import type { ExistingRefundTargetExpense } from '@ploutizo/utils';
 
 /**
+ * Transaction ids whose expense facts and prior-refund totals gate refund
+ * rows: explicit reviewRefundOf targets, plus matched transactions of
+ * same-import refund targets. Input rows may be durable rows (post
+ * selection decisions) or raw draft records.
+ */
+export const collectRefundTargetTransactionIds = (
+  rows: readonly {
+    id: string;
+    reviewRefundOf?: string | null;
+    reviewRefundOfBatchRowId?: string | null;
+    reviewMatchedTransactionId?: string | null;
+  }[]
+): string[] => {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const ids = new Set<string>();
+  for (const row of rows) {
+    if (row.reviewRefundOf) ids.add(row.reviewRefundOf);
+    if (row.reviewRefundOfBatchRowId) {
+      const matchedId = byId.get(
+        row.reviewRefundOfBatchRowId
+      )?.reviewMatchedTransactionId;
+      if (matchedId) ids.add(matchedId);
+    }
+  }
+  return [...ids];
+};
+
+/**
  * Load transaction targets for import refund-link validation by id.
  * Includes soft-deleted and non-expense rows so invalid saved links stay visible.
  */

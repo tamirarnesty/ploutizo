@@ -6,10 +6,17 @@ import {
 } from '@/lib/queries/import-refund-targets';
 import { listImportMatchTargets } from '@/lib/queries/import-match-targets';
 
-vi.mock('@/lib/queries/import-refund-targets', () => ({
-  listRefundTargetExpensesByIds: vi.fn(),
-  sumPriorRefundTotalsByTransactionTarget: vi.fn(),
-}));
+vi.mock('@/lib/queries/import-refund-targets', async (importOriginal) => {
+  const actual = await importOriginal();
+  if (typeof actual !== 'object' || actual === null) {
+    throw new Error('Unexpected refund-targets module shape.');
+  }
+  return {
+    ...actual,
+    listRefundTargetExpensesByIds: vi.fn(),
+    sumPriorRefundTotalsByTransactionTarget: vi.fn(),
+  };
+});
 
 vi.mock('@/lib/queries/import-match-targets', () => ({
   listImportMatchTargets: vi.fn(),

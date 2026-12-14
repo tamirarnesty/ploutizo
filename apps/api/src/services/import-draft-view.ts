@@ -26,6 +26,7 @@ import type {
   ImportDraftVerificationRow,
 } from '@/lib/queries/imports';
 import {
+  collectRefundTargetTransactionIds,
   listRefundTargetExpensesByIds,
   sumPriorRefundTotalsByTransactionTarget,
 } from '@/lib/queries/import-refund-targets';
@@ -120,7 +121,7 @@ export const loadDraftEvaluationContext = async (
   }
 ) => {
   const client = options?.client ?? db;
-  const refundOfIds = collectReviewRefundOfIds(rows);
+  const refundOfIds = collectRefundTargetTransactionIds(rows);
   const loadMatchTargets = options?.includeMatchTargets !== false;
   const [existingExpenses, priorRefundsByTarget, existingTransactions] =
     await Promise.all([
