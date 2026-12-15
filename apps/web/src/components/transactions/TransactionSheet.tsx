@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Sheet,
   SheetContent,
@@ -34,23 +34,20 @@ export const TransactionSheet = ({
   trigger,
 }: TransactionSheetProps) => {
   const isEditing = transaction !== null;
-  const [isDirty, setIsDirty] = useState(false);
+  const dirtyRef = useRef<() => boolean>(() => false);
   const [discardOpen, setDiscardOpen] = useState(false);
 
-  // The form reports its dirtiness on mount and on change, so remounting it
-  // for another transaction starts clean. Reset dirty/discard state when a
-  // new editing session starts — adjusted during render to avoid an extra
-  // commit.
+  // Dirty state needs no reset — the form remounts per session and registers a fresh getter.
+  // Reset discard state on session change — adjusted during render to avoid an extra commit.
   const sessionKey = `${open ? 'open' : 'closed'}:${transaction?.id ?? 'new'}`;
   const [prevSessionKey, setPrevSessionKey] = useState(sessionKey);
   if (prevSessionKey !== sessionKey) {
     setPrevSessionKey(sessionKey);
-    setIsDirty(false);
     setDiscardOpen(false);
   }
 
   const handleClose = () => {
-    if (isDirty) {
+    if (dirtyRef.current()) {
       setDiscardOpen(true);
     } else {
       onClose();
@@ -58,7 +55,6 @@ export const TransactionSheet = ({
   };
 
   const closeClean = () => {
-    setIsDirty(false);
     onClose();
   };
 
@@ -104,7 +100,7 @@ export const TransactionSheet = ({
               key={transaction?.id ?? 'new'}
               transaction={transaction}
               onClose={closeClean}
-              onDirtyChange={setIsDirty}
+              dirtyRef={dirtyRef}
             />
           ) : null}
         </SheetContent>

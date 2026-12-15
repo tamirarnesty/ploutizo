@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Spinner } from '@ploutizo/ui/components/spinner';
 import { FieldGroup } from '@ploutizo/ui/components/field';
@@ -27,7 +27,6 @@ import {
   useFlushPendingInputs,
 } from '@/lib/money/pending-input-flush';
 import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
-import { DirtyNotifier } from '@/components/DirtyNotifier';
 import { FormSubmitError } from '@/components/FormSubmitError';
 import { useTransactionDescriptionLock } from './hooks/useTransactionDescriptionLock';
 import { useTransactionForm } from './hooks/useTransactionForm';
@@ -38,11 +37,12 @@ import { TransactionDateField } from './TransactionDateField';
 import { TransactionDescriptionField } from './TransactionDescriptionField';
 import { TransactionNotesTagsFields } from './TransactionNotesTagsFields';
 import { TransactionTypeFields } from './TransactionTypeFields';
+import type { RefObject } from 'react';
 
 interface TransactionFormProps {
   transaction: TransactionRow | null; // null = create mode
   onClose: () => void;
-  onDirtyChange?: (dirty: boolean) => void;
+  dirtyRef?: RefObject<() => boolean>;
 }
 
 interface TransactionFormInnerProps {
@@ -51,7 +51,7 @@ interface TransactionFormInnerProps {
   categories: Category[];
   orgMembers: OrgMember[];
   onClose: () => void;
-  onDirtyChange?: (dirty: boolean) => void;
+  dirtyRef?: RefObject<() => boolean>;
 }
 
 /**
@@ -62,7 +62,7 @@ interface TransactionFormInnerProps {
 export const TransactionForm = ({
   transaction,
   onClose,
-  onDirtyChange,
+  dirtyRef,
 }: TransactionFormProps) => {
   const isEditing = transaction !== null;
 
@@ -106,7 +106,7 @@ export const TransactionForm = ({
         categories={categories}
         orgMembers={orgMembers}
         onClose={onClose}
-        onDirtyChange={onDirtyChange}
+        dirtyRef={dirtyRef}
       />
     </PendingInputFlushProvider>
   );
@@ -118,7 +118,7 @@ const TransactionFormInner = ({
   categories,
   orgMembers,
   onClose,
-  onDirtyChange,
+  dirtyRef,
 }: TransactionFormInnerProps) => {
   const createMutation = useCreateTransaction();
   const updateMutation = useUpdateTransaction(transaction?.id ?? '');
@@ -134,6 +134,15 @@ const TransactionFormInner = ({
     createMutation,
     updateMutation,
   });
+  // Compare to default values, not isDirty — programmatic sync (e.g. locked
+  // description) can set isDirty while values still match defaults.
+  useEffect(() => {
+    if (!dirtyRef) return;
+    dirtyRef.current = () => !form.state.isDefaultValue;
+    return () => {
+      dirtyRef.current = () => false;
+    };
+  }, [form, dirtyRef]);
   const { isLocked, lockedValue, unlockDescription } =
     useTransactionDescriptionLock({ form, accounts, transaction });
 
@@ -146,19 +155,6 @@ const TransactionFormInner = ({
         void form.handleSubmit();
       }}
     >
-      {/* Compare to default values, not isDirty — programmatic sync (e.g. locked
-          description) can set isDirty while values still match defaults. */}
-      {onDirtyChange ? (
-        <form.Subscribe selector={(s) => !s.isDefaultValue}>
-          {(hasUnsavedChanges) => (
-            <DirtyNotifier
-              isDirty={hasUnsavedChanges}
-              onChange={onDirtyChange}
-            />
-          )}
-        </form.Subscribe>
-      ) : null}
-
       <div className="flex-1 overflow-y-auto px-6 py-4">
         <FieldGroup>
           <TransactionTypeFields
