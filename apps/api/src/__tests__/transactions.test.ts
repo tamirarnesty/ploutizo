@@ -423,7 +423,16 @@ describe('GET /api/transactions', () => {
     );
     expect(res.status).toBe(400);
     const body = (await res.json()) as { error: { code: string } };
-    expect(body.error.code).toBe('INVALID_DATE_RANGE_OPERATOR');
+    expect(body.error.code).toBe('VALIDATION_ERROR');
+    expect(listTransactions).not.toHaveBeenCalled();
+  });
+
+  it('TXN-LIST-ROUTE-FILTER-DATE-03: rejects a malformed dateFrom', async () => {
+    vi.mocked(listTransactions).mockClear();
+    const res = await app.request('/?dateFrom=2026-13-01');
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe('VALIDATION_ERROR');
     expect(listTransactions).not.toHaveBeenCalled();
   });
 
@@ -432,6 +441,68 @@ describe('GET /api/transactions', () => {
     const res = await app.request('/?type=expense,bogus');
     expect(res.status).toBe(400);
     expect(listTransactions).not.toHaveBeenCalled();
+  });
+
+  it('TXN-LIST-ROUTE-PARAMS-01: absent paging and sort params default to page 1, limit 50, sort date, order desc', async () => {
+    vi.mocked(listTransactions).mockClear();
+    const res = await app.request('/');
+    expect(res.status).toBe(200);
+    const callArgs = vi.mocked(listTransactions).mock.calls[0]?.[1] as
+      TransactionListParams | undefined;
+    expect(callArgs?.page).toBe(1);
+    expect(callArgs?.limit).toBe(50);
+    expect(callArgs?.sort).toBe('date');
+    expect(callArgs?.order).toBe('desc');
+  });
+
+  it('TXN-LIST-ROUTE-PARAMS-02: fractional page floors and limit clamps to 200', async () => {
+    vi.mocked(listTransactions).mockClear();
+    const res = await app.request('/?page=2.9&limit=999');
+    expect(res.status).toBe(200);
+    const callArgs = vi.mocked(listTransactions).mock.calls[0]?.[1] as
+      TransactionListParams | undefined;
+    expect(callArgs?.page).toBe(2);
+    expect(callArgs?.limit).toBe(200);
+  });
+
+  it('TXN-LIST-ROUTE-PARAMS-03: non-positive page and limit clamp to 1', async () => {
+    vi.mocked(listTransactions).mockClear();
+    const res = await app.request('/?page=0&limit=-5');
+    expect(res.status).toBe(200);
+    const callArgs = vi.mocked(listTransactions).mock.calls[0]?.[1] as
+      TransactionListParams | undefined;
+    expect(callArgs?.page).toBe(1);
+    expect(callArgs?.limit).toBe(1);
+  });
+
+  it('TXN-LIST-ROUTE-PARAMS-04: non-numeric page and limit fall back to 1 and 50', async () => {
+    vi.mocked(listTransactions).mockClear();
+    const res = await app.request('/?page=abc&limit=xyz');
+    expect(res.status).toBe(200);
+    const callArgs = vi.mocked(listTransactions).mock.calls[0]?.[1] as
+      TransactionListParams | undefined;
+    expect(callArgs?.page).toBe(1);
+    expect(callArgs?.limit).toBe(50);
+  });
+
+  it('TXN-LIST-ROUTE-PARAMS-05: unknown sort falls back to date and unknown order to desc', async () => {
+    vi.mocked(listTransactions).mockClear();
+    const res = await app.request('/?sort=bogus&order=sideways');
+    expect(res.status).toBe(200);
+    const callArgs = vi.mocked(listTransactions).mock.calls[0]?.[1] as
+      TransactionListParams | undefined;
+    expect(callArgs?.sort).toBe('date');
+    expect(callArgs?.order).toBe('desc');
+  });
+
+  it('TXN-LIST-ROUTE-PARAMS-06: sort=amount and order=asc pass through', async () => {
+    vi.mocked(listTransactions).mockClear();
+    const res = await app.request('/?sort=amount&order=asc');
+    expect(res.status).toBe(200);
+    const callArgs = vi.mocked(listTransactions).mock.calls[0]?.[1] as
+      TransactionListParams | undefined;
+    expect(callArgs?.sort).toBe('amount');
+    expect(callArgs?.order).toBe('asc');
   });
 
   it('passes created/matched import provenance filters to listTransactions', async () => {
