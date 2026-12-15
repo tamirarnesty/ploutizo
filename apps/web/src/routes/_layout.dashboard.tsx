@@ -72,7 +72,6 @@ export const Route = createFileRoute('/_layout/dashboard')({
         context.queryClient.ensureQueryData(settlementsQueryOptions),
         context.queryClient.ensureQueryData(householdMembersQueryOptions),
       ]);
-      // Warm the strip without blocking the route when transactions fail.
       void context.queryClient.prefetchQuery(
         dashboardRecentTransactionsQueryOptions
       );
