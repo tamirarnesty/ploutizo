@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BILL_PAYMENT_CATEGORY_NAME } from '@ploutizo/types';
-import { classifyImportRows } from './classify-import-rows';
+import {
+  classifyImportRows,
+  createImportRowClassifier,
+} from './classify-import-rows';
 import type {
   ClassifyImportContext,
   ClassifyImportRowInput,
@@ -359,6 +362,92 @@ describe('classifyImportRows — merchant rules and precedence', () => {
       reviewType: 'refund',
       reviewDescription: BILL_PAYMENT_CATEGORY_NAME,
       reviewCategoryId: BILL_PAYMENT_CATEGORY_ID,
+    });
+  });
+
+  it('applies a matching regex merchant rule', () => {
+    expect(
+      classifyOne(
+        baseRow({ parsedDescription: 'AMAZON MARKETPLACE #123' }),
+        baseContext({
+          merchantRules: [
+            {
+              pattern: '^amazon\\s+marketplace',
+              matchType: 'regex',
+              renameTo: 'Amazon',
+              categoryId: DINING_CATEGORY_ID,
+              assigneeId: TAMIR_ID,
+              tagIds: [RULE_TAG_ID],
+            },
+          ],
+        })
+      )
+    ).toMatchObject({
+      reviewType: 'expense',
+      reviewDescription: 'Amazon',
+      reviewCategoryId: DINING_CATEGORY_ID,
+      reviewAssigneeMemberIds: [TAMIR_ID],
+      reviewTagIds: [RULE_TAG_ID],
+    });
+  });
+
+  it('never applies an invalid regex rule and does not throw on classifier creation', () => {
+    const context = baseContext({
+      merchantRules: [
+        {
+          pattern: '(',
+          matchType: 'regex',
+          renameTo: 'Should Not Apply',
+          categoryId: DINING_CATEGORY_ID,
+          assigneeId: TAMIR_ID,
+          tagIds: [RULE_TAG_ID],
+        },
+      ],
+    });
+    expect(() => createImportRowClassifier(context)).not.toThrow();
+    expect(
+      classifyOne(
+        baseRow({ parsedDescription: 'AMAZON (MARKETPLACE)' }),
+        context
+      )
+    ).toMatchObject({
+      reviewDescription: 'AMAZON (MARKETPLACE)',
+      reviewCategoryId: null,
+      reviewAssigneeMemberIds: [],
+      reviewTagIds: [],
+    });
+  });
+
+  it('applies the first matching regex rule over a later matching rule', () => {
+    expect(
+      classifyOne(
+        baseRow({ parsedDescription: 'AMAZON MARKETPLACE #123' }),
+        baseContext({
+          merchantRules: [
+            {
+              pattern: '^amazon',
+              matchType: 'regex',
+              renameTo: 'First',
+              categoryId: DINING_CATEGORY_ID,
+              assigneeId: TAMIR_ID,
+              tagIds: [RULE_TAG_ID],
+            },
+            {
+              pattern: 'marketplace',
+              matchType: 'regex',
+              renameTo: 'Later',
+              categoryId: GROCERIES_CATEGORY_ID,
+              assigneeId: ALEX_ID,
+              tagIds: [FOOD_TAG_ID],
+            },
+          ],
+        })
+      )
+    ).toMatchObject({
+      reviewDescription: 'First',
+      reviewCategoryId: DINING_CATEGORY_ID,
+      reviewAssigneeMemberIds: [TAMIR_ID],
+      reviewTagIds: [RULE_TAG_ID],
     });
   });
 });

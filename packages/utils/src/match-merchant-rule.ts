@@ -11,31 +11,47 @@ export const MERCHANT_REGEX_MAX_HAYSTACK_LENGTH = 256;
 
 const CASE_INSENSITIVE = RE2JS.CASE_INSENSITIVE;
 
+export interface CompiledMerchantRule<T extends MerchantRuleMatchInput> {
+  rule: T;
+  regex: RE2JS | null;
+}
+
+const tryCompileMerchantRegex = (pattern: string): RE2JS | null => {
+  const trimmed = pattern.trim();
+  if (!trimmed || trimmed.length > MERCHANT_REGEX_MAX_PATTERN_LENGTH) {
+    return null;
+  }
+  try {
+    return RE2JS.compile(trimmed, CASE_INSENSITIVE);
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Syntax + length validation for tenant regex merchant rules.
  * Matching uses RE2JS (linear time) — no heuristic backtracking guards.
  */
-export const isValidMerchantRegexPattern = (pattern: string): boolean => {
-  const trimmed = pattern.trim();
-  if (!trimmed || trimmed.length > MERCHANT_REGEX_MAX_PATTERN_LENGTH) {
-    return false;
-  }
-  try {
-    RE2JS.compile(trimmed, CASE_INSENSITIVE);
-    return true;
-  } catch {
-    return false;
-  }
-};
+export const isValidMerchantRegexPattern = (pattern: string): boolean =>
+  tryCompileMerchantRegex(pattern) !== null;
+
+export const compileMerchantRule = <T extends MerchantRuleMatchInput>(
+  rule: T
+): CompiledMerchantRule<T> => ({
+  rule,
+  regex:
+    rule.matchType === 'regex' ? tryCompileMerchantRegex(rule.pattern) : null,
+});
 
 /** Case-insensitive merchant-rule match against a description. */
-export const matchesMerchantRule = (
+export const matchesCompiledMerchantRule = <T extends MerchantRuleMatchInput>(
   description: string,
-  rule: MerchantRuleMatchInput
+  compiled: CompiledMerchantRule<T>
 ): boolean => {
   const haystack = description.trim();
   if (!haystack) return false;
 
+  const { rule } = compiled;
   const pattern = rule.pattern.trim();
   if (!pattern) return false;
 
@@ -53,27 +69,35 @@ export const matchesMerchantRule = (
       return upperHaystack.endsWith(upperPattern);
     case 'regex': {
       if (haystack.length > MERCHANT_REGEX_MAX_HAYSTACK_LENGTH) return false;
-      if (!isValidMerchantRegexPattern(pattern)) return false;
-      try {
-        return RE2JS.compile(pattern, CASE_INSENSITIVE).test(haystack);
-      } catch {
-        return false;
-      }
+      if (!compiled.regex) return false;
+      return compiled.regex.test(haystack);
     }
     default:
       return false;
   }
 };
 
-/**
- * First match wins. Rules must already be ordered by ascending priority.
- */
-export const findMatchingMerchantRule = <T extends MerchantRuleMatchInput>(
+/** Case-insensitive merchant-rule match against a description. */
+export const matchesMerchantRule = (
   description: string,
-  rules: readonly T[]
+  rule: MerchantRuleMatchInput
+): boolean =>
+  matchesCompiledMerchantRule(description, compileMerchantRule(rule));
+
+/**
+ * First match wins. Compiled rules must already be ordered by ascending
+ * priority. Returns the original rule.
+ */
+export const findMatchingCompiledMerchantRule = <
+  T extends MerchantRuleMatchInput,
+>(
+  description: string,
+  compiledRules: readonly CompiledMerchantRule<T>[]
 ): T | null => {
-  for (const rule of rules) {
-    if (matchesMerchantRule(description, rule)) return rule;
+  for (const compiledRule of compiledRules) {
+    if (matchesCompiledMerchantRule(description, compiledRule)) {
+      return compiledRule.rule;
+    }
   }
   return null;
 };
