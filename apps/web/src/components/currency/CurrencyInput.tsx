@@ -37,6 +37,14 @@ const toEditDisplay = (dollars: number | undefined): string => {
   return dollars.toString();
 };
 
+const mergeCurrencyPaste = (
+  display: string,
+  start: number,
+  end: number,
+  pasted: string
+): string =>
+  mergeDecimalEditPaste(display, start, end, pasted, sanitizeCurrencyPaste);
+
 export const CurrencyInput = ({
   value,
   onChange,
@@ -64,22 +72,6 @@ export const CurrencyInput = ({
     [commitEmptyAs]
   );
 
-  const formatBlur = useCallback(
-    (dollars: number | undefined) => formatDollarsBlurDisplay(dollars),
-    []
-  );
-
-  const sanitize = useCallback(
-    (input: string) => sanitizeDecimalEditString(input),
-    []
-  );
-
-  const mergePaste = useCallback(
-    (display: string, start: number, end: number, pasted: string) =>
-      mergeDecimalEditPaste(display, start, end, pasted, sanitizeCurrencyPaste),
-    []
-  );
-
   const {
     displayValue,
     handleChange,
@@ -89,15 +81,15 @@ export const CurrencyInput = ({
     flushPending,
   } = useDecimalDisplayInput({
     value,
-    formatBlur,
+    formatBlur: formatDollarsBlurDisplay,
     formatEdit: toEditDisplay,
-    sanitize,
+    sanitize: sanitizeDecimalEditString,
     commitOnBlur,
     onChange,
     onBlur,
     onFocus,
     onPaste,
-    mergePaste,
+    mergePaste: mergeCurrencyPaste,
   });
 
   useRegisterInputFlush(flushPending);

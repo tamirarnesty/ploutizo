@@ -30,6 +30,14 @@ export type PercentInputProps = Omit<
 
 const toEditDisplay = (percentage: number): string => percentage.toString();
 
+const mergePercentPaste = (
+  display: string,
+  start: number,
+  end: number,
+  pasted: string
+): string =>
+  mergeDecimalEditPaste(display, start, end, pasted, sanitizePercentPaste);
+
 export const PercentInput = ({
   value,
   onChange,
@@ -55,22 +63,6 @@ export const PercentInput = ({
     []
   );
 
-  const formatBlur = useCallback(
-    (percent: number) => formatPercentBlurDisplay(percent),
-    []
-  );
-
-  const sanitize = useCallback(
-    (input: string) => sanitizeDecimalEditString(input),
-    []
-  );
-
-  const mergePaste = useCallback(
-    (display: string, start: number, end: number, pasted: string) =>
-      mergeDecimalEditPaste(display, start, end, pasted, sanitizePercentPaste),
-    []
-  );
-
   const {
     displayValue,
     handleChange,
@@ -80,15 +72,15 @@ export const PercentInput = ({
     flushPending,
   } = useDecimalDisplayInput({
     value,
-    formatBlur,
+    formatBlur: formatPercentBlurDisplay,
     formatEdit: toEditDisplay,
-    sanitize,
+    sanitize: sanitizeDecimalEditString,
     commitOnBlur,
     onChange,
     onBlur,
     onFocus,
     onPaste,
-    mergePaste,
+    mergePaste: mergePercentPaste,
   });
 
   useRegisterInputFlush(flushPending);
