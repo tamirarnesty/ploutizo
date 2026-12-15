@@ -4,29 +4,46 @@ import { describe, expect, it, vi } from 'vitest';
 import { AccountSheet } from '@/components/accounts/AccountSheet';
 import { expectOverlayMounted } from '@/test/overlayCloseContract';
 import { mockAccount } from '@/test/overlayFixtures';
+import type { RefObject } from 'react';
 
 vi.mock('@/lib/data-access/accounts', () => ({
   useArchiveAccount: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
-vi.mock('@/components/accounts/AccountForm', () => ({
-  AccountForm: ({
-    onClose,
-    onDirtyChange,
-  }: {
-    onClose: () => void;
-    onDirtyChange?: (dirty: boolean) => void;
-  }) => (
-    <>
-      <button type="button" onClick={onClose}>
-        Close account form
-      </button>
-      <button type="button" onClick={() => onDirtyChange?.(true)}>
-        Mark dirty
-      </button>
-    </>
-  ),
-}));
+vi.mock('@/components/accounts/AccountForm', async () => {
+  const { useEffect } = await import('react');
+  return {
+    AccountForm: ({
+      onClose,
+      dirtyRef,
+    }: {
+      onClose: () => void;
+      dirtyRef?: RefObject<() => boolean>;
+    }) => {
+      useEffect(() => {
+        return () => {
+          if (dirtyRef) dirtyRef.current = () => false;
+        };
+      }, [dirtyRef]);
+
+      return (
+        <>
+          <button type="button" onClick={onClose}>
+            Close account form
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (dirtyRef) dirtyRef.current = () => true;
+            }}
+          >
+            Mark dirty
+          </button>
+        </>
+      );
+    },
+  };
+});
 
 describe('AccountSheet overlay contract', () => {
   it('keeps sheet content mounted through the close animation', () => {

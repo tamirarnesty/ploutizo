@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Sheet,
   SheetContent,
@@ -37,27 +37,24 @@ export const AccountSheet = ({
 }: AccountSheetProps) => {
   const isEditing = account !== null;
   const archiveAccount = useArchiveAccount();
-  const [isDirty, setIsDirty] = useState(false);
+  const dirtyRef = useRef<() => boolean>(() => false);
   const [discardOpen, setDiscardOpen] = useState(false);
 
-  // The form reports its dirtiness on mount and on change, so remounting it
-  // for another account starts clean. Reset dirty/discard state when a new
-  // editing session starts — adjusted during render to avoid an extra commit.
+  // Dirty state needs no reset — the form remounts per session and registers a fresh getter.
+  // Reset discard state on session change — adjusted during render to avoid an extra commit.
   const sessionKey = `${open ? 'open' : 'closed'}:${account?.id ?? defaultType ?? 'new'}`;
   const [prevSessionKey, setPrevSessionKey] = useState(sessionKey);
   if (prevSessionKey !== sessionKey) {
     setPrevSessionKey(sessionKey);
-    setIsDirty(false);
     setDiscardOpen(false);
   }
 
   const closeSheet = () => {
-    setIsDirty(false);
     onOpenChange(false);
   };
 
   const requestClose = () => {
-    if (isDirty) {
+    if (dirtyRef.current()) {
       setDiscardOpen(true);
     } else {
       onOpenChange(false);
@@ -111,7 +108,7 @@ export const AccountSheet = ({
               defaultType={defaultType}
               onClose={closeSheet}
               onArchive={handleArchive}
-              onDirtyChange={setIsDirty}
+              dirtyRef={dirtyRef}
             />
           ) : null}
         </SheetContent>

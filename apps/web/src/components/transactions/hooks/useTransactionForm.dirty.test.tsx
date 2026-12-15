@@ -142,4 +142,30 @@ describe('useTransactionForm pristine state on edit mount', () => {
       expect(result.current.form.state.isDefaultValue).toBe(true);
     });
   });
+
+  it('flips isDefaultValue synchronously when description departs from and returns to the default', () => {
+    const transaction = settlementTransaction();
+    const { result } = renderHook(() =>
+      useTransactionForm({
+        transaction,
+        accounts,
+        onClose: vi.fn(),
+        createMutation: createMutation() as never,
+        updateMutation: updateMutation() as never,
+      })
+    );
+
+    act(() => {
+      result.current.form.setFieldValue(
+        'description',
+        `${transaction.description} suffix`
+      );
+      expect(result.current.form.state.isDefaultValue).toBe(false);
+    });
+
+    act(() => {
+      result.current.form.setFieldValue('description', transaction.description);
+      expect(result.current.form.state.isDefaultValue).toBe(true);
+    });
+  });
 });

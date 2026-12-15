@@ -5,25 +5,42 @@ import { describe, expect, it, vi } from 'vitest';
 import { TransactionSheet } from '@/components/transactions/TransactionSheet';
 import { expectOverlayMounted } from '@/test/overlayCloseContract';
 import { mockTransactionRow } from '@/test/overlayFixtures';
+import type { RefObject } from 'react';
 
-vi.mock('@/components/transactions/TransactionForm', () => ({
-  TransactionForm: ({
-    onClose,
-    onDirtyChange,
-  }: {
-    onClose: () => void;
-    onDirtyChange?: (dirty: boolean) => void;
-  }) => (
-    <div data-testid="transaction-form-mock">
-      <button type="button" onClick={onClose}>
-        Close transaction form
-      </button>
-      <button type="button" onClick={() => onDirtyChange?.(true)}>
-        Mark dirty
-      </button>
-    </div>
-  ),
-}));
+vi.mock('@/components/transactions/TransactionForm', async () => {
+  const { useEffect } = await import('react');
+  return {
+    TransactionForm: ({
+      onClose,
+      dirtyRef,
+    }: {
+      onClose: () => void;
+      dirtyRef?: RefObject<() => boolean>;
+    }) => {
+      useEffect(() => {
+        return () => {
+          if (dirtyRef) dirtyRef.current = () => false;
+        };
+      }, [dirtyRef]);
+
+      return (
+        <div data-testid="transaction-form-mock">
+          <button type="button" onClick={onClose}>
+            Close transaction form
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (dirtyRef) dirtyRef.current = () => true;
+            }}
+          >
+            Mark dirty
+          </button>
+        </div>
+      );
+    },
+  };
+});
 
 describe('TransactionSheet overlay contract', () => {
   it('keeps sheet content mounted through the close animation', () => {

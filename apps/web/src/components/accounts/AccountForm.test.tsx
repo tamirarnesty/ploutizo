@@ -339,4 +339,30 @@ describe('AccountForm', () => {
       screen.getByTestId('account-statement-due-day-wrap')
     ).toBeInTheDocument();
   });
+
+  it('reports dirty synchronously via dirtyRef, clears at the exact default name, and resets on unmount', async () => {
+    const user = userEvent.setup();
+    const dirtyRef = { current: () => false };
+    const { unmount } = render(
+      <AccountForm
+        account={accountFixture()}
+        onClose={vi.fn()}
+        dirtyRef={dirtyRef}
+      />
+    );
+
+    const nameInput = screen.getByLabelText('Name');
+    await user.type(nameInput, 'x');
+    expect(dirtyRef.current()).toBe(true);
+
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Joint Chequing');
+    expect(dirtyRef.current()).toBe(false);
+
+    await user.type(nameInput, 'x');
+    expect(dirtyRef.current()).toBe(true);
+
+    unmount();
+    expect(dirtyRef.current()).toBe(false);
+  });
 });

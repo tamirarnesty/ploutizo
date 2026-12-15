@@ -23,22 +23,23 @@ import { accountFormFieldsSchema } from '@ploutizo/validators';
 import type { AccountType } from '@ploutizo/types';
 import type { Account, AccountMember, OrgMember } from '@ploutizo/validators';
 import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
-import { DirtyNotifier } from '@/components/DirtyNotifier';
 import { FormSubmitError } from '@/components/FormSubmitError';
 import { useGetAccountMembers } from '@/lib/data-access/accounts';
 import { useGetHouseholdMembers } from '@/lib/data-access/household';
 import { MemberToggleGroup } from '@/components/members/MemberToggleGroup';
+import { useRegisterDirtyRef } from '@/lib/forms/useRegisterDirtyRef';
 import { ACCOUNT_TYPE_OPTIONS, getAccountTypeLabel } from './accountTypes';
 import { AccountInstitutionField } from './AccountInstitutionField';
 import { AccountLastFourFields } from './AccountLastFourFields';
 import { useAccountForm } from './useAccountForm';
+import type { RefObject } from 'react';
 
 interface AccountFormProps {
   account: Account | null;
   defaultType?: AccountType;
   onClose: () => void;
   onArchive?: () => void;
-  onDirtyChange?: (dirty: boolean) => void;
+  dirtyRef?: RefObject<() => boolean>;
 }
 
 interface AccountFormInnerProps {
@@ -48,7 +49,7 @@ interface AccountFormInnerProps {
   orgMembers: OrgMember[];
   onClose: () => void;
   onArchive?: () => void;
-  onDirtyChange?: (dirty: boolean) => void;
+  dirtyRef?: RefObject<() => boolean>;
 }
 
 export const AccountForm = ({
@@ -56,7 +57,7 @@ export const AccountForm = ({
   defaultType,
   onClose,
   onArchive,
-  onDirtyChange,
+  dirtyRef,
 }: AccountFormProps) => {
   // Both queries fire simultaneously — no sequential waterfall (async-parallel rule)
   const { data: existingMembers, isLoading: membersLoading } =
@@ -81,7 +82,7 @@ export const AccountForm = ({
       orgMembers={orgMembers}
       onClose={onClose}
       onArchive={onArchive}
-      onDirtyChange={onDirtyChange}
+      dirtyRef={dirtyRef}
     />
   );
 };
@@ -93,7 +94,7 @@ const AccountFormInner = ({
   orgMembers,
   onClose,
   onArchive,
-  onDirtyChange,
+  dirtyRef,
 }: AccountFormInnerProps) => {
   const { form, isEditing } = useAccountForm({
     account,
@@ -103,6 +104,8 @@ const AccountFormInner = ({
     onClose,
   });
 
+  useRegisterDirtyRef(dirtyRef, form);
+
   return (
     <form
       className="flex flex-1 flex-col overflow-hidden"
@@ -111,19 +114,6 @@ const AccountFormInner = ({
         void form.handleSubmit();
       }}
     >
-      {/* Compare to default values, not isDirty — programmatic value sync can
-          mark the form dirty while values still match defaults. */}
-      {onDirtyChange ? (
-        <form.Subscribe selector={(s) => !s.isDefaultValue}>
-          {(hasUnsavedChanges) => (
-            <DirtyNotifier
-              isDirty={hasUnsavedChanges}
-              onChange={onDirtyChange}
-            />
-          )}
-        </form.Subscribe>
-      ) : null}
-
       <div className="flex-1 overflow-y-auto px-6 py-4">
         <FieldGroup>
           {/* Field 1: name */}
