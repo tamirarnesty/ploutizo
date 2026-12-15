@@ -6,6 +6,4 @@ export const formatPreciseCurrency = (amountCents: number): string =>
 
 /** Whole-dollar currency for dashboard chart axes, tooltips and deltas. */
 export const formatWholeCurrency = (amountCents: number): string =>
-  formatCurrency(amountCents, undefined, undefined, {
-    maximumFractionDigits: 0,
-  });
+  formatCurrency(amountCents, { maximumFractionDigits: 0 });

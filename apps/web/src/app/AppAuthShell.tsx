@@ -4,7 +4,6 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useAccess } from '@/lib/access/access-context';
 import { AccessProvider } from '@/lib/access/AccessProvider';
 import { useAccessRouterInvalidation } from '@/lib/access/use-access-router-invalidation';
-import { MoneyLocaleProvider } from '@/lib/money/money-locale';
 import { OfflineReturnNavigation } from '@/pwa/OfflineReturnNavigation';
 import type { ComponentProps, ReactNode } from 'react';
 
@@ -18,10 +17,8 @@ const AppShell = ({ children }: { children: ReactNode }) => {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <MoneyLocaleProvider>
-        <OfflineReturnNavigation />
-        {children}
-      </MoneyLocaleProvider>
+      <OfflineReturnNavigation />
+      {children}
     </QueryClientProvider>
   );
 };

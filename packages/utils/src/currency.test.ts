@@ -42,7 +42,7 @@ describe('formatCurrency', () => {
 
   it('formats whole dollars when fraction digits are zero', () => {
     expect(
-      formatCurrency(5000, 'CAD', 'en-CA', {
+      formatCurrency(5000, {
         minimumFractionDigits: 0,
         maximumFractionDigits: 0,
       })
@@ -76,10 +76,14 @@ describe('dollarsToCents', () => {
 });
 
 describe('parseCurrencyInputToCents', () => {
-  it('parses localized decimal strings to rounded cents', () => {
+  it('parses decimal strings to rounded cents', () => {
     expect(parseCurrencyInputToCents('12.34')).toBe(1234);
     expect(parseCurrencyInputToCents('1,234.56')).toBe(123_456);
     expect(parseCurrencyInputToCents('12.345')).toBe(1235);
+  });
+
+  it('treats comma as a group separator under en-CA, not a decimal', () => {
+    expect(parseCurrencyInputToCents('12,34')).toBe(123_400);
   });
 
   it('preserves and rounds negative values', () => {
@@ -106,18 +110,12 @@ describe('sanitizeDecimalEditString', () => {
     expect(sanitizeDecimalEditString('12abc34.56.7')).toBe('1234.567');
     expect(sanitizeDecimalEditString('.')).toBe('.');
   });
-
-  it('keeps the locale decimal separator', () => {
-    expect(sanitizeDecimalEditString(',', 'fr-CA')).toBe(',');
-  });
 });
 
 describe('isIncompleteDecimalEdit', () => {
-  it('recognizes empty and locale decimal separator edits', () => {
+  it('recognizes empty and decimal separator edits', () => {
     expect(isIncompleteDecimalEdit('')).toBe(true);
     expect(isIncompleteDecimalEdit('.')).toBe(true);
-    expect(isIncompleteDecimalEdit(',', 'fr-CA')).toBe(true);
-    expect(isIncompleteDecimalEdit('1', 'fr-CA')).toBe(false);
   });
 });
 
@@ -138,7 +136,6 @@ describe('tryParseDollarsFromEdit', () => {
   it('returns undefined for partial edit states', () => {
     expect(tryParseDollarsFromEdit('')).toBeUndefined();
     expect(tryParseDollarsFromEdit('.')).toBeUndefined();
-    expect(tryParseDollarsFromEdit(',', 'fr-CA')).toBeUndefined();
     expect(tryParseDollarsFromEdit('abc')).toBeUndefined();
   });
 
@@ -176,27 +173,24 @@ describe('mergeDecimalEditPaste', () => {
 });
 
 describe('getCurrencySymbol', () => {
-  it('returns the currency symbol for en-CA CAD', () => {
-    expect(getCurrencySymbol('en-CA', 'CAD')).toBe('$');
+  it('returns the currency symbol', () => {
+    expect(getCurrencySymbol()).toBe('$');
   });
 });
 
 describe('tryParsePercentFromEdit', () => {
-  it('parses locale-aware percent edits', () => {
+  it('parses percent edits', () => {
     expect(tryParsePercentFromEdit('60.5')).toBe(60.5);
-    expect(tryParsePercentFromEdit('60,5', 'fr-CA')).toBe(60.5);
   });
 
   it('returns undefined for incomplete edits', () => {
     expect(tryParsePercentFromEdit('')).toBeUndefined();
-    expect(tryParsePercentFromEdit(',', 'fr-CA')).toBeUndefined();
   });
 });
 
 describe('formatPercentBlurDisplay', () => {
-  it('formats percent with one decimal using locale', () => {
+  it('formats percent with one decimal', () => {
     expect(formatPercentBlurDisplay(60.5)).toBe('60.5');
-    expect(formatPercentBlurDisplay(60.5, 'fr-CA')).toBe('60,5');
   });
 });
 

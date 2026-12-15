@@ -19,7 +19,10 @@ import {
   resolveEffectiveSelectionFields,
 } from './importDraftSessionCollections';
 import { getImportDraftReviewRuntime } from './importDraftReviewRuntime';
-import { subscribeImportReviewEvaluations } from './importReviewEvaluations';
+import {
+  mergeImportReviewEvaluation,
+  subscribeImportReviewEvaluations,
+} from './importReviewEvaluations';
 import { useImportDraftMeta } from './useImportDraftMeta';
 import {
   applyImportReviewEntrySelection,
@@ -115,8 +118,6 @@ export const useImportReviewSession = (
       {
         source: ImportReviewRow;
         entry: ReturnType<typeof selectionByRowId.get>;
-        status: ImportReviewRow['status'] | undefined;
-        invalidReason: string | null | undefined;
         merged: ImportReviewRow;
       }
     >()
@@ -126,35 +127,24 @@ export const useImportReviewSession = (
       liveRows.data.map((row) => {
         const entry = selectionByRowId.get(row.id);
         const evaluation = evaluations.get(row.id);
+        const effective = {
+          ...row,
+          ...resolveEffectiveSelectionFields(row, entry),
+        };
+        const merged = mergeImportReviewEvaluation(effective, evaluation);
         const cached = mergedRowCacheRef.current.get(row.id);
         if (
           cached &&
           cached.source === row &&
           cached.entry === entry &&
-          cached.status === evaluation?.status &&
-          cached.invalidReason === evaluation?.invalidReason
+          cached.merged.status === merged.status &&
+          cached.merged.invalidReason === merged.invalidReason
         ) {
           return cached.merged;
         }
-        const effective = {
-          ...row,
-          ...resolveEffectiveSelectionFields(row, entry),
-        };
-        const merged =
-          !evaluation ||
-          (evaluation.status === effective.status &&
-            evaluation.invalidReason === effective.invalidReason)
-            ? effective
-            : {
-                ...effective,
-                status: evaluation.status,
-                invalidReason: evaluation.invalidReason,
-              };
         mergedRowCacheRef.current.set(row.id, {
           source: row,
           entry,
-          status: evaluation?.status,
-          invalidReason: evaluation?.invalidReason,
           merged,
         });
         return merged;

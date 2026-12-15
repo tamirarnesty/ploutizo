@@ -7,7 +7,7 @@ import { Button } from '@ploutizo/ui/components/button';
 import { Text } from '@ploutizo/ui/components/text';
 import type { Category } from '@ploutizo/validators';
 import { ColourTokenDot } from '@/components/colour/ColourTokenDot';
-import { CachedLucideIcon } from '@/components/categories/CachedLucideIcon';
+import { CategoryIcon } from '@/components/categories/CategoryIcon';
 import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
 
 interface CategoryRowProps {
@@ -30,7 +30,7 @@ export const CategoryRow = ({
         <GripVertical size={16} />
       </SortableItemHandle>
       <div className="text-muted-foreground">
-        <CachedLucideIcon name={category.icon} size={16} />
+        <CategoryIcon name={category.icon} size={16} />
       </div>
       <ColourTokenDot token={category.colour} />
       <Text as="span" variant="body-sm" className="min-w-0 flex-1 truncate">

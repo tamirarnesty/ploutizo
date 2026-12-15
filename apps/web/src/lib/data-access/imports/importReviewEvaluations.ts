@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import type { ImportDraftRowEvaluation } from '@ploutizo/utils';
-import type { ImportRowStatus } from '@ploutizo/types';
+import type { ImportReviewRow, ImportRowStatus } from '@ploutizo/types';
 import {
   eachImportDraftReviewRuntime,
   getImportDraftReviewRuntime,
@@ -69,6 +69,24 @@ export const publishImportReviewRowStatus = (
       };
   runtime.evaluations = new Map(runtime.evaluations).set(rowId, next);
   for (const listener of runtime.evaluationListeners) listener();
+};
+
+export const mergeImportReviewEvaluation = (
+  row: ImportReviewRow,
+  evaluation: ImportDraftRowEvaluation | null | undefined
+): ImportReviewRow => {
+  if (!evaluation) return row;
+  if (
+    evaluation.status === row.status &&
+    evaluation.invalidReason === row.invalidReason
+  ) {
+    return row;
+  }
+  return {
+    ...row,
+    status: evaluation.status,
+    invalidReason: evaluation.invalidReason,
+  };
 };
 
 export const getImportReviewRowEvaluation = (

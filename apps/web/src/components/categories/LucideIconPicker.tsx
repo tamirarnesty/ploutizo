@@ -13,7 +13,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@ploutizo/ui/components/tooltip';
-import { CachedLucideIcon } from '@/components/categories/CachedLucideIcon';
+import { CategoryIcon } from '@/components/categories/CategoryIcon';
 import {
   filterLucideKebabIconNames,
   kebabToPascal,
@@ -57,7 +57,7 @@ const IconGridButton = ({
           />
         }
       >
-        <CachedLucideIcon name={pascalName} size={18} />
+        <CategoryIcon name={pascalName} size={18} />
       </TooltipTrigger>
       <TooltipContent>{pascalName}</TooltipContent>
     </Tooltip>
@@ -242,7 +242,7 @@ export const LucideIconPicker = ({
         }
       >
         {value ? (
-          <CachedLucideIcon name={value} size={16} />
+          <CategoryIcon name={value} size={16} />
         ) : (
           <Text as="span" variant="body-sm" className="text-muted-foreground">
             Select icon

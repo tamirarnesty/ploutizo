@@ -19,7 +19,7 @@ import { formatCurrency } from '@ploutizo/utils/currency';
 import { useDataGrid } from '@ploutizo/ui/components/reui/data-grid/data-grid';
 import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import type { TransactionRow } from '@ploutizo/validators';
-import { CachedLucideIcon } from '@/components/categories/CachedLucideIcon';
+import { CategoryIcon } from '@/components/categories/CategoryIcon';
 import { colourTokenBadgeStyle } from '@/components/colour/colour-token-style';
 import { RightAlignedColumnHeader } from '@/components/dashboard/card-balances/RightAlignedColumnHeader';
 import { columnHeaderIcon } from '@/components/data-grid/columnHeaderIcon';
@@ -127,7 +127,7 @@ const TransactionCategoryCell = ({ row }: { row: TransactionRow }) => {
       className="gap-1 px-1.5 py-0.5 text-xs font-normal"
       style={categoryColour ? colourTokenBadgeStyle(categoryColour) : undefined}
     >
-      <CachedLucideIcon name={categoryIcon} size={12} />
+      <CategoryIcon name={categoryIcon} size={12} />
       <span className="min-w-0 truncate">{categoryName}</span>
     </Badge>
   ) : (

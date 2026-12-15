@@ -14,6 +14,7 @@ import {
   waitForCollectionSubscribersToClear,
 } from './importDraftSessionCollections';
 import { getImportDraftReviewRuntime } from './importDraftReviewRuntime';
+import { mergeImportReviewEvaluation } from './importReviewEvaluations';
 import { isImportRowSelectedForImport } from './importReviewSelection';
 import { fetchImportDraft } from './fetchImportDraft';
 import type { VirtualRowProps } from '@tanstack/db';
@@ -96,17 +97,11 @@ const toEffectiveRow = (
   evaluations: ReturnType<typeof getImportDraftReviewRuntime>['evaluations']
 ): ImportReviewRow => {
   const plain = stripImportRowVirtualProps(row);
-  const evaluation = evaluations.get(row.id);
-  return {
+  const effective = {
     ...plain,
     ...resolveEffectiveSelectionFields(plain, selection.get(row.id)),
-    ...(evaluation
-      ? {
-          status: evaluation.status,
-          invalidReason: evaluation.invalidReason,
-        }
-      : null),
   };
+  return mergeImportReviewEvaluation(effective, evaluations.get(row.id));
 };
 
 /**

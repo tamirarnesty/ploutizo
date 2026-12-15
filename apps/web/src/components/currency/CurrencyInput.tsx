@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import {
   InputGroup,
   InputGroupAddon,
@@ -16,7 +16,6 @@ import {
   sanitizeDecimalEditString,
 } from '@ploutizo/utils/currency';
 import { useDecimalDisplayInput } from '@/components/currency/useDecimalDisplayInput';
-import { useMoneyLocale } from '@/lib/money/money-locale';
 import { useRegisterInputFlush } from '@/lib/money/pending-input-flush';
 import type { ComponentProps, FocusEvent } from 'react';
 
@@ -38,6 +37,14 @@ const toEditDisplay = (dollars: number | undefined): string => {
   return dollars.toString();
 };
 
+const mergeCurrencyPaste = (
+  display: string,
+  start: number,
+  end: number,
+  pasted: string
+): string =>
+  mergeDecimalEditPaste(display, start, end, pasted, sanitizeCurrencyPaste);
+
 export const CurrencyInput = ({
   value,
   onChange,
@@ -49,47 +56,20 @@ export const CurrencyInput = ({
   onPaste,
   ...inputProps
 }: CurrencyInputProps) => {
-  const { locale, currency } = useMoneyLocale();
-  const currencySymbol = useMemo(
-    () => getCurrencySymbol(locale, currency),
-    [currency, locale]
-  );
+  const currencySymbol = getCurrencySymbol();
 
   const commitOnBlur = useCallback(
     (
       display: string,
       _currentValue: number | undefined
     ): number | undefined => {
-      const sanitized = sanitizeDecimalEditString(display, locale);
-      if (isIncompleteDecimalEdit(sanitized, locale)) {
+      const sanitized = sanitizeDecimalEditString(display);
+      if (isIncompleteDecimalEdit(sanitized)) {
         return commitEmptyAs;
       }
-      return centsToDollars(parseCurrencyInputToCents(sanitized, locale));
+      return centsToDollars(parseCurrencyInputToCents(sanitized));
     },
-    [commitEmptyAs, locale]
-  );
-
-  const formatBlur = useCallback(
-    (dollars: number | undefined) => formatDollarsBlurDisplay(dollars, locale),
-    [locale]
-  );
-
-  const sanitize = useCallback(
-    (input: string) => sanitizeDecimalEditString(input, locale),
-    [locale]
-  );
-
-  const mergePaste = useCallback(
-    (display: string, start: number, end: number, pasted: string) =>
-      mergeDecimalEditPaste(
-        display,
-        start,
-        end,
-        pasted,
-        sanitizeCurrencyPaste,
-        locale
-      ),
-    [locale]
+    [commitEmptyAs]
   );
 
   const {
@@ -101,15 +81,15 @@ export const CurrencyInput = ({
     flushPending,
   } = useDecimalDisplayInput({
     value,
-    formatBlur,
+    formatBlur: formatDollarsBlurDisplay,
     formatEdit: toEditDisplay,
-    sanitize,
+    sanitize: sanitizeDecimalEditString,
     commitOnBlur,
     onChange,
     onBlur,
     onFocus,
     onPaste,
-    mergePaste,
+    mergePaste: mergeCurrencyPaste,
   });
 
   useRegisterInputFlush(flushPending);
