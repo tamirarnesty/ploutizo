@@ -2,7 +2,6 @@ import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { useAccess } from '@/lib/access/access-context';
 import { isHouseholdBearerReady } from '@/lib/access/household-loader-ready';
 import { createHouseholdBearerUnavailableError } from '@/lib/queryClient';
-import { whileHouseholdBearerPending } from './household-query-enabled';
 import type {
   InfiniteData,
   UseInfiniteQueryOptions,
@@ -13,6 +12,11 @@ import type {
   UseQueryResult,
 } from '@tanstack/react-query';
 
+const useHouseholdReady = (): boolean => {
+  const { isReady, access } = useAccess();
+  return isHouseholdBearerReady(isReady, access);
+};
+
 export const useHouseholdQuery = <
   TQueryFnData = unknown,
   TError = Error,
@@ -21,18 +25,11 @@ export const useHouseholdQuery = <
 >(
   options: UseQueryOptions<TQueryFnData, TError, TData, TQueryKey>
 ): UseQueryResult<TData, TError> => {
-  const { isReady, access } = useAccess();
-  const householdReady = isHouseholdBearerReady(isReady, access);
-  const result = useQuery({
+  const householdReady = useHouseholdReady();
+  return useQuery({
     ...options,
     enabled: householdReady && (options.enabled ?? true),
   });
-
-  if (householdReady) {
-    return result;
-  }
-
-  return whileHouseholdBearerPending(result);
 };
 
 export const useHouseholdInfiniteQuery = <
@@ -50,18 +47,11 @@ export const useHouseholdInfiniteQuery = <
     TPageParam
   >
 ): UseInfiniteQueryResult<TData, TError> => {
-  const { isReady, access } = useAccess();
-  const householdReady = isHouseholdBearerReady(isReady, access);
-  const result = useInfiniteQuery({
+  const householdReady = useHouseholdReady();
+  return useInfiniteQuery({
     ...options,
     enabled: householdReady && (options.enabled ?? true),
   });
-
-  if (householdReady) {
-    return result;
-  }
-
-  return whileHouseholdBearerPending(result);
 };
 
 export const useHouseholdMutation = <
@@ -72,8 +62,7 @@ export const useHouseholdMutation = <
 >(
   options: UseMutationOptions<TData, TError, TVariables, TContext>
 ): UseMutationResult<TData, TError, TVariables, TContext> => {
-  const { isReady, access } = useAccess();
-  const householdReady = isHouseholdBearerReady(isReady, access);
+  const householdReady = useHouseholdReady();
   const { mutationFn, ...rest } = options;
 
   return useMutation({
