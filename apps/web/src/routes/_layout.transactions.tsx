@@ -5,7 +5,7 @@ import { isHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
 import { accountsQueryOptions } from '@/lib/data-access/accounts';
 import { categoriesQueryOptions } from '@/lib/data-access/categories';
 import { householdMembersQueryOptions } from '@/lib/data-access/household';
-import { ensurePageSizeHydrated, readStoredPageSize } from '@/lib/prefs';
+import { ensurePageSizeHydrated, usePageSizeStore } from '@/lib/prefs';
 import { ensureTransactionColumnLayoutHydrated } from '@/lib/prefs/transactionColumnLayoutStore';
 import { tagsQueryOptions } from '@/lib/data-access/tags';
 import { transactionsQueryOptions } from '@/lib/data-access/transactions';
@@ -28,7 +28,7 @@ const loadTransactions = async (
   if (!isReady) {
     return;
   }
-  const limit = readStoredPageSize('transactions');
+  const limit = usePageSizeStore.getState().pageSizes.transactions;
   const transactionParams = buildTransactionQueryParams(search, limit);
 
   await Promise.all([
