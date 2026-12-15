@@ -50,10 +50,18 @@ import { cookieValueFrom } from '@/lib/cookies/cookie-value';
 
 const loaderReady = vi.hoisted(() => ({ value: false }));
 
-// Isomorphic helpers run their server branch outside the Start compiler; give them the browser's view instead.
+// whenHouseholdLoaderReady uses an isomorphic ready check whose server branch
+// runs outside the Start compiler in Vitest. Drive readiness with this mock.
 vi.mock('@/lib/access/household-loader-ready', async (importOriginal) => ({
   ...(await importOriginal<typeof HouseholdLoaderReady>()),
-  isHouseholdLoaderReady: () => Promise.resolve(loaderReady.value),
+  whenHouseholdLoaderReady: async (
+    _context: unknown,
+    run: () => Promise<unknown>
+  ) => {
+    if (loaderReady.value) {
+      await run();
+    }
+  },
 }));
 
 vi.mock('@/lib/cookies/request-cookie.server', async () => {
