@@ -54,13 +54,9 @@ export const TransactionSheet = ({
     }
   };
 
-  const closeClean = () => {
-    onClose();
-  };
-
   const handleDiscard = () => {
     setDiscardOpen(false);
-    closeClean();
+    onClose();
   };
 
   return (
@@ -99,7 +95,7 @@ export const TransactionSheet = ({
             <TransactionForm
               key={transaction?.id ?? 'new'}
               transaction={transaction}
-              onClose={closeClean}
+              onClose={onClose}
               dirtyRef={dirtyRef}
             />
           ) : null}

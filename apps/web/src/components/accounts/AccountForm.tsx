@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import {
   Select,
   SelectContent,
@@ -28,6 +27,7 @@ import { FormSubmitError } from '@/components/FormSubmitError';
 import { useGetAccountMembers } from '@/lib/data-access/accounts';
 import { useGetHouseholdMembers } from '@/lib/data-access/household';
 import { MemberToggleGroup } from '@/components/members/MemberToggleGroup';
+import { useRegisterDirtyRef } from '@/lib/forms/useRegisterDirtyRef';
 import { ACCOUNT_TYPE_OPTIONS, getAccountTypeLabel } from './accountTypes';
 import { AccountInstitutionField } from './AccountInstitutionField';
 import { AccountLastFourFields } from './AccountLastFourFields';
@@ -104,18 +104,7 @@ const AccountFormInner = ({
     onClose,
   });
 
-  // Compare to default values, not isDirty — programmatic value sync can
-  // mark the form dirty while values still match defaults.
-  useEffect(() => {
-    if (!dirtyRef) return;
-    const registered = () => !form.state.isDefaultValue;
-    dirtyRef.current = registered;
-    return () => {
-      if (dirtyRef.current === registered) {
-        dirtyRef.current = () => false;
-      }
-    };
-  }, [form, dirtyRef]);
+  useRegisterDirtyRef(dirtyRef, form);
 
   return (
     <form

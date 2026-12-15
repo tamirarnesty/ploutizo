@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Spinner } from '@ploutizo/ui/components/spinner';
 import { FieldGroup } from '@ploutizo/ui/components/field';
@@ -28,6 +28,7 @@ import {
 } from '@/lib/money/pending-input-flush';
 import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
 import { FormSubmitError } from '@/components/FormSubmitError';
+import { useRegisterDirtyRef } from '@/lib/forms/useRegisterDirtyRef';
 import { useTransactionDescriptionLock } from './hooks/useTransactionDescriptionLock';
 import { useTransactionForm } from './hooks/useTransactionForm';
 import { TransactionAccountSlots } from './TransactionAccountSlots';
@@ -134,18 +135,7 @@ const TransactionFormInner = ({
     createMutation,
     updateMutation,
   });
-  // Compare to default values, not isDirty — programmatic sync (e.g. locked
-  // description) can set isDirty while values still match defaults.
-  useEffect(() => {
-    if (!dirtyRef) return;
-    const registered = () => !form.state.isDefaultValue;
-    dirtyRef.current = registered;
-    return () => {
-      if (dirtyRef.current === registered) {
-        dirtyRef.current = () => false;
-      }
-    };
-  }, [form, dirtyRef]);
+  useRegisterDirtyRef(dirtyRef, form);
   const { isLocked, lockedValue, unlockDescription } =
     useTransactionDescriptionLock({ form, accounts, transaction });
 

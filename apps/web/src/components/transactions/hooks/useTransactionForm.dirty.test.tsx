@@ -160,12 +160,12 @@ describe('useTransactionForm pristine state on edit mount', () => {
         'description',
         `${transaction.description} suffix`
       );
-      expect(!result.current.form.state.isDefaultValue).toBe(true);
+      expect(result.current.form.state.isDefaultValue).toBe(false);
     });
 
     act(() => {
       result.current.form.setFieldValue('description', transaction.description);
-      expect(!result.current.form.state.isDefaultValue).toBe(false);
+      expect(result.current.form.state.isDefaultValue).toBe(true);
     });
   });
 });
