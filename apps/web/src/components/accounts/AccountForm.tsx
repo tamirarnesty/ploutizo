@@ -108,9 +108,12 @@ const AccountFormInner = ({
   // mark the form dirty while values still match defaults.
   useEffect(() => {
     if (!dirtyRef) return;
-    dirtyRef.current = () => !form.state.isDefaultValue;
+    const registered = () => !form.state.isDefaultValue;
+    dirtyRef.current = registered;
     return () => {
-      dirtyRef.current = () => false;
+      if (dirtyRef.current === registered) {
+        dirtyRef.current = () => false;
+      }
     };
   }, [form, dirtyRef]);
 

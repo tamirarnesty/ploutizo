@@ -340,10 +340,10 @@ describe('AccountForm', () => {
     ).toBeInTheDocument();
   });
 
-  it('reports dirty synchronously via dirtyRef and clears at the exact default name', async () => {
+  it('reports dirty synchronously via dirtyRef, clears at the exact default name, and resets on unmount', async () => {
     const user = userEvent.setup();
     const dirtyRef = { current: () => false };
-    render(
+    const { unmount } = render(
       <AccountForm
         account={accountFixture()}
         onClose={vi.fn()}
@@ -357,6 +357,12 @@ describe('AccountForm', () => {
 
     await user.clear(nameInput);
     await user.type(nameInput, 'Joint Chequing');
+    expect(dirtyRef.current()).toBe(false);
+
+    await user.type(nameInput, 'x');
+    expect(dirtyRef.current()).toBe(true);
+
+    unmount();
     expect(dirtyRef.current()).toBe(false);
   });
 });
