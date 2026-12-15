@@ -6,64 +6,68 @@ export type FractionDigitsOptions = {
   maximumFractionDigits?: number;
 };
 
-const currencyFormatters = new Map<string, Intl.NumberFormat>();
-const decimalFormatters = new Map<string, Intl.NumberFormat>();
-let percentFormatter: Intl.NumberFormat | undefined;
-let localeDecimalSeparators: { group?: string; decimal: string } | undefined;
+const formatters = new Map<string, Intl.NumberFormat>();
+let decimalSeparators: { group?: string; decimal: string } | undefined;
+let currencySymbol: string | undefined;
 
 const fractionDigitsKey = (opts?: FractionDigitsOptions): string =>
   opts
     ? `${opts.minimumFractionDigits ?? ''}:${opts.maximumFractionDigits ?? ''}`
     : 'default';
 
-const getCurrencyFormatter = (
-  fractionDigits?: FractionDigitsOptions
+const getCachedFormatter = (
+  key: string,
+  create: () => Intl.NumberFormat
 ): Intl.NumberFormat => {
-  const key = fractionDigitsKey(fractionDigits);
-  const cached = currencyFormatters.get(key);
+  const cached = formatters.get(key);
   if (cached) return cached;
-
-  const formatter = new Intl.NumberFormat(DEFAULT_MONEY_LOCALE, {
-    style: 'currency',
-    currency: DEFAULT_CURRENCY,
-    ...(fractionDigits?.minimumFractionDigits !== undefined
-      ? { minimumFractionDigits: fractionDigits.minimumFractionDigits }
-      : {}),
-    ...(fractionDigits?.maximumFractionDigits !== undefined
-      ? { maximumFractionDigits: fractionDigits.maximumFractionDigits }
-      : {}),
-  });
-  currencyFormatters.set(key, formatter);
+  const formatter = create();
+  formatters.set(key, formatter);
   return formatter;
 };
+
+const getCurrencyFormatter = (
+  fractionDigits?: FractionDigitsOptions
+): Intl.NumberFormat =>
+  getCachedFormatter(
+    `currency:${fractionDigitsKey(fractionDigits)}`,
+    () =>
+      new Intl.NumberFormat(DEFAULT_MONEY_LOCALE, {
+        style: 'currency',
+        currency: DEFAULT_CURRENCY,
+        ...(fractionDigits?.minimumFractionDigits !== undefined
+          ? { minimumFractionDigits: fractionDigits.minimumFractionDigits }
+          : {}),
+        ...(fractionDigits?.maximumFractionDigits !== undefined
+          ? { maximumFractionDigits: fractionDigits.maximumFractionDigits }
+          : {}),
+      })
+  );
 
 const getDecimalFormatter = (
   fractionDigits: FractionDigitsOptions = {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }
-): Intl.NumberFormat => {
-  const key = fractionDigitsKey(fractionDigits);
-  const cached = decimalFormatters.get(key);
-  if (cached) return cached;
+): Intl.NumberFormat =>
+  getCachedFormatter(
+    `decimal:${fractionDigitsKey(fractionDigits)}`,
+    () =>
+      new Intl.NumberFormat(DEFAULT_MONEY_LOCALE, {
+        minimumFractionDigits: fractionDigits.minimumFractionDigits ?? 2,
+        maximumFractionDigits: fractionDigits.maximumFractionDigits ?? 2,
+      })
+  );
 
-  const formatter = new Intl.NumberFormat(DEFAULT_MONEY_LOCALE, {
-    minimumFractionDigits: fractionDigits.minimumFractionDigits ?? 2,
-    maximumFractionDigits: fractionDigits.maximumFractionDigits ?? 2,
-  });
-  decimalFormatters.set(key, formatter);
-  return formatter;
-};
-
-const getPercentFormatter = (): Intl.NumberFormat => {
-  if (!percentFormatter) {
-    percentFormatter = new Intl.NumberFormat(DEFAULT_MONEY_LOCALE, {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    });
-  }
-  return percentFormatter;
-};
+const getPercentFormatter = (): Intl.NumberFormat =>
+  getCachedFormatter(
+    'percent',
+    () =>
+      new Intl.NumberFormat(DEFAULT_MONEY_LOCALE, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      })
+  );
 
 /** Rounds dollar amounts to integer cents (sign-aware). */
 export const dollarsToCents = (dollars: number): number =>
@@ -91,26 +95,29 @@ export const formatCurrencyInput = (
 
 /** Currency symbol (e.g. `$`). */
 export const getCurrencySymbol = (): string => {
-  const parts = getCurrencyFormatter().formatToParts(0);
-  return parts.find((part) => part.type === 'currency')?.value ?? '$';
+  currencySymbol ??=
+    getCurrencyFormatter()
+      .formatToParts(0)
+      .find((part) => part.type === 'currency')?.value ?? '$';
+  return currencySymbol;
 };
 
-const getLocaleDecimalSeparators = () => {
-  if (localeDecimalSeparators) return localeDecimalSeparators;
+const getDecimalSeparators = () => {
+  if (decimalSeparators) return decimalSeparators;
 
   const parts = getDecimalFormatter().formatToParts(1234.5);
-  localeDecimalSeparators = {
+  decimalSeparators = {
     group: parts.find((part) => part.type === 'group')?.value,
     decimal: parts.find((part) => part.type === 'decimal')?.value ?? '.',
   };
-  return localeDecimalSeparators;
+  return decimalSeparators;
 };
 
-const parseLocalizedDecimalString = (value: string): number | undefined => {
+const parseDecimalString = (value: string): number | undefined => {
   const trimmed = value.trim();
   if (!trimmed) return undefined;
 
-  const { group, decimal } = getLocaleDecimalSeparators();
+  const { group, decimal } = getDecimalSeparators();
   let normalized = trimmed;
 
   if (group) {
@@ -135,7 +142,7 @@ const parseLocalizedDecimalString = (value: string): number | undefined => {
  * Throws when the input is empty or not a finite number.
  */
 export const parseCurrencyInputToCents = (value: string): number => {
-  const dollars = parseLocalizedDecimalString(value);
+  const dollars = parseDecimalString(value);
   if (dollars === undefined) {
     if (!value.trim()) {
       throw new Error('Currency input is empty');
@@ -152,7 +159,7 @@ export const parseCurrencyInputToCents = (value: string): number => {
  * Negatives may parse but are not intended for money-entry UIs.
  */
 export const sanitizeDecimalEditString = (input: string): string => {
-  const { decimal } = getLocaleDecimalSeparators();
+  const { decimal } = getDecimalSeparators();
   let result = '';
   let hasDecimal = false;
   for (const char of input) {
@@ -167,12 +174,12 @@ export const sanitizeDecimalEditString = (input: string): string => {
 };
 
 export const isIncompleteDecimalEdit = (sanitized: string): boolean => {
-  const { decimal } = getLocaleDecimalSeparators();
+  const { decimal } = getDecimalSeparators();
   return sanitized.length === 0 || sanitized === decimal;
 };
 
 export const sanitizeCurrencyPaste = (text: string): string => {
-  const { group } = getLocaleDecimalSeparators();
+  const { group } = getDecimalSeparators();
   let cleaned = text.replace(/[\s$]/g, '');
   if (group) {
     cleaned = cleaned.split(group).join('');
@@ -190,7 +197,7 @@ export const tryParseDollarsFromEdit = (edit: string): number | undefined => {
   if (isIncompleteDecimalEdit(sanitized) || !/\d/.test(sanitized)) {
     return undefined;
   }
-  return parseLocalizedDecimalString(sanitized);
+  return parseDecimalString(sanitized);
 };
 
 export const roundPercentToOneDecimal = (value: number): number =>
