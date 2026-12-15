@@ -8,6 +8,7 @@ import {
 } from './importDraftSessionCollections';
 import {
   getImportReviewRowEvaluation,
+  mergeImportReviewEvaluation,
   subscribeImportReviewEvaluations,
 } from './importReviewEvaluations';
 
@@ -63,31 +64,12 @@ export const useImportReviewRow = (
       ...resolveEffectiveSelectionFields(row, entry),
     };
   }, [row, entry]);
-  const evaluationDiffers =
-    effectiveRow !== undefined &&
-    evaluation !== null &&
-    (evaluation.status !== effectiveRow.status ||
-      evaluation.invalidReason !== effectiveRow.invalidReason);
-  const mergedStatus = evaluationDiffers
-    ? evaluation.status
-    : effectiveRow?.status;
-  const mergedInvalidReason = evaluationDiffers
-    ? evaluation.invalidReason
-    : effectiveRow?.invalidReason;
-  return useMemo(() => {
-    if (!effectiveRow) return undefined;
-    if (
-      mergedStatus === undefined ||
-      mergedInvalidReason === undefined ||
-      (mergedStatus === effectiveRow.status &&
-        mergedInvalidReason === effectiveRow.invalidReason)
-    ) {
-      return effectiveRow;
-    }
-    return {
-      ...effectiveRow,
-      status: mergedStatus,
-      invalidReason: mergedInvalidReason,
-    };
-  }, [effectiveRow, mergedStatus, mergedInvalidReason]);
+  const mergedRow = useMemo(
+    () =>
+      effectiveRow
+        ? mergeImportReviewEvaluation(effectiveRow, evaluation)
+        : undefined,
+    [effectiveRow, evaluation]
+  );
+  return mergedRow;
 };

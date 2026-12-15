@@ -19,7 +19,10 @@ import {
   resolveEffectiveSelectionFields,
 } from './importDraftSessionCollections';
 import { getImportDraftReviewRuntime } from './importDraftReviewRuntime';
-import { subscribeImportReviewEvaluations } from './importReviewEvaluations';
+import {
+  mergeImportReviewEvaluation,
+  subscribeImportReviewEvaluations,
+} from './importReviewEvaluations';
 import { useImportDraftMeta } from './useImportDraftMeta';
 import {
   applyImportReviewEntrySelection,
@@ -115,8 +118,6 @@ export const useImportReviewSession = (
       {
         source: ImportReviewRow;
         entry: ReturnType<typeof selectionByRowId.get>;
-        status: ImportReviewRow['status'] | undefined;
-        invalidReason: string | null | undefined;
         merged: ImportReviewRow;
       }
     >()
@@ -130,31 +131,20 @@ export const useImportReviewSession = (
           ...row,
           ...resolveEffectiveSelectionFields(row, entry),
         };
-        const merged =
-          !evaluation ||
-          (evaluation.status === effective.status &&
-            evaluation.invalidReason === effective.invalidReason)
-            ? effective
-            : {
-                ...effective,
-                status: evaluation.status,
-                invalidReason: evaluation.invalidReason,
-              };
+        const merged = mergeImportReviewEvaluation(effective, evaluation);
         const cached = mergedRowCacheRef.current.get(row.id);
         if (
           cached &&
           cached.source === row &&
           cached.entry === entry &&
-          cached.status === merged.status &&
-          cached.invalidReason === merged.invalidReason
+          cached.merged.status === merged.status &&
+          cached.merged.invalidReason === merged.invalidReason
         ) {
           return cached.merged;
         }
         mergedRowCacheRef.current.set(row.id, {
           source: row,
           entry,
-          status: merged.status,
-          invalidReason: merged.invalidReason,
           merged,
         });
         return merged;
