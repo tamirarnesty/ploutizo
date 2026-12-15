@@ -13,15 +13,17 @@ const CASE_INSENSITIVE = RE2JS.CASE_INSENSITIVE;
 
 export interface CompiledMerchantRule<T extends MerchantRuleMatchInput> {
   rule: T;
+  pattern: string;
+  matchType: MerchantMatchType;
   regex: RE2JS | null;
 }
 
 const tryCompileMerchantRegex = (pattern: string): RE2JS | null => {
-  const trimmed = pattern.trim();
-  if (!trimmed || trimmed.length > MERCHANT_REGEX_MAX_PATTERN_LENGTH) {
-    return null;
-  }
   try {
+    const trimmed = pattern.trim();
+    if (!trimmed || trimmed.length > MERCHANT_REGEX_MAX_PATTERN_LENGTH) {
+      return null;
+    }
     return RE2JS.compile(trimmed, CASE_INSENSITIVE);
   } catch {
     return null;
@@ -39,6 +41,8 @@ export const compileMerchantRule = <T extends MerchantRuleMatchInput>(
   rule: T
 ): CompiledMerchantRule<T> => ({
   rule,
+  pattern: rule.pattern,
+  matchType: rule.matchType,
   regex:
     rule.matchType === 'regex' ? tryCompileMerchantRegex(rule.pattern) : null,
 });
@@ -51,14 +55,13 @@ export const matchesCompiledMerchantRule = <T extends MerchantRuleMatchInput>(
   const haystack = description.trim();
   if (!haystack) return false;
 
-  const { rule } = compiled;
-  const pattern = rule.pattern.trim();
+  const pattern = compiled.pattern.trim();
   if (!pattern) return false;
 
   const upperHaystack = haystack.toUpperCase();
   const upperPattern = pattern.toUpperCase();
 
-  switch (rule.matchType) {
+  switch (compiled.matchType) {
     case 'exact':
       return upperHaystack === upperPattern;
     case 'contains':
@@ -70,19 +73,16 @@ export const matchesCompiledMerchantRule = <T extends MerchantRuleMatchInput>(
     case 'regex': {
       if (haystack.length > MERCHANT_REGEX_MAX_HAYSTACK_LENGTH) return false;
       if (!compiled.regex) return false;
-      return compiled.regex.test(haystack);
+      try {
+        return compiled.regex.test(haystack);
+      } catch {
+        return false;
+      }
     }
     default:
       return false;
   }
 };
-
-/** Case-insensitive merchant-rule match against a description. */
-export const matchesMerchantRule = (
-  description: string,
-  rule: MerchantRuleMatchInput
-): boolean =>
-  matchesCompiledMerchantRule(description, compileMerchantRule(rule));
 
 /**
  * First match wins. Compiled rules must already be ordered by ascending

@@ -154,6 +154,36 @@ describe('classifyImportRows — settlement', () => {
     });
   });
 
+  it('does not apply a matching regex rule to a settlement', () => {
+    expect(
+      classifyOne(
+        baseRow({
+          parsedType: 'settlement',
+          parsedDescription: 'AMAZON PAYMENT',
+        }),
+        baseContext({
+          merchantRules: [
+            {
+              pattern: '^amazon',
+              matchType: 'regex',
+              renameTo: 'Should Not Apply',
+              categoryId: DINING_CATEGORY_ID,
+              assigneeId: TAMIR_ID,
+              tagIds: [RULE_TAG_ID],
+            },
+          ],
+          accountOwnerMemberIds: [TAMIR_ID],
+        })
+      )
+    ).toMatchObject({
+      reviewType: 'settlement',
+      reviewDescription: BILL_PAYMENT_CATEGORY_NAME,
+      reviewCategoryId: BILL_PAYMENT_CATEGORY_ID,
+      reviewAssigneeMemberIds: [],
+      reviewTagIds: [],
+    });
+  });
+
   it('leaves settlement category empty when Bill Payment is missing from catalogs', () => {
     expect(
       classifyOne(
@@ -448,6 +478,71 @@ describe('classifyImportRows — merchant rules and precedence', () => {
       reviewCategoryId: DINING_CATEGORY_ID,
       reviewAssigneeMemberIds: [TAMIR_ID],
       reviewTagIds: [RULE_TAG_ID],
+    });
+  });
+
+  it('reuses one compiled regex rule across multiple rows from one classifier', () => {
+    const classifyRow = createImportRowClassifier(
+      baseContext({
+        merchantRules: [
+          {
+            pattern: '^amazon',
+            matchType: 'regex',
+            renameTo: 'Amazon',
+            categoryId: DINING_CATEGORY_ID,
+            assigneeId: TAMIR_ID,
+            tagIds: [RULE_TAG_ID],
+          },
+        ],
+      })
+    );
+    const results = [
+      'AMAZON MARKETPLACE #1',
+      'amazon.com order #2',
+      'AMAZON PRIME #3',
+    ].map((parsedDescription) => classifyRow(baseRow({ parsedDescription })));
+
+    expect(results).toHaveLength(3);
+    for (const result of results) {
+      expect(result).toMatchObject({
+        reviewDescription: 'Amazon',
+        reviewCategoryId: DINING_CATEGORY_ID,
+        reviewAssigneeMemberIds: [TAMIR_ID],
+        reviewTagIds: [RULE_TAG_ID],
+      });
+    }
+  });
+
+  it('falls through an invalid regex rule to a later matching rule', () => {
+    expect(
+      classifyOne(
+        baseRow({ parsedDescription: 'AMAZON MARKETPLACE #123' }),
+        baseContext({
+          merchantRules: [
+            {
+              pattern: '(',
+              matchType: 'regex',
+              renameTo: 'Should Not Apply',
+              categoryId: DINING_CATEGORY_ID,
+              assigneeId: TAMIR_ID,
+              tagIds: [RULE_TAG_ID],
+            },
+            {
+              pattern: '^amazon',
+              matchType: 'regex',
+              renameTo: 'Amazon',
+              categoryId: GROCERIES_CATEGORY_ID,
+              assigneeId: ALEX_ID,
+              tagIds: [FOOD_TAG_ID],
+            },
+          ],
+        })
+      )
+    ).toMatchObject({
+      reviewDescription: 'Amazon',
+      reviewCategoryId: GROCERIES_CATEGORY_ID,
+      reviewAssigneeMemberIds: [ALEX_ID],
+      reviewTagIds: [FOOD_TAG_ID],
     });
   });
 });
