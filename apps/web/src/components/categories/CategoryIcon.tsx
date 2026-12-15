@@ -6,14 +6,14 @@ import {
   toLucideIconName,
 } from '@/components/categories/lucideIconNames';
 
-type CachedLucideIconProps = {
+type CategoryIconProps = {
   name: string | null;
   size?: number;
   className?: string;
 };
 
-export const CachedLucideIcon = memo(
-  ({ name, size = 16, className }: CachedLucideIconProps) => {
+export const CategoryIcon = memo(
+  ({ name, size = 16, className }: CategoryIconProps) => {
     const iconName = name ? toLucideIconName(pascalToKebab(name)) : null;
 
     if (!iconName) {
@@ -38,4 +38,4 @@ export const CachedLucideIcon = memo(
   }
 );
 
-CachedLucideIcon.displayName = 'CachedLucideIcon';
+CategoryIcon.displayName = 'CategoryIcon';

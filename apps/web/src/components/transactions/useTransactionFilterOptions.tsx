@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { memberFullLabel } from '@ploutizo/utils';
 import { ACCOUNT_TYPE_OPTIONS } from '@/components/accounts/accountTypes';
-import { CachedLucideIcon } from '@/components/categories/CachedLucideIcon';
+import { CategoryIcon } from '@/components/categories/CategoryIcon';
 import { UserAvatar } from '@/components/members/UserAvatar';
 import {
   ASSIGNEE_SHAPE_OPTIONS,
@@ -126,7 +126,7 @@ export const useTransactionFilterOptions = (
           ...categories.map((category) => ({
             value: category.id,
             label: category.name,
-            icon: <CachedLucideIcon name={category.icon ?? null} size={14} />,
+            icon: <CategoryIcon name={category.icon ?? null} size={14} />,
           })),
         ],
       },
