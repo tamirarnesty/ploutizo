@@ -7,7 +7,10 @@ import type {
   ImportTransactionType,
 } from '@ploutizo/types';
 import { createImportReferenceResolver } from './match-import-references';
-import { findMatchingMerchantRule } from './match-merchant-rule';
+import {
+  compileMerchantRule,
+  findMatchingCompiledMerchantRule,
+} from './match-merchant-rule';
 import type {
   ImportCsvHints,
   ImportReferenceCatalogs,
@@ -91,17 +94,17 @@ const classifySettlement = (
 const classifyExpenseOrRefund = (
   row: ClassifyImportRowInput,
   context: ClassifyImportContext,
-  resolveCsvHints: ReturnType<typeof createImportReferenceResolver>
+  resolveCsvHints: ReturnType<typeof createImportReferenceResolver>,
+  matchMerchantRule: (
+    description: string
+  ) => ImportClassificationMerchantRule | null
 ): ClassifiedImportReviewValues => {
   const csv = resolveCsvHints({
     csvCategoryName: row.csvCategoryName,
     csvAssigneeName: row.csvAssigneeName,
     csvTagNames: row.csvTagNames,
   });
-  const rule = findMatchingMerchantRule(
-    row.parsedDescription ?? '',
-    context.merchantRules
-  );
+  const rule = matchMerchantRule(row.parsedDescription ?? '');
 
   const reviewCategoryId = csv.reviewCategoryId ?? rule?.categoryId ?? null;
   const reviewTagIds =
@@ -133,11 +136,19 @@ export const createImportRowClassifier = (
   context: ClassifyImportContext
 ): ClassifyImportRow => {
   const resolveCsvHints = createImportReferenceResolver(context.catalogs);
+  const compiledMerchantRules = context.merchantRules.map(compileMerchantRule);
+  const matchMerchantRule = (description: string) =>
+    findMatchingCompiledMerchantRule(description, compiledMerchantRules);
 
   return (row) =>
     isSettlementRow(row)
       ? classifySettlement(row, context)
-      : classifyExpenseOrRefund(row, context, resolveCsvHints);
+      : classifyExpenseOrRefund(
+          row,
+          context,
+          resolveCsvHints,
+          matchMerchantRule
+        );
 };
 
 export const classifyImportRows = (
