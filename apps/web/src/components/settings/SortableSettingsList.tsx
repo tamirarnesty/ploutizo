@@ -1,4 +1,4 @@
-import { Sortable } from '@ploutizo/ui/components/reui/sortable';
+import { Sortable, SortableItem } from '@ploutizo/ui/components/reui/sortable';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { Text } from '@ploutizo/ui/components/text';
 import type { ReactNode } from 'react';
@@ -55,7 +55,11 @@ export const SortableSettingsList = <T extends { id: string }>({
         strategy="vertical"
         className={sortableClassName}
       >
-        {items.map((item) => renderRow(item))}
+        {items.map((item) => (
+          <SortableItem key={item.id} value={item.id}>
+            {renderRow(item)}
+          </SortableItem>
+        ))}
       </Sortable>
     </div>
   );

@@ -27,7 +27,6 @@ export const CategoriesList = ({
       onReorder={onReorder}
       renderRow={(cat) => (
         <CategoryRow
-          key={cat.id}
           category={cat}
           onEdit={() => onEdit(cat)}
           onArchive={() => onArchive(cat.id)}
