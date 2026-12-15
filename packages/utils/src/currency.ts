@@ -7,8 +7,6 @@ export type FractionDigitsOptions = {
 };
 
 const formatters = new Map<string, Intl.NumberFormat>();
-let decimalSeparators: { group?: string; decimal: string } | undefined;
-let currencySymbol: string | undefined;
 
 const fractionDigitsKey = (opts?: FractionDigitsOptions): string =>
   opts
@@ -93,48 +91,20 @@ export const formatCurrencyInput = (
   return getDecimalFormatter(fractionDigits).format(centsToDollars(cents));
 };
 
-/** Currency symbol (e.g. `$`). */
-export const getCurrencySymbol = (): string => {
-  currencySymbol ??=
-    getCurrencyFormatter()
-      .formatToParts(0)
-      .find((part) => part.type === 'currency')?.value ?? '$';
-  return currencySymbol;
-};
-
-const getDecimalSeparators = () => {
-  if (decimalSeparators) return decimalSeparators;
-
-  const parts = getDecimalFormatter().formatToParts(1234.5);
-  decimalSeparators = {
-    group: parts.find((part) => part.type === 'group')?.value,
-    decimal: parts.find((part) => part.type === 'decimal')?.value ?? '.',
-  };
-  return decimalSeparators;
-};
+export const getCurrencySymbol = (): string => '$';
 
 const parseDecimalString = (value: string): number | undefined => {
   const trimmed = value.trim();
   if (!trimmed) return undefined;
 
-  const { group, decimal } = getDecimalSeparators();
-  let normalized = trimmed;
-
-  if (group) {
-    normalized = normalized.split(group).join('');
-  }
-  if (decimal !== '.') {
-    normalized = normalized.replaceAll(decimal, '.');
-  }
-
-  normalized = normalized.replace(/[^\d.-]/g, '');
-
+  const normalized = trimmed
+    .split(',')
+    .join('')
+    .replace(/[^\d.-]/g, '');
   if (!/\d/.test(normalized)) return undefined;
 
   const parsed = Number(normalized);
-  if (!Number.isFinite(parsed)) return undefined;
-
-  return parsed;
+  return Number.isFinite(parsed) ? parsed : undefined;
 };
 
 /**
@@ -159,13 +129,12 @@ export const parseCurrencyInputToCents = (value: string): number => {
  * Negatives may parse but are not intended for money-entry UIs.
  */
 export const sanitizeDecimalEditString = (input: string): string => {
-  const { decimal } = getDecimalSeparators();
   let result = '';
   let hasDecimal = false;
   for (const char of input) {
     if (char >= '0' && char <= '9') {
       result += char;
-    } else if (char === decimal && !hasDecimal) {
+    } else if (char === '.' && !hasDecimal) {
       hasDecimal = true;
       result += char;
     }
@@ -173,19 +142,11 @@ export const sanitizeDecimalEditString = (input: string): string => {
   return result;
 };
 
-export const isIncompleteDecimalEdit = (sanitized: string): boolean => {
-  const { decimal } = getDecimalSeparators();
-  return sanitized.length === 0 || sanitized === decimal;
-};
+export const isIncompleteDecimalEdit = (sanitized: string): boolean =>
+  sanitized.length === 0 || sanitized === '.';
 
-export const sanitizeCurrencyPaste = (text: string): string => {
-  const { group } = getDecimalSeparators();
-  let cleaned = text.replace(/[\s$]/g, '');
-  if (group) {
-    cleaned = cleaned.split(group).join('');
-  }
-  return sanitizeDecimalEditString(cleaned);
-};
+export const sanitizeCurrencyPaste = (text: string): string =>
+  sanitizeDecimalEditString(text.replace(/[\s$,]/g, ''));
 
 export const sanitizePercentPaste = (text: string): string => {
   const cleaned = text.replace(/[\s%]/g, '');

@@ -82,6 +82,10 @@ describe('parseCurrencyInputToCents', () => {
     expect(parseCurrencyInputToCents('12.345')).toBe(1235);
   });
 
+  it('treats comma as a group separator under en-CA, not a decimal', () => {
+    expect(parseCurrencyInputToCents('12,34')).toBe(123_400);
+  });
+
   it('preserves and rounds negative values', () => {
     expect(parseCurrencyInputToCents('-12.34')).toBe(-1234);
     expect(parseCurrencyInputToCents('-1,234.56')).toBe(-123_456);
