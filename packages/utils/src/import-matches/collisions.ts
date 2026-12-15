@@ -1,4 +1,4 @@
-import type { ImportMatchDraftRow } from './types';
+import type { ImportMatchDraftRow } from '@ploutizo/types';
 
 export const collisionGroups = (
   rows: readonly ImportMatchDraftRow[]

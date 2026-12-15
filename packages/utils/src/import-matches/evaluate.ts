@@ -1,4 +1,4 @@
-import type { MatchTargetFact } from '@ploutizo/types';
+import type { ImportMatchDraftRow, MatchTargetFact } from '@ploutizo/types';
 import { toImportTransactionType } from '../import-coercion';
 import {
   classifyAgainstTransaction,
@@ -9,7 +9,6 @@ import {
 import { collisionGroups } from './collisions';
 import type {
   ImportMatchCandidate,
-  ImportMatchDraftRow,
   ImportMatchEvaluation,
   ImportMatchIssue,
 } from './types';
@@ -19,21 +18,15 @@ export interface EvaluateImportMatchesOptions {
   existingTransactions: readonly MatchTargetFact[];
 }
 
-export type ImportMatchDraftRowSource = {
-  id: string;
+/** Wire input before type coercion into `ImportMatchDraftRow`. */
+export type ImportMatchDraftRowSource = Omit<
+  ImportMatchDraftRow,
+  'externalId' | 'sourceDescription' | 'reviewType' | 'parsedType'
+> & {
   externalId?: string | null;
-  reviewDate: string | null;
-  parsedDate: string | null;
-  reviewAmount: number | null;
-  parsedAmount: number | null;
+  sourceDescription?: string | null;
   reviewType: string | null;
   parsedType: string | null;
-  reviewDescription: string | null;
-  parsedDescription: string | null;
-  sourceDescription?: string | null;
-  selectedForImport: boolean;
-  reviewMatchedTransactionId: string | null;
-  reviewMatchDismissed: boolean;
 };
 
 const toImportMatchDraftRow = (

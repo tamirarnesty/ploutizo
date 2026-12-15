@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { ImportDraftDurableRow } from '@ploutizo/types';
 import { verifyImportSet } from './import-set-verification';
-import type { ImportDraftDurableRow } from './evaluate-import-draft';
 import type { ImportSetFacts } from './import-set-verification';
 
 const TARGET_ACCOUNT = { id: 'account-1', type: 'credit_card' as const };
@@ -9,6 +9,8 @@ const expenseRow = (
   overrides: Partial<ImportDraftDurableRow> = {}
 ): ImportDraftDurableRow => ({
   id: 'row-expense',
+  externalId: null,
+  sourceDescription: null,
   reviewDate: '2026-05-02',
   reviewAmount: 4218,
   reviewType: 'expense',

@@ -1,5 +1,9 @@
 import { differenceInCalendarDays } from 'date-fns';
-import type { ImportTransactionType, MatchTargetFact } from '@ploutizo/types';
+import type {
+  ImportMatchDraftRow,
+  ImportTransactionType,
+  MatchTargetFact,
+} from '@ploutizo/types';
 import { resolveReviewedImportValues } from '../reviewed-import-values';
 import {
   importDescriptionsAreSimilar,
@@ -12,7 +16,6 @@ import {
 import type {
   ExactImportMatchKind,
   ImportMatchCandidate,
-  ImportMatchDraftRow,
   ImportMatchKind,
 } from './types';
 

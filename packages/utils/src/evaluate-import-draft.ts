@@ -1,4 +1,5 @@
 import type {
+  ImportDraftDurableRow,
   ImportRowReviewBlocker,
   ImportRowStatus,
   MatchTargetFact,
@@ -27,31 +28,6 @@ import type {
   ImportRefundSuggestionTarget,
 } from './import-refund-links';
 import type { ImportMatchEvaluation } from './import-matches';
-
-/** Durable import draft row fields used for status derivation. */
-export interface ImportDraftDurableRow {
-  id: string;
-  reviewDate: string | null;
-  reviewAmount: number | null;
-  reviewType: string | null;
-  reviewDescription: string | null;
-  parsedDate: string | null;
-  parsedAmount: number | null;
-  parsedType: string | null;
-  parsedDescription: string | null;
-  reviewCategoryId: string | null;
-  reviewAssigneeMemberIds: readonly string[];
-  reviewCounterpartAccountId: string | null;
-  reviewRefundOf: string | null;
-  reviewRefundOfBatchRowId: string | null;
-  reviewNotes: string | null;
-  reviewTagIds: readonly string[];
-  selectedForImport: boolean;
-  externalId?: string | null;
-  sourceDescription?: string | null;
-  reviewMatchedTransactionId: string | null;
-  reviewMatchDismissed: boolean;
-}
 
 export interface ImportDraftEvaluationOptions extends EvaluateImportRefundLinksOptions {
   existingTransactions?: readonly MatchTargetFact[];

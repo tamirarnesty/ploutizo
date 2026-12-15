@@ -1,9 +1,8 @@
-import type { MatchTargetFact } from '@ploutizo/types';
+import type { ImportMatchDraftRow, MatchTargetFact } from '@ploutizo/types';
 import { evaluateImportMatches } from './evaluate';
 import type { ImportMatchDraftRowSource } from './evaluate';
 import type {
   ImportMatchCandidate,
-  ImportMatchDraftRow,
   ImportMatchEvaluation,
   ImportMatchIssue,
 } from './types';
