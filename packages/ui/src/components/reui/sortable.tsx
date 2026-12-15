@@ -70,14 +70,6 @@ const SortableItemContext = createContext<{
 
 const IsOverlayContext = createContext(false);
 
-const SortableInternalContext = createContext<{
-  activeId: UniqueIdentifier | null;
-  modifiers?: Modifiers;
-}>({
-  activeId: null,
-  modifiers: undefined,
-});
-
 const animateLayoutChanges: AnimateLayoutChanges = (args) =>
   defaultAnimateLayoutChanges({ ...args, wasDragging: true });
 
@@ -199,11 +191,6 @@ function Sortable<T>({
 
   const itemIds = useMemo(() => value.map(getItemValue), [value, getItemValue]);
 
-  const contextValue = useMemo(
-    () => ({ activeId, modifiers }),
-    [activeId, modifiers]
-  );
-
   const defaultProps = {
     'data-slot': 'sortable',
     'data-dragging': activeId !== null,
@@ -227,41 +214,39 @@ function Sortable<T>({
   }, [activeId, children]);
 
   return (
-    <SortableInternalContext.Provider value={contextValue}>
-      <DndContext
-        sensors={sensors}
-        modifiers={modifiers}
-        measuring={{
-          droppable: {
-            strategy: MeasuringStrategy.Always,
-          },
-        }}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-        onDragCancel={handleDragCancel}
-      >
-        <SortableContext items={itemIds} strategy={getStrategy()}>
-          {useRender({
-            defaultTagName: 'div',
-            render,
-            props: mergeProps<'div'>(defaultProps, props),
-          })}
-        </SortableContext>
-        {mounted &&
-          createPortal(
-            <DragOverlay
-              dropAnimation={dropAnimationConfig}
-              modifiers={modifiers}
-              className={cn('z-50', activeId && 'cursor-grabbing')}
-            >
-              <IsOverlayContext.Provider value={true}>
-                {overlayContent}
-              </IsOverlayContext.Provider>
-            </DragOverlay>,
-            document.body
-          )}
-      </DndContext>
-    </SortableInternalContext.Provider>
+    <DndContext
+      sensors={sensors}
+      modifiers={modifiers}
+      measuring={{
+        droppable: {
+          strategy: MeasuringStrategy.Always,
+        },
+      }}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={handleDragCancel}
+    >
+      <SortableContext items={itemIds} strategy={getStrategy()}>
+        {useRender({
+          defaultTagName: 'div',
+          render,
+          props: mergeProps<'div'>(defaultProps, props),
+        })}
+      </SortableContext>
+      {mounted &&
+        createPortal(
+          <DragOverlay
+            dropAnimation={dropAnimationConfig}
+            modifiers={modifiers}
+            className={cn('z-50', activeId && 'cursor-grabbing')}
+          >
+            <IsOverlayContext.Provider value={true}>
+              {overlayContent}
+            </IsOverlayContext.Provider>
+          </DragOverlay>,
+          document.body
+        )}
+    </DndContext>
   );
 }
 
@@ -379,43 +364,4 @@ function SortableItemHandle({
   });
 }
 
-export interface SortableOverlayProps extends Omit<
-  React.ComponentProps<typeof DragOverlay>,
-  'children'
-> {
-  children?: ReactNode | ((params: { value: UniqueIdentifier }) => ReactNode);
-}
-
-function SortableOverlay({
-  children,
-  className,
-  ...props
-}: SortableOverlayProps) {
-  const { activeId, modifiers } = useContext(SortableInternalContext);
-  const mounted = useIsClient();
-
-  const content =
-    activeId && children
-      ? typeof children === 'function'
-        ? children({ value: activeId })
-        : children
-      : null;
-
-  if (!mounted) return null;
-
-  return createPortal(
-    <DragOverlay
-      dropAnimation={dropAnimationConfig}
-      modifiers={modifiers}
-      className={cn('z-50', activeId && 'cursor-grabbing', className)}
-      {...props}
-    >
-      <IsOverlayContext.Provider value={true}>
-        {content}
-      </IsOverlayContext.Provider>
-    </DragOverlay>,
-    document.body
-  );
-}
-
-export { Sortable, SortableItem, SortableItemHandle, SortableOverlay };
+export { Sortable, SortableItem, SortableItemHandle };

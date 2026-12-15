@@ -37,7 +37,6 @@ export const MerchantRulesList = ({
     onReorder={onReorder}
     renderRow={(rule) => (
       <MerchantRuleRow
-        key={rule.id}
         rule={rule}
         onEdit={() => onEdit(rule)}
         onDelete={() => onDelete(rule.id)}
