@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MERCHANT_REGEX_MAX_HAYSTACK_LENGTH,
+  MERCHANT_REGEX_MAX_PATTERN_LENGTH,
   compileMerchantRule,
   isValidMerchantRegexPattern,
   matchesCompiledMerchantRule,
@@ -21,7 +23,11 @@ describe('isValidMerchantRegexPattern', () => {
 
   it('rejects empty, overlong, and invalid syntax', () => {
     expect(isValidMerchantRegexPattern('')).toBe(false);
-    expect(isValidMerchantRegexPattern('a'.repeat(121))).toBe(false);
+    expect(
+      isValidMerchantRegexPattern(
+        'a'.repeat(MERCHANT_REGEX_MAX_PATTERN_LENGTH + 1)
+      )
+    ).toBe(false);
     expect(isValidMerchantRegexPattern('(')).toBe(false);
   });
 });
@@ -76,14 +82,14 @@ describe('matchesCompiledMerchantRule — regex via RE2', () => {
   });
 
   it('matches a pattern at the 120 character cap', () => {
-    const pattern = 'a'.repeat(120);
+    const pattern = 'a'.repeat(MERCHANT_REGEX_MAX_PATTERN_LENGTH);
     expect(matchesCompiledRule(pattern, { matchType: 'regex', pattern })).toBe(
       true
     );
   });
 
   it('never matches a pattern over the 120 character cap', () => {
-    const pattern = 'a'.repeat(121);
+    const pattern = 'a'.repeat(MERCHANT_REGEX_MAX_PATTERN_LENGTH + 1);
     expect(matchesCompiledRule(pattern, { matchType: 'regex', pattern })).toBe(
       false
     );
@@ -99,7 +105,7 @@ describe('matchesCompiledMerchantRule — regex via RE2', () => {
 
   it('evaluates a regex against a haystack at the 256 character cap', () => {
     expect(
-      matchesCompiledRule('a'.repeat(256), {
+      matchesCompiledRule('a'.repeat(MERCHANT_REGEX_MAX_HAYSTACK_LENGTH), {
         matchType: 'regex',
         pattern: '^a+$',
       })
@@ -108,7 +114,7 @@ describe('matchesCompiledMerchantRule — regex via RE2', () => {
 
   it('never matches a regex when the haystack exceeds 256 characters', () => {
     expect(
-      matchesCompiledRule('a'.repeat(257), {
+      matchesCompiledRule('a'.repeat(MERCHANT_REGEX_MAX_HAYSTACK_LENGTH + 1), {
         matchType: 'regex',
         pattern: '^a+$',
       })

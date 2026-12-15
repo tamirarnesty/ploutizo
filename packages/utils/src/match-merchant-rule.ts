@@ -14,16 +14,17 @@ const CASE_INSENSITIVE = RE2JS.CASE_INSENSITIVE;
 export interface CompiledMerchantRule<T extends MerchantRuleMatchInput> {
   rule: T;
   pattern: string;
+  patternUpper: string;
   matchType: MerchantMatchType;
   regex: RE2JS | null;
 }
 
 const tryCompileMerchantRegex = (pattern: string): RE2JS | null => {
+  const trimmed = pattern.trim();
+  if (!trimmed || trimmed.length > MERCHANT_REGEX_MAX_PATTERN_LENGTH) {
+    return null;
+  }
   try {
-    const trimmed = pattern.trim();
-    if (!trimmed || trimmed.length > MERCHANT_REGEX_MAX_PATTERN_LENGTH) {
-      return null;
-    }
     return RE2JS.compile(trimmed, CASE_INSENSITIVE);
   } catch {
     return null;
@@ -39,49 +40,53 @@ export const isValidMerchantRegexPattern = (pattern: string): boolean =>
 
 export const compileMerchantRule = <T extends MerchantRuleMatchInput>(
   rule: T
-): CompiledMerchantRule<T> => ({
-  rule,
-  pattern: rule.pattern,
-  matchType: rule.matchType,
-  regex:
-    rule.matchType === 'regex' ? tryCompileMerchantRegex(rule.pattern) : null,
-});
+): CompiledMerchantRule<T> => {
+  const pattern = rule.pattern.trim();
+  return {
+    rule,
+    pattern,
+    patternUpper: pattern.toUpperCase(),
+    matchType: rule.matchType,
+    regex: rule.matchType === 'regex' ? tryCompileMerchantRegex(pattern) : null,
+  };
+};
 
-/** Case-insensitive merchant-rule match against a description. */
-export const matchesCompiledMerchantRule = <T extends MerchantRuleMatchInput>(
-  description: string,
-  compiled: CompiledMerchantRule<T>
+const matchesCompiledWithHaystack = (
+  haystack: string,
+  haystackUpper: string,
+  compiled: CompiledMerchantRule<MerchantRuleMatchInput>
 ): boolean => {
-  const haystack = description.trim();
-  if (!haystack) return false;
-
-  const pattern = compiled.pattern.trim();
-  if (!pattern) return false;
-
-  const upperHaystack = haystack.toUpperCase();
-  const upperPattern = pattern.toUpperCase();
+  if (!haystack || !compiled.pattern) return false;
 
   switch (compiled.matchType) {
     case 'exact':
-      return upperHaystack === upperPattern;
+      return haystackUpper === compiled.patternUpper;
     case 'contains':
-      return upperHaystack.includes(upperPattern);
+      return haystackUpper.includes(compiled.patternUpper);
     case 'starts_with':
-      return upperHaystack.startsWith(upperPattern);
+      return haystackUpper.startsWith(compiled.patternUpper);
     case 'ends_with':
-      return upperHaystack.endsWith(upperPattern);
+      return haystackUpper.endsWith(compiled.patternUpper);
     case 'regex': {
       if (haystack.length > MERCHANT_REGEX_MAX_HAYSTACK_LENGTH) return false;
-      if (!compiled.regex) return false;
-      try {
-        return compiled.regex.test(haystack);
-      } catch {
-        return false;
-      }
+      return compiled.regex !== null && compiled.regex.test(haystack);
     }
     default:
       return false;
   }
+};
+
+/** Case-insensitive merchant-rule match against a description. */
+export const matchesCompiledMerchantRule = (
+  description: string,
+  compiled: CompiledMerchantRule<MerchantRuleMatchInput>
+): boolean => {
+  const haystack = description.trim();
+  return matchesCompiledWithHaystack(
+    haystack,
+    haystack.toUpperCase(),
+    compiled
+  );
 };
 
 /**
@@ -94,8 +99,11 @@ export const findMatchingCompiledMerchantRule = <
   description: string,
   compiledRules: readonly CompiledMerchantRule<T>[]
 ): T | null => {
+  const haystack = description.trim();
+  if (!haystack) return null;
+  const haystackUpper = haystack.toUpperCase();
   for (const compiledRule of compiledRules) {
-    if (matchesCompiledMerchantRule(description, compiledRule)) {
+    if (matchesCompiledWithHaystack(haystack, haystackUpper, compiledRule)) {
       return compiledRule.rule;
     }
   }
