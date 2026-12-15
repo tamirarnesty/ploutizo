@@ -35,7 +35,7 @@ export const ImportRequirementIssueList = ({
               <Button
                 type="button"
                 variant="link"
-                className="h-auto p-0 text-sm text-destructive"
+                className="h-auto max-w-full p-0 text-start text-sm whitespace-normal text-destructive"
                 onClick={() => onFocusRow?.(issue.batchRowId)}
               >
                 {rowLabel}: {getImportRequirementCopy(issue.key)}
