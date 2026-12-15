@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MatchTargetFact } from '@ploutizo/types';
+import type { ImportMatchDraftRow, MatchTargetFact } from '@ploutizo/types';
 import {
   deriveImportMatchReviewUiState,
   evaluateImportMatchForRow,
@@ -10,7 +10,6 @@ import {
   matchDecisionForSelectionChange,
   matchDecisionsForSelectedRows,
 } from './import-matches';
-import type { ImportMatchDraftRow } from './import-matches';
 
 const targetAccountId = 'account-1';
 

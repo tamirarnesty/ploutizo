@@ -1,5 +1,4 @@
-import type { ImportDraftRow } from '@ploutizo/types';
-import type { ImportDraftDurableRow } from './evaluate-import-draft';
+import type { ImportDraftDurableRow, ImportDraftRow } from '@ploutizo/types';
 
 export type ImportDraftDurableRowSource = Omit<
   ImportDraftDurableRow,

@@ -7,7 +7,6 @@ export {
   type ImportMatchKind,
   type ExactImportMatchKind,
   type ImportMatchIssue,
-  type ImportMatchDraftRow,
   type ImportMatchCandidate,
   type ImportAcceptedMatch,
   type ImportMatchEvaluation,

@@ -112,6 +112,51 @@ export type ImportReviewRow = ImportDraftRow & {
   selectedForImport: boolean;
 };
 
+/** Fields the shared draft evaluator reads from a review row. */
+export type ImportDraftDurableRow = Pick<
+  ImportReviewRow,
+  | 'id'
+  | 'externalId'
+  | 'sourceDescription'
+  | 'parsedDate'
+  | 'parsedAmount'
+  | 'parsedType'
+  | 'parsedDescription'
+  | 'reviewDate'
+  | 'reviewAmount'
+  | 'reviewType'
+  | 'reviewDescription'
+  | 'reviewCategoryId'
+  | 'reviewAssigneeMemberIds'
+  | 'reviewCounterpartAccountId'
+  | 'reviewRefundOf'
+  | 'reviewRefundOfBatchRowId'
+  | 'reviewMatchedTransactionId'
+  | 'reviewMatchDismissed'
+  | 'reviewNotes'
+  | 'reviewTagIds'
+  | 'selectedForImport'
+>;
+
+/** Fields the match evaluator reads from a review row. */
+export type ImportMatchDraftRow = Pick<
+  ImportDraftDurableRow,
+  | 'id'
+  | 'externalId'
+  | 'reviewDate'
+  | 'parsedDate'
+  | 'reviewAmount'
+  | 'parsedAmount'
+  | 'reviewType'
+  | 'parsedType'
+  | 'reviewDescription'
+  | 'parsedDescription'
+  | 'sourceDescription'
+  | 'selectedForImport'
+  | 'reviewMatchedTransactionId'
+  | 'reviewMatchDismissed'
+>;
+
 /**
  * Namespaced requirement keys returned by Continue/Finalize. Presentation copy
  * is owned by the Web app — these keys are the server contract.

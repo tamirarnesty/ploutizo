@@ -1,4 +1,5 @@
 import type {
+  ImportDraftDurableRow,
   ImportRequirementFailure,
   ImportRequirementKey,
   ImportRowOutcome,
@@ -22,7 +23,6 @@ import type {
   ImportRefundLinkEvaluation,
   ImportRefundLinkIssue,
 } from './import-refund-links';
-import type { ImportDraftDurableRow } from './evaluate-import-draft';
 import type { ImportMatchEvaluation, ImportMatchIssue } from './import-matches';
 import type { TransactionAccountReference } from './transaction-policy';
 

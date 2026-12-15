@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { verifyImportSet } from '@ploutizo/utils/import-set-verification';
-import type { ImportDraftDurableRow } from '@ploutizo/utils';
+import type { ImportDraftDurableRow } from '@ploutizo/types';
 import type { ImportSetFacts } from '@ploutizo/utils/import-set-verification';
 import type { ImportDraftRowRecord } from '@/lib/queries/imports';
 import {

@@ -11,10 +11,9 @@ import { db } from '@ploutizo/db';
 import type { DbClient } from '@ploutizo/db';
 import type {
   ExistingRefundTargetExpense,
-  ImportDraftDurableRow,
   ImportDraftRowEvaluation,
 } from '@ploutizo/utils';
-import type { ImportDraftRow } from '@ploutizo/types';
+import type { ImportDraftDurableRow, ImportDraftRow } from '@ploutizo/types';
 import type {
   ImportDraft,
   ImportDraftPersistedRow,
@@ -64,6 +63,8 @@ export const toImportDraftDurableRowFromRecord = (
       ...row,
       reviewDate: row.reviewDate ?? null,
       parsedDate: row.parsedDate ?? null,
+      reviewType: toImportTransactionType(row.reviewType),
+      parsedType: toImportTransactionType(row.parsedType),
     }),
     selectedForImport
   );

@@ -4,10 +4,9 @@ import {
 } from '@ploutizo/utils';
 import { legacyOrgDb } from '@ploutizo/db/org';
 import type { OrgDb } from '@ploutizo/db/org';
-import type { ImportDraftDurableRow } from '@ploutizo/utils';
+import type { ImportDraftDurableRow, MatchTargetFact } from '@ploutizo/types';
 import type { ImportSetFacts } from '@ploutizo/utils/import-set-verification';
 import type { DbClient } from '@ploutizo/db';
-import type { MatchTargetFact } from '@ploutizo/types';
 import type { ImportDraftVerificationRow } from '@/lib/queries/imports';
 import type { AccountWriteReference } from '@/data/accounts';
 import { DomainError } from '@/lib/errors';

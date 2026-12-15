@@ -1,5 +1,3 @@
-import type { ImportTransactionType } from '@ploutizo/types';
-
 export const IMPORT_MATCH_KIND_VALUES = [
   'external_id',
   'identity',
@@ -30,23 +28,6 @@ export type ImportMatchIssue =
   | 'deleted_target'
   | 'ambiguous_exact'
   | 'duplicate_target';
-
-export interface ImportMatchDraftRow {
-  id: string;
-  externalId: string | null;
-  reviewDate: string | null;
-  parsedDate: string | null;
-  reviewAmount: number | null;
-  parsedAmount: number | null;
-  reviewType: ImportTransactionType | null;
-  parsedType: ImportTransactionType | null;
-  reviewDescription: string | null;
-  parsedDescription: string | null;
-  sourceDescription: string | null;
-  selectedForImport: boolean;
-  reviewMatchedTransactionId: string | null;
-  reviewMatchDismissed: boolean;
-}
 
 export interface ImportMatchCandidate {
   transactionId: string;

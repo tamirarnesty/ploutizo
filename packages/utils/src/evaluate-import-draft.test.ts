@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ImportDraftDurableRow } from '@ploutizo/types';
 import {
   buildImportDraftRowViews,
   evaluateImportDraft,
@@ -6,10 +7,11 @@ import {
   evaluateImportDraftRowStatus,
   toImportDraftEvaluationContext,
 } from './evaluate-import-draft';
-import type { ImportDraftDurableRow } from './evaluate-import-draft';
 
 const baseRow: ImportDraftDurableRow = {
   id: 'row-1',
+  externalId: null,
+  sourceDescription: null,
   reviewDate: '2026-01-15',
   reviewAmount: 2500,
   reviewType: 'refund',
