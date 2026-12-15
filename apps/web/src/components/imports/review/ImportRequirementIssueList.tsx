@@ -1,3 +1,4 @@
+import { Button } from '@ploutizo/ui/components/button';
 import { Text } from '@ploutizo/ui/components/text';
 import type { ImportRequirementFailure } from '@ploutizo/types';
 import { getImportRequirementCopy } from '@/lib/data-access/imports';
@@ -31,13 +32,14 @@ export const ImportRequirementIssueList = ({
             <li
               key={`${issue.batchRowId}-${issue.key}-${JSON.stringify(issue.params ?? null)}`}
             >
-              <button
+              <Button
                 type="button"
-                className="text-start text-sm text-destructive underline-offset-2 hover:underline"
+                variant="link"
+                className="h-auto max-w-full p-0 text-start text-sm whitespace-normal text-destructive"
                 onClick={() => onFocusRow?.(issue.batchRowId)}
               >
                 {rowLabel}: {getImportRequirementCopy(issue.key)}
-              </button>
+              </Button>
             </li>
           );
         })}
