@@ -62,4 +62,40 @@ describe('BearerReadinessBoundary', () => {
       expect(view.getByTestId('index-page')).toBeInTheDocument();
     });
   });
+
+  it('shows a pending skeleton until the household bearer is ready', async () => {
+    let releaseToken: (token: string | null) => void = () => {
+      throw new Error('releaseToken called before getToken');
+    };
+    const tokenPromise = new Promise<string | null>((resolve) => {
+      releaseToken = resolve;
+    });
+    const getToken = vi.fn(async (options?: { skipCache?: boolean }) => {
+      if (options?.skipCache) {
+        return tokenPromise;
+      }
+      return null;
+    });
+
+    const { view } = await renderBoundaryShell(
+      createTestClerk({
+        isSignedIn: true,
+        userId: 'user_a',
+        orgId: 'org_a',
+        getToken,
+      })
+    );
+
+    expect(view.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
+    expect(view.queryByTestId('index-page')).not.toBeInTheDocument();
+
+    releaseToken(householdAJwt);
+
+    await waitFor(() => {
+      expect(view.getByTestId('index-page')).toBeInTheDocument();
+    });
+    expect(
+      view.queryByRole('status', { name: 'Loading' })
+    ).not.toBeInTheDocument();
+  });
 });

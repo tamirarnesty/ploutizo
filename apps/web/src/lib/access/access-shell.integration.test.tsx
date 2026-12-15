@@ -48,7 +48,7 @@ describe('access shell integration', () => {
     expect(screen.getByTestId('index-page')).toBeInTheDocument();
   });
 
-  it('keeps household route content mounted while bearer is resolving', async () => {
+  it('shows household route content after the bearer is ready', async () => {
     const getToken = vi.fn(async (options?: { skipCache?: boolean }) =>
       options?.skipCache ? householdAJwt : null
     );
@@ -67,11 +67,10 @@ describe('access shell integration', () => {
 
     const { view } = await renderAccessShellTree({ shell });
 
-    expect(view.getByTestId('index-page')).toBeInTheDocument();
-
     await waitFor(() => {
-      expect(getAccessRouterContext().isReady).toBe(true);
+      expect(view.getByTestId('index-page')).toBeInTheDocument();
     });
+    expect(getAccessRouterContext().isReady).toBe(true);
     expect(getToken).toHaveBeenCalledWith({ skipCache: true });
   });
 
