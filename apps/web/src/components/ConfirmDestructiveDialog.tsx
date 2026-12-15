@@ -11,6 +11,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@ploutizo/ui/components/alert-dialog';
+import { Button } from '@ploutizo/ui/components/button';
 import {
   Tooltip,
   TooltipContent,
@@ -77,14 +78,16 @@ export const ConfirmDestructiveDialog = ({
   let triggerNode: ReactNode = null;
   if (trigger === 'icon') {
     const iconTrigger = (
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon-sm"
         className={cn(ICON_TRIGGER_CLASS, triggerClassName)}
         aria-label={triggerAriaLabel}
         data-state={isOpen ? 'open' : 'closed'}
       >
         <Trash2 className="size-4" />
-      </button>
+      </Button>
     );
     triggerNode = triggerTooltip ? (
       // Compose the triggers via render props so the button is registered as

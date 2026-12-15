@@ -6,6 +6,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { Badge } from '@ploutizo/ui/components/badge';
+import { Button } from '@ploutizo/ui/components/button';
 import { DataGridColumnHeader } from '@ploutizo/ui/components/reui/data-grid/data-grid-column-header';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { Text } from '@ploutizo/ui/components/text';
@@ -102,9 +103,10 @@ const TransactionDescriptionCell = ({
         ) : null}
       </div>
       {hasRefundLink && onOpenOriginal ? (
-        <button
+        <Button
           type="button"
-          className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          variant="ghost"
+          className="mt-0.5 h-auto gap-1 px-0 py-0 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground"
           onClick={() => onOpenOriginal(refundOfId)}
           aria-label={`View original transaction from ${formattedRefundDate}`}
         >
@@ -112,7 +114,7 @@ const TransactionDescriptionCell = ({
           <span>
             {formattedRefundDate} · {formatCurrency(refundOfAmountCents ?? 0)}
           </span>
-        </button>
+        </Button>
       ) : null}
     </div>
   );

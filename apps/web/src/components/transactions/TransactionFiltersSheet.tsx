@@ -54,11 +54,12 @@ const OptionRow = ({
   checked: boolean;
   onClick: () => void;
 }) => (
-  <button
+  <Button
     type="button"
+    variant="ghost"
     aria-pressed={checked}
     onClick={onClick}
-    className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-accent"
+    className="h-auto w-full justify-between gap-3 rounded-none px-4 py-2.5 text-left font-normal hover:bg-accent"
   >
     <span className="flex min-w-0 items-center gap-2">
       {icon}
@@ -69,7 +70,7 @@ const OptionRow = ({
     ) : (
       <span className="size-4 shrink-0" aria-hidden="true" />
     )}
-  </button>
+  </Button>
 );
 
 const OptionChecklist = ({
