@@ -2,15 +2,15 @@ import { HOUSEHOLD_DEFAULT_CATEGORY_ICONS } from '@ploutizo/types';
 import { describe, expect, it } from 'vitest';
 import {
   filterLucideKebabIconNames,
-  isKnownLucideIcon,
   kebabToPascal,
   pascalToKebab,
+  toLucideIconName,
 } from '@/components/categories/lucideIconNames';
 
 describe('lucideIconNames', () => {
   it('converts stored PascalCase seed icons to known Lucide kebab names', () => {
     const unknownSeedIcons = HOUSEHOLD_DEFAULT_CATEGORY_ICONS.filter(
-      (icon) => !isKnownLucideIcon(icon)
+      (icon) => toLucideIconName(pascalToKebab(icon)) === null
     );
 
     expect(unknownSeedIcons).toEqual([]);
@@ -25,7 +25,7 @@ describe('lucideIconNames', () => {
 
   it('finds icons outside the old curated picker whitelist', () => {
     expect(filterLucideKebabIconNames('anchor')).toContain('anchor');
-    expect(isKnownLucideIcon('Anchor')).toBe(true);
+    expect(toLucideIconName(pascalToKebab('Anchor'))).toBe('anchor');
   });
 
   it('matches PascalCase search queries', () => {
