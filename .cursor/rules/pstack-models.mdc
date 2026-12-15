@@ -6,12 +6,13 @@ alwaysApply: true
 # `inherit-parent` or `auto` as a value: the role runs on the parent chat model (omit Task `model` and spawn `generalPurpose`). Alias entries in a panel list still count toward its fan-out.
 # defaults: 3
 # budget: medium (high)
-feature, refactoring: muse-ember-1.1-max
-bug-fix: muse-ember-1.1-max
-perf-issue: muse-ember-1.1-max
-hillclimb: muse-ember-1.1-max
-judgment and prose: muse-ember-1.1-max
-arena runners: muse-ember-1.1-max, grok-4.6-high, composer-2.5-fast
-arena cross-judge pool: muse-ember-1.1-max, grok-4.6-high, composer-2.5-fast
+# muse-ember-1.1-max is preferred for code/judgment when spawnable; omit it when unavailable. Never substitute muse-wonder.
+feature, refactoring: grok-4.6-high
+bug-fix: grok-4.6-high
+perf-issue: grok-4.6-high
+hillclimb: grok-4.6-high
+judgment and prose: grok-4.6-high
+arena runners: grok-4.6-high, composer-2.5-fast
+arena cross-judge pool: grok-4.6-high, composer-2.5-fast
 swarm workers: composer-2.5-fast
-interrogate reviewers: muse-ember-1.1-max, grok-4.6-high, composer-2.5-fast
+interrogate reviewers: grok-4.6-high, composer-2.5-fast
