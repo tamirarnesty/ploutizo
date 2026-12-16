@@ -6,7 +6,6 @@ import {
   IMPORT_FINALIZE_PREVIEW_OUTCOME_VALUES,
   IMPORT_ROW_OUTCOME_VALUES,
   IMPORT_ROW_STATUS_VALUES,
-  IMPORT_TRANSACTION_LINK_OUTCOME_VALUES,
   IMPORT_TRANSACTION_TYPE_VALUES,
 } from '@ploutizo/types';
 import { z } from 'zod';
@@ -191,15 +190,6 @@ export const importHistoryQuerySchema = z.object({
 });
 
 export type ImportHistoryQueryInput = z.infer<typeof importHistoryQuerySchema>;
-
-export const importTransactionLinkOutcomeSchema = z.enum(
-  IMPORT_TRANSACTION_LINK_OUTCOME_VALUES
-);
-
-export const importTransactionLinkFilterSchema = z.object({
-  batchId: z.string().uuid(),
-  outcome: importTransactionLinkOutcomeSchema,
-});
 
 // ---------------------------------------------------------------------------
 // Responses

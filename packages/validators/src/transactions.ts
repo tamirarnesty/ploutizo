@@ -1,6 +1,10 @@
 import {
   ACCOUNT_TYPE_VALUES,
+  DATE_RANGE_OPERATORS,
+  IMPORT_TRANSACTION_LINK_OUTCOME_VALUES,
   INCOME_TYPE_VALUES,
+  SORT_ORDERS,
+  TRANSACTION_SORT_FIELDS,
   TRANSACTION_TYPE_VALUES,
 } from '@ploutizo/types';
 import { z } from 'zod';
@@ -155,6 +159,115 @@ export const patchTransactionSchema = z
     patchContributionTransactionSchema,
   ])
   .superRefine(rejectEmptyAssigneesArray);
+
+// ---------------------------------------------------------------------------
+// List query (GET /api/transactions)
+// ---------------------------------------------------------------------------
+
+/**
+ * Comma-separated query values as a distinct, trimmed list. An all-empty
+ * value reads as `undefined` (no filter).
+ */
+const splitCommaSeparated = (value: string): string[] | undefined => {
+  const values = [
+    ...new Set(
+      value
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    ),
+  ];
+  return values.length > 0 ? values : undefined;
+};
+
+const commaSeparatedStringListSchema = z
+  .string()
+  .transform(splitCommaSeparated)
+  .pipe(z.array(z.string()).optional());
+
+/** Unknown entries reject the request, via the enum pipe target. */
+const transactionTypeListQuerySchema = z
+  .string()
+  .transform(splitCommaSeparated)
+  .pipe(z.array(z.enum(TRANSACTION_TYPE_VALUES)).optional());
+
+/** Absent or non-numeric page reads as the first page; fractional pages floor. */
+const pageQuerySchema = z.coerce
+  .number()
+  .catch(1)
+  .transform((value) =>
+    Number.isFinite(value) && value >= 1 ? Math.floor(value) : 1
+  )
+  .default(1);
+
+/** Absent or non-numeric limit reads as 50; numeric limits clamp to 1–200. */
+const limitQuerySchema = z.coerce
+  .number()
+  .catch(50)
+  .transform((value) =>
+    Number.isFinite(value) ? Math.min(200, Math.max(1, Math.floor(value))) : 50
+  )
+  .default(50);
+
+/**
+ * `GET /api/transactions` query string. Paging, sort, and order keep their
+ * historical defaults and fallbacks; filter values that have no fallback
+ * (transaction type, date operator, import link) reject the request.
+ * The output is the list-params shape the API service consumes.
+ */
+export const transactionListQuerySchema = z
+  .object({
+    page: pageQuerySchema,
+    limit: limitQuerySchema,
+    sort: z.enum(TRANSACTION_SORT_FIELDS).catch('date').default('date'),
+    order: z.enum(SORT_ORDERS).catch('desc').default('desc'),
+    type: transactionTypeListQuerySchema.optional(),
+    accountId: commaSeparatedStringListSchema.optional(),
+    dateFrom: z.iso.date().optional(),
+    dateTo: z.iso.date().optional(),
+    categoryId: commaSeparatedStringListSchema.optional(),
+    assigneeId: commaSeparatedStringListSchema.optional(),
+    tagIds: commaSeparatedStringListSchema.optional(),
+    search: z
+      .string()
+      .transform((value) => value.trim() || undefined)
+      .optional(),
+    dateRange_op: z.enum(DATE_RANGE_OPERATORS).optional(),
+    importBatchId: z.string().uuid().optional(),
+    importOutcome: z.enum(IMPORT_TRANSACTION_LINK_OUTCOME_VALUES).optional(),
+  })
+  .refine(
+    (value) =>
+      (value.importBatchId === undefined) ===
+      (value.importOutcome === undefined),
+    {
+      message: 'importBatchId and importOutcome must both be provided.',
+      path: ['importBatchId'],
+    }
+  )
+  .transform(
+    ({
+      type,
+      accountId,
+      categoryId,
+      assigneeId,
+      importBatchId,
+      importOutcome,
+      ...rest
+    }) => ({
+      ...rest,
+      types: type,
+      accountIds: accountId,
+      categoryIds: categoryId,
+      assigneeIds: assigneeId,
+      importLink:
+        importBatchId !== undefined && importOutcome !== undefined
+          ? { batchId: importBatchId, outcome: importOutcome }
+          : undefined,
+    })
+  );
+
+export type TransactionListQuery = z.output<typeof transactionListQuerySchema>;
 
 // ---------------------------------------------------------------------------
 // Responses

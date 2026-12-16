@@ -1,7 +1,16 @@
-export type TransactionSortField =
-  'date' | 'amount' | 'type' | 'category' | 'account';
+export const TRANSACTION_SORT_FIELDS = [
+  'date',
+  'amount',
+  'type',
+  'category',
+  'account',
+] as const;
 
-export type SortOrder = 'asc' | 'desc';
+export type TransactionSortField = (typeof TRANSACTION_SORT_FIELDS)[number];
+
+export const SORT_ORDERS = ['asc', 'desc'] as const;
+
+export type SortOrder = (typeof SORT_ORDERS)[number];
 
 /**
  * Pseudo-values the transaction list filters accept next to real ids. Real

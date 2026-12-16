@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createTransactionSchema,
   patchTransactionSchema,
+  transactionListQuerySchema,
 } from '../transactions';
 
 const memberId = '550e8400-e29b-41d4-a716-446655440003';
@@ -200,5 +201,84 @@ describe('createTransactionSchema — category + import provenance', () => {
       expect(result.data).not.toHaveProperty('rawDescription');
       expect(result.data).not.toHaveProperty('externalId');
     }
+  });
+});
+
+describe('transactionListQuerySchema', () => {
+  const batchId = '550e8400-e29b-41d4-a716-446655440040';
+
+  it('defaults paging and sort when absent', () => {
+    const result = transactionListQuerySchema.parse({});
+    expect(result.page).toBe(1);
+    expect(result.limit).toBe(50);
+    expect(result.sort).toBe('date');
+    expect(result.order).toBe('desc');
+    expect(result.types).toBeUndefined();
+    expect(result.importLink).toBeUndefined();
+  });
+
+  it('floors page, clamps limit, and falls back on non-numeric values', () => {
+    expect(transactionListQuerySchema.parse({ page: '2.9' }).page).toBe(2);
+    expect(transactionListQuerySchema.parse({ page: 'abc' }).page).toBe(1);
+    expect(transactionListQuerySchema.parse({ limit: '999' }).limit).toBe(200);
+    expect(transactionListQuerySchema.parse({ limit: 'xyz' }).limit).toBe(50);
+    expect(transactionListQuerySchema.parse({ limit: '0' }).limit).toBe(1);
+  });
+
+  it('falls back to date/desc for unknown sort and order', () => {
+    const result = transactionListQuerySchema.parse({
+      sort: 'bogus',
+      order: 'sideways',
+    });
+    expect(result.sort).toBe('date');
+    expect(result.order).toBe('desc');
+  });
+
+  it('splits comma filters into distinct trimmed lists', () => {
+    const result = transactionListQuerySchema.parse({
+      type: 'expense, income,expense',
+      accountId: 'a,,b,',
+      assigneeId: '',
+      search: '  groceries  ',
+    });
+    expect(result.types).toEqual(['expense', 'income']);
+    expect(result.accountIds).toEqual(['a', 'b']);
+    expect(result.assigneeIds).toBeUndefined();
+    expect(result.search).toBe('groceries');
+  });
+
+  it('reads a blank search as undefined', () => {
+    expect(
+      transactionListQuerySchema.parse({ search: '   ' }).search
+    ).toBeUndefined();
+  });
+
+  it('pairs importBatchId and importOutcome into importLink', () => {
+    const result = transactionListQuerySchema.parse({
+      importBatchId: batchId,
+      importOutcome: 'matched',
+    });
+    expect(result.importLink).toEqual({
+      batchId,
+      outcome: 'matched',
+    });
+  });
+
+  it.each([
+    ['unknown transaction type', { type: 'expense,bogus' }],
+    ['unknown date operator', { dateRange_op: 'bogus' }],
+    ['malformed dateFrom', { dateFrom: '2026-13-01' }],
+    ['malformed dateTo', { dateTo: '01/31/2026' }],
+    ['partial import link', { importBatchId: batchId }],
+    [
+      'unknown import outcome',
+      { importBatchId: batchId, importOutcome: 'skipped' },
+    ],
+    [
+      'non-uuid import batch',
+      { importBatchId: 'batch_1', importOutcome: 'created' },
+    ],
+  ])('rejects %s', (_label, query) => {
+    expect(transactionListQuerySchema.safeParse(query).success).toBe(false);
   });
 });
