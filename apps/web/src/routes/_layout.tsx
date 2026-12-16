@@ -7,7 +7,7 @@ import { SidebarInset, SidebarProvider } from '@ploutizo/ui/components/sidebar';
 import { cn } from '@ploutizo/ui/lib/utils';
 import { BearerReadinessBoundary } from '@/lib/access';
 import { enforceAccessPolicy } from '@/lib/access/enforce-access-policy';
-import { isHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
+import { whenHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
 import { readCookie } from '@/lib/cookies/persistent-cookie';
 import { CommandPaletteProvider } from '@/lib/command';
 import { activeImportDraftsQueryOptions } from '@/lib/data-access/imports';
@@ -61,9 +61,9 @@ export const Route = createFileRoute('/_layout')({
     await enforceAccessPolicy(context, 'active-household', location.href);
   },
   loader: async ({ context }) => {
-    if (await isHouseholdLoaderReady(context)) {
-      await context.queryClient.ensureQueryData(activeImportDraftsQueryOptions);
-    }
+    await whenHouseholdLoaderReady(context, () =>
+      context.queryClient.ensureQueryData(activeImportDraftsQueryOptions)
+    );
     return readCookie('sidebar_state') !== 'false';
   },
   component: LayoutShell,

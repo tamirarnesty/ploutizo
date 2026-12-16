@@ -10,7 +10,7 @@ import {
   resolveDashboardPeriod,
   selectionFromDashboardSearch,
 } from '@ploutizo/utils/dashboard-period';
-import { isHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
+import { whenHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
 import { Dashboard } from '@/components/dashboard/Dashboard';
 import { dashboardOverviewQueryOptions } from '@/lib/data-access/dashboard';
 import { householdMembersQueryOptions } from '@/lib/data-access/household';
@@ -59,22 +59,22 @@ export const Route = createFileRoute('/_layout/dashboard')({
     }
     return { periodSelection, spendTrendMode };
   },
-  loader: async ({ context }) => {
-    if (!(await isHouseholdLoaderReady(context))) {
-      return;
-    }
-    const period = resolveDashboardPeriod(context.periodSelection, new Date());
-    await Promise.all([
-      context.queryClient.ensureQueryData(
-        dashboardOverviewQueryOptions(period)
-      ),
-      context.queryClient.ensureQueryData(settlementsQueryOptions),
-      context.queryClient.ensureQueryData(householdMembersQueryOptions),
-    ]);
-    // Warm the strip without blocking the route when transactions fail.
-    void context.queryClient.prefetchQuery(
-      dashboardRecentTransactionsQueryOptions
-    );
-  },
+  loader: ({ context }) =>
+    whenHouseholdLoaderReady(context, async () => {
+      const period = resolveDashboardPeriod(
+        context.periodSelection,
+        new Date()
+      );
+      await Promise.all([
+        context.queryClient.ensureQueryData(
+          dashboardOverviewQueryOptions(period)
+        ),
+        context.queryClient.ensureQueryData(settlementsQueryOptions),
+        context.queryClient.ensureQueryData(householdMembersQueryOptions),
+      ]);
+      void context.queryClient.prefetchQuery(
+        dashboardRecentTransactionsQueryOptions
+      );
+    }),
   component: Dashboard,
 });

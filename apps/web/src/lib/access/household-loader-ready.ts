@@ -18,6 +18,16 @@ const resolveServerHouseholdLoaderReady = async (): Promise<boolean> => {
 export const isClientHouseholdLoaderReady = (context: RouterContext) =>
   isHouseholdBearerReady(context.isReady, context.access);
 
-export const isHouseholdLoaderReady = createIsomorphicFn()
+const isHouseholdLoaderReady = createIsomorphicFn()
   .client(isClientHouseholdLoaderReady)
   .server(resolveServerHouseholdLoaderReady);
+
+export const whenHouseholdLoaderReady = async (
+  context: RouterContext,
+  run: () => Promise<unknown>
+): Promise<void> => {
+  if (!(await isHouseholdLoaderReady(context))) {
+    return;
+  }
+  await run();
+};
