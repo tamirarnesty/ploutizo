@@ -2,7 +2,7 @@ import { tagSchema } from '@ploutizo/validators';
 import { defineListQuery } from '@/lib/data-access/defineListQuery';
 
 const list = defineListQuery({
-  key: 'tags',
+  queryKey: ['tags'],
   path: '/api/tags',
   itemSchema: tagSchema,
 });
