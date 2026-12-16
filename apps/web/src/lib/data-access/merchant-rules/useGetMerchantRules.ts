@@ -2,7 +2,7 @@ import { merchantRuleSchema } from '@ploutizo/validators';
 import { defineListQuery } from '@/lib/data-access/defineListQuery';
 
 const list = defineListQuery({
-  key: 'merchant-rules',
+  queryKey: ['merchant-rules'],
   path: '/api/merchant-rules',
   itemSchema: merchantRuleSchema,
 });

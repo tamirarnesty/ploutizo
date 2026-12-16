@@ -4,9 +4,9 @@ import { dataEnvelope } from '@ploutizo/validators';
 import { apiFetch } from '@/lib/queryClient';
 import type { UseQueryResult } from '@tanstack/react-query';
 
-interface DefineListQueryConfig<TItem> {
-  /** Query key root — also the invalidation prefix for this resource. */
-  key: string;
+interface DefineListQueryConfig<TItem, TQueryKey extends readonly string[]> {
+  /** Cache key and invalidation prefix for this resource. */
+  queryKey: TQueryKey;
   /** List endpoint path. */
   path: string;
   /** Zod schema for one item; the endpoint returns `dataEnvelope(z.array(itemSchema))`. */
@@ -18,13 +18,15 @@ interface DefineListQueryConfig<TItem> {
  * Produces the fetch function, queryOptions, and household-gated query hook
  * shared by every simple list resource.
  */
-export const defineListQuery = <TItem>({
-  key,
+export const defineListQuery = <
+  TItem,
+  const TQueryKey extends readonly string[],
+>({
+  queryKey,
   path,
   itemSchema,
-}: DefineListQueryConfig<TItem>) => {
+}: DefineListQueryConfig<TItem, TQueryKey>) => {
   const listSchema = dataEnvelope(z.array(itemSchema));
-  const queryKey = [key] as const;
 
   const fetch = async (signal?: AbortSignal): Promise<TItem[]> => {
     const r = await apiFetch(path, listSchema, { signal });

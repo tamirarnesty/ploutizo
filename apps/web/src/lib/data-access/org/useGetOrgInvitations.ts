@@ -2,7 +2,7 @@ import { pendingInvitationSchema } from '@ploutizo/validators';
 import { defineListQuery } from '@/lib/data-access/defineListQuery';
 
 const list = defineListQuery({
-  key: 'invitations',
+  queryKey: ['invitations'],
   path: '/api/households/invitations',
   itemSchema: pendingInvitationSchema,
 });
