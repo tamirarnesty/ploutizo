@@ -5,7 +5,6 @@ import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 import { resetWorkingSetRegistryForTests } from '@/lib/access/working-set-registry';
 import { apiFetch } from '@/lib/queryClient';
 import {
-  categoriesQueryKey,
   categoriesQueryOptions,
   fetchCategories,
 } from './categories/useGetCategories';
@@ -23,20 +22,14 @@ import {
   importTargetsQueryOptions,
 } from './imports/useGetImportTargets';
 import {
-  activeImportDraftsQueryKey,
-  importTargetsQueryKey,
-} from './imports/queryKeys';
-import {
   fetchMerchantRules,
-  merchantRulesQueryKey,
   merchantRulesQueryOptions,
 } from './merchant-rules/useGetMerchantRules';
 import {
   fetchOrgInvitations,
-  orgInvitationsQueryKey,
   orgInvitationsQueryOptions,
 } from './org/useGetOrgInvitations';
-import { fetchTags, tagsQueryKey, tagsQueryOptions } from './tags/useGetTags';
+import { fetchTags, tagsQueryOptions } from './tags/useGetTags';
 
 vi.mock('@/lib/access/access-context', async () => {
   const { householdAccessProviderMock } =
@@ -52,49 +45,49 @@ vi.mock('@/lib/queryClient', async (importOriginal) => ({
 const lists = [
   {
     name: 'categories',
-    queryKey: categoriesQueryKey,
+    queryKey: ['categories'],
     options: categoriesQueryOptions,
     load: fetchCategories,
     path: '/api/categories',
   },
   {
     name: 'tags',
-    queryKey: tagsQueryKey,
+    queryKey: ['tags'],
     options: tagsQueryOptions,
     load: fetchTags,
     path: '/api/tags',
   },
   {
     name: 'merchant-rules',
-    queryKey: merchantRulesQueryKey,
+    queryKey: ['merchant-rules'],
     options: merchantRulesQueryOptions,
     load: fetchMerchantRules,
     path: '/api/merchant-rules',
   },
   {
     name: 'invitations',
-    queryKey: orgInvitationsQueryKey,
+    queryKey: ['invitations'],
     options: orgInvitationsQueryOptions,
     load: fetchOrgInvitations,
     path: '/api/households/invitations',
   },
   {
     name: 'household members',
-    queryKey: householdMembersQueryOptions.queryKey,
+    queryKey: ['members'],
     options: householdMembersQueryOptions,
     load: fetchHouseholdMembers,
     path: '/api/households/members',
   },
   {
     name: 'import targets',
-    queryKey: importTargetsQueryKey,
+    queryKey: ['imports', 'targets'],
     options: importTargetsQueryOptions,
     load: fetchImportTargets,
     path: '/api/imports/targets',
   },
   {
     name: 'import drafts',
-    queryKey: activeImportDraftsQueryKey,
+    queryKey: ['imports', 'drafts'],
     options: activeImportDraftsQueryOptions,
     load: fetchActiveImportDrafts,
     path: '/api/imports/drafts',
