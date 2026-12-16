@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PAGE_SIZE_SCOPES } from './pageSizeConfig';
+import { PAGE_SIZE_SCOPES, PAGE_SIZE_STORAGE_KEY } from './pageSizeConfig';
 
 const createStorageMock = (): Storage => {
   const store = new Map<string, string>();
@@ -21,6 +21,13 @@ const createStorageMock = (): Storage => {
   };
 };
 
+const seedPersistedPageSizes = (pageSizes: Record<string, unknown>) => {
+  localStorage.setItem(
+    PAGE_SIZE_STORAGE_KEY,
+    JSON.stringify({ state: { pageSizes }, version: 0 })
+  );
+};
+
 describe('pageSizeStore', () => {
   beforeEach(() => {
     vi.resetModules();
@@ -34,68 +41,128 @@ describe('pageSizeStore', () => {
 
   const loadStore = async () => {
     const mod = await import('./pageSizeStore');
-    await mod.usePageSizeStore.persist.rehydrate();
+    await mod.ensurePageSizeHydrated();
     return mod;
   };
 
-  it('readStoredPageSize returns persisted value before store rehydration', async () => {
-    localStorage.setItem('ploutizo:transactions:page-size', '50');
-    const { readStoredPageSize } = await import('./pageSizeStore');
-    expect(readStoredPageSize('transactions')).toBe(50);
+  it('defaults every scope when storage is empty', async () => {
+    const { usePageSizeStore } = await loadStore();
+    expect(usePageSizeStore.getState().pageSizes.transactions).toBe(25);
+    expect(usePageSizeStore.getState().pageSizes.accounts).toBe(10);
+    expect(usePageSizeStore.getState().pageSizes['card-balances']).toBe(3);
+    expect(usePageSizeStore.getState().pageSizes['import-review']).toBe(25);
   });
 
   it('ensurePageSizeHydrated loads persisted sizes into the store', async () => {
-    localStorage.setItem('ploutizo:transactions:page-size', '50');
-    const { ensurePageSizeHydrated, usePageSizeStore } =
-      await import('./pageSizeStore');
-    await ensurePageSizeHydrated();
+    seedPersistedPageSizes({ transactions: 50 });
+    const { usePageSizeStore } = await loadStore();
     expect(usePageSizeStore.getState().pageSizes.transactions).toBe(50);
   });
 
-  it('readStoredPageSize returns defaults when storage is empty', async () => {
-    const { readStoredPageSize } = await loadStore();
-    expect(readStoredPageSize('transactions')).toBe(25);
-    expect(readStoredPageSize('accounts')).toBe(10);
+  it('falls back to defaults for invalid persisted values', async () => {
+    seedPersistedPageSizes({ transactions: 999, accounts: 'not-a-number' });
+    const { usePageSizeStore } = await loadStore();
+    expect(usePageSizeStore.getState().pageSizes.transactions).toBe(25);
+    expect(usePageSizeStore.getState().pageSizes.accounts).toBe(10);
   });
 
-  it('readStoredPageSize falls back to default for invalid stored values', async () => {
-    localStorage.setItem('ploutizo:transactions:page-size', 'not-a-number');
-    const { readStoredPageSize } = await loadStore();
-    expect(readStoredPageSize('transactions')).toBe(25);
+  it('rehydrating invalid persisted values resets nondefault sizes to defaults', async () => {
+    seedPersistedPageSizes({ accounts: 50 });
+    const { ensurePageSizeHydrated, usePageSizeStore } = await loadStore();
+    expect(usePageSizeStore.getState().pageSizes.accounts).toBe(50);
+
+    seedPersistedPageSizes({ accounts: 999 });
+    await ensurePageSizeHydrated();
+    expect(usePageSizeStore.getState().pageSizes.accounts).toBe(10);
   });
 
-  it('persistPageSize writes the correct per-key localStorage entry', async () => {
-    const { persistPageSize, readStoredPageSize } = await loadStore();
-    persistPageSize('transactions', 50);
-    expect(localStorage.getItem('ploutizo:transactions:page-size')).toBe('50');
-    expect(readStoredPageSize('transactions')).toBe(50);
+  it('rehydrating with the saved key removed resets nondefault sizes to defaults', async () => {
+    seedPersistedPageSizes({ accounts: 50 });
+    const { ensurePageSizeHydrated, usePageSizeStore } = await loadStore();
+    expect(usePageSizeStore.getState().pageSizes.accounts).toBe(50);
+
+    localStorage.removeItem(PAGE_SIZE_STORAGE_KEY);
+    await ensurePageSizeHydrated();
+    expect(usePageSizeStore.getState().pageSizes.accounts).toBe(10);
   });
 
-  it('cross-tab StorageEvent rehydrates store from updated key', async () => {
-    const { readStoredPageSize } = await loadStore();
-    expect(readStoredPageSize('accounts')).toBe(10);
+  it('setPageSize persists under the single page-sizes key', async () => {
+    const { usePageSizeStore } = await loadStore();
+    usePageSizeStore.getState().setPageSize('transactions', 50);
 
-    localStorage.setItem('ploutizo:accounts:page-size', '50');
+    expect(usePageSizeStore.getState().pageSizes.transactions).toBe(50);
+    const persisted = JSON.parse(
+      localStorage.getItem(PAGE_SIZE_STORAGE_KEY) ?? '{}'
+    ) as { state: { pageSizes: Record<string, number> } };
+    expect(persisted.state.pageSizes.transactions).toBe(50);
+    expect(localStorage.getItem('ploutizo:transactions:page-size')).toBeNull();
+  });
+
+  it('setPageSize rejects sizes outside the allowed options', async () => {
+    const { usePageSizeStore } = await loadStore();
+    usePageSizeStore.getState().setPageSize('transactions', 999);
+
+    expect(usePageSizeStore.getState().pageSizes.transactions).toBe(25);
+    expect(localStorage.getItem(PAGE_SIZE_STORAGE_KEY)).toBeNull();
+  });
+
+  it('cross-tab StorageEvent rehydrates the store', async () => {
+    const { usePageSizeStore } = await loadStore();
+    expect(usePageSizeStore.getState().pageSizes.accounts).toBe(10);
+
+    seedPersistedPageSizes({ accounts: 50 });
     window.dispatchEvent(
       new StorageEvent('storage', {
-        key: 'ploutizo:accounts:page-size',
-        newValue: '50',
+        key: PAGE_SIZE_STORAGE_KEY,
+        newValue: localStorage.getItem(PAGE_SIZE_STORAGE_KEY),
       })
     );
 
-    expect(readStoredPageSize('accounts')).toBe(50);
+    await vi.waitFor(() => {
+      expect(usePageSizeStore.getState().pageSizes.accounts).toBe(50);
+    });
   });
 
-  it('readStoredPageSize returns default when window is undefined', async () => {
+  it('imports and stays usable when localStorage access throws', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const originalDescriptor = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'localStorage'
+    );
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('storage blocked');
+      },
+    });
+    try {
+      const { ensurePageSizeHydrated, usePageSizeStore } =
+        await import('./pageSizeStore');
+      await ensurePageSizeHydrated();
+      expect(usePageSizeStore.getState().pageSizes.transactions).toBe(25);
+
+      usePageSizeStore.getState().setPageSize('transactions', 50);
+      expect(usePageSizeStore.getState().pageSizes.transactions).toBe(50);
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(globalThis, 'localStorage', originalDescriptor);
+      }
+    }
+  });
+
+  it('keeps defaults when window is undefined', async () => {
     const originalWindow = globalThis.window;
     // @ts-expect-error — simulate SSR environment
     delete globalThis.window;
-
-    const { readStoredPageSize } = await import('./pageSizeStore');
-    expect(readStoredPageSize('transactions')).toBe(
-      PAGE_SIZE_SCOPES.transactions.defaultSize
-    );
-
-    globalThis.window = originalWindow;
+    try {
+      const { ensurePageSizeHydrated, usePageSizeStore } =
+        await import('./pageSizeStore');
+      await ensurePageSizeHydrated();
+      expect(usePageSizeStore.getState().pageSizes.transactions).toBe(
+        PAGE_SIZE_SCOPES.transactions.defaultSize
+      );
+    } finally {
+      globalThis.window = originalWindow;
+    }
   });
 });

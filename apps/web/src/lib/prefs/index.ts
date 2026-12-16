@@ -4,17 +4,12 @@ export {
   IMPORT_REVIEW_PAGE_SIZE_OPTIONS,
   isAllowedPageSize,
   PAGE_SIZE_SCOPES,
-  PAGE_SIZE_STORAGE_KEYS,
+  PAGE_SIZE_STORAGE_KEY,
   TABLE_PAGE_SIZE_OPTIONS,
   type CardBalancesPageSize,
   type ImportReviewPageSize,
   type PageSizeScope,
   type TablePageSize,
 } from './pageSizeConfig';
-export {
-  ensurePageSizeHydrated,
-  persistPageSize,
-  readStoredPageSize,
-  usePageSizeStore,
-} from './pageSizeStore';
+export { ensurePageSizeHydrated, usePageSizeStore } from './pageSizeStore';
 export { ensureTransactionColumnLayoutHydrated } from './transactionColumnLayoutStore';
