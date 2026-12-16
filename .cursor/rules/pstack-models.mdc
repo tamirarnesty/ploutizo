@@ -2,17 +2,29 @@
 description: pstack per-role model choices (overrides skill defaults)
 alwaysApply: true
 ---
+# TEMPORARY BRIDGE (2026-12-16 through 2026-12-31, Tamir): other model usage is exhausted. Use only composer-2.5-fast and grok-4.6-high.
+# Split by pstack role: composer-2.5-fast writes code (code playbooks, swarm workers, verification); grok-4.6-high does judgment, prose, and review. Panels keep both seats so the cross-judge can come from another vendor.
+# On 2027-01-01, restore the commented baseline lines below.
 # pstack model configuration. One line per role. Delete a line to fall back to the skill default.
 # `inherit-parent` or `auto` as a value: the role runs on the parent chat model (omit Task `model` and spawn `generalPurpose`). Alias entries in a panel list still count toward its fan-out.
 # defaults: 3
 # budget: medium (high)
-# muse-ember-1.1-max is preferred for code/judgment when spawnable; omit it when unavailable. Never substitute muse-wonder.
-feature, refactoring: grok-4.6-high
-bug-fix: grok-4.6-high
-perf-issue: grok-4.6-high
-hillclimb: grok-4.6-high
+feature, refactoring: composer-2.5-fast
+# Refactoring (Tamir 2026-12-16): grok-4.6-high. pstack reads one shared `feature, refactoring` line, so that line stays composer for feature work; pass grok-4.6-high whenever the work is a refactor.
+bug-fix: composer-2.5-fast
+perf-issue: composer-2.5-fast
+hillclimb: composer-2.5-fast
 judgment and prose: grok-4.6-high
-arena runners: grok-4.6-high, composer-2.5-fast
+arena runners: composer-2.5-fast, grok-4.6-high
 arena cross-judge pool: grok-4.6-high, composer-2.5-fast
 swarm workers: composer-2.5-fast
 interrogate reviewers: grok-4.6-high, composer-2.5-fast
+# [resume 2027-01-01] feature, refactoring: gemini-4-neon-medium
+# [resume 2027-01-01] bug-fix: gemini-4-neon-medium
+# [resume 2027-01-01] perf-issue: claude-opus-5-5-high
+# [resume 2027-01-01] hillclimb: gemini-4-neon-medium
+# [resume 2027-01-01] judgment and prose: claude-opus-5-5-high
+# [resume 2027-01-01] arena runners: claude-opus-5-5-high, gemini-4-neon-high
+# [resume 2027-01-01] arena cross-judge pool: claude-opus-5-5-high, gemini-4-neon-high, grok-4.6-high
+# [resume 2027-01-01] swarm workers: composer-2.5
+# [resume 2027-01-01] interrogate reviewers: claude-opus-5-5-high, gemini-4-neon-high, grok-4.6-high
