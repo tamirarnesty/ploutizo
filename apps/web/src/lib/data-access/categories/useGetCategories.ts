@@ -2,7 +2,7 @@ import { categorySchema } from '@ploutizo/validators';
 import { defineListQuery } from '@/lib/data-access/defineListQuery';
 
 const list = defineListQuery({
-  key: 'categories',
+  queryKey: ['categories'],
   path: '/api/categories',
   itemSchema: categorySchema,
 });
