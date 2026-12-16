@@ -66,6 +66,26 @@ describe('pageSizeStore', () => {
     expect(usePageSizeStore.getState().pageSizes.accounts).toBe(10);
   });
 
+  it('rehydrating invalid persisted values resets nondefault sizes to defaults', async () => {
+    seedPersistedPageSizes({ accounts: 50 });
+    const { ensurePageSizeHydrated, usePageSizeStore } = await loadStore();
+    expect(usePageSizeStore.getState().pageSizes.accounts).toBe(50);
+
+    seedPersistedPageSizes({ accounts: 999 });
+    await ensurePageSizeHydrated();
+    expect(usePageSizeStore.getState().pageSizes.accounts).toBe(10);
+  });
+
+  it('rehydrating with the saved key removed resets nondefault sizes to defaults', async () => {
+    seedPersistedPageSizes({ accounts: 50 });
+    const { ensurePageSizeHydrated, usePageSizeStore } = await loadStore();
+    expect(usePageSizeStore.getState().pageSizes.accounts).toBe(50);
+
+    localStorage.removeItem(PAGE_SIZE_STORAGE_KEY);
+    await ensurePageSizeHydrated();
+    expect(usePageSizeStore.getState().pageSizes.accounts).toBe(10);
+  });
+
   it('setPageSize persists under the single page-sizes key', async () => {
     const { usePageSizeStore } = await loadStore();
     usePageSizeStore.getState().setPageSize('transactions', 50);
@@ -101,6 +121,33 @@ describe('pageSizeStore', () => {
     await vi.waitFor(() => {
       expect(usePageSizeStore.getState().pageSizes.accounts).toBe(50);
     });
+  });
+
+  it('imports and stays usable when localStorage access throws', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const originalDescriptor = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'localStorage'
+    );
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('storage blocked');
+      },
+    });
+    try {
+      const { ensurePageSizeHydrated, usePageSizeStore } =
+        await import('./pageSizeStore');
+      await ensurePageSizeHydrated();
+      expect(usePageSizeStore.getState().pageSizes.transactions).toBe(25);
+
+      usePageSizeStore.getState().setPageSize('transactions', 50);
+      expect(usePageSizeStore.getState().pageSizes.transactions).toBe(50);
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(globalThis, 'localStorage', originalDescriptor);
+      }
+    }
   });
 
   it('keeps defaults when window is undefined', async () => {

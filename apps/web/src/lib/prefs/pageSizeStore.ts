@@ -22,18 +22,17 @@ const buildDefaultPageSizes = (): Record<PageSizeScope, number> => {
 };
 
 const sanitizePageSizes = (
-  persistedState: unknown,
-  currentPageSizes: Record<PageSizeScope, number>
+  persistedState: unknown
 ): Record<PageSizeScope, number> => {
+  const pageSizes = buildDefaultPageSizes();
   if (typeof persistedState !== 'object' || persistedState === null) {
-    return currentPageSizes;
+    return pageSizes;
   }
   const persistedPageSizes = (persistedState as { pageSizes?: unknown })
     .pageSizes;
   if (typeof persistedPageSizes !== 'object' || persistedPageSizes === null) {
-    return currentPageSizes;
+    return pageSizes;
   }
-  const pageSizes = { ...currentPageSizes };
   for (const scope of PAGE_SIZE_SCOPE_IDS) {
     const size = (persistedPageSizes as Record<string, unknown>)[scope];
     if (typeof size === 'number' && isAllowedPageSize(scope, size)) {
@@ -62,23 +61,28 @@ export const usePageSizeStore = create<PageSizeState>()(
       skipHydration: true,
       merge: (persistedState, currentState) => ({
         ...currentState,
-        pageSizes: sanitizePageSizes(persistedState, currentState.pageSizes),
+        pageSizes: sanitizePageSizes(persistedState),
       }),
     }
   )
 );
 
+const rehydratePageSizeStore = async (): Promise<void> => {
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- zustand omits `.persist` when storage access throws at creation (e.g. blocked localStorage), despite the types declaring it always present
+  await usePageSizeStore.persist?.rehydrate();
+};
+
 if (typeof window !== 'undefined') {
-  void usePageSizeStore.persist.rehydrate();
+  void rehydratePageSizeStore();
 
   window.addEventListener('storage', (event) => {
     if (event.key === PAGE_SIZE_STORAGE_KEY) {
-      void usePageSizeStore.persist.rehydrate();
+      void rehydratePageSizeStore();
     }
   });
 }
 
 export const ensurePageSizeHydrated = async (): Promise<void> => {
   if (typeof window === 'undefined') return;
-  await usePageSizeStore.persist.rehydrate();
+  await rehydratePageSizeStore();
 };
