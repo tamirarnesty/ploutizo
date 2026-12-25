@@ -37,3 +37,8 @@ Thumbs.db
 
 # Local Claude Code overrides (project settings are tracked; local overrides are not)
 .claude/settings.local.json
+
+# Playwright: results, report, and the signed-in session
+test-results/
+playwright-report/
+.auth/

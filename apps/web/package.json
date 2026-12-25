@@ -14,7 +14,8 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js}\"",
     "pwa:icons": "node --experimental-strip-types scripts/generate-pwa-icons.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sw.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test --project=\"layout-*\""
   },
   "dependencies": {
     "@clerk/tanstack-react-start": "^1.7.31",
@@ -53,6 +54,8 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@clerk/testing": "^2.3.22",
+    "@playwright/test": "1.63.0",
     "@tanstack/devtools-vite": "^0.8.7",
     "@tanstack/eslint-config": "^0.4.0",
     "@tanstack/react-devtools": "^0.10.15",
