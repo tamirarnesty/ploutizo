@@ -1,5 +1,6 @@
 import { LineChart } from 'lucide-react';
 import { CardAction, CardDescription } from '@ploutizo/ui/components/card';
+import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -43,27 +44,35 @@ export const SpendTrendCard = ({
       <>
         {/* Spans under the toggle too, so it only wraps when the card is narrow. */}
         <CardDescription className="col-span-full text-xs leading-normal">
-          {spendTrendCaption(data.meta, mode)}
+          {data ? (
+            spendTrendCaption(data.meta, mode)
+          ) : (
+            <Skeleton className="w-56 max-w-full">&nbsp;</Skeleton>
+          )}
         </CardDescription>
         <CardAction className="row-span-1 self-center">
-          <ToggleGroup
-            aria-label="Spend trend mode"
-            variant="outline"
-            size="sm"
-            spacing={0}
-            value={[mode]}
-            onValueChange={singleSelectToggle(isSpendTrendMode, onModeChange)}
-          >
-            {SPEND_TREND_MODES.map((option) => (
-              <ToggleGroupItem
-                key={option}
-                value={option}
-                className="px-2.5 text-xs"
-              >
-                {spendTrendModeLabel(option, spendTrendGrain(data.meta))}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+          {data ? (
+            <ToggleGroup
+              aria-label="Spend trend mode"
+              variant="outline"
+              size="sm"
+              spacing={0}
+              value={[mode]}
+              onValueChange={singleSelectToggle(isSpendTrendMode, onModeChange)}
+            >
+              {SPEND_TREND_MODES.map((option) => (
+                <ToggleGroupItem
+                  key={option}
+                  value={option}
+                  className="px-2.5 text-xs"
+                >
+                  {spendTrendModeLabel(option, spendTrendGrain(data.meta))}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          ) : (
+            <Skeleton className="h-7 w-38" />
+          )}
         </CardAction>
       </>
     )}

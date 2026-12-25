@@ -80,17 +80,22 @@ vi.mock('@/lib/data-access/categories', () => ({
   }),
 }));
 
+const membersMocks = vi.hoisted(() => ({ isPending: false }));
+
 vi.mock('@/lib/data-access/household', () => ({
   useGetHouseholdMembers: () => ({
-    data: [
-      {
-        id: 'member_1',
-        email: 'tamir@example.com',
-        firstName: 'Tamir',
-        lastName: 'Arnesty',
-        imageUrl: null,
-      },
-    ],
+    isPending: membersMocks.isPending,
+    data: membersMocks.isPending
+      ? undefined
+      : [
+          {
+            id: 'member_1',
+            email: 'tamir@example.com',
+            firstName: 'Tamir',
+            lastName: 'Arnesty',
+            imageUrl: null,
+          },
+        ],
   }),
 }));
 
@@ -149,6 +154,7 @@ describe('ImportReview', () => {
     vi.clearAllMocks();
     continueMocks.error = null;
     continueMocks.isPending = false;
+    membersMocks.isPending = false;
     continueMocks.continueImport.mockResolvedValue({
       batchId: 'draft_1',
       rowCount: 1,
@@ -188,6 +194,18 @@ describe('ImportReview', () => {
       screen.getByText('statement.csv · 1 transaction')
     ).toBeInTheDocument();
     expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  });
+
+  it('shows the header while the household members load', () => {
+    membersMocks.isPending = true;
+    vi.mocked(useImportReviewSession).mockReturnValue(toSession());
+
+    renderReview();
+
+    expect(
+      screen.getByRole('heading', { name: 'Visa · TD · ••1234' })
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
   });
 

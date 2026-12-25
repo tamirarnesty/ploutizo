@@ -20,6 +20,7 @@ const config = defineConfig({
       // No COOP or COEP. Later OPFS persistence uses OPFSCoopSyncVFS and
       // must not require cross-origin isolation.
       routeRules: ploutizoPwaNitroRouteRules(),
+      compressPublicAssets: true,
     }),
     tailwindcss(),
     tanstackStart({

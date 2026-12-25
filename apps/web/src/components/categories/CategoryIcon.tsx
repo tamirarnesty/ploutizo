@@ -29,7 +29,7 @@ export const CategoryIcon = memo(
         fallback={() => (
           <span
             className={className}
-            style={{ width: size, height: size, display: 'inline-block' }}
+            style={{ width: size, height: size, display: 'block' }}
             aria-hidden="true"
           />
         )}

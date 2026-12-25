@@ -14,7 +14,23 @@ vi.mock('@/lib/data-access/imports/useImportReviewAutosave', () => ({
 const renderHeader = (props: ComponentProps<typeof ImportDraftReviewHeader>) =>
   render(<ImportDraftReviewHeader {...props} />);
 
+const idleDiscard = {
+  onDiscard: vi.fn(),
+  discardingThisDraft: false,
+};
+
 describe('ImportDraftReviewHeader', () => {
+  it('shows the same actions while the draft loads, disabled', () => {
+    renderHeader({
+      isContinuing: false,
+      onContinue: vi.fn(),
+      discard: idleDiscard,
+    });
+
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  });
+
   it('keeps long account names and filenames readable by wrapping', () => {
     const meta = toImportDraftMeta(
       makeImportDraft({
@@ -35,6 +51,7 @@ describe('ImportDraftReviewHeader', () => {
       rows: [],
       isContinuing: false,
       onContinue: vi.fn(),
+      discard: idleDiscard,
     });
 
     const accountName = screen.getByRole('heading', {

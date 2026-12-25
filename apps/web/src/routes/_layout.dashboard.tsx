@@ -71,10 +71,10 @@ export const Route = createFileRoute('/_layout/dashboard')({
         ),
         context.queryClient.ensureQueryData(settlementsQueryOptions),
         context.queryClient.ensureQueryData(householdMembersQueryOptions),
+        context.queryClient.prefetchQuery(
+          dashboardRecentTransactionsQueryOptions
+        ),
       ]);
-      void context.queryClient.prefetchQuery(
-        dashboardRecentTransactionsQueryOptions
-      );
     }),
   component: Dashboard,
 });
