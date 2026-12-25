@@ -162,14 +162,16 @@ jobs:
       - name: Start the production app
         run: scripts/cloud/start.sh prod
 
-      # The Playwright suite runs here and replaces the check below.
+      - name: Install Chromium
+        run: pnpm --filter web exec playwright install --with-deps chromium
 
-      - name: Check the app serves and the database is seeded
+      - name: Check pages
+        run: pnpm --filter web test:e2e
+
+      - name: Check hydration on the development build
         run: |
-          status=$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/sign-in)
-          accounts=$(psql postgresql://ploutizo:ploutizo@localhost:5432/ploutizo -tAc 'select count(*) from accounts')
-          echo "sign-in: $status, accounts: $accounts"
-          [ "$status" = 200 ] && [ "$accounts" = 8 ]
+          scripts/cloud/start.sh dev
+          pnpm --filter web test:e2e:hydration
 
       - name: Print server logs
         if: failure()

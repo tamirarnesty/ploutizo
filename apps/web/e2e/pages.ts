@@ -26,6 +26,9 @@ export const openPage = async (page: Page, path: string) => {
     page.locator('main [data-slot=skeleton], main [aria-busy=true]')
   ).toHaveCount(0);
   await clerk.loaded({ page });
+  await expect(page, 'the page redirected').toHaveURL(
+    (url) => url.pathname === path
+  );
   // Late data, fonts and lazy chunks can still arrive once the page looks ready.
   await page.waitForTimeout(1000);
   return response;
