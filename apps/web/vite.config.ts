@@ -14,12 +14,17 @@ import {
 const webRoot = import.meta.dirname;
 
 const config = defineConfig({
+  // Bundle every dependency for the server. An external `react` next to a
+  // bundled CommonJS dependency that requires it loads React twice, and every
+  // server render of a Base UI component then throws "Invalid hook call".
+  environments: { ssr: { resolve: { noExternal: true } } },
   plugins: [
     devtools(),
     nitro({
       // No COOP or COEP. Later OPFS persistence uses OPFSCoopSyncVFS and
       // must not require cross-origin isolation.
       routeRules: ploutizoPwaNitroRouteRules(),
+      compressPublicAssets: true,
     }),
     tailwindcss(),
     tanstackStart({

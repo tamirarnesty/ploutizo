@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { VitePWA } from 'vite-plugin-pwa';
 import {
@@ -10,6 +11,16 @@ import type { Plugin } from 'vite';
 export const offlineShellStampPlugin = (webRoot: string): Plugin => ({
   name: 'ploutizo-offline-shell',
   enforce: 'post',
+  // Nitro compresses `sw.js` before the stamp below rewrites it. Dropping the
+  // compressed copies before Nitro lists its assets keeps the stamped file the
+  // only one it serves.
+  async buildStart() {
+    if (this.environment.name !== 'nitro') return;
+    const worker = path.join(webRoot, '.output/public/sw.js');
+    await Promise.all(
+      ['br', 'gz', 'zst'].map((ext) => rm(`${worker}.${ext}`, { force: true }))
+    );
+  },
   buildApp: {
     order: 'post',
     async handler() {
