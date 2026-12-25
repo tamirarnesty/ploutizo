@@ -24,8 +24,8 @@ type DashboardOverviewMetricCardProps = {
   /** Lowercase noun phrase used in the loading and error messages, e.g. "spend trend". */
   label: string;
   query: DashboardOverviewQueryState;
-  /** Extra header content (caption, toggle), rendered once data has loaded. */
-  header?: (data: GetDashboardOverviewResponse) => ReactNode;
+  /** Extra header content (caption, toggle). `data` is undefined while loading; keep the loaded height then. */
+  header?: (data: GetDashboardOverviewResponse | undefined) => ReactNode;
   /** True when the period has nothing to chart; the card then shows its empty state instead of `children`. */
   isEmpty: (data: GetDashboardOverviewResponse) => boolean;
   emptyIcon: ReactNode;
@@ -50,7 +50,7 @@ export const DashboardOverviewMetricCard = ({
   return (
     <DashboardCard
       title={title}
-      header={data && header ? header(data) : null}
+      header={showError ? null : header?.(data)}
       isBusy={isBusy}
       error={showError ? `Couldn’t load ${label}.` : undefined}
       className={className}
