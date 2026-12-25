@@ -15,7 +15,7 @@ Domain guidance (read when a task touches the area):
 
 Issues are tracked in Linear. Dev servers, secrets, and test credentials: see `package.json` scripts, `lefthook.yml`, `.env.example` files, and the seed scripts.
 
-In a cloud session, run the app with `scripts/cloud/start.sh dev` (or `prod` for the production build).
+In a cloud session, run the app with `scripts/cloud/start.sh dev` (or `prod` for the production build). After `prod`, `node scripts/cloud/check-layout.mjs` fails if any page moves while it loads.
 
 ## Before commit/push
 
