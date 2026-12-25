@@ -1,0 +1,41 @@
+#!/bin/bash
+# start.sh [dev|prod]: starts or restarts Postgres, the API (:8080) and web (:3000).
+# Migrates the database and seeds it when empty. Logs: /tmp/ploutizo-{api,web,seed}.log
+set -e
+cd "$(dirname "$0")/../.."
+export NODE_USE_ENV_PROXY=1 NODE_OPTIONS="--import $PWD/scripts/cloud/neon-local.mjs"
+export DATABASE_URL=postgresql://ploutizo:ploutizo@localhost:5432/ploutizo
+
+run() {
+  setsid "${@:2}" >"/tmp/ploutizo-$1.log" 2>&1 </dev/null &
+  echo $! >"/tmp/ploutizo-$1.pid"
+}
+stop() {
+  if [ -f "/tmp/ploutizo-$1.pid" ]; then
+    kill -- "-$(cat "/tmp/ploutizo-$1.pid")" 2>/dev/null || true
+  fi
+}
+
+stop api
+stop web
+service postgresql status >/dev/null || service postgresql start
+until pg_isready -qh 127.0.0.1; do sleep .3; done
+pnpm db:migrate
+if [ "$(psql "$DATABASE_URL" -tAc 'select count(*) from accounts')" = 0 ]; then
+  pnpm --filter api seed:cloud-environments >/tmp/ploutizo-seed.log 2>&1 ||
+    { tail -20 /tmp/ploutizo-seed.log; exit 1; }
+fi
+
+run api pnpm --filter api dev
+if [ "$1" = prod ]; then
+  pnpm turbo build --filter=web
+  PORT=3000 run web node --env-file=apps/web/.env apps/web/.output/server/index.mjs
+else
+  run web pnpm --filter web dev
+fi
+
+for path in 8080/health 3000/sign-in; do
+  timeout 90 bash -c "until curl -sfo /dev/null localhost:$path; do sleep .5; done" ||
+    { echo "not responding: $path"; exit 1; }
+  echo "up: $path"
+done
