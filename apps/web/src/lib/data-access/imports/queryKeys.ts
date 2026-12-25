@@ -11,12 +11,11 @@ export const importHistoryPageQueryKey = (limit: number) => [
   limit,
 ];
 
-export const importHistoryInfiniteQueryKey = (limit: number) => [
+export const importHistoryInfiniteQueryKey = [
   'imports',
   'history',
   'infinite',
-  limit,
-];
+] as const;
 
 export const importDraftQueryKey = (id: string | null) => [
   'imports',

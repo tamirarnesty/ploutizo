@@ -15,7 +15,9 @@ export const offlineShellStampPlugin = (webRoot: string): Plugin => ({
   // compressed copies before Nitro lists its assets keeps the stamped file the
   // only one it serves.
   async buildStart() {
-    if (this.environment.name !== 'nitro') return;
+    if (this.environment.name !== 'nitro') {
+      return;
+    }
     const worker = path.join(webRoot, '.output/public/sw.js');
     await Promise.all(
       ['br', 'gz', 'zst'].map((ext) => rm(`${worker}.${ext}`, { force: true }))

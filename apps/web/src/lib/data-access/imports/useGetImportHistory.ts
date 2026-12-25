@@ -10,11 +10,7 @@ import {
   importHistoryInfiniteQueryKey,
   importHistoryPageQueryKey,
 } from './queryKeys';
-import type {
-  InfiniteData,
-  UseInfiniteQueryResult,
-  UseQueryResult,
-} from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 
 export const IMPORT_HUB_HISTORY_LIMIT = 5;
 export const IMPORT_HISTORY_PAGE_SIZE = 20;
@@ -51,7 +47,7 @@ export const useGetImportHistory = (
 };
 
 export const importHistoryInfiniteQueryOptions = infiniteQueryOptions({
-  queryKey: importHistoryInfiniteQueryKey(IMPORT_HISTORY_PAGE_SIZE),
+  queryKey: importHistoryInfiniteQueryKey,
   queryFn: ({ signal, pageParam }) =>
     fetchImportHistoryPage(
       {
@@ -64,7 +60,5 @@ export const importHistoryInfiniteQueryOptions = infiniteQueryOptions({
   getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
 });
 
-export const useGetImportHistoryInfinite = (): UseInfiniteQueryResult<
-  InfiniteData<ImportHistoryPage>,
-  Error
-> => useHouseholdInfiniteQuery(importHistoryInfiniteQueryOptions);
+export const useGetImportHistoryInfinite = () =>
+  useHouseholdInfiniteQuery(importHistoryInfiniteQueryOptions);
