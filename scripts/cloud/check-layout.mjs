@@ -28,6 +28,10 @@ const PAGES = [
   '/settings/household',
   '/settings/merchant-rules',
 ];
+// A zone where it is already, or still, another day than on the UTC server, so
+// the dashboard loads its period again in the browser.
+const OTHER_DAY_ZONE =
+  new Date().getUTCHours() < 10 ? 'Pacific/Honolulu' : 'Pacific/Kiritimati';
 const SETTLE_MS = 1000;
 // Geist can still arrive after the first paint on a cold load and move the
 // wordmark 5px (0.0001). Anything larger is a page moving.
@@ -86,7 +90,7 @@ const checkPage = async (context, path) => {
     () =>
       document.querySelector('main, .cl-createOrganization-root') &&
       !document.querySelector(
-        'main [data-slot=skeleton], main [role=status][aria-label=Loading]'
+        'main [data-slot=skeleton], main [aria-busy=true]'
       )
   );
   await page.waitForTimeout(SETTLE_MS);
@@ -107,17 +111,23 @@ if (!draft)
   console.log('no import draft in this household: review not checked');
 const paths = draft ? [...PAGES, draft] : PAGES;
 
+const runs = SIZES.flatMap((viewport) => [
+  { viewport, paths },
+  { viewport, paths: ['/dashboard'], timezoneId: OTHER_DAY_ZONE },
+]);
 const results = await Promise.all(
-  SIZES.map(async (viewport) => {
+  runs.map(async ({ viewport, paths, timezoneId }) => {
     const context = await browser.newContext({
       viewport,
       storageState,
+      timezoneId,
       serviceWorkers: 'block',
     });
+    const where = [viewport.width, timezoneId].filter(Boolean).join(' in ');
     const lines = [];
     for (const path of paths) {
       const problems = await checkPage(context, path);
-      lines.push(...problems.map((p) => `${path} at ${viewport.width}: ${p}`));
+      lines.push(...problems.map((p) => `${path} at ${where}: ${p}`));
     }
     return lines;
   })
@@ -127,6 +137,6 @@ await browser.close();
 const failures = results.flat();
 for (const line of failures) console.log(`FAIL ${line}`);
 console.log(
-  `${paths.length} pages at ${SIZES.length} sizes, ${failures.length} problems`
+  `${paths.length} pages at ${SIZES.length} sizes, plus the dashboard in ${OTHER_DAY_ZONE}: ${failures.length} problems`
 );
 process.exit(failures.length ? 1 : 0);
