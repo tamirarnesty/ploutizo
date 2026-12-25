@@ -15,6 +15,8 @@ Domain guidance (read when a task touches the area):
 
 Issues are tracked in Linear. Dev servers, secrets, and test credentials: see `package.json` scripts, `lefthook.yml`, `.env.example` files, and the seed scripts.
 
+In a cloud session, run the app with `scripts/cloud/start.sh dev` (or `prod` for the production build).
+
 ## Before commit/push
 
 Run the workspace quality gates from the root (Lefthook runs lint/typecheck/format:check on commit; CI also runs tests and build):

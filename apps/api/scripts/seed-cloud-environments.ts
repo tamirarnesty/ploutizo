@@ -217,14 +217,6 @@ const jwtOrgId = (jwt: string): string | undefined => {
   return undefined;
 };
 
-const decodeFrontendApi = (publishableKey: string): string => {
-  const encoded = publishableKey.replace(/^pk_(test|live)_/, '');
-  const decoded = Buffer.from(encoded, 'base64').toString('utf8');
-  const host = decoded.split('$')[0]?.replace(/\/$/, '');
-  if (!host) fail('Could not decode CLERK_PUBLISHABLE_KEY Frontend API URL');
-  return host.startsWith('http') ? host : `https://${host}`;
-};
-
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const apiChildExitLabel = (child: ChildProcess) =>
@@ -400,122 +392,21 @@ const ensureUser = async (
   }
 };
 
-const mintOrgJwtViaBackend = async (
-  clerk: ClerkClient,
-  userId: string,
-  orgId: string
-): Promise<string | undefined> => {
-  const session = await clerk.sessions.createSession({ userId });
-  const tokenFromSdk = await clerk.sessions.getToken(session.id);
-  if (jwtOrgId(tokenFromSdk.jwt) === orgId) return tokenFromSdk.jwt;
-
-  const tokenWithOrg = await clerkFetch(`/sessions/${session.id}/tokens`, {
+const mintOrgJwt = async (user: User, orgId: string): Promise<string> => {
+  const session = await clerkFetch('/sessions', {
     method: 'POST',
-    json: { expires_in_seconds: 600, organization_id: orgId },
+    json: { user_id: user.id, active_organization_id: orgId },
   });
-  const jwt =
-    typeof tokenWithOrg.jwt === 'string' ? tokenWithOrg.jwt : undefined;
-  if (jwt && jwtOrgId(jwt) === orgId) return jwt;
-  return undefined;
-};
-
-const formBody = (params: Record<string, string>) =>
-  new URLSearchParams(params).toString();
-
-const mintOrgJwtViaFrontend = async (
-  email: string,
-  orgId: string
-): Promise<string> => {
-  const publishableKey = process.env.CLERK_PUBLISHABLE_KEY!;
-  const frontendApi = decodeFrontendApi(publishableKey);
-  const headers = {
-    Authorization: `Bearer ${publishableKey}`,
-    'Content-Type': 'application/x-www-form-urlencoded',
-  };
-
-  const created = await fetch(`${frontendApi}/v1/client/sign_ins`, {
+  const { jwt } = await clerkFetch(`/sessions/${session.id}/tokens`, {
     method: 'POST',
-    headers,
-    body: formBody({ identifier: email }),
+    json: { expires_in_seconds: 600 },
   });
-  const createdJson = (await created.json()) as {
-    response?: { id?: string };
-    client?: unknown;
-    errors?: unknown;
-  };
-  const signInId = createdJson.response?.id;
-  if (!created.ok || !signInId) {
-    fail(
-      `Clerk Frontend sign-in create failed: ${JSON.stringify(createdJson)}`
-    );
-  }
-
-  const attempted = await fetch(
-    `${frontendApi}/v1/client/sign_ins/${signInId}/attempt_first_factor`,
-    {
-      method: 'POST',
-      headers,
-      body: formBody({ strategy: 'password', password: SEED_PASSWORD }),
-    }
-  );
-  const cookies = attempted.headers.getSetCookie?.() ?? [];
-  const attemptedJson = (await attempted.json()) as {
-    response?: { created_session_id?: string; status?: string };
-    client?: { sessions?: { id: string }[] };
-    errors?: unknown;
-  };
-  if (!attempted.ok) {
-    fail(
-      `Clerk Frontend password attempt failed: ${JSON.stringify(attemptedJson)}`
-    );
-  }
-  const sessionId =
-    attemptedJson.response?.created_session_id ??
-    attemptedJson.client?.sessions?.[0]?.id;
-  if (!sessionId) {
-    fail(
-      `Clerk Frontend sign-in did not return a session: ${JSON.stringify(attemptedJson)}`
-    );
-  }
-
-  const tokenRes = await fetch(
-    `${frontendApi}/v1/client/sessions/${sessionId}/tokens`,
-    {
-      method: 'POST',
-      headers: {
-        ...headers,
-        ...(cookies.length > 0 ? { Cookie: cookies.join('; ') } : {}),
-      },
-      body: formBody({ organization_id: orgId }),
-    }
-  );
-  const tokenJson = (await tokenRes.json()) as {
-    jwt?: string;
-    errors?: unknown;
-  };
-  if (!tokenRes.ok || !tokenJson.jwt) {
+  if (typeof jwt !== 'string' || jwtOrgId(jwt) !== orgId) {
     return fail(
-      `Clerk Frontend session token failed: ${JSON.stringify(tokenJson)}`
+      `Clerk session token for ${user.firstName} is missing the household claim`
     );
   }
-  if (jwtOrgId(tokenJson.jwt) !== orgId) {
-    return fail('Frontend session token is missing the household org_id claim');
-  }
-  return tokenJson.jwt;
-};
-
-const mintOrgJwt = async (
-  clerk: ClerkClient,
-  user: User,
-  email: string,
-  orgId: string
-): Promise<string> => {
-  const backendJwt = await mintOrgJwtViaBackend(clerk, user.id, orgId);
-  if (backendJwt) return backendJwt;
-  log(
-    `Backend session token for ${user.firstName} had no org claim; using Frontend API`
-  );
-  return mintOrgJwtViaFrontend(email, orgId);
+  return jwt;
 };
 
 const createApiClient = (baseUrl: string, jwt: string) => {
@@ -1126,8 +1017,8 @@ const main = async () => {
       alanUser
     );
 
-    const adaJwt = await mintOrgJwt(clerk, adaUser, MEMBERS[0].email, org.id);
-    const alanJwt = await mintOrgJwt(clerk, alanUser, MEMBERS[1].email, org.id);
+    const adaJwt = await mintOrgJwt(adaUser, org.id);
+    const alanJwt = await mintOrgJwt(alanUser, org.id);
     const adaApi = createApiClient(apiBaseUrl, adaJwt);
     const alanApi = createApiClient(apiBaseUrl, alanJwt);
 
