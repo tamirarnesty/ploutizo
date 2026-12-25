@@ -118,7 +118,11 @@ jobs:
           api_key: ${{ secrets.NEON_API_KEY }}
 
   pages:
-    name: Page Checks
+    name: Page Checks (${{ matrix.copy }})
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The Clerk secret is unavailable to fork PRs.
@@ -159,8 +163,25 @@ jobs:
           CLERK_PUBLISHABLE_KEY: ${{ vars.E2E_CLERK_PUBLISHABLE_KEY }}
         run: scripts/cloud/env.sh
 
+      - name: TRIAL align both copies
+        run: sleep $((90 - $(date +%s) % 90))
+
       - name: Start the production app
         run: scripts/cloud/start.sh prod
+
+      - name: TRIAL seed log
+        run: cat /tmp/ploutizo-seed.log
+
+      - name: TRIAL align both copies again
+        run: sleep $((60 - $(date +%s) % 60))
+
+      - name: TRIAL seed eight more times
+        run: |
+          export NODE_OPTIONS="--import $PWD/scripts/cloud/neon-local.mjs"
+          for i in {1..8}; do
+            echo "run $i start"
+            pnpm --filter api seed:cloud-environments
+          done
 
       - name: Check the app serves and the database is seeded
         run: |
@@ -168,6 +189,27 @@ jobs:
           accounts=$(psql postgresql://ploutizo:ploutizo@localhost:5432/ploutizo -tAc 'select count(*) from accounts')
           echo "sign-in: $status, accounts: $accounts"
           [ "$status" = 200 ] && [ "$accounts" = 8 ]
+
+      - name: TRIAL restart as the development build
+        run: |
+          scripts/cloud/start.sh dev
+          [ "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/sign-in)" = 200 ]
+
+      - name: TRIAL browser with system packages
+        if: matrix.copy == 1
+        run: cd "$RUNNER_TEMP" && npx -y playwright@1.63.0 install --with-deps chromium && du -sh ~/.cache/ms-playwright
+
+      - name: TRIAL system packages alone
+        if: matrix.copy == 2
+        run: cd "$RUNNER_TEMP" && npx -y playwright@1.63.0 install-deps chromium
+
+      - name: TRIAL browser download alone
+        if: matrix.copy == 2
+        run: cd "$RUNNER_TEMP" && npx -y playwright@1.63.0 install chromium && du -sh ~/.cache/ms-playwright
+
+      - name: TRIAL fail on purpose to run the failure steps
+        if: matrix.copy == 2
+        run: mkdir -p apps/web/test-results && echo trial >apps/web/test-results/trial.txt && exit 1
 
       - name: Print server logs
         if: failure()
