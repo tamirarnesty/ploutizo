@@ -1,7 +1,5 @@
-import { readFile } from 'node:fs/promises';
 import { clerk } from '@clerk/testing/playwright';
 import { expect, test } from '@playwright/test';
-import { DRAFT_PATH_FILE } from './files';
 import type { Page } from '@playwright/test';
 
 const APP_PAGES = [
@@ -45,8 +43,9 @@ export const testEveryPage = (
     test(path, ({ page }) => check(page, path, '<main'));
   }
   test('/onboarding', ({ page }) => check(page, '/onboarding', '<h1'));
-  test('draft review', async ({ page }) =>
-    check(page, await readFile(DRAFT_PATH_FILE, 'utf8'), '<main'));
+  // The global setup makes the draft.
+  test('draft review', ({ page }) =>
+    check(page, process.env.E2E_DRAFT_PATH!, '<main'));
 
   test.describe('signed out', () => {
     test.use({ storageState: { cookies: [], origins: [] } });

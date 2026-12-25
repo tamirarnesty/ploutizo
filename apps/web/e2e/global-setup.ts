@@ -1,7 +1,5 @@
-import { writeFile } from 'node:fs/promises';
 import { clerk, clerkSetup } from '@clerk/testing/playwright';
 import { chromium, expect } from '@playwright/test';
-import { DRAFT_PATH_FILE, SESSION_FILE } from './files';
 import type { FullConfig } from '@playwright/test';
 
 // Both come from the cloud-environments seed.
@@ -13,14 +11,11 @@ const HOUSEHOLD = 'Cloud Env Seed Household';
 // their tokens in the URL, and CI publishes the report.
 const signInAndDraft = async (config: FullConfig) => {
   const browser = await chromium.launch();
-  const { baseURL } = config.projects[0].use;
+  const { baseURL, storageState } = config.projects[0].use;
   const page = await browser.newPage({ baseURL, serviceWorkers: 'block' });
   // Outside a test nothing times out by itself.
   page.setDefaultTimeout(60_000);
-  await clerkSetup({
-    publishableKey: process.env.VITE_CLERK_PUBLISHABLE_KEY,
-    dotenv: false,
-  });
+  await clerkSetup();
   await page.goto('/sign-in');
   await clerk.signIn({ page, emailAddress: EMAIL });
   await page.evaluate(async (name) => {
@@ -53,9 +48,8 @@ const signInAndDraft = async (config: FullConfig) => {
     await upload.click();
   }
   await page.waitForURL(/\/import\/[0-9a-f-]{36}$/);
-  // Saving the session also creates the folder.
-  await page.context().storageState({ path: SESSION_FILE });
-  await writeFile(DRAFT_PATH_FILE, new URL(page.url()).pathname);
+  await page.context().storageState({ path: storageState as string });
+  process.env.E2E_DRAFT_PATH = new URL(page.url()).pathname;
   // A Clerk request still being intercepted at close is logged with its token.
   await page.context().unrouteAll({ behavior: 'wait' });
   await browser.close();

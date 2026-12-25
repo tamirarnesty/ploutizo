@@ -43,8 +43,6 @@ const expectNoLayoutShift = async (page: Page) => {
 };
 
 testEveryPage(async (page, path, serverHtml) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
   await recordLayoutShifts(page);
 
   const response = await openPage(page, path);
@@ -54,7 +52,13 @@ testEveryPage(async (page, path, serverHtml) => {
       .soft(html?.includes(serverHtml), 'the server sent the page content')
       .toBe(true);
   }
-  expect.soft(errors, 'uncaught errors').toEqual([]);
+  const errors = await page.pageErrors({ filter: 'all' });
+  expect
+    .soft(
+      errors.map(({ message }) => message),
+      'uncaught errors'
+    )
+    .toEqual([]);
   await expectNoLayoutShift(page);
 });
 

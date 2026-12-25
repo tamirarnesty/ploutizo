@@ -1,7 +1,8 @@
+import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
-import { SESSION_FILE } from './e2e/files';
 
-process.loadEnvFile(new URL('.env', import.meta.url));
+// A live session, so it stays out of the report and result folders.
+const SESSION_FILE = join(import.meta.dirname, 'e2e/.auth/session.json');
 
 const DESKTOP = { width: 1440, height: 900 };
 const VIEWPORTS = [
@@ -29,6 +30,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:3000',
     serviceWorkers: 'block',
+    storageState: SESSION_FILE,
+    viewport: DESKTOP,
     screenshot: 'only-on-failure',
     // CI publishes a failed run's output, and these would carry the session.
     trace: 'off',
@@ -38,17 +41,13 @@ export default defineConfig({
     ...VIEWPORTS.map((viewport) => ({
       ...layout,
       name: `layout-${viewport.width}`,
-      use: { viewport, storageState: SESSION_FILE },
+      use: { viewport },
     })),
     {
       ...layout,
       name: 'layout-other-day',
       grep: /\/dashboard/,
-      use: {
-        viewport: DESKTOP,
-        storageState: SESSION_FILE,
-        timezoneId: otherDayZone,
-      },
+      use: { timezoneId: otherDayZone },
     },
     {
       name: 'hydration',
@@ -56,7 +55,6 @@ export default defineConfig({
       // The development server compiles each page the first time it is asked.
       timeout: 90_000,
       expect: { timeout: 60_000 },
-      use: { viewport: DESKTOP, storageState: SESSION_FILE },
     },
   ],
 });

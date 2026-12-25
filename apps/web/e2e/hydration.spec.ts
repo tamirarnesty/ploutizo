@@ -3,19 +3,14 @@ import { openPage, testEveryPage } from './pages';
 
 // Only the development build of React reports an attribute mismatch.
 testEveryPage(async (page, path) => {
-  const warnings: string[] = [];
-  const collect = (message: string) => {
-    if (/hydrat/i.test(message)) {
-      warnings.push(message);
-    }
-  };
-  page.on('console', (message) => {
-    if (message.type() === 'error') {
-      collect(message.text());
-    }
-  });
-  page.on('pageerror', (error) => collect(error.message));
-
   await openPage(page, path);
-  expect(warnings).toEqual([]);
+  const logged = await page.consoleMessages({ filter: 'all' });
+  const thrown = await page.pageErrors({ filter: 'all' });
+  const messages = [
+    ...logged
+      .filter((message) => message.type() === 'error')
+      .map((message) => message.text()),
+    ...thrown.map(({ message }) => message),
+  ];
+  expect(messages.filter((message) => /hydrat/i.test(message))).toEqual([]);
 });

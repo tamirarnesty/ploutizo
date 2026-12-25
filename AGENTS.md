@@ -17,7 +17,7 @@ Issues are tracked in Linear. Dev servers, secrets, and test credentials: see `p
 
 In a cloud session, run the app with `scripts/cloud/start.sh dev` (or `prod` for the production build).
 
-Browser checks run against the app already up on :3000, seeded: `pnpm --filter web test:e2e` on the production build (nothing moves while a page loads) and `pnpm --filter web test:e2e:hydration` on the development build. In a cloud session, prefix both with `NODE_USE_ENV_PROXY=1`.
+Browser checks run against the app already up on :3000, seeded: `pnpm --filter web test:e2e` on the production build (nothing moves while a page loads) and `pnpm --filter web test:e2e:hydration` on the development build.
 
 ## Before commit/push
 

@@ -163,7 +163,7 @@ jobs:
         run: scripts/cloud/start.sh prod
 
       - name: Install Chromium
-        run: pnpm --filter web exec playwright install --with-deps chromium
+        run: pnpm --filter web exec playwright install --only-shell chromium
 
       - name: Check pages
         run: pnpm --filter web test:e2e
