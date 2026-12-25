@@ -1,0 +1,132 @@
+// check-layout.mjs: loads every main page of the production build at four sizes
+// and fails on layout shift, a React error, or a page the server left blank.
+// Needs `scripts/cloud/start.sh prod` running. Uses the cloud image's Playwright.
+import { createRequire } from 'node:module';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const BASE = 'http://localhost:3000';
+// From apps/api/scripts/seed-cloud-environments.ts.
+const EMAIL = 'ada+clerk_test@example.com';
+const PASSWORD = 'Seed-Cloud-Env-424242!';
+// Clerk accepts this code for every +clerk_test address.
+const CODE = '424242';
+const SIZES = [
+  { width: 390, height: 844 },
+  { width: 820, height: 1180 },
+  { width: 1440, height: 900 },
+  { width: 2560, height: 1440 },
+];
+const PAGES = [
+  '/onboarding',
+  '/dashboard',
+  '/transactions',
+  '/accounts',
+  '/import',
+  '/import/history',
+  '/settings/categories',
+  '/settings/household',
+  '/settings/merchant-rules',
+];
+const SETTLE_MS = 1000;
+// Geist can still arrive after the first paint on a cold load and move the
+// wordmark 5px (0.0001). Anything larger is a page moving.
+const MAX_SHIFT = 0.0005;
+
+const recordShifts = () => {
+  window.shifts = [];
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) {
+      window.shifts.push({
+        value: entry.value,
+        moved: entry.sources
+          .map(({ node }) => (node?.textContent ?? '').trim().slice(0, 40))
+          .join(' / '),
+      });
+    }
+  }).observe({ type: 'layout-shift', buffered: true });
+};
+
+const signIn = async (browser) => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/sign-in`);
+  await page.fill('input[name=identifier]', EMAIL);
+  await page.click('.cl-formButtonPrimary');
+  await page.fill('input[name=password]:visible', PASSWORD);
+  await page.click('.cl-formButtonPrimary');
+  await page.waitForURL('**/factor-two');
+  await page.click('input[autocomplete=one-time-code]');
+  await page.keyboard.type(CODE, { delay: 50 });
+  await page.waitForURL('**/dashboard**');
+  await page.goto(`${BASE}/import`);
+  await page.waitForLoadState('networkidle');
+  const draft = await page
+    .locator('main a[href^="/import/"]:not([href="/import/history"])')
+    .first()
+    .getAttribute('href', { timeout: 1000 })
+    .catch(() => null);
+  const storageState = await context.storageState();
+  await context.close();
+  return { storageState, draft };
+};
+
+const checkPage = async (context, path) => {
+  const problems = [];
+  const page = await context.newPage();
+  await page.addInitScript(recordShifts);
+  page.on('pageerror', (error) => problems.push(error.message.slice(0, 120)));
+
+  const response = await page.goto(BASE + path);
+  // Onboarding sits outside the app shell, so it has no <main>.
+  if (path !== '/onboarding' && !(await response.text()).includes('<main')) {
+    problems.push('the server sent no page content');
+  }
+  await page.waitForFunction(
+    () =>
+      document.querySelector('main, .cl-createOrganization-root') &&
+      !document.querySelector(
+        'main [data-slot=skeleton], main [role=status][aria-label=Loading]'
+      )
+  );
+  await page.waitForTimeout(SETTLE_MS);
+
+  const shifts = await page.evaluate(() => window.shifts);
+  const total = shifts.reduce((sum, { value }) => sum + value, 0);
+  if (total > MAX_SHIFT) {
+    const moved = shifts.map((shift) => shift.moved).join(' / ');
+    problems.push(`layout shift ${total.toFixed(4)}: ${moved}`);
+  }
+  await page.close();
+  return problems;
+};
+
+const browser = await chromium.launch();
+const { storageState, draft } = await signIn(browser);
+if (!draft)
+  console.log('no import draft in this household: review not checked');
+const paths = draft ? [...PAGES, draft] : PAGES;
+
+const results = await Promise.all(
+  SIZES.map(async (viewport) => {
+    const context = await browser.newContext({
+      viewport,
+      storageState,
+      serviceWorkers: 'block',
+    });
+    const lines = [];
+    for (const path of paths) {
+      const problems = await checkPage(context, path);
+      lines.push(...problems.map((p) => `${path} at ${viewport.width}: ${p}`));
+    }
+    return lines;
+  })
+);
+await browser.close();
+
+const failures = results.flat();
+for (const line of failures) console.log(`FAIL ${line}`);
+console.log(
+  `${paths.length} pages at ${SIZES.length} sizes, ${failures.length} problems`
+);
+process.exit(failures.length ? 1 : 0);
