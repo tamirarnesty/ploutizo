@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { importHistoryPageSchema } from '@ploutizo/validators';
 import type { ImportHistoryPage } from '@ploutizo/validators';
 import {
@@ -50,20 +50,21 @@ export const useGetImportHistory = (
   return useHouseholdQuery(importHistoryPageQueryOptions(limit));
 };
 
-export const useGetImportHistoryInfinite = (
-  limit = IMPORT_HISTORY_PAGE_SIZE
-): UseInfiniteQueryResult<InfiniteData<ImportHistoryPage>, Error> => {
-  return useHouseholdInfiniteQuery({
-    queryKey: importHistoryInfiniteQueryKey(limit),
-    queryFn: ({ signal, pageParam }) =>
-      fetchImportHistoryPage(
-        {
-          limit,
-          cursor: pageParam,
-        },
-        signal
-      ),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-  });
-};
+export const importHistoryInfiniteQueryOptions = infiniteQueryOptions({
+  queryKey: importHistoryInfiniteQueryKey(IMPORT_HISTORY_PAGE_SIZE),
+  queryFn: ({ signal, pageParam }) =>
+    fetchImportHistoryPage(
+      {
+        limit: IMPORT_HISTORY_PAGE_SIZE,
+        cursor: pageParam,
+      },
+      signal
+    ),
+  initialPageParam: undefined as string | undefined,
+  getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+});
+
+export const useGetImportHistoryInfinite = (): UseInfiniteQueryResult<
+  InfiniteData<ImportHistoryPage>,
+  Error
+> => useHouseholdInfiniteQuery(importHistoryInfiniteQueryOptions);

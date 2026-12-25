@@ -13,10 +13,9 @@ import type { ImportDiscardDraftActionProps } from '../lib/ImportDiscardDraftAct
 interface ImportDraftReviewHeaderProps {
   meta?: ImportDraftMeta;
   rows?: ImportReviewRow[];
-  isLoading?: boolean;
   isContinuing: boolean;
   onContinue: () => void | Promise<void>;
-  discard?: ImportDiscardDraftActionProps;
+  discard: ImportDiscardDraftActionProps;
   discardInProgress?: boolean;
 }
 
@@ -33,7 +32,6 @@ const toLiveSubtitleMeta = (
 export const ImportDraftReviewHeader = ({
   meta,
   rows = [],
-  isLoading = false,
   isContinuing,
   onContinue,
   discard,
@@ -49,41 +47,33 @@ export const ImportDraftReviewHeader = ({
         meta ? (
           formatAccountLabel(meta.account)
         ) : (
-          <Skeleton className="h-7 w-48" />
+          <Skeleton className="w-48">&nbsp;</Skeleton>
         )
       }
       description={
         meta ? (
           formatImportDraftReviewSubtitle(toLiveSubtitleMeta(meta, rows))
         ) : (
-          <Skeleton className="h-4 w-56" />
+          <Skeleton className="w-56">&nbsp;</Skeleton>
         )
       }
       actions={
         <>
           <ImportReviewAutosaveStatus status={iconStatus} />
-          {isLoading ? (
-            <Skeleton className="h-9 w-24" />
-          ) : (
-            <>
-              {discard ? (
-                <ImportDiscardDraftAction
-                  discardingThisDraft={discard.discardingThisDraft}
-                  disabled={discard.disabled}
-                  onDiscard={discard.onDiscard}
-                />
-              ) : null}
-              <Button
-                disabled={!meta || isContinuing || discardInProgress}
-                type="button"
-                onClick={() => {
-                  void onContinue();
-                }}
-              >
-                {isContinuing ? 'Preparing…' : 'Continue'}
-              </Button>
-            </>
-          )}
+          <ImportDiscardDraftAction
+            discardingThisDraft={discard.discardingThisDraft}
+            disabled={!meta || discard.disabled}
+            onDiscard={discard.onDiscard}
+          />
+          <Button
+            disabled={!meta || isContinuing || discardInProgress}
+            type="button"
+            onClick={() => {
+              void onContinue();
+            }}
+          >
+            {isContinuing ? 'Preparing…' : 'Continue'}
+          </Button>
         </>
       }
     />

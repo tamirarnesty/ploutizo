@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import { createRootRouteWithContext } from '@tanstack/react-router';
+import geistLatin from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
 import appCss from '@ploutizo/ui/globals.css?url';
 import { RootDocument } from '../app/RootDocument';
 import { NotFound } from '../components/not-found/NotFound';
@@ -24,6 +25,13 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       },
     ],
     links: [
+      {
+        rel: 'preload',
+        href: geistLatin,
+        as: 'font',
+        type: 'font/woff2',
+        crossOrigin: 'anonymous',
+      },
       {
         rel: 'stylesheet',
         href: appCss,

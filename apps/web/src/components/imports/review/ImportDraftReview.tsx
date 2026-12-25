@@ -197,18 +197,13 @@ const ImportDraftReviewContent = ({
       <ImportDraftReviewHeader
         meta={meta}
         rows={rows}
-        isLoading={isLoading}
         isContinuing={isPending}
         onContinue={handleContinue}
-        discard={
-          meta
-            ? {
-                onDiscard: discard,
-                discardingThisDraft,
-                disabled: finalizing || isPending,
-              }
-            : undefined
-        }
+        discard={{
+          onDiscard: discard,
+          discardingThisDraft,
+          disabled: finalizing || isPending,
+        }}
         discardInProgress={discardingThisDraft}
       />
 
