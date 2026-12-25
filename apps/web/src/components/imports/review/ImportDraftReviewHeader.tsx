@@ -16,7 +16,6 @@ interface ImportDraftReviewHeaderProps {
   isContinuing: boolean;
   onContinue: () => void | Promise<void>;
   discard: ImportDiscardDraftActionProps;
-  discardInProgress?: boolean;
 }
 
 const toLiveSubtitleMeta = (
@@ -35,7 +34,6 @@ export const ImportDraftReviewHeader = ({
   isContinuing,
   onContinue,
   discard,
-  discardInProgress = false,
 }: ImportDraftReviewHeaderProps) => {
   const draftId = meta?.id ?? '';
   const autosaveStatus = useImportReviewAutosaveStatus(draftId);
@@ -66,7 +64,7 @@ export const ImportDraftReviewHeader = ({
             onDiscard={discard.onDiscard}
           />
           <Button
-            disabled={!meta || isContinuing || discardInProgress}
+            disabled={!meta || isContinuing || discard.discardingThisDraft}
             type="button"
             onClick={() => {
               void onContinue();

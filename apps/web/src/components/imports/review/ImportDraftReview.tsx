@@ -98,7 +98,8 @@ const ImportDraftReviewContent = ({
 }: ImportDraftReviewProps) => {
   const navigate = useNavigate();
   const { data: categories = [] } = useGetCategories();
-  const { data: orgMembers = [] } = useGetHouseholdMembers();
+  const { data: orgMembers = [], isPending: membersPending } =
+    useGetHouseholdMembers();
   const {
     data: accounts,
     isPending: accountsPending,
@@ -121,7 +122,8 @@ const ImportDraftReviewContent = ({
   const reviewState = useImportDraftReviewState({
     meta,
     rows,
-    isLoading,
+    // Assignee toggles set the row height, so the rows wait for the members.
+    isLoading: isLoading || membersPending,
     setSelection,
     priorityRowIds,
   });
@@ -204,7 +206,6 @@ const ImportDraftReviewContent = ({
           discardingThisDraft,
           disabled: finalizing || isPending,
         }}
-        discardInProgress={discardingThisDraft}
       />
 
       <ImportRequirementIssueList
@@ -226,7 +227,7 @@ const ImportDraftReviewContent = ({
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
-        ) : meta ? (
+        ) : meta && !membersPending ? (
           <ImportDraftReviewProvider
             draftId={meta.id}
             cardAccountId={meta.account.id}

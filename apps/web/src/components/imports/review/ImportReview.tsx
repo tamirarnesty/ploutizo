@@ -18,7 +18,6 @@ import {
   importDraftQueryKey,
   useImportReviewSession,
 } from '@/lib/data-access/imports';
-import { useGetHouseholdMembers } from '@/lib/data-access/household';
 import { importDraftReviewRoute } from '@/lib/navigation';
 import { ImportDraftReview } from './ImportDraftReview';
 import { ImportReviewAutosaveFailureNotifier } from './ImportReviewAutosaveFailureNotifier';
@@ -40,10 +39,7 @@ const sessionReviewProps = (
 
 export const ImportReview = ({ draftId }: ImportReviewProps) => {
   const session = useImportReviewSession(draftId);
-  const { meta, rows, isError, flush, retryAutosave } = session;
-  // Assignee toggles set the row height, so the rows wait for the members.
-  const { isPending: membersPending } = useGetHouseholdMembers();
-  const isLoading = session.isLoading || (membersPending && !isError);
+  const { meta, rows, isLoading, isError, flush, retryAutosave } = session;
   const reviewProps = sessionReviewProps(session);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
