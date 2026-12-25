@@ -50,5 +50,13 @@ export default defineConfig({
         timezoneId: otherDayZone,
       },
     },
+    {
+      name: 'hydration',
+      testMatch: 'hydration.spec.ts',
+      // The development server compiles each page the first time it is asked.
+      timeout: 90_000,
+      expect: { timeout: 60_000 },
+      use: { viewport: DESKTOP, storageState: SESSION_FILE },
+    },
   ],
 });
