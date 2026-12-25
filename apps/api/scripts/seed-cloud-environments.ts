@@ -31,13 +31,13 @@ import {
 import { lrmSplit } from '@ploutizo/utils/assignee-split';
 import { memberFullLabel } from '@ploutizo/utils';
 import { formatGeneratedTransactionDescription } from '@ploutizo/utils/transaction-policy';
+import { SEED_LOGIN } from './seed-login';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const API_ROOT = join(SCRIPT_DIR, '..');
 const ENV_FILE = join(API_ROOT, '.env.cloud-environments');
 const KEEP_RUNNING = process.argv.includes('--keep-running');
 const CREATE_VARIANT = process.argv.includes('--variant');
-const SEED_PASSWORD = 'Seed-Cloud-Env-424242!';
 const CANONICAL_HOUSEHOLD_NAME = 'Cloud Env Seed Household';
 const SEED_FIXTURE_META_KEY = 'ploutizoSeedFixture';
 const CANONICAL_FIXTURE_ID = 'cloud-environments';
@@ -63,7 +63,7 @@ const REQUIRED_ENV = [
 
 const MEMBERS = [
   {
-    email: 'ada+clerk_test@example.com',
+    email: SEED_LOGIN.email,
     username: 'ada-cloud-env',
     firstName: 'Ada',
     lastName: 'Lovelace',
@@ -372,7 +372,7 @@ const ensureUser = async (
       firstName: spec.firstName,
       lastName: spec.lastName,
       username: spec.username,
-      password: SEED_PASSWORD,
+      password: SEED_LOGIN.password,
       skipPasswordChecks: true,
     });
   }
@@ -382,7 +382,7 @@ const ensureUser = async (
       username: spec.username,
       firstName: spec.firstName,
       lastName: spec.lastName,
-      password: SEED_PASSWORD,
+      password: SEED_LOGIN.password,
       skipPasswordChecks: true,
     });
   } catch (err) {
@@ -1066,7 +1066,7 @@ const main = async () => {
       log('Settlement snapshot:');
       printSettlementSnapshot(settlements);
       log(
-        `Sign in as ${MEMBERS[0].email} or ${MEMBERS[1].email} (code 424242).`
+        `Sign in as ${MEMBERS[0].email} or ${MEMBERS[1].email} (code ${SEED_LOGIN.code}).`
       );
       log(`Household org id: ${org.id}`);
       succeeded = true;
@@ -1086,7 +1086,9 @@ const main = async () => {
 
     log('Seed complete. Settlement snapshot:');
     printSettlementSnapshot(settlements);
-    log(`Sign in as ${MEMBERS[0].email} or ${MEMBERS[1].email} (code 424242).`);
+    log(
+      `Sign in as ${MEMBERS[0].email} or ${MEMBERS[1].email} (code ${SEED_LOGIN.code}).`
+    );
     log(`Household org id: ${org.id}`);
     succeeded = true;
   } finally {
