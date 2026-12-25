@@ -10,7 +10,7 @@ pnpm install --frozen-lockfile
 
 # The Neon driver only supports cleartext password login.
 sed -i '1i host ploutizo ploutizo 127.0.0.1/32 password' /etc/postgresql/*/main/pg_hba.conf
-service postgresql start
+service postgresql restart
 until pg_isready -qh 127.0.0.1; do sleep .3; done
 su postgres -c 'psql -v ON_ERROR_STOP=1' <<'END'
 create role ploutizo login password 'ploutizo';

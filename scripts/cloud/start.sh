@@ -18,6 +18,10 @@ stop() {
 
 stop api
 stop web
+for port in 8080 3000; do
+  timeout 10 bash -c "while (: </dev/tcp/localhost/$port) 2>/dev/null; do sleep .2; done" ||
+    { echo "port $port is in use by something start.sh didn't start; stop it first"; exit 1; }
+done
 service postgresql status >/dev/null || service postgresql start
 until pg_isready -qh 127.0.0.1; do sleep .3; done
 pnpm db:migrate
