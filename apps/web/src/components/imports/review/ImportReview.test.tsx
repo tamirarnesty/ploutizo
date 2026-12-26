@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
 import {
   IMPORT_REVIEW_PREPARE_AGAIN_MESSAGE,
+  importDraftQueryKey,
   useImportReviewSession,
 } from '@/lib/data-access/imports';
 import { importDraftReviewRoute } from '@/lib/navigation';
@@ -136,10 +137,10 @@ const toSession = (value = draft) => {
   };
 };
 
-const renderReview = (draftId = 'draft_1') => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+const newQueryClient = () =>
+  new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+const renderReview = (draftId = 'draft_1', queryClient = newQueryClient()) => {
   return render(
     <QueryClientProvider client={queryClient}>
       <ImportReview draftId={draftId} />
@@ -163,7 +164,7 @@ describe('ImportReview', () => {
     });
   });
 
-  it('shows a missing draft empty state', () => {
+  const renderFailed = async (failure: unknown) => {
     vi.mocked(useImportReviewSession).mockReturnValue({
       ...toSession(),
       meta: undefined,
@@ -171,13 +172,30 @@ describe('ImportReview', () => {
       isLoading: false,
       isError: true,
     });
+    const queryClient = newQueryClient();
+    await queryClient
+      .query({
+        queryKey: importDraftQueryKey('draft_1'),
+        queryFn: () => Promise.reject(failure),
+      })
+      .catch(() => undefined);
+    renderReview('draft_1', queryClient);
+  };
 
-    renderReview('missing');
+  it('shows a missing draft empty state', async () => {
+    await renderFailed({ error: { code: 'NOT_FOUND' }, status: 404 });
 
     expect(screen.getByText('Draft not available')).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Back to import' })
     ).toHaveAttribute('href', '/import');
+  });
+
+  it('does not call a draft gone when it could not be loaded', async () => {
+    await renderFailed(new TypeError('Failed to fetch'));
+
+    expect(screen.getByText(/Couldn't load this draft\./)).toBeInTheDocument();
+    expect(screen.queryByText('Draft not available')).not.toBeInTheDocument();
   });
 
   it('renders the review grid for an active draft from the working-copy session', () => {
