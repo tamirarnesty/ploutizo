@@ -1,14 +1,18 @@
 import { queryOptions } from '@tanstack/react-query';
-import { createServerFn } from '@tanstack/react-start';
+import { createIsomorphicFn } from '@tanstack/react-start';
 import { getRequestSession } from './resolve.server';
 
-const fetchSession = createServerFn({ method: 'GET' }).handler(() =>
-  getRequestSession()
-);
+// Only a document request can renew Clerk's cookie, so the browser never asks.
+const readSession = createIsomorphicFn()
+  .client(() => null)
+  .server(() => getRequestSession());
 
-/** Who the page was drawn for. It never refetches: a change loads a new page. */
+/**
+ * Who the page was drawn for, or null in the offline shell, which was drawn for
+ * nobody. It never refetches: a change loads a new page.
+ */
 export const sessionQueryOptions = queryOptions({
   queryKey: ['session'],
-  queryFn: () => fetchSession(),
+  queryFn: () => readSession(),
   staleTime: 'static',
 });

@@ -35,6 +35,8 @@ declare module '@tanstack/history' {
   interface HistoryState {
     importReview?: ImportReviewLocationState;
     createAccount?: AccountCreateLocationState;
+    /** The offline shell put this page in the address, having failed to load it. */
+    offlineReturn?: true;
   }
 }
 

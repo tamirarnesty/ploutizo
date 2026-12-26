@@ -24,7 +24,7 @@ const Page = () => {
 
 export const Route = createFileRoute('/sign-up/$')({
   beforeLoad: async ({ context, location }) => {
-    await enforceAccessPolicy(context, 'guest', location.href);
+    await enforceAccessPolicy(context, 'guest', location);
   },
   component: Page,
 });

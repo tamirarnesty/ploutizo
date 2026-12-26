@@ -32,7 +32,7 @@ export const SessionGuard = ({ children }: { children: ReactNode }) => {
     enabled: false,
   });
   const changed =
-    isLoaded && session !== undefined && hasLeft(session, userId, orgId);
+    isLoaded && session != null && hasLeft(session, userId, orgId);
 
   useEffect(() => {
     if (!changed) {

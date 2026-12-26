@@ -57,7 +57,7 @@ const LayoutShell = () => {
 
 export const Route = createFileRoute('/_layout')({
   beforeLoad: async ({ context, location }) => {
-    await enforceAccessPolicy(context, 'active-household', location.href);
+    await enforceAccessPolicy(context, 'active-household', location);
     // Worked out here so hydration uses the zone and day the server drew with.
     const timeZone = visitorTimeZone();
     return { timeZone, today: calendarDateIn(timeZone) };

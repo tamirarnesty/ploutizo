@@ -4,7 +4,7 @@ import { Onboarding } from '../components/onboarding/Onboarding';
 
 export const Route = createFileRoute('/onboarding')({
   beforeLoad: async ({ context, location }) => {
-    await enforceAccessPolicy(context, 'signed-in', location.href);
+    await enforceAccessPolicy(context, 'signed-in', location);
   },
   component: Onboarding,
 });

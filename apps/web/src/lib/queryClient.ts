@@ -44,9 +44,8 @@ const requestMethod = (options?: ApiFetchOptions): HttpMethod =>
 
 const getHouseholdBearer = createIsomorphicFn()
   .client(async () => {
-    // Asks the server only if the page was drawn without one, as the offline shell is.
     const session = await getQueryClient().query(sessionQueryOptions);
-    if (session.status !== 'signed-in-with-active-household') {
+    if (session?.status !== 'signed-in-with-active-household') {
       return null;
     }
     // Pinned, so a switch in another tab can't move this page's requests.

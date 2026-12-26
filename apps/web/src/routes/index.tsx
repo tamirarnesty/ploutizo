@@ -4,7 +4,7 @@ import { HomePage } from '@/components/home/HomePage';
 
 export const Route = createFileRoute('/')({
   beforeLoad: async ({ context, location }) => {
-    await enforceAccessPolicy(context, 'guest', location.href);
+    await enforceAccessPolicy(context, 'guest', location);
   },
   component: HomePage,
 });

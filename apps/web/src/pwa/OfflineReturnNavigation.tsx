@@ -8,6 +8,15 @@ export const OfflineReturnNavigation = () => {
   const router = useRouter();
 
   useEffect(() => {
+    if (window.location.pathname !== OFFLINE_ENTRY_PATH) {
+      return;
+    }
+    const loadPage = () => window.location.reload();
+    window.addEventListener('online', loadPage);
+    return () => window.removeEventListener('online', loadPage);
+  }, []);
+
+  useEffect(() => {
     if (window.location.pathname !== OFFLINE_ENTRY_PATH) return;
 
     const returnTo = new URLSearchParams(window.location.search).get(
@@ -19,7 +28,11 @@ export const OfflineReturnNavigation = () => {
     const { pathname } = new URL(path, window.location.origin);
     if (!allowsOfflineEntry(pathname)) return;
 
-    void router.navigate({ href: path, replace: true });
+    void router.navigate({
+      href: path,
+      replace: true,
+      state: { offlineReturn: true },
+    });
   }, [router]);
 
   return null;
