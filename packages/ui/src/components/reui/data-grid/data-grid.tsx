@@ -977,7 +977,7 @@ const DataGridContainer = ({
   return (
     <div
       data-slot="data-grid"
-      className={cn('relative w-full overflow-hidden', className)}
+      className={cn('@container relative w-full overflow-hidden', className)}
     >
       {children}
     </div>
