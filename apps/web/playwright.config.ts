@@ -44,8 +44,8 @@ export default defineConfig({
       use: { viewport },
     })),
     {
-      ...layout,
       name: 'layout-other-day',
+      testMatch: ['layout.spec.ts', 'other-day.spec.ts'],
       grep: /\/dashboard/,
       use: { timezoneId: otherDayZone },
     },

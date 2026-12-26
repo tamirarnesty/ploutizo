@@ -1,3 +1,5 @@
+import { tz } from '@date-fns/tz';
+import { toCalendarDate } from '@ploutizo/utils/dashboard-period';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { COOKIE_ATTRIBUTES, readCookie } from '@/lib/cookies/persistent-cookie';
 
@@ -24,4 +26,4 @@ export const visitorTimeZone = createIsomorphicFn()
 
 /** `YYYY-MM-DD` for the current day in that zone. */
 export const calendarDateIn = (timeZone: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+  toCalendarDate(tz(timeZone)(new Date()));
