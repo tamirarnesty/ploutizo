@@ -302,8 +302,8 @@ importers:
   apps/web:
     dependencies:
       '@clerk/tanstack-react-start':
-        specifier: ^1.7.31
-        version: 1.7.31(@tanstack/react-router@1.171.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-start@1.170.1(esbuild@0.27.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.6.0)(rollup@4.65.0)(supports-color@8.1.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)(tsx@4.21.0)(yaml@2.8.3)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^1.8.1
+        version: 1.8.1(@tanstack/react-router@1.171.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-start@1.170.1(esbuild@0.27.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.6.0)(rollup@4.65.0)(supports-color@8.1.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)(tsx@4.21.0)(yaml@2.8.3)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@clerk/ui':
         specifier: ^1.47.4
         version: 1.47.4(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)
@@ -1353,15 +1353,15 @@ packages:
     resolution: {integrity: sha512-unv6wo2kRmPA4DQcgKvGynxsB/DsBVi2QwIxl38wvQsM8A486efdxfoJ+I9Q1OaedYZhOSkpuAtuxP6pLtrvxQ==}
     engines: {node: '>=20.9.0'}
 
-  '@clerk/mosaic@0.20.0':
-    resolution: {integrity: sha512-bHYAoZW9EelJddqoBYv0HkJqnWff7ErrE+TFaiwYwmiqucTqNQ1vs6AdzUwTvi3M6KhVhE3C+9ojia65Ln26ng==}
+  '@clerk/mosaic@0.24.0':
+    resolution: {integrity: sha512-j6GsSz0KGptL1LJkLwvzLdjC1Q9cOF/JVdNzUnT6LriuQI4SrZP4Mk4BBkzPgEp9+8uCF3Fkx43uKIaddSQETQ==}
     engines: {node: '>=20.9.0'}
     peerDependencies:
       react: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
       react-dom: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
 
-  '@clerk/react@6.22.0':
-    resolution: {integrity: sha512-QQGe4EegCJo7MEZ9UtXP0AGIw0Zmoskksx2qDMSE3yqzesmn9LTTiecm9isLi/nXeclkKTFaLCX0BNlexldoCg==}
+  '@clerk/react@6.22.4':
+    resolution: {integrity: sha512-caqDVHl46syQB+tb0imWa1XHh0Em9MHLFgpoGJyoCjWC6zsxZ/R57RiXGBIpm13bDLmeRXHkVzM5ygl5O86kKQ==}
     engines: {node: '>=20.9.0'}
     peerDependencies:
       react: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
@@ -1403,8 +1403,8 @@ packages:
       react-dom:
         optional: true
 
-  '@clerk/tanstack-react-start@1.7.31':
-    resolution: {integrity: sha512-q4jk0nPYszfpgNTCFpRsR/esH4nCm7bTl7Tw20AW7CU92lNu7GhiVT8E5eaY/wPTJmp1qzsl16taaKfcKvtfNA==}
+  '@clerk/tanstack-react-start@1.8.1':
+    resolution: {integrity: sha512-YQ6ESk+DX5Ve7v/hj9sOHzpwPhSAitQNbVI51qQTMk8GU8PnApPtEBWXlDFF/xZoOrtUfZtpPnb1992bE/kN9g==}
     engines: {node: '>=20.9.0'}
     peerDependencies:
       '@tanstack/react-router': ^1.170.7
@@ -9063,17 +9063,17 @@ snapshots:
       - react
       - react-dom
 
-  '@clerk/mosaic@0.20.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@clerk/mosaic@0.24.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@clerk/shared': 4.53.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/shared': 4.55.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@floating-ui/react': 0.27.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@clerk/react@6.22.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@clerk/react@6.22.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@clerk/mosaic': 0.20.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@clerk/shared': 4.53.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/mosaic': 0.24.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/shared': 4.55.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
@@ -9107,11 +9107,11 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@clerk/tanstack-react-start@1.7.31(@tanstack/react-router@1.171.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-start@1.170.1(esbuild@0.27.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.6.0)(rollup@4.65.0)(supports-color@8.1.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)(tsx@4.21.0)(yaml@2.8.3)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@clerk/tanstack-react-start@1.8.1(@tanstack/react-router@1.171.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-start@1.170.1(esbuild@0.27.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.6.0)(rollup@4.65.0)(supports-color@8.1.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)(tsx@4.21.0)(yaml@2.8.3)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@clerk/backend': 3.38.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@clerk/react': 6.22.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@clerk/shared': 4.53.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/backend': 3.41.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/react': 6.22.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/shared': 4.55.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-router': 1.171.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-start': 1.170.1(esbuild@0.27.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.6.0)(rollup@4.65.0)(supports-color@8.1.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)(tsx@4.21.0)(yaml@2.8.3))
       react: 19.3.1

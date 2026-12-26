@@ -104,7 +104,7 @@ export const resolveAccessNavigation = (
   if (to !== '/sign-in/$') {
     return { to };
   }
-  const redirectPath = sanitizeReturnPath(requestedReturnPath);
-  // Clerk reads this name itself and keeps it on each step of its forms.
-  return redirectPath ? { to, search: { redirect_url: redirectPath } } : { to };
+  // Clerk reads this name itself, keeps it on each step of its forms, and
+  // refuses an address on another site.
+  return { to, search: { redirect_url: requestedReturnPath } };
 };

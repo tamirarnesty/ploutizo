@@ -7,12 +7,12 @@ const EMAIL_CODE = '424242';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-// A reload here shows the address alone is enough to carry on.
 const signIn = async (page: Page) => {
   const submit = page.locator('.cl-formButtonPrimary');
   await page.locator('#identifier-field').fill(EMAIL);
   await submit.click();
   await page.waitForURL((url) => url.pathname === '/sign-in/factor-one');
+  // The address alone must be enough to carry on.
   await page.reload();
   await page.locator('input[name="password"]:visible').fill(PASSWORD);
   // The form takes a code before Clerk has sent one, and then rejects it.
@@ -34,9 +34,11 @@ const signIn = async (page: Page) => {
 };
 
 test('returns to the page that asked for sign-in', async ({ page }) => {
-  await page.goto('/transactions?type=expense');
+  // The router quotes a number, which a careless return quotes again.
+  const path = '/transactions?search=%222024%22&type=expense';
+  await page.goto(path);
   await signIn(page);
-  await expect(page).toHaveURL('/transactions?type=expense');
+  await expect(page).toHaveURL(path);
 });
 
 test('goes to the dashboard instead of another site', async ({ page }) => {
