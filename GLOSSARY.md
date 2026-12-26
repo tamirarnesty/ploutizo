@@ -31,7 +31,7 @@ A navigation rule derived from **access state** alone: guest, signed-in, or acti
 _Avoid_: Auth guard, route authorization
 
 **Access working set**:
-Household data the web app is treating as live for this **access state**. Changing **signed-in member** or **active household** discards it.
+Household data the web app is treating as live for this **access state**. A change of **signed-in member** or **active household** loads a new page and drops edits not yet saved, and so does signing out.
 _Avoid_: Session cache, identity-scoped query keys, hot-swap
 
 **Household principal**:

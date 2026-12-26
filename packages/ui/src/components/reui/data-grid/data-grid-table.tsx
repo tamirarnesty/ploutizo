@@ -192,10 +192,9 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
   // Live mode moves only the resized columns' variables, so the table and
   // viewport widths and the fill strip have to move with them, or
   // table-layout: fixed spreads the difference across every column until
-  // the commit. Each is written in the exact form the commit render and
-  // syncFillWidth produce, so the handover at release is seamless. A
-  // standalone virtual viewport is the scroll container at width auto, and
-  // keeps it.
+  // the commit. Each is written in the exact form the commit render produces,
+  // so the handover at release is seamless. A standalone virtual viewport is
+  // the scroll container at width auto, and keeps it.
   const liveViewportElement =
     liveTableElement?.closest<HTMLElement>(
       '[data-slot="data-grid-table-viewport"]'
@@ -857,7 +856,7 @@ const DataGridTableViewport = ({
     latestRef.current = { table, autoSize };
   });
 
-  const syncFillWidth = useCallback(() => {
+  const syncAutoSizeWidth = useCallback(() => {
     const node = viewportNodeRef.current;
     if (!node) return;
 
@@ -880,7 +879,7 @@ const DataGridTableViewport = ({
 
       const measure = () => {
         containerWidthRef.current = measurementTarget.clientWidth;
-        syncFillWidth();
+        syncAutoSizeWidth();
       };
 
       measure();
@@ -891,12 +890,12 @@ const DataGridTableViewport = ({
         stopContainerObserverRef.current = () => observer.disconnect();
       }
     },
-    [isColumnsResizable, syncFillWidth, viewportRef]
+    [isColumnsResizable, syncAutoSizeWidth, viewportRef]
   );
 
   useLayoutEffect(() => {
     if (!isColumnsResizable) return;
-    syncFillWidth();
+    syncAutoSizeWidth();
   });
 
   return (
