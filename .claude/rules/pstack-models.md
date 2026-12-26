@@ -3,7 +3,7 @@
 # budget: small (medium)
 feature, refactoring: opus low
 bug-fix: opus low
-perf-issue: opus high
+perf-issue: opus medium
 hillclimb: opus medium
 judgment and prose: inherit-parent
 arena runners: opus medium, sonnet medium
