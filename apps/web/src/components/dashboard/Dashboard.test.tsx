@@ -480,6 +480,26 @@ describe('Dashboard', () => {
       });
     });
 
+    it('moves on to the new day when a dashboard left open is looked at again', async () => {
+      await renderDashboard('/dashboard?range=mtd');
+      await waitFor(() => {
+        expect(overviewRequests()).toEqual([
+          `${OVERVIEW_PATH}?from=2026-03-01&to=2026-03-24&shortcut=mtd`,
+        ]);
+      });
+
+      vi.setSystemTime(new Date(2026, 2, 25, 8));
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+
+      await waitFor(() => {
+        expect(overviewRequests()).toContain(
+          `${OVERVIEW_PATH}?from=2026-03-01&to=2026-03-25&shortcut=mtd`
+        );
+      });
+    });
+
     it('prefers the URL’s period over the last visit’s and remembers it', async () => {
       setPeriodCookie('6m');
       const router = await renderDashboard('/dashboard?range=30d');

@@ -1,6 +1,8 @@
 /** @vitest-environment jsdom */
 
 import { act, renderHook } from '@testing-library/react';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useToday } from './use-today';
 
@@ -31,6 +33,11 @@ describe('useToday', () => {
       vi.advanceTimersByTime(61_000);
     });
     expect(result.current).toEqual(new Date(2026, 10, 10));
+  });
+
+  it('is the given day when the server renders', () => {
+    const Day = () => useToday('2026-11-10').getDate();
+    expect(renderToString(createElement(Day))).toBe('10');
   });
 
   it('re-checks when the tab becomes visible again', () => {

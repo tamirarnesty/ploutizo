@@ -75,7 +75,7 @@ export const MembersList = () => {
         <InvitedMemberRow
           key={invitation.id}
           invitation={invitation}
-          now={invitationsQuery.dataUpdatedAt}
+          fetchedAt={invitationsQuery.dataUpdatedAt}
           onRevoke={handleRevoke}
         />
       ))}

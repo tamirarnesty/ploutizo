@@ -10,25 +10,25 @@ import { getExpiryInfo } from './invitationUtils';
 
 interface InvitedMemberRowProps {
   invitation: PendingInvitation;
-  /** When the invitations were fetched, so server and browser count from one instant. */
-  now: number;
+  /** Ages count from here, so server and browser get the same number. */
+  fetchedAt: number;
   onRevoke: (invitationId: string) => void;
 }
 
 export const InvitedMemberRow = ({
   invitation,
-  now,
+  fetchedAt,
   onRevoke,
 }: InvitedMemberRowProps) => {
   // In the local zone, a clock change since the invite can move the count by a day.
-  const invitedAgo = formatDistance(new Date(invitation.createdAt), now, {
+  const invitedAgo = formatDistance(new Date(invitation.createdAt), fetchedAt, {
     addSuffix: true,
     in: tz('UTC'),
   });
   const expiryInfo = getExpiryInfo(
     invitation.expiresAt,
     invitation.status,
-    now
+    fetchedAt
   );
 
   return (

@@ -36,7 +36,12 @@ const subscribe = (onChange: () => void) => {
 
 const getSnapshot = () => toDayKey(new Date());
 
-export const useToday = (): Date => {
-  const dayKey = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+/** `serverDay` (`yyyy-MM-dd`) is the day the server drew, so hydration starts from the same one. */
+export const useToday = (serverDay?: string): Date => {
+  const dayKey = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    () => serverDay ?? getSnapshot()
+  );
   return useMemo(() => parseISO(dayKey), [dayKey]);
 };

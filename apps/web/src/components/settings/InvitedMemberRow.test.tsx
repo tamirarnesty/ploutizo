@@ -25,7 +25,7 @@ describe('InvitedMemberRow', () => {
             createdAt: '2026-10-31T12:00:00.000Z',
             expiresAt: '2026-11-30T12:00:00.000Z',
           }}
-          now={Date.parse('2026-11-03T00:30:00.000Z')}
+          fetchedAt={Date.parse('2026-11-03T00:30:00.000Z')}
           onRevoke={vi.fn()}
         />
       );
