@@ -9,7 +9,18 @@ export const enforceAccessPolicy = async (
   policy: AccessPolicy,
   locationHref: string
 ) => {
-  const session = await queryClient.query(sessionQueryOptions);
+  const session = await queryClient
+    .query(sessionQueryOptions)
+    .catch((error: unknown) => {
+      if (import.meta.env.SSR) {
+        throw error;
+      }
+      // The offline shell can't ask who this is. Its sections report that they didn't load.
+      return undefined;
+    });
+  if (!session) {
+    return;
+  }
   const target = resolveAccessNavigation(session, policy, locationHref);
   if (!target) {
     return;
