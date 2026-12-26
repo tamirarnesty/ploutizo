@@ -1,4 +1,3 @@
-import { defaultShouldDehydrateQuery } from '@tanstack/react-query';
 import { createRouter as createTanStackRouter } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import { getQueryClient } from './lib/queryClient';
@@ -27,8 +26,6 @@ export const getRouter = () => {
   setupRouterSsrQueryIntegration({
     router,
     queryClient,
-    // The server draws a failed query as loading, so the browser has to start there too.
-    dehydrateOptions: { shouldDehydrateQuery: defaultShouldDehydrateQuery },
   });
 
   return router;
