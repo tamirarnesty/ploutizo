@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { sanitizeReturnPath } from '@/lib/access';
+import { sanitizeReturnPath } from '@/lib/access/access-state';
 import { OFFLINE_ENTRY_PATH, allowsOfflineEntry } from './offline-entry';
 import { OFFLINE_RETURN_TO_SEARCH_PARAM } from './offline-navigation';
 

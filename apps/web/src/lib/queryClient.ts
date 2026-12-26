@@ -11,12 +11,6 @@ export type ApiFetchOptions = RequestInit & {
   signal?: AbortSignal;
 };
 
-export const createHouseholdBearerUnavailableError = () => {
-  const error = new Error('Household bearer unavailable');
-  error.name = 'HouseholdBearerUnavailableError';
-  return error;
-};
-
 /**
  * A success response whose body does not match its schema. Deterministic, so it is never retried, and
  * `kind: 'malformed'` classifies it as reportable under ADR 0006. `path` and `issues` are diagnostics for
@@ -67,7 +61,9 @@ const request = async (
 ): Promise<Response> => {
   const token = await getHouseholdBearer();
   if (!token) {
-    throw createHouseholdBearerUnavailableError();
+    const error = new Error('Household bearer unavailable');
+    error.name = 'HouseholdBearerUnavailableError';
+    throw error;
   }
   const res = await fetch(`${getApiBaseUrl()}${path}`, {
     ...options,

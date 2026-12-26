@@ -19,7 +19,7 @@ export const RootDocument = ({ children }: { children: ReactNode }) => {
           <meta key={meta.media} {...meta} />
         ))}
         <HeadContent />
-        {/* A table painted before its rows arrive resizes its columns. */}
+        {/* Paint the page once, with all its content, instead of growing as HTML arrives. */}
         <link rel="expect" href="#page-end" blocking="render" />
         <ScriptOnce>{TIME_ZONE_SCRIPT}</ScriptOnce>
       </head>
