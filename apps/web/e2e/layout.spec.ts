@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPage, testEveryPage } from './pages';
+import { openPage, readErrors, testEveryPage } from './pages';
 import type { Page } from '@playwright/test';
 
 // A late font can still move the wordmark by 0.0001. More is a page moving.
@@ -49,13 +49,7 @@ testEveryPage(async (page, pageCase) => {
       .soft(html?.includes(pageCase.serverHtml), 'the server sent the shell')
       .toBe(true);
   }
-  const errors = await page.pageErrors({ filter: 'all' });
-  expect
-    .soft(
-      errors.map(({ message }) => message),
-      'uncaught errors'
-    )
-    .toEqual([]);
+  expect.soft(await readErrors(page), 'errors').toEqual([]);
   const { total, moved } = await readLayoutShift(page);
   expect
     .soft(total, `layout shift, moved: ${moved}`)

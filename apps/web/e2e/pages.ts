@@ -43,6 +43,27 @@ export const openPage = async (page: Page, { path, content }: PageCase) => {
   return response;
 };
 
+/**
+ * Errors from the app and its API, thrown or logged. The browser logs each
+ * failed request, so a section that fails beside healthy ones is here too.
+ */
+export const readErrors = async (page: Page) => {
+  const logged = await page.consoleMessages({ filter: 'all' });
+  const thrown = await page.pageErrors({ filter: 'all' });
+  return [
+    ...logged
+      .filter(
+        (message) =>
+          message.type() === 'error' &&
+          message.location().url.startsWith('http://localhost') &&
+          // The tests block service workers.
+          !message.text().startsWith('Service worker registration failed')
+      )
+      .map((message) => `${message.text()} ${message.location().url}`),
+    ...thrown.map(({ message }) => message),
+  ];
+};
+
 /** Declares one test for each main page. */
 export const testEveryPage = (
   check: (page: Page, pageCase: PageCase) => Promise<void>
