@@ -4,7 +4,6 @@ import {
   dashboardSearchFromSelection,
   parseCalendarDate,
   resolveDashboardPeriod,
-  toCalendarDate,
 } from '@ploutizo/utils/dashboard-period';
 import type { CalendarDateRange } from '@ploutizo/types';
 import type {
@@ -19,10 +18,9 @@ const dashboardRouteApi = getRouteApi('/_layout/dashboard');
 
 /** The period and spend trend mode the URL names, and setters that change them. */
 export const useDashboardSearch = () => {
-  const { periodSelection, spendTrendMode } =
+  const { periodSelection, spendTrendMode, today } =
     dashboardRouteApi.useRouteContext();
   const navigate = useNavigate({ from: '/dashboard' });
-  const today = toCalendarDate(new Date());
 
   const period = useMemo(
     () => resolveDashboardPeriod(periodSelection, parseCalendarDate(today)),

@@ -56,6 +56,30 @@ testEveryPage(async (page, pageCase) => {
     .toBeLessThanOrEqual(MAX_SHIFT);
 });
 
+// A server a day off loads another period than the browser asks for.
+test('/dashboard fetches no other period after loading', async ({
+  page,
+  timezoneId,
+}) => {
+  test.skip(!timezoneId, 'needs a zone on another date than the server');
+  const dashboard = {
+    path: '/dashboard',
+    content: page.getByRole('cell', { name: 'Pizzeria refund' }),
+  };
+  // The server learns the zone from the first visit.
+  await openPage(page, dashboard);
+  const fetchedAgain: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/dashboard/overview')) {
+      fetchedAgain.push(request.url());
+    }
+  });
+
+  await openPage(page, dashboard);
+
+  expect(fetchedAgain).toEqual([]);
+});
+
 test('the shift recorder sees an element that moves', async ({ page }) => {
   await recordLayoutShifts(page);
   await page.goto('/accounts');

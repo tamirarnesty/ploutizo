@@ -7,6 +7,7 @@ import { LayoutDashboard } from 'lucide-react';
 import {
   DEFAULT_DASHBOARD_PERIOD,
   dashboardSearchFromSelection,
+  parseCalendarDate,
   resolveDashboardPeriod,
   selectionFromDashboardSearch,
 } from '@ploutizo/utils/dashboard-period';
@@ -20,6 +21,7 @@ import { readPersistedDashboardPeriod } from '@/lib/dashboard-period/cookie';
 import { validateDashboardSearch } from '@/lib/dashboard-period/validateDashboardSearch';
 import { DEFAULT_SPEND_TREND_MODE } from '@/lib/spend-trend-mode';
 import { readPersistedSpendTrendMode } from '@/lib/spend-trend-mode/cookie';
+import { calendarDateIn } from '@/lib/time-zone/visitor-time-zone';
 
 export const Route = createFileRoute('/_layout/dashboard')({
   staticData: {
@@ -37,7 +39,7 @@ export const Route = createFileRoute('/_layout/dashboard')({
   loaderDeps: ({ search: { range, from, to } }) => ({ range, from, to }),
   // A URL missing the period or the mode redirects to the viewer's last ones, else the defaults, so the URL
   // always names both and a shared link opens on the same chart.
-  beforeLoad: ({ search }) => {
+  beforeLoad: ({ context, search }) => {
     const periodSelection = selectionFromDashboardSearch(search);
     const spendTrendMode = search.trend;
     if (!periodSelection || !spendTrendMode) {
@@ -57,13 +59,14 @@ export const Route = createFileRoute('/_layout/dashboard')({
         replace: true,
       });
     }
-    return { periodSelection, spendTrendMode };
+    const today = calendarDateIn(context.timeZone);
+    return { periodSelection, spendTrendMode, today };
   },
   loader: ({ context }) =>
     whenHouseholdLoaderReady(context, async () => {
       const period = resolveDashboardPeriod(
         context.periodSelection,
-        new Date()
+        parseCalendarDate(context.today)
       );
       await Promise.all([
         context.queryClient.ensureQueryData(

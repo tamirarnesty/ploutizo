@@ -12,6 +12,7 @@ import { readCookie } from '@/lib/cookies/persistent-cookie';
 import { CommandPaletteProvider } from '@/lib/command';
 import { activeImportDraftsQueryOptions } from '@/lib/data-access/imports';
 import { resolveMainContentLayout } from '@/lib/layout/main-content-layout';
+import { visitorTimeZone } from '@/lib/time-zone/visitor-time-zone';
 import { AppSidebar } from '../components/AppSidebar';
 import { TopBar } from '../components/TopBar';
 import { useThemeKeyboardShortcut } from '../hooks/useThemeKeyboardShortcut';
@@ -59,6 +60,8 @@ const LayoutShell = () => {
 export const Route = createFileRoute('/_layout')({
   beforeLoad: async ({ context, location }) => {
     await enforceAccessPolicy(context, 'active-household', location.href);
+    // Worked out here so hydration formats dates in the zone the server used.
+    return { timeZone: visitorTimeZone() };
   },
   loader: async ({ context }) => {
     await whenHouseholdLoaderReady(context, () =>
