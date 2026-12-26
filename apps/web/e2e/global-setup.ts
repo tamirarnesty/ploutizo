@@ -50,8 +50,6 @@ const signInAndDraft = async (config: FullConfig) => {
   await page.waitForURL(/\/import\/[0-9a-f-]{36}$/);
   await page.context().storageState({ path: storageState as string });
   process.env.E2E_DRAFT_PATH = new URL(page.url()).pathname;
-  // A Clerk request still being intercepted at close is logged with its token.
-  await page.context().unrouteAll({ behavior: 'wait' });
   await browser.close();
 };
 

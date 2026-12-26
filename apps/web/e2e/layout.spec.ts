@@ -33,23 +33,20 @@ const recordLayoutShifts = (page: Page) =>
     }).observe({ type: 'layout-shift', buffered: true });
   });
 
-const expectNoLayoutShift = async (page: Page) => {
-  const shifts = await page.evaluate(() => window.layoutShifts);
-  const total = shifts.reduce((sum, { value }) => sum + value, 0);
-  const moved = shifts.flatMap((shift) => shift.moved).join(', ');
-  expect
-    .soft(total, `layout shift, moved: ${moved}`)
-    .toBeLessThanOrEqual(MAX_SHIFT);
-};
+const readLayoutShift = (page: Page) =>
+  page.evaluate(() => ({
+    total: window.layoutShifts.reduce((sum, { value }) => sum + value, 0),
+    moved: window.layoutShifts.flatMap(({ moved }) => moved).join(', '),
+  }));
 
-testEveryPage(async (page, path, serverHtml) => {
+testEveryPage(async (page, pageCase) => {
   await recordLayoutShifts(page);
 
-  const response = await openPage(page, path);
-  if (serverHtml) {
+  const response = await openPage(page, pageCase);
+  if (pageCase.serverHtml) {
     const html = await response?.text();
     expect
-      .soft(html?.includes(serverHtml), 'the server sent the page content')
+      .soft(html?.includes(pageCase.serverHtml), 'the server sent the shell')
       .toBe(true);
   }
   const errors = await page.pageErrors({ filter: 'all' });
@@ -59,19 +56,22 @@ testEveryPage(async (page, path, serverHtml) => {
       'uncaught errors'
     )
     .toEqual([]);
-  await expectNoLayoutShift(page);
+  const { total, moved } = await readLayoutShift(page);
+  expect
+    .soft(total, `layout shift, moved: ${moved}`)
+    .toBeLessThanOrEqual(MAX_SHIFT);
 });
 
-// Fails the run if the observer above ever stops seeing movement.
-test.fail('catches an element that moves', async ({ page }) => {
+test('the shift recorder sees an element that moves', async ({ page }) => {
   await recordLayoutShifts(page);
-  await openPage(page, '/accounts');
+  await page.goto('/accounts');
   await page
-    .locator('main')
+    .getByRole('main')
     .first()
     .evaluate((main) => {
       main.style.paddingTop = '200px';
     });
-  await page.waitForTimeout(500);
-  await expectNoLayoutShift(page);
+  await expect
+    .poll(async () => (await readLayoutShift(page)).total)
+    .toBeGreaterThan(MAX_SHIFT);
 });
