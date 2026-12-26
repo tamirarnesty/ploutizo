@@ -85,6 +85,18 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
   });
 
   it.each([
+    "{isAlert ? 'alertdialog' : 'dialog'}",
+    '{`dialog`}',
+    '{`${isAlert ? "alertdialog" : "dialog"}`}',
+  ])('bans the hand-made dialog role=%s', (role) => {
+    expect(
+      ruleIds(
+        `export const A = ({ isAlert }: { isAlert: boolean }) => <div role=${role} data-alert={isAlert} />;`
+      )
+    ).toContain('ploutizo/no-raw-controls');
+  });
+
+  it.each([
     'dark:hover:bg-red-500/20',
     'border-l-emerald-300',
     'text-white',
@@ -92,6 +104,8 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
     'bg-[oklch(0.5_0.1_200)]',
     'text-(--color-red-500)',
     'fill-[var(--color-sky-400)]',
+    'text-(--color-white)',
+    'bg-[var(--color-black)]',
     'shadow-[0_1px_2px_rgb(0_0_0/0.1)]',
     'shadow-[0_0_var(--blur)_#fff]',
     'bg-[linear-gradient(var(--a),#fff)]',
@@ -120,9 +134,13 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
   it('allows raw elements in test stubs only', () => {
     const code = 'export const A = () => <input aria-label="Amount" />;';
     expect(ruleIds(code)).toContain('ploutizo/no-raw-controls');
-    expect(ruleIds(code, 'src/test/mockInputGroup.tsx')).not.toContain(
-      'ploutizo/no-raw-controls'
-    );
+    for (const filename of [
+      'src/test/mockInputGroup.tsx',
+      'src/lib/amount.test.tsx',
+      'src/lib/amount.spec.tsx',
+    ]) {
+      expect(ruleIds(code, filename)).not.toContain('ploutizo/no-raw-controls');
+    }
   });
 
   it('allows the sanctioned fetch site in queryClient', () => {

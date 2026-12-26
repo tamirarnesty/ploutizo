@@ -119,6 +119,9 @@ const UI_REPLACEMENTS = {
   td: 'TableCell',
 };
 
+const HTML_ROLE =
+  "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role']";
+
 const noRawControls = {
   meta: {
     type: 'problem',
@@ -141,23 +144,18 @@ const noRawControls = {
         if (Object.hasOwn(UI_REPLACEMENTS, tag)) {
           report(node, `<${tag}>`, UI_REPLACEMENTS[tag]);
         }
-        if (!/^[a-z]/.test(tag)) return;
-        for (const attribute of node.attributes) {
-          if (attribute.name?.name !== 'role') continue;
-          const role =
-            attribute.value?.expression?.value ?? attribute.value?.value;
-          if (role === 'dialog' || role === 'alertdialog') {
-            report(attribute, `role="${role}"`, UI_REPLACEMENTS.dialog);
-          }
-        }
       },
+      [`${HTML_ROLE} Literal[value=/^(alert)?dialog$/]`]: (node) =>
+        report(node, `role="${node.value}"`, UI_REPLACEMENTS.dialog),
+      [`${HTML_ROLE} TemplateElement[value.raw=/^(alert)?dialog$/]`]: (node) =>
+        report(node, `role="${node.value.raw}"`, UI_REPLACEMENTS.dialog),
     };
   },
 };
 
 const PALETTE_COLOUR =
   '(?:slate|gray|zinc|neutral|stone|mauve|olive|mist|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|[1-9]00|950)';
-const COLOUR_LITERAL = `(?:(?<!url\\(['"]?)#[\\da-f]{3,8}\\b|(?<![a-z-])(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\\(|--color-${PALETTE_COLOUR}\\b)`;
+const COLOUR_LITERAL = `(?:(?<!url\\(['"]?)#[\\da-f]{3,8}\\b|(?<![a-z-])(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\\(|--color-(?:${PALETTE_COLOUR}|black|white)\\b)`;
 const COLOUR_UTILITY =
   '(?:bg|text|border(?:-[xytrblse])?|divide|outline|ring|ring-offset|inset-ring|shadow|inset-shadow|drop-shadow|text-shadow|fill|stroke|from|via|to|decoration|accent|caret|placeholder)';
 const HARDCODED_CLASS = new RegExp(

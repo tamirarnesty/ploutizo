@@ -20,7 +20,7 @@ const nextModulePath = '^next($|\\/)';
 
 const testFiles = [
   'src/test/**/*.{ts,tsx}',
-  '**/*.test.{ts,tsx}',
+  '**/*.{test,spec}.{ts,tsx}',
   '**/*TestHarness.{ts,tsx}',
 ];
 
