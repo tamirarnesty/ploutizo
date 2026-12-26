@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useUser } from '@clerk/tanstack-react-start';
+import { useQuery } from '@tanstack/react-query';
 import { ItemGroup } from '@ploutizo/ui/components/item';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { Text } from '@ploutizo/ui/components/text';
@@ -8,6 +8,7 @@ import {
   useRemoveMember,
   useRevokeInvitation,
 } from '@/lib/data-access/org';
+import { sessionQueryOptions } from '@/lib/access/session';
 import { useGetHouseholdMembers } from '@/lib/data-access/household';
 import { InvitedMemberRow } from './InvitedMemberRow';
 import { MemberRow } from './MemberRow';
@@ -17,7 +18,15 @@ export const MembersList = () => {
   // Per D-13: BOTH queries called unconditionally at top level — no waterfall.
   const membersQuery = useGetHouseholdMembers();
   const invitationsQuery = useGetOrgInvitations();
-  const { user } = useUser();
+  // The session is in the server's HTML; Clerk's user arrives after it.
+  const { data: session } = useQuery({
+    ...sessionQueryOptions,
+    enabled: false,
+  });
+  const signedInMemberId =
+    session && session.status !== 'signed-out'
+      ? session.signedInMemberId
+      : null;
   const removeMutation = useRemoveMember();
   const revokeMutation = useRevokeInvitation();
 
@@ -67,7 +76,7 @@ export const MembersList = () => {
           key={member.id}
           member={member}
           household={members}
-          isCurrentUser={member.externalId === user?.id}
+          isCurrentUser={member.externalId === signedInMemberId}
           onRemove={handleRemove}
         />
       ))}
