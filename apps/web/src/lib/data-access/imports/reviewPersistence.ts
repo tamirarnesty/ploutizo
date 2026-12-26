@@ -22,7 +22,10 @@ import {
   mergeImportDraftRefundTargetFacts,
   resolveRefundTargetFactRemovals,
 } from './mergeImportDraftRefundTargetFacts';
-import { getPendingImportDraftPatchStore } from './pendingImportDraftPatches';
+import {
+  getPendingImportDraftPatchStore,
+  pendingImportDraftPatchesName,
+} from './pendingImportDraftPatches';
 import { rederiveImportDraftWorkingCopy } from './rederiveImportDraftWorkingCopy';
 import type { PendingImportDraftPatch } from './pendingImportDraftPatches';
 import type { ImportDraftRowBatchUpdate } from './fetchUpdateImportDraftRows';
@@ -267,7 +270,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
 
   const channel =
     typeof BroadcastChannel !== 'undefined'
-      ? new BroadcastChannel(`ploutizo-pending-import:${draftId}`)
+      ? new BroadcastChannel(pendingImportDraftPatchesName(draftId))
       : null;
 
   const putEntry = (entry: PendingImportDraftPatch, broadcast: boolean) => {

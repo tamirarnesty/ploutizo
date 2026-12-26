@@ -6,6 +6,8 @@ import {
   openDatabase,
 } from '@tanstack/db';
 import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
+import { sessionQueryOptions } from '@/lib/access/session';
+import { getQueryClient } from '@/lib/queryClient';
 
 /**
  * Durable pending edits for one draft, keyed by row. Each entry holds the
@@ -33,11 +35,11 @@ export interface PendingImportDraftPatchStore {
 
 const memoryStores = new Map<string, Map<string, PendingImportDraftPatch>>();
 
-const createMemoryStore = (draftId: string): PendingImportDraftPatchStore => {
-  let entries = memoryStores.get(draftId);
+const createMemoryStore = (name: string): PendingImportDraftPatchStore => {
+  let entries = memoryStores.get(name);
   if (!entries) {
     entries = new Map();
-    memoryStores.set(draftId, entries);
+    memoryStores.set(name, entries);
   }
   const store = entries;
   return {
@@ -58,14 +60,13 @@ const createMemoryStore = (draftId: string): PendingImportDraftPatchStore => {
   };
 };
 
-const DB_PREFIX = 'ploutizo-pending-import:';
 const STORE_NAME = 'patches';
 const OPEN_TIMEOUT_MS = 2000;
 
 const createIndexedDbStore = async (
-  draftId: string
+  name: string
 ): Promise<PendingImportDraftPatchStore> => {
-  const opened = openDatabase(`${DB_PREFIX}${draftId}`, 1, (db) => {
+  const opened = openDatabase(name, 1, (db) => {
     createObjectStore(db, STORE_NAME, { keyPath: 'rowId' });
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -106,39 +107,35 @@ const createIndexedDbStore = async (
 const storePromises = new Map<string, Promise<PendingImportDraftPatchStore>>();
 
 /**
- * One store per draft. IndexedDB when available, in-memory otherwise
+ * Names one draft's edits after the member who typed them, so they outlive a
+ * sign-out or a household switch and no other member reads or sends them. The
+ * offline shell has no member, and no rows to edit either.
+ */
+export const pendingImportDraftPatchesName = (draftId: string) => {
+  const session = getQueryClient().getQueryData(sessionQueryOptions.queryKey);
+  const memberId =
+    session && session.status !== 'signed-out'
+      ? session.signedInMemberId
+      : 'nobody';
+  return `ploutizo-pending-import:${memberId}:${draftId}`;
+};
+
+/**
+ * One store per member and draft. IndexedDB when available, in-memory otherwise
  * (private browsing, blocked opens). Both keep entries for the page's
  * lifetime; only IndexedDB survives reloads.
  */
 export const getPendingImportDraftPatchStore = (
   draftId: string
 ): Promise<PendingImportDraftPatchStore> => {
-  const existing = storePromises.get(draftId);
+  const name = pendingImportDraftPatchesName(draftId);
+  const existing = storePromises.get(name);
   if (existing) return existing;
-  const created = createIndexedDbStore(draftId).catch(() =>
-    createMemoryStore(draftId)
+  const created = createIndexedDbStore(name).catch(() =>
+    createMemoryStore(name)
   );
-  storePromises.set(draftId, created);
+  storePromises.set(name, created);
   return created;
-};
-
-/**
- * Clears every draft's edits this browser holds, whichever page load stored
- * them, so field values never outlive the session that typed them.
- */
-export const clearStoredPendingImportDraftPatches = async () => {
-  const databases = await indexedDB.databases();
-  await Promise.all(
-    databases.map(async ({ name }) => {
-      if (name?.startsWith(DB_PREFIX)) {
-        const store = await getPendingImportDraftPatchStore(
-          name.slice(DB_PREFIX.length)
-        );
-        // One draft failing must not end the wait for the others.
-        await store.clear().catch(() => undefined);
-      }
-    })
-  );
 };
 
 /** Test seam: drop cached store handles so a fresh backend can be chosen. */

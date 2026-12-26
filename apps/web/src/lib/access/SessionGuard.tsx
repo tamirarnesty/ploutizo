@@ -1,7 +1,6 @@
 import { useAuth } from '@clerk/tanstack-react-start';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { clearStoredPendingImportDraftPatches } from '@/lib/data-access/imports/pendingImportDraftPatches';
 import { releaseAllReviewPersistence } from '@/lib/data-access/imports/reviewPersistence';
 import { sessionQueryOptions } from './session';
 import type { AccessState } from './access-state';
@@ -26,10 +25,6 @@ const hasLeft = (
   );
 };
 
-// Best effort: a failure here must not keep the old page up.
-const dropStoredDraftEdits = () =>
-  clearStoredPendingImportDraftPatches().catch(() => undefined);
-
 export const SessionGuard = ({ children }: { children: ReactNode }) => {
   const { isLoaded, userId, orgId } = useAuth();
   const { data: session } = useQuery({
@@ -39,22 +34,13 @@ export const SessionGuard = ({ children }: { children: ReactNode }) => {
   const changed =
     isLoaded && session !== undefined && hasLeft(session, userId, orgId);
 
-  // Signing out loads a signed-out page, often before this one sees the change.
-  const drawnSignedOut = session?.status === 'signed-out';
-  useEffect(() => {
-    if (drawnSignedOut) {
-      void dropStoredDraftEdits();
-    }
-  }, [drawnSignedOut]);
-
   useEffect(() => {
     if (!changed) {
       return;
     }
-    // A reload drops everything in memory. Until it happens a scheduled save can
-    // still fire, and unsent draft edits are also in IndexedDB.
+    // A scheduled save can still fire until the reload.
     releaseAllReviewPersistence();
-    void dropStoredDraftEdits().finally(() => window.location.reload());
+    window.location.reload();
   }, [changed]);
 
   return changed ? null : children;

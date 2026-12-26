@@ -132,7 +132,7 @@ test('a write sent as the household switches lands in the household on screen', 
     expect(await tokenHousehold(response.request())).toBe(drawn);
     await expect.poll(() => reloads, 'the page reloads itself').toBe(1);
     await expect(page.locator('main'), 'nothing stays drawn').toHaveCount(0);
-    await expect.poll(() => storedDraftEdits(page)).toBe(0);
+    expect(await storedDraftEdits(page), 'draft edits stay').toBe(1);
   } finally {
     await page.evaluate(
       async ({ household, category, created }) => {
@@ -161,30 +161,53 @@ test('a write sent as the household switches lands in the household on screen', 
   }
 });
 
-test('signing out drops draft edits that were never saved', async ({
+test('an unsaved draft edit waits for the member who typed it', async ({
   page,
 }) => {
-  await signInToApp(page, EMAIL);
-  // Saving fails, so the edit stays in the browser and the draft is untouched.
+  // Three sign-ins, one after the other.
+  test.setTimeout(90_000);
+  // Saving fails, so each edit stays in the browser and the draft is untouched.
   await page.route('**/api/imports/drafts/*/rows', (route) =>
     route.abort('connectionfailed')
   );
-  await page.goto(process.env.E2E_DRAFT_PATH!);
+  const openDraft = async (email: string) => {
+    await signInToApp(page, email);
+    await page.goto(process.env.E2E_DRAFT_PATH!);
+  };
+  const nextSave = async () => {
+    const request = await page.waitForRequest('**/api/imports/drafts/*/rows');
+    return request.postDataJSON().rows as unknown;
+  };
+  const signOut = async () => {
+    await openUserMenuAndSignOut(page);
+    // Only the signed-out page draws the form. The address changes before it loads.
+    await expect(page.locator('.cl-formButtonPrimary')).toBeVisible();
+  };
   const description = page
     .getByRole('textbox', { name: /^Description for / })
     .first();
-  await description.fill('Edited before signing out');
+  const id = expect.any(String);
+
+  await openDraft(EMAIL);
+  const imported = await description.inputValue();
+  await description.fill('Edited by Ada');
   await description.blur();
   await expect.poll(() => storedDraftEdits(page)).toBe(1);
-  // A later page load, which never opens the draft.
-  await page.goto('/accounts');
-  await clerk.loaded({ page });
+  await signOut();
 
-  await openUserMenuAndSignOut(page);
+  await openDraft(SECOND_EMAIL);
+  const alansSave = nextSave();
+  const amount = page.getByRole('textbox', { name: /^Amount for / }).first();
+  await amount.fill('50.00');
+  await amount.blur();
+  expect(await alansSave).toEqual([{ id, reviewAmount: 5000 }]);
+  await expect(description).toHaveValue(imported);
+  await signOut();
 
-  // Only the signed-out page draws the form. The address changes before it loads.
-  await expect(page.locator('.cl-formButtonPrimary')).toBeVisible();
-  await expect.poll(() => storedDraftEdits(page)).toBe(0);
+  const adasSave = nextSave();
+  await openDraft(EMAIL);
+  await expect(description).toHaveValue('Edited by Ada');
+  expect(await adasSave).toEqual([{ id, reviewDescription: 'Edited by Ada' }]);
 });
 
 test('signing out in another tab takes the household off this one', async ({

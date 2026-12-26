@@ -31,7 +31,7 @@ A navigation rule derived from **access state** alone: guest, signed-in, or acti
 _Avoid_: Auth guard, route authorization
 
 **Access working set**:
-Household data the web app is treating as live for this **access state**. A change of **signed-in member** or **active household** loads a new page and drops edits not yet saved, and so does signing out.
+Household data the web app is treating as live for this **access state**. A change of **signed-in member** or **active household** loads a new page, and so does signing out. Edits a form has not saved are lost; **Review persistence** keeps its own.
 _Avoid_: Session cache, identity-scoped query keys, hot-swap
 
 **Household principal**:
@@ -197,7 +197,7 @@ The actual transaction value selected during **Review import**, either accepted 
 _Avoid_: Temporary override, display-only value, unsaved local-only edit
 
 **Review persistence**:
-The draft-scoped lifecycle of saving **reviewed import values** while the user is in **Review import**. Edits wait briefly so nearby changes save together, then the draft is **saving**, **saved**, or **failed**. A failed save keeps the user's edits and can be retried. **Continue** and leaving Review first commit any pending edits instead of waiting out the delay. One **Review persistence** exists per **import draft** and ends when the draft's review ends.
+The draft-scoped lifecycle of saving **reviewed import values** while the user is in **Review import**. Edits wait briefly so nearby changes save together, then the draft is **saving**, **saved**, or **failed**. A failed save keeps the user's edits and can be retried. **Continue** and leaving Review first commit any pending edits instead of waiting out the delay. Unsaved edits stay in the browser for the **signed-in member** who typed them, through signing out or switching household, and are sent when that member next opens the draft. No other member sees them. Finalizing or discarding the draft clears them. One **Review persistence** exists per **import draft** and ends when the draft's review ends.
 _Avoid_: Autosave pipeline, paced mutation, persist queue, working-copy sync
 
 **Raw import description**:

@@ -5,10 +5,12 @@ import {
   makeImportDraftRow,
   toPersistedImportDraftRow,
 } from '@/components/imports/test-fixtures/importDraft';
+import { sessionQueryOptions } from '@/lib/access/session';
 import { getQueryClient } from '@/lib/queryClient';
 import { fetchUpdateImportDraftRows } from './fetchUpdateImportDraftRows';
 import {
   getPendingImportDraftPatchStore,
+  pendingImportDraftPatchesName,
   resetPendingImportDraftPatchStoresForTests,
 } from './pendingImportDraftPatches';
 import { getImportReviewRowEvaluation } from './importReviewEvaluations';
@@ -638,7 +640,7 @@ describe('Review persistence', () => {
       const persistence = getReviewPersistence(draftId);
       persistence.edit('row_1', { reviewDescription: 'Tab A' });
       const otherTab = new BroadcastChannel(
-        `ploutizo-pending-import:${draftId}`
+        pendingImportDraftPatchesName(draftId)
       );
       otherTab.postMessage({
         rowId: 'row_1',
@@ -998,7 +1000,6 @@ describe('Review persistence', () => {
       expect(persistence.getSnapshot().status).toBe('saving');
 
       releaseAllReviewPersistence();
-      await (await getPendingImportDraftPatchStore(draftId)).clear();
       resolveSave?.(
         savedRow({
           reviewDescription: 'Held across switch',
@@ -1008,14 +1009,54 @@ describe('Review persistence', () => {
       await inFlightSave;
       await vi.advanceTimersByTimeAsync(0);
 
-      // The stale save landing confirms nothing, and no edit stays on disk.
+      // The stale save landing confirms nothing, so the edit stays stored.
       expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(1);
       const store = await getPendingImportDraftPatchStore(draftId);
-      expect(await store.list()).toEqual([]);
-      expect(getReviewPersistence(draftId).getSnapshot()).toMatchObject({
-        status: 'idle',
-        pendingCount: 0,
+      expect(await store.list()).toEqual([
+        expect.objectContaining({
+          rowId: 'row_1',
+          patch: { reviewDescription: 'Held across switch' },
+        }),
+      ]);
+    });
+
+    it('keeps an edit for the member who typed it, out of reach of another', async () => {
+      const openAs = async (signedInMemberId: string) => {
+        getQueryClient().setQueryData(sessionQueryOptions.queryKey, {
+          status: 'signed-in-with-active-household',
+          signedInMemberId,
+          activeHouseholdId: 'home',
+        });
+        const persistence = getReviewPersistence(draftId);
+        await persistence.flush();
+        return persistence;
+      };
+      const collection = await loadCollection();
+      vi.mocked(fetchUpdateImportDraftRows).mockRejectedValue(
+        new TypeError('Failed to fetch')
+      );
+      const ada = await openAs('ada');
+      ada.edit('row_1', { reviewDescription: 'Typed by Ada' });
+      await vi.waitFor(async () => {
+        const store = await getPendingImportDraftPatchStore(draftId);
+        expect(await store.list()).toHaveLength(1);
       });
+      releaseAllReviewPersistence();
+
+      const alan = await openAs('alan');
+
+      expect(alan.getSnapshot().pendingCount).toBe(0);
+      expect(fetchUpdateImportDraftRows).not.toHaveBeenCalled();
+      expect(collection.get('row_1')?.reviewDescription).toBe('Coffee');
+      releaseAllReviewPersistence();
+
+      await openAs('ada');
+
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+        draftId,
+        [{ id: 'row_1', reviewDescription: 'Typed by Ada' }],
+        expect.any(String)
+      );
     });
   });
 
