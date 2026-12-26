@@ -1,4 +1,3 @@
-import '@/lib/access/working-set-cleanup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BatchUpdateImportDraftRowsResult } from '@ploutizo/validators';
 import {
@@ -6,17 +5,15 @@ import {
   makeImportDraftRow,
   toPersistedImportDraftRow,
 } from '@/components/imports/test-fixtures/importDraft';
-import {
-  getActiveQueryClient,
-  replaceActiveWorkingSet,
-  resetWorkingSetRegistryForTests,
-} from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import { fetchUpdateImportDraftRows } from './fetchUpdateImportDraftRows';
 import {
+  clearAllPendingImportDraftPatchStores,
   getPendingImportDraftPatchStore,
   resetPendingImportDraftPatchStoresForTests,
 } from './pendingImportDraftPatches';
 import { getImportReviewRowEvaluation } from './importReviewEvaluations';
+import { endImportDraftReviewRuntime } from './releaseImportDraftReviewRuntime';
 import {
   endImportDraftRowsCollections,
   getImportDraftRowsCollection,
@@ -64,7 +61,7 @@ const savedRow = (
   }) satisfies BatchUpdateImportDraftRowsResult;
 
 const loadCollection = async (source = draft) => {
-  getActiveQueryClient().setQueryData(importDraftQueryKey(source.id), source);
+  getQueryClient().setQueryData(importDraftQueryKey(source.id), source);
   applyImportDraftSnapshot(source.id, source);
   vi.mocked(fetchImportDraft).mockResolvedValue(source);
   const collection = getImportDraftRowsCollection(source.id);
@@ -79,7 +76,7 @@ const waitOutPace = async () => {
 
 describe('Review persistence', () => {
   beforeEach(() => {
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
     vi.mocked(fetchImportDraft).mockReset();
     vi.mocked(fetchUpdateImportDraftRows).mockReset();
   });
@@ -89,8 +86,7 @@ describe('Review persistence', () => {
     releaseAllReviewPersistence();
     await endImportDraftRowsCollections();
     resetPendingImportDraftPatchStoresForTests();
-    resetWorkingSetRegistryForTests();
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
   });
 
   describe('edit', () => {
@@ -908,13 +904,13 @@ describe('Review persistence', () => {
     });
   });
 
-  describe('working-set switch', () => {
-    it('does not mark the row saving when the scope is stale at commit', async () => {
+  describe('leaving the household', () => {
+    it('does not save an edit still pending when persistence is released', async () => {
       await loadCollection();
       vi.useFakeTimers();
       const persistence = getReviewPersistence(draftId);
-      persistence.edit('row_1', { reviewDescription: 'Stale scope' });
-      replaceActiveWorkingSet();
+      persistence.edit('row_1', { reviewDescription: 'Never sent' });
+      endImportDraftReviewRuntime();
       await waitOutPace();
 
       expect(fetchUpdateImportDraftRows).not.toHaveBeenCalled();
@@ -944,7 +940,8 @@ describe('Review persistence', () => {
       await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
       expect(persistence.getSnapshot().status).toBe('saving');
 
-      replaceActiveWorkingSet();
+      endImportDraftReviewRuntime();
+      await clearAllPendingImportDraftPatchStores();
       resolveSave?.(
         savedRow({
           reviewDescription: 'Held across switch',
@@ -954,15 +951,8 @@ describe('Review persistence', () => {
       await inFlightSave;
       await vi.advanceTimersByTimeAsync(0);
 
-      // The stale save landing proves nothing and confirms nothing.
+      // The stale save landing confirms nothing, and no edit stays on disk.
       expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(1);
-      expect(
-        getImportDraftRowsCollection(draftId).get('row_1')
-      ).toBeUndefined();
-
-      // Working-set replacement ends the session: pending stores clear so
-      // edited field values never sit at rest beyond their owning session.
-      await vi.advanceTimersByTimeAsync(0);
       const store = await getPendingImportDraftPatchStore(draftId);
       expect(await store.list()).toEqual([]);
       expect(getReviewPersistence(draftId).getSnapshot()).toMatchObject({

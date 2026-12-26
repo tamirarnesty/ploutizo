@@ -1,12 +1,11 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { householdMembersQueryOptions } from '@/lib/data-access/household/useGetHouseholdMembers';
 import { apiSend } from '@/lib/queryClient';
 import { orgInvitationsQueryKey } from './useGetOrgInvitations';
 
 export const useInviteMember = () => {
   const qc = useQueryClient();
-  return useHouseholdMutation({
+  return useMutation({
     mutationFn: (email: string) =>
       apiSend('/api/households/invitations', {
         method: 'POST',

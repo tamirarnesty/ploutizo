@@ -1,10 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { dataEnvelope, householdSettingsSchema } from '@ploutizo/validators';
 import type {
   HouseholdSettings,
   UpdateHouseholdSettingsInput,
 } from '@ploutizo/validators';
-import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 import { householdSettingsQueryOptions } from './useGetHouseholdSettings';
 
@@ -21,7 +20,7 @@ export const updateHouseholdSettings = async (
 
 export const useUpdateHouseholdSettings = () => {
   const qc = useQueryClient();
-  return useHouseholdMutation({
+  return useMutation({
     mutationFn: updateHouseholdSettings,
     onMutate: async () => {
       await qc.cancelQueries({

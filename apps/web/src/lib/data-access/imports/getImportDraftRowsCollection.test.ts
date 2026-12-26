@@ -3,7 +3,7 @@ import {
   makeImportDraft,
   makeImportDraftRow,
 } from '@/components/imports/test-fixtures/importDraft';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import {
   endImportDraftRowsCollections,
   getImportDraftRowsCollection,
@@ -23,15 +23,15 @@ const draft = makeImportDraft({
 
 describe('getImportDraftRowsCollection', () => {
   beforeEach(() => {
-    getActiveQueryClient().clear();
-    getActiveQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
+    getQueryClient().clear();
+    getQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
     vi.mocked(fetchImportDraft).mockReset();
     vi.mocked(fetchImportDraft).mockResolvedValue(draft);
   });
 
   afterEach(async () => {
     await endImportDraftRowsCollections();
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
   });
 
   it('does not reuse a collection that is still being released', async () => {
@@ -62,7 +62,7 @@ describe('getImportDraftRowsCollection', () => {
   });
 
   it('removes cached draft query data when no collection exists', async () => {
-    const queryClient = getActiveQueryClient();
+    const queryClient = getQueryClient();
     expect(queryClient.getQueryData(importDraftQueryKey(draft.id))).toEqual(
       draft
     );

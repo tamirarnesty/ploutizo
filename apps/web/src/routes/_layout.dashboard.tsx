@@ -11,7 +11,7 @@ import {
   resolveDashboardPeriod,
   selectionFromDashboardSearch,
 } from '@ploutizo/utils/dashboard-period';
-import { whenHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
+import { loadForPage } from '@/lib/data-access/loadForPage';
 import { Dashboard } from '@/components/dashboard/Dashboard';
 import { dashboardOverviewQueryOptions } from '@/lib/data-access/dashboard';
 import { householdMembersQueryOptions } from '@/lib/data-access/household';
@@ -62,22 +62,17 @@ export const Route = createFileRoute('/_layout/dashboard')({
     const today = calendarDateIn(context.timeZone);
     return { periodSelection, spendTrendMode, today };
   },
-  loader: ({ context }) =>
-    whenHouseholdLoaderReady(context, async () => {
-      const period = resolveDashboardPeriod(
-        context.periodSelection,
-        parseCalendarDate(context.today)
-      );
-      await Promise.all([
-        context.queryClient.ensureQueryData(
-          dashboardOverviewQueryOptions(period)
-        ),
-        context.queryClient.ensureQueryData(settlementsQueryOptions),
-        context.queryClient.ensureQueryData(householdMembersQueryOptions),
-        context.queryClient.prefetchQuery(
-          dashboardRecentTransactionsQueryOptions
-        ),
-      ]);
-    }),
+  loader: async ({ context }) => {
+    const period = resolveDashboardPeriod(
+      context.periodSelection,
+      parseCalendarDate(context.today)
+    );
+    await Promise.all([
+      loadForPage(context.queryClient, dashboardOverviewQueryOptions(period)),
+      loadForPage(context.queryClient, settlementsQueryOptions),
+      loadForPage(context.queryClient, householdMembersQueryOptions),
+      loadForPage(context.queryClient, dashboardRecentTransactionsQueryOptions),
+    ]);
+  },
   component: Dashboard,
 });

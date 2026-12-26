@@ -1,4 +1,3 @@
-import '@/lib/access/working-set-cleanup';
 import { useEffect } from 'react';
 import {
   act,
@@ -15,7 +14,7 @@ import {
   makeImportDraftRow,
   toPersistedImportDraftRow,
 } from '@/components/imports/test-fixtures/importDraft';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import '@/test/mockTanstackRouter';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 
@@ -36,12 +35,6 @@ import { resetPendingImportDraftPatchStoresForTests } from './pendingImportDraft
 import { fetchImportDraft } from './fetchImportDraft';
 import { useImportReviewSession } from './useImportReviewSession';
 import type * as fetchImportDraftModule from './fetchImportDraft';
-
-vi.mock('@/lib/access/access-context', async () => {
-  const { householdAccessProviderMock } =
-    await import('@/test/householdAccessMock');
-  return householdAccessProviderMock;
-});
 
 vi.mock('./fetchImportDraft', async (importOriginal) => {
   const actual = await importOriginal<typeof fetchImportDraftModule>();
@@ -117,7 +110,7 @@ const hydrateSession = async () => {
 describe('useImportReviewSession', () => {
   beforeEach(() => {
     householdSettingsMock.autoCheckImportRowWhenReady = true;
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
     vi.mocked(fetchImportDraft).mockReset();
     vi.mocked(fetchImportDraft).mockResolvedValue(draft);
     vi.mocked(fetchUpdateImportDraftRows).mockReset();
@@ -151,7 +144,7 @@ describe('useImportReviewSession', () => {
     endImportDraftReviewRuntime();
     await endImportDraftRowsCollections();
     resetPendingImportDraftPatchStoresForTests();
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
   });
 
   it('hydrates slim draft meta and live rows from one draft GET', async () => {
@@ -222,7 +215,7 @@ describe('useImportReviewSession', () => {
   });
 
   it('hydrates live rows from a warm draft cache (hub Continue / post-upload)', async () => {
-    getActiveQueryClient().setQueryData(
+    getQueryClient().setQueryData(
       importDraftQueryKey('draft_session_1'),
       draft
     );
@@ -243,7 +236,7 @@ describe('useImportReviewSession', () => {
   });
 
   it('re-hydrates rows when remount races the previous session cleanup', async () => {
-    getActiveQueryClient().setQueryData(
+    getQueryClient().setQueryData(
       importDraftQueryKey('draft_session_1'),
       draft
     );
@@ -572,7 +565,7 @@ describe('useImportReviewSession', () => {
 
   it('applies selection immediately without flushing pending field persists', async () => {
     const { result, unmount } = await hydrateSession();
-    getActiveQueryClient().setQueryData(importDraftQueryKey(draftId), draft);
+    getQueryClient().setQueryData(importDraftQueryKey(draftId), draft);
     applyImportDraftSnapshot(draftId, draft);
 
     act(() => {

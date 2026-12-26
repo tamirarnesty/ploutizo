@@ -3,7 +3,7 @@ import {
   makeImportDraft,
   makeImportDraftRow,
 } from '@/components/imports/test-fixtures/importDraft';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import { setImportDraftSelection } from './setImportDraftSelection';
 import {
   endImportDraftRowsCollections,
@@ -38,15 +38,15 @@ const draft = makeImportDraft({
 
 describe('resolveImportContinueRowIds', () => {
   beforeEach(() => {
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
     vi.mocked(fetchImportDraft).mockResolvedValue(draft);
-    getActiveQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
+    getQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
     applyImportDraftSnapshot(draft.id, draft);
   });
 
   afterEach(async () => {
     await endImportDraftRowsCollections();
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
   });
 
   it('reads selection from the working copy when the collection is hydrated', async () => {

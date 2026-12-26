@@ -1,15 +1,14 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import { createImportDraftResponseSchema } from '@ploutizo/validators';
 import type { CreateImportDraftInput } from '@ploutizo/validators';
-import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 import { applyImportDraftSnapshot } from './importDraftSessionCollections';
 import { importHistoryQueryKey } from './queryKeys';
 
 export const useCreateImportDraft = () => {
   const qc = useQueryClient();
-  return useHouseholdMutation({
+  return useMutation({
     mutationFn: (body: CreateImportDraftInput) =>
       apiFetch('/api/imports/drafts', createImportDraftResponseSchema, {
         method: 'POST',

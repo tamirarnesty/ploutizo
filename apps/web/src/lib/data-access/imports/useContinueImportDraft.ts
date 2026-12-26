@@ -1,6 +1,6 @@
+import { useMutation } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import type { ImportFinalizePreview } from '@ploutizo/validators';
-import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import type { ApiErrorBody, ApiResponseContractError } from '@/lib/queryClient';
 import { fetchContinueImportDraft } from './fetchContinueImportDraft';
 import { getReviewPersistence } from './reviewPersistence';
@@ -10,7 +10,7 @@ import { getReviewPersistence } from './reviewPersistence';
  * aborted and resolves to `null` instead of surfacing an error.
  */
 export const useContinueImportDraft = (draftId: string) => {
-  const mutation = useHouseholdMutation<
+  const mutation = useMutation<
     ImportFinalizePreview | null,
     ApiErrorBody | ApiResponseContractError,
     { rowIds: string[] }

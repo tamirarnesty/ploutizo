@@ -1,8 +1,7 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { accountSchema, dataEnvelope } from '@ploutizo/validators';
 import type { Account } from '@ploutizo/validators';
-import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 import type { UseQueryResult } from '@tanstack/react-query';
 
@@ -35,5 +34,5 @@ export const accountsQueryOptions = (includeArchived = false) =>
 export const useGetAccounts = (
   includeArchived = false
 ): UseQueryResult<Account[]> => {
-  return useHouseholdQuery(accountsQueryOptions(includeArchived));
+  return useQuery(accountsQueryOptions(includeArchived));
 };

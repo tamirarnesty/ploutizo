@@ -1,10 +1,11 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query';
 import { importHistoryPageSchema } from '@ploutizo/validators';
 import type { ImportHistoryPage } from '@ploutizo/validators';
-import {
-  useHouseholdInfiniteQuery,
-  useHouseholdQuery,
-} from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 import {
   importHistoryInfiniteQueryKey,
@@ -43,7 +44,7 @@ export const importHistoryPageQueryOptions = (
 export const useGetImportHistory = (
   limit = IMPORT_HUB_HISTORY_LIMIT
 ): UseQueryResult<ImportHistoryPage> => {
-  return useHouseholdQuery(importHistoryPageQueryOptions(limit));
+  return useQuery(importHistoryPageQueryOptions(limit));
 };
 
 export const importHistoryInfiniteQueryOptions = infiniteQueryOptions({
@@ -61,4 +62,4 @@ export const importHistoryInfiniteQueryOptions = infiniteQueryOptions({
 });
 
 export const useGetImportHistoryInfinite = () =>
-  useHouseholdInfiniteQuery(importHistoryInfiniteQueryOptions);
+  useInfiniteQuery(importHistoryInfiniteQueryOptions);

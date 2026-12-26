@@ -1,7 +1,10 @@
-import { keepPreviousData, queryOptions } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+} from '@tanstack/react-query';
 import type { DateRangeOperator } from '@ploutizo/types';
 import type { TransactionListResponse } from '@ploutizo/validators';
-import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
 import { fetchTransactions } from './queries';
 import type { UseQueryResult } from '@tanstack/react-query';
 
@@ -34,5 +37,5 @@ export const transactionsQueryOptions = (params: TransactionQueryParams) =>
 export const useGetTransactions = (
   params: TransactionQueryParams
 ): UseQueryResult<TransactionListResponse> => {
-  return useHouseholdQuery(transactionsQueryOptions(params));
+  return useQuery(transactionsQueryOptions(params));
 };

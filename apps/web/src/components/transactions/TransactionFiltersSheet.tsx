@@ -13,7 +13,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@ploutizo/ui/components/sheet';
-import { useToday } from '@ploutizo/ui/hooks/use-today';
+import { useVisitorToday } from '@/lib/time-zone/useVisitorToday';
 import { TransactionDateEditor } from './TransactionDateFilterControl';
 import {
   dateFilterFromSearch,
@@ -179,7 +179,7 @@ export const TransactionFiltersSheet = ({
   activeFilterCount,
   onClearAllFilters,
 }: TransactionFiltersSheetProps) => {
-  const today = useToday();
+  const today = useVisitorToday();
   const [expanded, setExpanded] = useState<TransactionFilterField | null>(null);
   const [openState, setOpenState] = useState({ open, focusField });
 

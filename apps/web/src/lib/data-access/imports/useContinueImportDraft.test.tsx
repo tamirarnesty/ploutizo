@@ -1,18 +1,11 @@
-import '@/lib/access/working-set-cleanup';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImportFinalizePreview } from '@ploutizo/validators';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 
 import { fetchContinueImportDraft } from './fetchContinueImportDraft';
 import { useContinueImportDraft } from './useContinueImportDraft';
-
-vi.mock('@/lib/access/access-context', async () => {
-  const { householdAccessProviderMock } =
-    await import('@/test/householdAccessMock');
-  return householdAccessProviderMock;
-});
 
 const toastSuccess = vi.hoisted(() => vi.fn());
 
@@ -62,7 +55,7 @@ const deferred = <T,>() => {
 
 describe('useContinueImportDraft', () => {
   beforeEach(() => {
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
     toastSuccess.mockReset();
     vi.mocked(fetchContinueImportDraft).mockReset();
     persistence.controller = undefined;

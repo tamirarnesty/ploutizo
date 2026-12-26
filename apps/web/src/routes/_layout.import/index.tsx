@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { whenHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
+import { loadForPage } from '@/lib/data-access/loadForPage';
 import {
   activeImportDraftsQueryOptions,
   importHistoryPageQueryOptions,
@@ -9,15 +9,11 @@ import { Import } from '../../components/imports/hub/Import';
 
 export const Route = createFileRoute('/_layout/import/')({
   loader: ({ context }) =>
-    whenHouseholdLoaderReady(context, () =>
-      Promise.all([
-        context.queryClient.ensureQueryData(importTargetsQueryOptions),
-        context.queryClient.ensureQueryData(importHistoryPageQueryOptions()),
-        context.queryClient.fetchQuery({
-          ...activeImportDraftsQueryOptions,
-          staleTime: 0,
-        }),
-      ])
-    ),
+    Promise.all([
+      loadForPage(context.queryClient, importTargetsQueryOptions),
+      loadForPage(context.queryClient, importHistoryPageQueryOptions()),
+      // Always asked again: a draft may have been finished elsewhere.
+      loadForPage(context.queryClient, activeImportDraftsQueryOptions, 0),
+    ]),
   component: Import,
 });

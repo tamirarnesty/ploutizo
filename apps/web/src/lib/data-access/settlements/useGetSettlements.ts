@@ -1,7 +1,6 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { settlementBalancesResponseSchema } from '@ploutizo/validators';
 import type { GetSettlementBalancesResponse } from '@ploutizo/validators';
-import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 import type { UseQueryResult } from '@tanstack/react-query';
 
@@ -17,5 +16,5 @@ export const settlementsQueryOptions = queryOptions({
 
 export const useGetSettlements =
   (): UseQueryResult<GetSettlementBalancesResponse> => {
-    return useHouseholdQuery(settlementsQueryOptions);
+    return useQuery(settlementsQueryOptions);
   };

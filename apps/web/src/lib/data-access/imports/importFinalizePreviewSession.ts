@@ -1,5 +1,5 @@
 import type { ImportFinalizePreview } from '@ploutizo/validators';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import { readImportFinalizePreviewSession } from './importFinalizeRouteGuard';
 import { importFinalizePreviewSessionQueryKey } from './queryKeys';
 
@@ -12,7 +12,7 @@ export const setImportFinalizePreviewSession = (
   draftId: string,
   session: ImportFinalizePreviewSession
 ) => {
-  getActiveQueryClient().setQueryData(
+  getQueryClient().setQueryData(
     importFinalizePreviewSessionQueryKey(draftId),
     session
   );
@@ -21,10 +21,10 @@ export const setImportFinalizePreviewSession = (
 export const getImportFinalizePreviewSession = (
   draftId: string
 ): ImportFinalizePreviewSession | undefined =>
-  readImportFinalizePreviewSession(getActiveQueryClient(), draftId);
+  readImportFinalizePreviewSession(getQueryClient(), draftId);
 
 export const clearImportFinalizePreviewSession = (draftId: string) => {
-  getActiveQueryClient().removeQueries({
+  getQueryClient().removeQueries({
     queryKey: importFinalizePreviewSessionQueryKey(draftId),
   });
 };

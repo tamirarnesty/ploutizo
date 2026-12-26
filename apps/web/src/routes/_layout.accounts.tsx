@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { CreditCard } from 'lucide-react';
-import { whenHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
+import { loadForPage } from '@/lib/data-access/loadForPage';
 import { accountsQueryOptions } from '@/lib/data-access/accounts';
 import { Accounts } from '../components/accounts/Accounts';
 
@@ -14,8 +14,6 @@ export const Route = createFileRoute('/_layout/accounts')({
     },
   },
   loader: ({ context }) =>
-    whenHouseholdLoaderReady(context, () =>
-      context.queryClient.ensureQueryData(accountsQueryOptions())
-    ),
+    loadForPage(context.queryClient, accountsQueryOptions()),
   component: Accounts,
 });

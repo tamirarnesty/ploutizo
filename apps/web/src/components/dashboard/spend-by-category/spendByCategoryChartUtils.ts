@@ -4,7 +4,7 @@ import { fadedColour } from '@/components/dashboard/dashboardChartColour';
 import { formatPreciseCurrency } from '@/components/dashboard/dashboardFormat';
 import type { TooltipPayloadEntry } from 'recharts';
 
-const shareFormatter = new Intl.NumberFormat(undefined, {
+const shareFormatter = new Intl.NumberFormat('en-CA', {
   style: 'percent',
   maximumFractionDigits: 0,
 });

@@ -3,7 +3,7 @@ import {
   makeImportDraft,
   makeImportDraftRow,
 } from '@/components/imports/test-fixtures/importDraft';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import { importDraftQueryKey } from './queryKeys';
 import { fetchImportDraft } from './fetchImportDraft';
 import { releaseImportDraftSession } from './releaseImportDraftSession';
@@ -24,13 +24,13 @@ const draft = makeImportDraft({
 
 describe('releaseImportDraftSession', () => {
   beforeEach(() => {
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
     vi.mocked(fetchImportDraft).mockReset();
     vi.mocked(fetchImportDraft).mockResolvedValue(draft);
   });
 
   it('cancels in-flight draft queries before releasing the working copy', async () => {
-    const queryClient = getActiveQueryClient();
+    const queryClient = getQueryClient();
     const cancelSpy = vi.spyOn(queryClient, 'cancelQueries');
     getImportDraftRowsCollection(draft.id);
 

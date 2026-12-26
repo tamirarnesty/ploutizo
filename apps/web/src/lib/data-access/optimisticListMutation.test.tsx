@@ -1,18 +1,8 @@
-import '@/lib/access/working-set-cleanup';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  getActiveQueryClient,
-  resetWorkingSetRegistryForTests,
-} from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 import { useOptimisticListMutation } from './optimisticListMutation';
-
-vi.mock('@/lib/access/access-context', async () => {
-  const { householdAccessProviderMock } =
-    await import('@/test/householdAccessMock');
-  return householdAccessProviderMock;
-});
 
 type Item = { id: string; name: string };
 
@@ -28,11 +18,11 @@ const deferred = () => {
 
 describe('useOptimisticListMutation', () => {
   afterEach(() => {
-    resetWorkingSetRegistryForTests();
+    getQueryClient().clear();
   });
 
   it('updates every cache variant under the key prefix and rolls all of them back on error', async () => {
-    const qc = getActiveQueryClient();
+    const qc = getQueryClient();
     const activeKey = ['items', { variant: 'active' }];
     const allKey = ['items', { variant: 'all' }];
     const activeBefore = [{ id: '1', name: 'Old' }];
@@ -82,7 +72,7 @@ describe('useOptimisticListMutation', () => {
   });
 
   it('still invalidates on settle when no cache entry exists to paint into', async () => {
-    const qc = getActiveQueryClient();
+    const qc = getQueryClient();
     const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
 
     const { result } = renderHook(

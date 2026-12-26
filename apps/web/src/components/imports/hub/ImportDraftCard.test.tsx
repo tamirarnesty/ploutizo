@@ -1,4 +1,3 @@
-import '@/lib/access/working-set-cleanup';
 import '@/test/mockTanstackRouter';
 import {
   act,
@@ -15,12 +14,6 @@ import { useFinalizeImportDraft } from '@/lib/data-access/imports/useFinalizeImp
 import { fetchFinalizeImportDraft } from '@/lib/data-access/imports/fetchFinalizeImportDraft';
 import { ImportDraftCard } from './ImportDraftCard';
 import type { ComponentProps } from 'react';
-
-vi.mock('@/lib/access/access-context', async () => {
-  const { householdAccessProviderMock } =
-    await import('@/test/householdAccessMock');
-  return householdAccessProviderMock;
-});
 
 vi.mock('@ploutizo/ui/components/sonner-api', () => ({
   toast: {

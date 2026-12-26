@@ -1,15 +1,8 @@
-import '@/lib/access/working-set-cleanup';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 import { releaseImportDraftSession } from './releaseImportDraftSession';
 import { useDiscardImportDraft } from './useDiscardImportDraft';
-
-vi.mock('@/lib/access/access-context', async () => {
-  const { householdAccessProviderMock } =
-    await import('@/test/householdAccessMock');
-  return householdAccessProviderMock;
-});
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),

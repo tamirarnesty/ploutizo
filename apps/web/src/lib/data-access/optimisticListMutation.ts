@@ -1,5 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryKey, UseMutationOptions } from '@tanstack/react-query';
 
 type OptimisticListContext<TItem> = {
@@ -43,7 +42,7 @@ export const useOptimisticListMutation = <
     ...rest
   } = config;
 
-  return useHouseholdMutation({
+  return useMutation({
     ...rest,
     mutationFn,
     onMutate: async (variables) => {

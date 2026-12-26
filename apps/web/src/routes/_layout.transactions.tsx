@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { Wallet } from 'lucide-react';
 import type { RouterContext } from '@/router';
-import { whenHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
+import { loadForPage } from '@/lib/data-access/loadForPage';
 import { accountsQueryOptions } from '@/lib/data-access/accounts';
 import { categoriesQueryOptions } from '@/lib/data-access/categories';
 import { householdMembersQueryOptions } from '@/lib/data-access/household';
@@ -15,23 +15,22 @@ import {
 } from '../components/transactions/transactionSearch';
 import type { TransactionSearch } from '../components/transactions/transactionSearch';
 
-const loadTransactions = (context: RouterContext, search: TransactionSearch) =>
-  whenHouseholdLoaderReady(context, () => {
-    const transactionParams = buildTransactionQueryParams(
-      search,
-      readPageSize('transactions')
-    );
-
-    return Promise.all([
-      context.queryClient.ensureQueryData(
-        transactionsQueryOptions(transactionParams)
-      ),
-      context.queryClient.ensureQueryData(accountsQueryOptions()),
-      context.queryClient.ensureQueryData(categoriesQueryOptions),
-      context.queryClient.ensureQueryData(householdMembersQueryOptions),
-      context.queryClient.ensureQueryData(tagsQueryOptions),
-    ]);
-  });
+const loadTransactions = (
+  { queryClient }: RouterContext,
+  search: TransactionSearch
+) =>
+  Promise.all([
+    loadForPage(
+      queryClient,
+      transactionsQueryOptions(
+        buildTransactionQueryParams(search, readPageSize('transactions'))
+      )
+    ),
+    loadForPage(queryClient, accountsQueryOptions()),
+    loadForPage(queryClient, categoriesQueryOptions),
+    loadForPage(queryClient, householdMembersQueryOptions),
+    loadForPage(queryClient, tagsQueryOptions),
+  ]);
 
 export const Route = createFileRoute('/_layout/transactions')({
   staticData: {

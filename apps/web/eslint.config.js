@@ -162,12 +162,12 @@ export default [
               name: '@clerk/tanstack-react-start',
               importNames: ['auth'],
               message:
-                'auth() is not isomorphic. Use getHouseholdBearer from lib/access.',
+                'auth() is not isomorphic. Read it through lib/access/resolve.server.',
             },
             {
               name: '@clerk/tanstack-react-start/server',
               message:
-                'Clerk server auth() is not isomorphic. Use getHouseholdBearer from lib/access.',
+                'Clerk server auth() is not isomorphic. Read it through lib/access/resolve.server.',
             },
           ],
           patterns: serverDbPatterns,
@@ -179,32 +179,6 @@ export default [
     files: ['src/start.ts', 'src/lib/access/resolve.server.ts'],
     rules: {
       // Clerk server auth is sanctioned here; the server-only db ban is not.
-      'no-restricted-imports': ['error', { patterns: serverDbPatterns }],
-    },
-  },
-  {
-    files: ['src/lib/data-access/**/*.ts', 'src/lib/data-access/**/*.tsx'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: '@tanstack/react-query',
-              importNames: ['useQuery', 'useInfiniteQuery', 'useMutation'],
-              message:
-                'Use useHouseholdQuery, useHouseholdInfiniteQuery, or useHouseholdMutation from useHouseholdQuery.ts.',
-            },
-          ],
-          patterns: serverDbPatterns,
-        },
-      ],
-    },
-  },
-  {
-    files: ['src/lib/data-access/useHouseholdQuery.ts'],
-    rules: {
-      // Direct react-query use is sanctioned here; the db ban still applies.
       'no-restricted-imports': ['error', { patterns: serverDbPatterns }],
     },
   },

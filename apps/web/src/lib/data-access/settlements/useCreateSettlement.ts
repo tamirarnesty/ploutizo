@@ -1,8 +1,7 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import type { CreateSettlementInput } from '@ploutizo/validators';
 import { invalidateSpendQueries } from '@/lib/data-access/invalidateSpendQueries';
-import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import { apiSend } from '@/lib/queryClient';
 
 // Settlement POST creates a transaction row — invalidate both settlements and
@@ -10,7 +9,7 @@ import { apiSend } from '@/lib/queryClient';
 // The created row is not used, so the body is not read.
 export const useCreateSettlement = () => {
   const qc = useQueryClient();
-  return useHouseholdMutation({
+  return useMutation({
     mutationFn: (body: CreateSettlementInput) =>
       apiSend('/api/settlements', {
         method: 'POST',

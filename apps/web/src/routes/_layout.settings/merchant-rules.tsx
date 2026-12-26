@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { WandSparkles } from 'lucide-react';
-import { whenHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
+import { loadForPage } from '@/lib/data-access/loadForPage';
 import { MerchantRulesSettings } from '@/components/settings/MerchantRulesSettings';
 import { merchantRulesQueryOptions } from '@/lib/data-access/merchant-rules';
 
@@ -16,8 +16,6 @@ export const Route = createFileRoute('/_layout/settings/merchant-rules')({
     },
   },
   loader: ({ context }) =>
-    whenHouseholdLoaderReady(context, () =>
-      context.queryClient.ensureQueryData(merchantRulesQueryOptions)
-    ),
+    loadForPage(context.queryClient, merchantRulesQueryOptions),
   component: MerchantRulesSettings,
 });

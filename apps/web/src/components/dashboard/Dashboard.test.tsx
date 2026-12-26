@@ -41,28 +41,14 @@ import type {
   TransactionRow,
 } from '@ploutizo/validators';
 import { mockTransactionRow } from '@/test/overlayFixtures';
-import type * as HouseholdLoaderReady from '@/lib/access/household-loader-ready';
 import type { RouterContext } from '@/router';
 // eslint-disable-next-line import/extensions -- .dashboard is part of the route file name, not an extension
 import { Route as DashboardRoute } from '@/routes/_layout.dashboard';
 import { settlementMember } from '@/test/settlementFixtures';
 import { cookieValueFrom } from '@/lib/cookies/cookie-value';
 
-const loaderReady = vi.hoisted(() => ({ value: false }));
-
-// whenHouseholdLoaderReady uses an isomorphic ready check whose server branch
-// runs outside the Start compiler in Vitest. Drive readiness with this mock.
-vi.mock('@/lib/access/household-loader-ready', async (importOriginal) => ({
-  ...(await importOriginal<typeof HouseholdLoaderReady>()),
-  whenHouseholdLoaderReady: async (
-    _context: unknown,
-    run: () => Promise<unknown>
-  ) => {
-    if (loaderReady.value) {
-      await run();
-    }
-  },
-}));
+// Off stands for a page whose queries the browser still has to load.
+const routeLoader = { runs: false };
 
 vi.mock('@/lib/cookies/request-cookie.server', async () => {
   const cookies = await import('@/lib/cookies/cookie-value');
@@ -78,14 +64,11 @@ vi.mock('@ploutizo/ui/components/sonner-api', () => ({
   toast: { error: toastMocks.error },
 }));
 
-vi.mock('@/lib/access/access-context', async () => {
-  const { householdAccessProviderMock } =
-    await import('@/test/householdAccessMock');
-  return householdAccessProviderMock;
-});
-
-vi.mock('@/lib/access/working-set', () => ({
-  getHouseholdBearer: () => Promise.resolve('test-household-bearer'),
+vi.mock('@clerk/tanstack-react-start/server', () => ({
+  auth: () =>
+    Promise.resolve({
+      getToken: () => Promise.resolve('test-household-bearer'),
+    }),
 }));
 
 const SETTLEMENTS_PATH = '/api/settlements';
@@ -322,7 +305,7 @@ const createDashboardRouter = (initialLocation: string) => {
     validateSearch,
     beforeLoad,
     loaderDeps,
-    loader,
+    loader: routeLoader.runs ? loader : undefined,
     component,
   } as never);
 
@@ -332,16 +315,7 @@ const createDashboardRouter = (initialLocation: string) => {
       layoutRoute.addChildren([dashboardRoute]),
     ]),
     history: createMemoryHistory({ initialEntries: [initialLocation] }),
-    context: {
-      queryClient,
-      access: {
-        status: 'signed-in-with-active-household',
-        signedInMemberId: 'user_a',
-        activeHouseholdId: 'org_a',
-      },
-      identityLoaded: true,
-      isReady: true,
-    },
+    context: { queryClient },
   });
 };
 
@@ -408,7 +382,7 @@ describe('Dashboard', () => {
     vi.setSystemTime(new Date('2026-03-24T12:00:00'));
     document.cookie = 'dashboard_period=; path=/; max-age=0';
     document.cookie = 'spend_trend_mode=; path=/; max-age=0';
-    loaderReady.value = false;
+    routeLoader.runs = false;
     settlementsBody = settlements;
     membersBody = members;
     overviewFixture = null;
@@ -639,7 +613,7 @@ describe('Dashboard', () => {
     });
 
     it('preloads the overview for the remembered period when the dashboard link is hovered', async () => {
-      loaderReady.value = true;
+      routeLoader.runs = true;
       setPeriodCookie('ytd');
       const router = createDashboardRouter('/');
       render(<RouterProvider router={router} />);
@@ -1096,8 +1070,8 @@ describe('Dashboard', () => {
       ).toHaveTextContent(/Couldn’t load recent transactions/);
     });
 
-    it('still renders the dashboard when transactions fail on first load with a ready household', async () => {
-      loaderReady.value = true;
+    it('still renders the dashboard when transactions fail on first load from the route loader', async () => {
+      routeLoader.runs = true;
       failingPaths.add(TRANSACTIONS_PATH);
       await renderDashboard();
 

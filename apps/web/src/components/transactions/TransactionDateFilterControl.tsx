@@ -23,9 +23,9 @@ import {
 } from '@ploutizo/ui/components/popover';
 import { Separator } from '@ploutizo/ui/components/separator';
 import { Tabs, TabsList, TabsTrigger } from '@ploutizo/ui/components/tabs';
-import { useToday } from '@ploutizo/ui/hooks/use-today';
 import { cn } from '@ploutizo/ui/lib/utils';
 import type { DateRangeOperator } from '@ploutizo/types';
+import { useVisitorToday } from '@/lib/time-zone/useVisitorToday';
 import { TransactionFilterTrigger } from './TransactionFilterTrigger';
 import {
   TRANSACTION_DATE_PRESETS,
@@ -126,7 +126,7 @@ const DateMonthNav = ({
   month: Date;
   onMonthChange: (month: Date) => void;
 }) => {
-  const today = useToday();
+  const today = useVisitorToday();
   const position = monthPosition(month, today);
 
   return (
@@ -232,7 +232,7 @@ export const TransactionDateEditor = ({
   onApply,
   onCancel,
 }: TransactionDateEditorProps) => {
-  const today = useToday();
+  const today = useVisitorToday();
   const [draft, setDraft] = useState(() => dateFilterToDraft(filter));
   // Presets drive the calendar month explicitly; day clicks must not, or
   // picking a range end in the second visible month would yank the view.
@@ -376,7 +376,7 @@ export const TransactionDateFilterControl = ({
   open,
   onOpenChange,
 }: TransactionDateFilterControlProps) => {
-  const today = useToday();
+  const today = useVisitorToday();
   const dateFilter = dateFilterFromSearch(search);
   const dateFilterKey = [
     search.dateFrom ?? '',

@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import type { ImportCompletedResult } from '@ploutizo/validators';
 import type { ImportOutcomeCounts } from '@ploutizo/types';
 import { invalidateSpendQueries } from '@/lib/data-access/invalidateSpendQueries';
-import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import type { ApiErrorBody, ApiResponseContractError } from '@/lib/queryClient';
 import { cancelImportDraftQueryFetches } from './cancelImportDraftQueryFetches';
 import { fetchFinalizeImportDraft } from './fetchFinalizeImportDraft';
@@ -53,7 +52,7 @@ export const useFinalizeImportDraft = (
     uncertainFailureRetryRef.current = onUncertainFailureRetry;
   }, [onUncertainFailureRetry]);
 
-  const mutation = useHouseholdMutation<
+  const mutation = useMutation<
     ImportCompletedResult,
     ApiErrorBody | ApiResponseContractError,
     FinalizeImportVariables

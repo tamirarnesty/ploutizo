@@ -8,7 +8,6 @@ import type {
   UpdateImportDraftRowInput,
   UpdateImportDraftRowResult,
 } from '@ploutizo/validators';
-import { beginWorkingSetScope } from '@/lib/access/working-set-registry';
 import { objectKeys } from '@/lib/object-keys';
 import {
   ApiResponseContractError,
@@ -357,7 +356,6 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
   };
 
   const drainOnce = async (): Promise<void> => {
-    const scope = beginWorkingSetScope();
     const collection = getImportDraftRowsCollection(draftId);
     const batch = [...entries.values()].filter((entry) => entry.error === null);
     if (batch.length === 0) return;
@@ -374,7 +372,6 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
       attempts.push({ entry, attempted, original });
     }
     if (attempts.length === 0) return;
-    if (!scope.isCurrent()) return;
 
     let allConfirmedOverall = true;
     for (
@@ -399,7 +396,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
           rows,
           safeRandomUUID()
         );
-        if (isReleased() || !scope.isCurrent()) return;
+        if (isReleased()) return;
 
         const serverById = new Map(result.rows.map((row) => [row.id, row]));
         void collection.utils.writeBatch(() => {
@@ -448,7 +445,7 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
         allConfirmedOverall = allConfirmedOverall && allConfirmed;
         rederiveImportDraftWorkingCopy(draftId);
       } catch (error) {
-        if (isReleased() || !scope.isCurrent()) return;
+        if (isReleased()) return;
         allConfirmedOverall = false;
         void collection.utils.writeBatch(() => {
           for (const { entry, attempted, original } of chunkAttempts) {
@@ -582,16 +579,15 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
   });
 
   const restorePromise = (async () => {
-    const scope = beginWorkingSetScope();
     await storePromise.catch(() => undefined);
-    if (isReleased() || !scope.isCurrent() || entries.size === 0) return;
+    if (isReleased() || entries.size === 0) return;
     const collection = getImportDraftRowsCollection(draftId);
     try {
       await collection.preload();
     } catch {
       return;
     }
-    if (isReleased() || !scope.isCurrent()) return;
+    if (isReleased()) return;
     const restoredEntries = [...entries.values()].filter((entry) =>
       collection.get(entry.rowId)
     );

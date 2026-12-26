@@ -6,7 +6,6 @@ test('/dashboard fetches no other period after loading', async ({ page }) => {
   const dashboard = {
     path: '/dashboard',
     content: page.getByRole('cell', { name: 'Pizzeria refund' }),
-    serverHtml: '<main',
   };
   // The server learns the zone from the first visit, which may fetch again.
   await openPage(page, dashboard);

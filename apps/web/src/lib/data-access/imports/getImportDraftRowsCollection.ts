@@ -2,8 +2,7 @@ import { createCollection } from '@tanstack/react-db';
 import { queryCollectionOptions } from '@tanstack/query-db-collection';
 import { importReviewRowSchema } from '@ploutizo/validators';
 import type { ImportReviewRow } from '@ploutizo/types';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
-import { shouldRetryApiRequest } from '@/lib/queryClient';
+import { getQueryClient, shouldRetryApiRequest } from '@/lib/queryClient';
 import { importDraftQueryKey } from './queryKeys';
 import { importDraftClientQueryPolicy } from './importDraftClientQueryPolicy';
 import {
@@ -39,7 +38,7 @@ const createImportDraftRowsCollection = (draftId: string) =>
             (row as ImportReviewRow).selectedForImport
           ),
         })),
-      queryClient: getActiveQueryClient(),
+      queryClient: getQueryClient(),
       schema: importReviewRowSchema,
       getKey: (row) => row.id,
       retry: shouldRetryApiRequest,
@@ -150,7 +149,7 @@ export const releaseImportDraftRowsCollection = async (draftId: string) => {
 
   const collection = importDraftRowsCollections.get(draftId);
   if (!collection) {
-    getActiveQueryClient().removeQueries({
+    getQueryClient().removeQueries({
       queryKey: importDraftQueryKey(draftId),
     });
     return;

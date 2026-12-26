@@ -1,13 +1,9 @@
-import '@/lib/access/working-set-cleanup';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   makeImportDraft,
   makeImportDraftRow,
 } from '@/components/imports/test-fixtures/importDraft';
-import {
-  getActiveQueryClient,
-  resetWorkingSetRegistryForTests,
-} from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import { fetchImportDraft } from './fetchImportDraft';
 import {
   endImportDraftRowsCollections,
@@ -67,8 +63,7 @@ describe('import draft session collections', () => {
   afterEach(async () => {
     await endImportDraftRowsCollections();
     await endImportDraftSessionCollections();
-    resetWorkingSetRegistryForTests();
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
     vi.mocked(fetchImportDraft).mockReset();
   });
 
@@ -158,7 +153,7 @@ describe('import draft session collections', () => {
         }),
       ],
     });
-    getActiveQueryClient().setQueryData(['imports', 'draft', draft.id], draft);
+    getQueryClient().setQueryData(['imports', 'draft', draft.id], draft);
     vi.mocked(fetchImportDraft).mockResolvedValue(draft);
     await getImportDraftRowsCollection(draft.id).preload();
 
