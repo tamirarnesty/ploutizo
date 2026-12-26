@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openPage, readErrors, testEveryPage } from './pages';
-import type { Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 // A late font can still move the wordmark by 0.0001. More is a page moving.
 const MAX_SHIFT = 0.0005;
@@ -43,12 +43,10 @@ testEveryPage(async (page, pageCase) => {
   await recordLayoutShifts(page);
 
   const response = await openPage(page, pageCase);
-  if (pageCase.serverHtml) {
-    const html = await response?.text();
-    expect
-      .soft(html?.includes(pageCase.serverHtml), 'the server sent the shell')
-      .toBe(true);
-  }
+  const html = await response?.text();
+  expect
+    .soft(html?.includes(pageCase.serverHtml), 'the server sent the content')
+    .toBe(true);
   expect.soft(await readErrors(page), 'errors').toEqual([]);
   const { total, moved } = await readLayoutShift(page);
   expect
@@ -68,4 +66,53 @@ test('the shift recorder sees an element that moves', async ({ page }) => {
   await expect
     .poll(async () => (await readLayoutShift(page)).total)
     .toBeGreaterThan(MAX_SHIFT);
+});
+
+const readCard = async (card: Locator, heading: Locator) => {
+  await card.page().evaluate(() => document.fonts.ready);
+  return {
+    card: (await card.boundingBox())!,
+    heading: (await heading.boundingBox())!,
+    text: await heading.textContent(),
+  };
+};
+
+// Clerk replaces the card's elements, so a wrong size is not a layout shift.
+const expectClerkInCardsPlace = async (page: Page, path: string) => {
+  const clerkScript = new Promise<Route>((resolve) => {
+    void page.route('**/clerk.browser.js', resolve);
+  });
+  await page.goto(path, { waitUntil: 'domcontentloaded' });
+  const card = page.locator('[data-slot=card]');
+  await expect(card).toBeVisible();
+  const before = await readCard(card, card.getByRole('heading'));
+
+  await (await clerkScript).continue();
+  await expect(page.locator('.cl-formButtonPrimary')).toBeVisible();
+  const after = await readCard(
+    page.locator('.cl-cardBox'),
+    page.locator('.cl-headerTitle')
+  );
+
+  expect.soft(after.text).toBe(before.text);
+  for (const part of ['card', 'heading'] as const) {
+    for (const side of ['x', 'y', 'width', 'height'] as const) {
+      expect
+        .soft(after[part][side], `${part} ${side}`)
+        .toBeCloseTo(before[part][side], 0);
+    }
+  }
+};
+
+test("/onboarding card is the size of Clerk's form", async ({ page }) => {
+  await expectClerkInCardsPlace(page, '/onboarding');
+  await expect(page.getByRole('textbox', { name: 'Name' })).toBeFocused();
+});
+
+test.describe('signed out', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  for (const path of ['/sign-in', '/sign-up']) {
+    test(`${path} card is the size of Clerk's form`, ({ page }) =>
+      expectClerkInCardsPlace(page, path));
+  }
 });
