@@ -1,5 +1,6 @@
 import { CreateOrganization } from '@clerk/tanstack-react-start';
 import { Text } from '@ploutizo/ui/components/text';
+import { ClerkCardFallback } from '@/components/ClerkCardFallback';
 
 export const Onboarding = () => {
   return (
@@ -13,7 +14,16 @@ export const Onboarding = () => {
             A household groups your accounts and members together.
           </Text>
         </div>
-        <CreateOrganization afterCreateOrganizationUrl="/dashboard" />
+        <CreateOrganization
+          afterCreateOrganizationUrl="/dashboard"
+          fallback={
+            <ClerkCardFallback
+              title="Create organization"
+              height="h-[268px]"
+              className="w-[27rem] px-[19px] pt-[15px] pb-4 text-left"
+            />
+          }
+        />
       </div>
     </div>
   );
