@@ -28,10 +28,7 @@ const cookieName = (scope: PageSizeScope) => `page_size_${scope}`;
 const isAllowedPageSize = (scope: PageSizeScope, size: number) =>
   (PAGE_SIZE_SCOPES[scope].allowedSizes as readonly number[]).includes(size);
 
-const pageSizeFrom = (
-  scope: PageSizeScope,
-  value: string | undefined
-): number => {
+const pageSizeFrom = (scope: PageSizeScope, value: string | undefined) => {
   const size = Number(value);
   return isAllowedPageSize(scope, size)
     ? size

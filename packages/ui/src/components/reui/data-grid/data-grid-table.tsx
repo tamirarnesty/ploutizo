@@ -301,7 +301,9 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
     if (liveTableElement) {
       let totalSize = totalSizeStart;
       const setLiveColumnSize = (columnId: string, size: number) => {
-        if (columnId === fillColumnId) return;
+        if (columnId === fillColumnId) {
+          return;
+        }
         liveTableElement.style.setProperty(
           `--col-${columnId}-size`,
           String(size)
@@ -313,7 +315,9 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
       };
       columnSizingStart.forEach(([columnId, headerSize]) => {
         const nextSize = nextColumnSizing[columnId];
-        if (typeof nextSize !== 'number') return;
+        if (typeof nextSize !== 'number') {
+          return;
+        }
         totalSize += nextSize - headerSize;
         setLiveColumnSize(columnId, nextSize);
       });
@@ -739,7 +743,9 @@ const DataGridTableBase = ({ children }: { children: ReactNode }) => {
       const header = headers[i];
       // With no variable the fill column's width is `auto`, so it takes
       // whatever the other columns leave of the table.
-      if (header.column.id === fillColumnId) continue;
+      if (header.column.id === fillColumnId) {
+        continue;
+      }
       colSizes[`--header-${header.id}-size`] = header.getSize();
       colSizes[`--col-${header.column.id}-size`] = header.column.getSize();
     }
@@ -873,7 +879,9 @@ const DataGridTableViewport = ({
       viewportNodeRef.current = node;
       assignRef(viewportRef, node);
 
-      if (!node || !isColumnsResizable) return;
+      if (!node || !isColumnsResizable) {
+        return;
+      }
 
       const measurementTarget = getDataGridTableFillMeasurementTarget(node);
 

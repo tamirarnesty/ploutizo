@@ -71,10 +71,6 @@ export default defineConfig({
         __dirname,
         '../../packages/ui/src/components'
       ),
-      '@tanstack/start-storage-context': path.resolve(
-        __dirname,
-        'src/test/mocks/start-storage-context.ts'
-      ),
     },
   },
   define: {

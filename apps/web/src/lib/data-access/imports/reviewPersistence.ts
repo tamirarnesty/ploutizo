@@ -396,7 +396,9 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
           rows,
           safeRandomUUID()
         );
-        if (isReleased()) return;
+        if (isReleased()) {
+          return;
+        }
 
         const serverById = new Map(result.rows.map((row) => [row.id, row]));
         void collection.utils.writeBatch(() => {
@@ -445,7 +447,9 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
         allConfirmedOverall = allConfirmedOverall && allConfirmed;
         rederiveImportDraftWorkingCopy(draftId);
       } catch (error) {
-        if (isReleased()) return;
+        if (isReleased()) {
+          return;
+        }
         allConfirmedOverall = false;
         void collection.utils.writeBatch(() => {
           for (const { entry, attempted, original } of chunkAttempts) {
@@ -580,14 +584,18 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
 
   const restorePromise = (async () => {
     await storePromise.catch(() => undefined);
-    if (isReleased() || entries.size === 0) return;
+    if (isReleased() || entries.size === 0) {
+      return;
+    }
     const collection = getImportDraftRowsCollection(draftId);
     try {
       await collection.preload();
     } catch {
       return;
     }
-    if (isReleased()) return;
+    if (isReleased()) {
+      return;
+    }
     const restoredEntries = [...entries.values()].filter((entry) =>
       collection.get(entry.rowId)
     );

@@ -63,9 +63,7 @@ export const serializeTransactionColumnWidths = (
     .map(([id, width]) => `${id}:${width}`)
     .join('~');
 
-export const parseTransactionColumnWidths = (
-  value: string | undefined
-): Record<string, number> => {
+export const parseTransactionColumnWidths = (value: string | undefined) => {
   const widths: Record<string, number> = {};
   for (const entry of value?.split('~') ?? []) {
     const [id, size] = entry.split(':');
