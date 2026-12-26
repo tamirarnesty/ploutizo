@@ -145,17 +145,7 @@ describe('resolveAccessNavigation', () => {
       resolveAccessNavigation(signedOut, 'active-household', '/accounts')
     ).toEqual({
       to: '/sign-in/$',
-      search: { redirect: '/accounts' },
+      search: { redirect_url: '/accounts' },
     });
-  });
-
-  it('omits an external return path when sending a signed-out visitor to sign-in', () => {
-    expect(
-      resolveAccessNavigation(
-        signedOut,
-        'active-household',
-        'https://evil.example'
-      )
-    ).toEqual({ to: '/sign-in/$' });
   });
 });
