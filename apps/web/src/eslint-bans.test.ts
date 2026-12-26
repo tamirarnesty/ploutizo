@@ -92,6 +92,9 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
     'bg-[oklch(0.5_0.1_200)]',
     'text-(--color-red-500)',
     'fill-[var(--color-sky-400)]',
+    'shadow-[0_1px_2px_rgb(0_0_0/0.1)]',
+    'shadow-[0_0_var(--blur)_#fff]',
+    'bg-[linear-gradient(var(--a),#fff)]',
   ])('bans the colour class %s', (className) => {
     expect(ruleIds(`export const a = 'flex ${className}';`)).toContain(
       'ploutizo/no-hardcoded-colours'
@@ -107,6 +110,7 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
       "export const a = 'text-transparent bg-current w-[calc(100%-1rem)]';",
       "export const a = { 'red-500': 'var(--color-red-500)' };",
       'export const A = () => <rect fill="url(#fade)" />;',
+      `export const A = () => <rect fill="url('#fade')" />;`,
       "export const A = () => <i style={{ color: 'var(--chart-1)' }} />;",
     ]) {
       expect(ruleIds(code)).not.toContain('ploutizo/no-hardcoded-colours');

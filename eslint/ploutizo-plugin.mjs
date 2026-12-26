@@ -157,11 +157,11 @@ const noRawControls = {
 
 const PALETTE_COLOUR =
   '(?:slate|gray|zinc|neutral|stone|mauve|olive|mist|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|[1-9]00|950)';
-const COLOUR_LITERAL = `(?:(?<!url\\()#[\\da-f]{3,8}\\b|\\b(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\\(|--color-${PALETTE_COLOUR}\\b)`;
+const COLOUR_LITERAL = `(?:(?<!url\\(['"]?)#[\\da-f]{3,8}\\b|(?<![a-z-])(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\\(|--color-${PALETTE_COLOUR}\\b)`;
 const COLOUR_UTILITY =
   '(?:bg|text|border(?:-[xytrblse])?|divide|outline|ring|ring-offset|inset-ring|shadow|inset-shadow|drop-shadow|text-shadow|fill|stroke|from|via|to|decoration|accent|caret|placeholder)';
 const HARDCODED_CLASS = new RegExp(
-  `(?<![\\w-])${COLOUR_UTILITY}-(?:(?:${PALETTE_COLOUR}|black|white)(?![\\w-])|[[(][^\\])\\s]*${COLOUR_LITERAL})`,
+  `(?<![\\w-])${COLOUR_UTILITY}-(?:(?:${PALETTE_COLOUR}|black|white)(?![\\w-])|[[(]\\S*?${COLOUR_LITERAL})`,
   'i'
 );
 const HARDCODED_VALUE = new RegExp(COLOUR_LITERAL, 'i');

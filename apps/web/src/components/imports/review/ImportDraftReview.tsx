@@ -81,19 +81,6 @@ const getEmptyDraftDescription = (rows: ImportReviewRow[]): string => {
   return parts.join(' ');
 };
 
-const useReviewAccounts = () => {
-  const { data, isPending, isError, refetch } = useGetAccounts(true);
-  const refetchAccounts = useCallback(() => {
-    void refetch();
-  }, [refetch]);
-  const settledStatus = isError && !data ? 'error' : 'success';
-  return {
-    accounts: data ?? [],
-    accountsStatus: isPending ? 'pending' : settledStatus,
-    refetchAccounts,
-  } as const;
-};
-
 export const ImportDraftReview = (props: ImportDraftReviewProps) => (
   <PendingInputFlushProvider>
     <ImportDraftReviewContent {...props} />
@@ -113,7 +100,15 @@ const ImportDraftReviewContent = ({
   const { data: categories = [] } = useGetCategories();
   const { data: orgMembers = [], isPending: membersPending } =
     useGetHouseholdMembers();
-  const { accounts, accountsStatus, refetchAccounts } = useReviewAccounts();
+  const {
+    data: accounts,
+    status: accountsQueryStatus,
+    refetch: refetchAccounts,
+  } = useGetAccounts(true);
+  const accountsStatus = accounts ? 'success' : accountsQueryStatus;
+  const handleRefetchAccounts = useCallback(() => {
+    void refetchAccounts();
+  }, [refetchAccounts]);
   const [issues, setIssues] = useState<ImportRequirementFailure[]>([]);
   const priorityRowIds = useMemo(
     () => getImportRequirementIssueRowIds(issues),
@@ -231,9 +226,9 @@ const ImportDraftReviewContent = ({
           <ImportDraftReviewProvider
             draftId={meta.id}
             cardAccountId={meta.account.id}
-            accounts={accounts}
+            accounts={accounts ?? []}
             accountsStatus={accountsStatus}
-            refetchAccounts={refetchAccounts}
+            refetchAccounts={handleRefetchAccounts}
             categories={categories}
             orgMembers={orgMembers}
             updateRow={updateRow}

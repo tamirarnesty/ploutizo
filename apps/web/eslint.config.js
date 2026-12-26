@@ -18,6 +18,12 @@ const overlayModulePath =
   '@ploutizo\\/ui\\/components\\/(dialog|alert-dialog|sheet|popover)';
 const nextModulePath = '^next($|\\/)';
 
+const testFiles = [
+  'src/test/**/*.{ts,tsx}',
+  '**/*.test.{ts,tsx}',
+  '**/*TestHarness.{ts,tsx}',
+];
+
 export default [
   { ignores: ['.output/**', 'dist/**', '.vinxi/**', '**/routeTree.gen.ts'] },
   ...tanstackConfig,
@@ -220,33 +226,16 @@ export default [
   },
   {
     // Typed storage stores (and tests that stub/assert the underlying storage) own direct access.
-    files: [
-      'src/lib/prefs/**/*.{ts,tsx}',
-      'src/test/**/*.{ts,tsx}',
-      '**/*.test.{ts,tsx}',
-      '**/*TestHarness.{ts,tsx}',
-    ],
+    files: ['src/lib/prefs/**/*.{ts,tsx}', ...testFiles],
     rules: {
       'no-restricted-globals': 'off',
     },
   },
   {
     // Test stubs and probes are not product UI.
-    files: [
-      'src/test/**/*.{ts,tsx}',
-      '**/*.test.{ts,tsx}',
-      '**/*TestHarness.{ts,tsx}',
-    ],
+    files: testFiles,
     rules: {
       'ploutizo/no-raw-controls': 'off',
-      'ploutizo/no-hardcoded-colours': 'off',
-    },
-  },
-  {
-    // PLO-194: these badge colours are waiting on a design decision. Remove
-    // this block once they use theme tokens.
-    files: ['src/components/transactions/transactionTypeBadgeColours.ts'],
-    rules: {
       'ploutizo/no-hardcoded-colours': 'off',
     },
   },

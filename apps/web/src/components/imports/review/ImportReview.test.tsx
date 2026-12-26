@@ -102,8 +102,7 @@ vi.mock('@/lib/data-access/household', () => ({
 vi.mock('@/lib/data-access/accounts', () => ({
   useGetAccounts: () => ({
     data: [],
-    isPending: false,
-    isError: false,
+    status: 'success',
     refetch: vi.fn(),
   }),
 }));

@@ -1,6 +1,7 @@
 import { Layers2, Tag, Tags, Users } from 'lucide-react';
 import { DataGridColumnHeader } from '@ploutizo/ui/components/reui/data-grid/data-grid-column-header';
 import { Badge } from '@ploutizo/ui/components/badge';
+import { Badge as ReuiBadge } from '@ploutizo/ui/components/reui/badge';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { Text } from '@ploutizo/ui/components/text';
 import { cn } from '@ploutizo/ui/lib/utils';
@@ -14,16 +15,16 @@ import { createCoreTransactionColumnDefs } from './transactionColumnFactories';
 import { ResetTransactionColumnsButton } from './ResetTransactionColumnsButton';
 import { TransactionRowActionsDropdown } from './TransactionRowActionMenus';
 import { getTransactionRowActions } from './transactionRowActions';
-import { typeBadgeClassName } from './transactionTypeBadgeColours';
 import type { ColumnDef } from '@tanstack/react-table';
 
-export const typeBadgeVariant: Record<
-  string,
-  'destructive' | 'secondary' | 'default' | 'outline' | undefined
-> = {
-  expense: 'destructive',
+const TYPE_BADGE_VARIANT = {
+  expense: 'destructive-light',
+  income: 'success-light',
   transfer: 'secondary',
-};
+  settlement: 'highlight-1-light',
+  refund: 'highlight-2-light',
+  contribution: 'highlight-3-light',
+} as const satisfies Record<TransactionRow['type'], string>;
 
 // Internal transaction types rendered at reduced opacity in type badges
 const isInternalType = (t: string) =>
@@ -67,22 +68,19 @@ export const buildColumns = (
       },
       cell: ({ row }) => {
         const type = row.original.type;
-        const variant = typeBadgeVariant[type];
-        const className = typeBadgeClassName[type];
         const label = type.charAt(0).toUpperCase() + type.slice(1);
-        return variant ? (
-          <Badge
-            variant={variant}
-            className={cn(isInternalType(type) && 'opacity-60')}
+        return (
+          <ReuiBadge
+            variant={TYPE_BADGE_VARIANT[type]}
+            radius="full"
+            className={cn(
+              'border-solid px-2',
+              type === 'expense' && 'text-destructive',
+              isInternalType(type) && 'opacity-60'
+            )}
           >
             {label}
-          </Badge>
-        ) : (
-          <Badge
-            className={cn(className, isInternalType(type) && 'opacity-60')}
-          >
-            {label}
-          </Badge>
+          </ReuiBadge>
         );
       },
     },

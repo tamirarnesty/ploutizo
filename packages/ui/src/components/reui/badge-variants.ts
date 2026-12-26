@@ -28,6 +28,12 @@ export const badgeVariants = cva(
           'border-none bg-invert/10 text-foreground dark:bg-invert/20',
         'focus-light':
           'bg-focus/10 text-focus-foreground dark:bg-focus/20 border-none',
+        'highlight-1-light':
+          'border-none bg-highlight-1/10 text-highlight-1-foreground dark:bg-highlight-1/20',
+        'highlight-2-light':
+          'border-none bg-highlight-2/10 text-highlight-2-foreground dark:bg-highlight-2/20',
+        'highlight-3-light':
+          'border-none bg-highlight-3/10 text-highlight-3-foreground dark:bg-highlight-3/20',
         'primary-outline':
           'border-border bg-background text-primary dark:bg-input/30',
         'warning-outline':
