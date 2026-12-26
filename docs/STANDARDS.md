@@ -66,17 +66,19 @@ General workflow:
 
 ### Enforced by lint
 
-`eslint/ploutizo-plugin.mjs` fails `apps/web` lint on:
+`apps/web` lint fails on:
 
-- `no-raw-controls`: raw form controls, `<table>` parts, `<dialog>`, and
-  `role="dialog"` on an HTML element.
-- `no-hardcoded-colours`: Tailwind palette classes (`text-red-500`,
-  `bg-white`), and hex or colour-function values inside class brackets or in
-  JSX `style`, `color`, `fill`, `stroke` and `stopColor`. Use the tokens in
-  `packages/ui/src/styles/globals.css`.
+- `ploutizo/no-raw-controls`: raw form controls, `<table>` parts, `<dialog>`,
+  and `role="dialog"` on an HTML element.
+- `shadcn/no-raw-colors` and `shadcn/no-arbitrary-values`, from
+  [`@shadcn/lint`](https://github.com/shadcn-ui/lint): palette, `white` and
+  `black` colour classes, undeclared colour tokens, and arbitrary colours,
+  gradients, shadows or blurs. Use the tokens in `packages/ui/src/styles/globals.css`.
+- `ploutizo/no-inline-colours`: hex or colour-function values in JSX `style`,
+  `color`, `fill`, `stroke` and `stopColor`.
 
-Test files are exempt from both. Every package lints with `--max-warnings 0`,
-so a warning fails CI.
+Test files are exempt. Every package lints with `--max-warnings 0`, so a
+warning fails CI.
 
 ### How to customize (in order)
 

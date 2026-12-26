@@ -58,6 +58,7 @@
   "devDependencies": {
     "@clerk/testing": "^2.3.22",
     "@playwright/test": "1.63.0",
+    "@shadcn/lint": "^0.2.5",
     "@tanstack/devtools-vite": "^0.8.7",
     "@tanstack/eslint-config": "^0.4.0",
     "@tanstack/react-devtools": "^0.10.15",

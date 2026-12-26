@@ -1,4 +1,4 @@
-import { Badge } from '@ploutizo/ui/components/reui/badge';
+import { Badge } from '@ploutizo/ui/components/badge';
 import { Text } from '@ploutizo/ui/components/text';
 import { AlertCircle, CircleCheck } from 'lucide-react';
 import type { SettlementStatus } from '@ploutizo/validators';
@@ -7,17 +7,17 @@ import type { LucideIcon } from 'lucide-react';
 
 const SETTLEMENT_STATUS_BADGE = {
   due_soon: {
-    variant: 'warning-light' as const,
+    variant: 'warning' as const,
     Icon: AlertCircle,
   },
   on_track: {
-    variant: 'success-light' as const,
+    variant: 'success' as const,
     Icon: CircleCheck,
   },
 } as const satisfies Record<
   SettlementStatus,
   {
-    variant: 'warning-light' | 'success-light';
+    variant: 'warning' | 'success';
     Icon: LucideIcon;
   }
 >;
@@ -41,7 +41,7 @@ export const SettlementStatusBadge = ({
   const { variant, Icon } = SETTLEMENT_STATUS_BADGE[status];
 
   return (
-    <Badge variant={variant} radius="full">
+    <Badge variant={variant}>
       <Icon data-icon="inline-start" aria-hidden />
       {settlementStatusDisplayLabel(status)}
     </Badge>

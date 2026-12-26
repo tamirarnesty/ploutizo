@@ -5,7 +5,7 @@ import { cn } from 'cn';
 import { CheckIcon, CirclePlusIcon } from 'lucide-react';
 import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
 import type { Column } from '@tanstack/react-table';
-import { Badge } from '@/components/reui/badge';
+import { Badge } from '@/components/badge';
 import { useDataGrid } from '@/components/reui/data-grid/data-grid';
 
 import { Button } from '@/components/button';

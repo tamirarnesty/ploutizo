@@ -65,8 +65,6 @@
     "./components/tabs-variants": "./src/components/tabs-variants.ts",
     "./components/sonner-api": "./src/components/sonner-api.ts",
     "./components/chart-types": "./src/components/chart-types.ts",
-    "./components/reui/badge-variants": "./src/components/reui/badge-variants.ts",
-    "./components/reui/badge-types": "./src/components/reui/badge-types.ts",
     "./components/reui/data-grid/*": "./src/components/reui/data-grid/*",
     "./hooks/*": "./src/hooks/*.ts"
   }

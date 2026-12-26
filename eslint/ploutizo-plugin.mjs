@@ -153,43 +153,32 @@ const noRawControls = {
   },
 };
 
-const PALETTE_COLOUR =
-  '(?:slate|gray|zinc|neutral|stone|mauve|olive|mist|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|[1-9]00|950)';
-const COLOUR_LITERAL = `(?:(?<!url\\(['"]?)#[\\da-f]{3,8}\\b|(?<![a-z-])(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\\(|--color-(?:${PALETTE_COLOUR}|black|white)\\b)`;
-const COLOUR_UTILITY =
-  '(?:bg|text|border(?:-[xytrblse])?|divide|outline|ring|ring-offset|inset-ring|shadow|inset-shadow|drop-shadow|text-shadow|fill|stroke|from|via|to|decoration|accent|caret|placeholder)';
-const HARDCODED_CLASS = new RegExp(
-  `(?<![\\w-])${COLOUR_UTILITY}-(?:(?:${PALETTE_COLOUR}|black|white)(?![\\w-])|[[(]\\S*?${COLOUR_LITERAL})`,
-  'i'
-);
-const HARDCODED_VALUE = new RegExp(COLOUR_LITERAL, 'i');
+const COLOUR_LITERAL =
+  /(?<!url\(['"]?)#[\da-f]{3,8}\b|(?<![a-z-])(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\(/i;
 const COLOUR_ATTRIBUTE =
   'JSXAttribute[name.name=/^(style|color|fill|stroke|stopColor)$/]';
 
-const noHardcodedColours = {
+const noInlineColours = {
   meta: {
     type: 'problem',
     docs: {
-      description:
-        'No palette colour classes or inline colour values; use theme tokens',
+      description: 'No literal colours in JSX style and colour attributes',
     },
     schema: [],
   },
   create(context) {
-    const check = (pattern) => (node) => {
+    const check = (node) => {
       const text = node.type === 'Literal' ? node.value : node.value.raw;
-      const match = typeof text === 'string' ? pattern.exec(text) : null;
+      const match = typeof text === 'string' ? COLOUR_LITERAL.exec(text) : null;
       if (!match) return;
       context.report({
         node,
-        message: `Hardcoded colour "${match[0]}". Use a theme token from packages/ui/src/styles/globals.css (for example text-success-foreground, bg-muted, var(--chart-1)).`,
+        message: `Inline colour "${match[0]}". Use a theme token from packages/ui/src/styles/globals.css (for example var(--chart-1)).`,
       });
     };
     return {
-      Literal: check(HARDCODED_CLASS),
-      TemplateElement: check(HARDCODED_CLASS),
-      [`${COLOUR_ATTRIBUTE} Literal`]: check(HARDCODED_VALUE),
-      [`${COLOUR_ATTRIBUTE} TemplateElement`]: check(HARDCODED_VALUE),
+      [`${COLOUR_ATTRIBUTE} Literal`]: check,
+      [`${COLOUR_ATTRIBUTE} TemplateElement`]: check,
     };
   },
 };
@@ -197,7 +186,7 @@ const noHardcodedColours = {
 export default {
   meta: { name: 'ploutizo' },
   rules: {
-    'no-hardcoded-colours': noHardcodedColours,
+    'no-inline-colours': noInlineColours,
     'no-inline-org-filter': noInlineOrgFilter,
     'no-import-then-export': noImportThenExport,
     'no-raw-controls': noRawControls,

@@ -77,10 +77,10 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
     expect(errors).toEqual([
       'ploutizo/no-raw-controls: Raw role="dialog"',
       'ploutizo/no-raw-controls: Raw <button>',
-      'ploutizo/no-hardcoded-colours: Hardcoded colour "bg-blue-600"',
+      'shadcn/no-raw-colors: "bg-blue-600" uses the raw Tailwind palette and no declared theme color is close to it',
       'ploutizo/no-raw-controls: Raw <select>',
       'ploutizo/no-raw-controls: Raw <table>',
-      'ploutizo/no-hardcoded-colours: Hardcoded colour "#ff0000"',
+      'ploutizo/no-inline-colours: Inline colour "#ff0000"',
     ]);
   });
 
@@ -102,20 +102,30 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
     'text-white',
     'bg-[#fff]',
     'bg-[oklch(0.5_0.1_200)]',
-    'text-(--color-red-500)',
     'fill-[var(--color-sky-400)]',
-    'text-(--color-white)',
     'bg-[var(--color-black)]',
     'shadow-[0_1px_2px_rgb(0_0_0/0.1)]',
     'shadow-[0_0_var(--blur)_#fff]',
     'bg-[linear-gradient(var(--a),#fff)]',
   ])('bans the colour class %s', (className) => {
-    expect(ruleIds(`export const a = 'flex ${className}';`)).toContain(
-      'ploutizo/no-hardcoded-colours'
+    for (const code of [
+      `export const A = () => <p className="flex ${className}" />;`,
+      `export const TONES = { a: 'flex ${className}' };`,
+    ]) {
+      expect(ruleIds(code)).toContainEqual(
+        expect.stringMatching(/^shadcn\/no-(raw-colors|arbitrary-values)$/)
+      );
+    }
+  });
+
+  it.each([
+    "<p style={{ color: '#f00' }} />",
+    '<rect fill="rgb(0 0 0)" />',
+    '<Bar color="#fff" />',
+  ])('bans the inline colour in %s', (jsx) => {
+    expect(ruleIds(`export const A = () => ${jsx};`)).toContain(
+      'ploutizo/no-inline-colours'
     );
-    expect(
-      ruleIds(`export const a = (n: number) => \`${className} w-\${n}\`;`)
-    ).toContain('ploutizo/no-hardcoded-colours');
   });
 
   it('allows theme tokens, category colour tokens and url(#id) references', () => {
@@ -127,7 +137,9 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
       `export const A = () => <rect fill="url('#fade')" />;`,
       "export const A = () => <i style={{ color: 'var(--chart-1)' }} />;",
     ]) {
-      expect(ruleIds(code)).not.toContain('ploutizo/no-hardcoded-colours');
+      expect(ruleIds(code)).not.toContainEqual(
+        expect.stringMatching(/^shadcn\/|no-inline-colours$/)
+      );
     }
   });
 

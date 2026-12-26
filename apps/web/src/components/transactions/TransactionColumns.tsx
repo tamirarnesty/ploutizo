@@ -1,7 +1,6 @@
 import { Layers2, Tag, Tags, Users } from 'lucide-react';
 import { DataGridColumnHeader } from '@ploutizo/ui/components/reui/data-grid/data-grid-column-header';
 import { Badge } from '@ploutizo/ui/components/badge';
-import { Badge as ReuiBadge } from '@ploutizo/ui/components/reui/badge';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { Text } from '@ploutizo/ui/components/text';
 import { cn } from '@ploutizo/ui/lib/utils';
@@ -18,12 +17,12 @@ import { getTransactionRowActions } from './transactionRowActions';
 import type { ColumnDef } from '@tanstack/react-table';
 
 const TYPE_BADGE_VARIANT = {
-  expense: 'destructive-light',
-  income: 'success-light',
+  expense: 'destructive',
+  income: 'success',
   transfer: 'secondary',
-  settlement: 'highlight-1-light',
-  refund: 'highlight-2-light',
-  contribution: 'highlight-3-light',
+  settlement: 'highlight-1',
+  refund: 'highlight-2',
+  contribution: 'highlight-3',
 } as const satisfies Record<TransactionRow['type'], string>;
 
 // Internal transaction types rendered at reduced opacity in type badges
@@ -70,17 +69,12 @@ export const buildColumns = (
         const type = row.original.type;
         const label = type.charAt(0).toUpperCase() + type.slice(1);
         return (
-          <ReuiBadge
+          <Badge
             variant={TYPE_BADGE_VARIANT[type]}
-            radius="full"
-            className={cn(
-              'border-solid px-2',
-              type === 'expense' && 'text-destructive',
-              isInternalType(type) && 'opacity-60'
-            )}
+            className={cn(isInternalType(type) && 'opacity-60')}
           >
             {label}
-          </ReuiBadge>
+          </Badge>
         );
       },
     },
