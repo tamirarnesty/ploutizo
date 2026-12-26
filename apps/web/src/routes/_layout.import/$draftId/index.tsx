@@ -12,19 +12,19 @@ const ImportReviewRoute = () => {
 
 export const Route = createFileRoute('/_layout/import/$draftId/')({
   /**
-   * TanStack DB collections are client-only. Preloading the rows collection
-   * fetches the draft and fans meta plus facts into session collections
-   * before the route renders.
+   * Preloading the rows collection fetches the draft and fans meta plus facts
+   * into session collections before the route renders. TanStack DB collections
+   * are client-only, as the parent route is.
    */
   loader: async ({ context, params }) => {
     // Only the table needs the members, so the page doesn't wait for them.
     void loadForPage(context.queryClient, householdMembersQueryOptions);
-    await loadForPage(context.queryClient, accountsQueryOptions(true));
-    if (!import.meta.env.SSR) {
-      await getImportDraftRowsCollection(params.draftId)
+    await Promise.all([
+      loadForPage(context.queryClient, accountsQueryOptions(true)),
+      getImportDraftRowsCollection(params.draftId)
         .preload()
-        .catch(() => undefined);
-    }
+        .catch(() => undefined),
+    ]);
   },
   component: ImportReviewRoute,
 });
