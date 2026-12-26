@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useRouteContext } from '@tanstack/react-router';
 import { Badge } from '@ploutizo/ui/components/badge';
 import { Button } from '@ploutizo/ui/components/button';
 import { Empty, EmptyDescription } from '@ploutizo/ui/components/empty';
@@ -90,6 +90,8 @@ export const ImportHistoryList = ({
   emptyMessage = 'No recent import history.',
   variant = 'compact',
 }: ImportHistoryListProps) => {
+  const { timeZone } = useRouteContext({ from: '/_layout' });
+
   if (isLoading) return <ImportHistoryListSkeleton />;
 
   if (history.length === 0) {
@@ -120,8 +122,8 @@ export const ImportHistoryList = ({
             {variant === 'detailed' ? (
               <Text variant="caption">
                 {item.status === 'completed'
-                  ? `Imported ${formatImportHistoryTimestamp(item.importedAt)} · Completed ${formatImportHistoryTimestamp(item.completedAt)}`
-                  : `Imported ${formatImportHistoryTimestamp(item.importedAt)} · Discarded ${formatImportHistoryTimestamp(item.discardedAt)}`}
+                  ? `Imported ${formatImportHistoryTimestamp(item.importedAt, timeZone)} · Completed ${formatImportHistoryTimestamp(item.completedAt, timeZone)}`
+                  : `Imported ${formatImportHistoryTimestamp(item.importedAt, timeZone)} · Discarded ${formatImportHistoryTimestamp(item.discardedAt, timeZone)}`}
               </Text>
             ) : null}
             {variant === 'detailed' && item.status === 'completed' ? (

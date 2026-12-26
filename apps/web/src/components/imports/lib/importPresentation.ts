@@ -45,8 +45,12 @@ export const formatImportBatchStatusLabel = (
   status: ImportBatchStatus
 ): string => IMPORT_BATCH_STATUS_LABELS[status];
 
-export const formatImportHistoryTimestamp = (iso: string): string =>
+export const formatImportHistoryTimestamp = (
+  iso: string,
+  timeZone: string
+): string =>
   new Date(iso).toLocaleString('en-CA', {
+    timeZone,
     dateStyle: 'medium',
     timeStyle: 'short',
   });
