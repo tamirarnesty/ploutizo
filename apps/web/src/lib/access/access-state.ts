@@ -13,7 +13,7 @@ export type AccessRedirect = '/sign-in/$' | '/onboarding' | '/dashboard';
 
 export type AccessNavigation = {
   to: AccessRedirect;
-  search?: { redirect: string };
+  search?: { redirect_url: string };
 };
 
 export const toAccessState = ({
@@ -107,5 +107,6 @@ export const resolveAccessNavigation = (
     return { to };
   }
   const redirectPath = sanitizeReturnPath(requestedReturnPath);
-  return redirectPath ? { to, search: { redirect: redirectPath } } : { to };
+  // Clerk reads this name itself and keeps it on each step of its forms.
+  return redirectPath ? { to, search: { redirect_url: redirectPath } } : { to };
 };

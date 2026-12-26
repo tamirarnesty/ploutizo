@@ -145,7 +145,7 @@ describe('resolveAccessNavigation', () => {
       resolveAccessNavigation(signedOut, 'active-household', '/accounts')
     ).toEqual({
       to: '/sign-in/$',
-      search: { redirect: '/accounts' },
+      search: { redirect_url: '/accounts' },
     });
   });
 
