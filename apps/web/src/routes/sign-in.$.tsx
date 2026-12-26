@@ -7,9 +7,7 @@ import { PWA_APP_NAME } from '@/pwa/pwa-brand';
 
 const Page = () => {
   const { redirect: returnPath } = Route.useSearch();
-  // Later steps such as factor-one have their own headings and sizes.
-  const { _splat: step } = Route.useParams();
-  const fallback = step ? null : (
+  const fallback = (
     <ClerkCardFallback
       title={`Sign in to ${PWA_APP_NAME}`}
       subtitle="Welcome back! Please sign in to continue"

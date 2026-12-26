@@ -43,12 +43,10 @@ testEveryPage(async (page, pageCase) => {
   await recordLayoutShifts(page);
 
   const response = await openPage(page, pageCase);
-  if (pageCase.serverHtml) {
-    const html = await response?.text();
-    expect
-      .soft(html?.includes(pageCase.serverHtml), 'the server sent the shell')
-      .toBe(true);
-  }
+  const html = await response?.text();
+  expect
+    .soft(html?.includes(pageCase.serverHtml), 'the server sent the content')
+    .toBe(true);
   expect.soft(await readErrors(page), 'errors').toEqual([]);
   const { total, moved } = await readLayoutShift(page);
   expect
@@ -70,7 +68,7 @@ test('the shift recorder sees an element that moves', async ({ page }) => {
     .toBeGreaterThan(MAX_SHIFT);
 });
 
-const boxes = async (card: Locator, heading: Locator) => {
+const readCard = async (card: Locator, heading: Locator) => {
   await card.page().evaluate(() => document.fonts.ready);
   return {
     card: (await card.boundingBox())!,
@@ -87,11 +85,11 @@ const expectClerkInCardsPlace = async (page: Page, path: string) => {
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   const card = page.locator('[data-slot=card]');
   await expect(card).toBeVisible();
-  const before = await boxes(card, card.getByRole('heading'));
+  const before = await readCard(card, card.getByRole('heading'));
 
   await (await clerkScript).continue();
   await expect(page.locator('.cl-formButtonPrimary')).toBeVisible();
-  const after = await boxes(
+  const after = await readCard(
     page.locator('.cl-cardBox'),
     page.locator('.cl-headerTitle')
   );

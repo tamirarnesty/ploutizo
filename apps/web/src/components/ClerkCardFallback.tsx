@@ -1,4 +1,8 @@
-import { useClerk } from '@clerk/tanstack-react-start';
+import {
+  ClerkFailed,
+  ClerkLoading,
+  useClerk,
+} from '@clerk/tanstack-react-start';
 import {
   Card,
   CardContent,
@@ -7,7 +11,9 @@ import {
   CardTitle,
 } from '@ploutizo/ui/components/card';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
+import { Text } from '@ploutizo/ui/components/text';
 import { cn } from '@ploutizo/ui/lib/utils';
+import { useParams } from '@tanstack/react-router';
 
 type ClerkCardFallbackProps = {
   title: string;
@@ -29,6 +35,12 @@ export const ClerkCardFallback = ({
 }: ClerkCardFallbackProps) => {
   // Clerk adds a "Development mode" line under the form of a test instance.
   const hasDevNotice = useClerk().publishableKey.startsWith('pk_test_');
+  const { _splat: laterStep } = useParams({ strict: false });
+
+  // Later steps, such as /sign-in/factor-one, have other headings and sizes.
+  if (laterStep) {
+    return null;
+  }
 
   return (
     <Card
@@ -48,7 +60,15 @@ export const ClerkCardFallback = ({
         ) : null}
       </CardHeader>
       <CardContent className={cn('px-0', height, hasDevNotice && 'mb-7')}>
-        <Skeleton className="h-full" />
+        <ClerkLoading>
+          <Skeleton className="h-full" />
+        </ClerkLoading>
+        <ClerkFailed>
+          <Text variant="body-sm" role="alert">
+            This form couldn’t load. Check your connection, then reload the
+            page.
+          </Text>
+        </ClerkFailed>
       </CardContent>
     </Card>
   );

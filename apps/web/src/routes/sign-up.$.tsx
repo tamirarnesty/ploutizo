@@ -4,9 +4,7 @@ import { ClerkCardFallback } from '@/components/ClerkCardFallback';
 import { enforceAccessPolicy } from '@/lib/access/enforce-access-policy';
 
 const Page = () => {
-  // Later steps such as verify-email-address have their own headings and sizes.
-  const { _splat: step } = Route.useParams();
-  const fallback = step ? null : (
+  const fallback = (
     <ClerkCardFallback
       title="Create your account"
       subtitle="Welcome! Please fill in the details to get started."
