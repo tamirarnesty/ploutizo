@@ -3,8 +3,12 @@ import { openPage } from './pages';
 
 // A server a day off loads another period than the browser asks for.
 test('/dashboard fetches no other period after loading', async ({ page }) => {
-  // The server learns the zone from the first visit.
-  await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+  const dashboard = {
+    path: '/dashboard',
+    content: page.getByRole('cell', { name: 'Pizzeria refund' }),
+  };
+  // The server learns the zone from the first visit, which may fetch again.
+  await openPage(page, dashboard);
   const fetchedAgain: string[] = [];
   page.on('request', (request) => {
     if (request.url().includes('/api/dashboard/overview')) {
@@ -12,10 +16,7 @@ test('/dashboard fetches no other period after loading', async ({ page }) => {
     }
   });
 
-  await openPage(page, {
-    path: '/dashboard',
-    content: page.getByRole('cell', { name: 'Pizzeria refund' }),
-  });
+  await openPage(page, dashboard);
 
   expect(fetchedAgain).toEqual([]);
 });
