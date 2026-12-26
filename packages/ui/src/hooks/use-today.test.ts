@@ -1,6 +1,8 @@
 /** @vitest-environment jsdom */
 
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useToday } from './use-today';
 
@@ -31,6 +33,30 @@ describe('useToday', () => {
       vi.advanceTimersByTime(61_000);
     });
     expect(result.current).toEqual(new Date(2026, 10, 10));
+  });
+
+  it('hydrates on the server’s day, then follows the browser’s clock', () => {
+    const days: number[] = [];
+    const Day = () => {
+      const day = useToday('2026-11-10').getDate();
+      days.push(day);
+      return day;
+    };
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(createElement(Day));
+    expect(container.textContent).toBe('10');
+    days.length = 0;
+    const onRecoverableError = vi.fn();
+
+    render(createElement(Day), {
+      container,
+      hydrate: true,
+      onRecoverableError,
+    });
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(days[0]).toBe(10);
+    expect(container.textContent).toBe('9');
   });
 
   it('re-checks when the tab becomes visible again', () => {

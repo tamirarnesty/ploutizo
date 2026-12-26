@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ImportDraftRow } from '@ploutizo/types';
 import type { OrgMember } from '@ploutizo/validators';
 import {
   formatImportBatchStatusLabel,
+  formatImportHistoryTimestamp,
   getImportRowStatusTooltip,
   importBatchStatusVariant,
   prioritizeImportRows,
@@ -229,4 +230,25 @@ describe('prioritizeImportRows', () => {
     expect(prioritizeImportRows(rows, [])).toEqual(rows);
     expect(prioritizeImportRows(rows, [])).not.toBe(rows);
   });
+});
+
+describe('formatImportHistoryTimestamp', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // The server and the browser run in different zones.
+  it.each(['UTC', 'America/Toronto', 'Pacific/Kiritimati'])(
+    'writes the time in the zone it is given, running in %s',
+    (processZone) => {
+      vi.stubEnv('TZ', processZone);
+
+      expect(
+        formatImportHistoryTimestamp(
+          '2026-05-20T02:30:00.000Z',
+          'Pacific/Honolulu'
+        )
+      ).toBe('May 19, 2026, 4:30 p.m.');
+    }
+  );
 });

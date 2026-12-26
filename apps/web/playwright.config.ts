@@ -18,8 +18,6 @@ const dateIn = (timeZone?: string) =>
 const otherDayZone =
   dateIn('Etc/GMT-14') === dateIn() ? 'Etc/GMT+12' : 'Etc/GMT-14';
 
-const layout = { testMatch: 'layout.spec.ts' };
-
 export default defineConfig({
   testDir: 'e2e',
   globalSetup: './e2e/global-setup.ts',
@@ -39,13 +37,13 @@ export default defineConfig({
   },
   projects: [
     ...VIEWPORTS.map((viewport) => ({
-      ...layout,
       name: `layout-${viewport.width}`,
+      testMatch: 'layout.spec.ts',
       use: { viewport },
     })),
     {
-      ...layout,
       name: 'layout-other-day',
+      testMatch: ['layout.spec.ts', 'other-day.spec.ts'],
       grep: /\/dashboard/,
       use: { timezoneId: otherDayZone },
     },

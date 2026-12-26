@@ -307,6 +307,9 @@ importers:
       '@clerk/ui':
         specifier: ^1.47.4
         version: 1.47.4(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)
+      '@date-fns/tz':
+        specifier: ^1.4.1
+        version: 1.4.1
       '@fontsource-variable/geist':
         specifier: ^5.3.1
         version: 5.3.1
