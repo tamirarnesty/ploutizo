@@ -26,7 +26,10 @@ const APP_PAGES: Record<string, (main: Locator) => Locator> = {
     main.getByText('TIM HORTONS', { exact: true }),
 };
 
-export const openPage = async (page: Page, { path, content }: PageCase) => {
+export const openPage = async (
+  page: Page,
+  { path, content }: Pick<PageCase, 'path' | 'content'>
+) => {
   const response = await page.goto(path);
   await expect(content.first()).toBeVisible();
   await expect(
