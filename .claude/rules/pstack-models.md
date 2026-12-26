@@ -1,8 +1,8 @@
 # pstack model configuration for Claude Code. One line per role. Cursor reads `.cursor/rules/pstack-models.mdc`.
 # defaults: 3
 # budget: small (medium)
-feature, refactoring: opus medium
-bug-fix: opus medium
+feature, refactoring: opus low
+bug-fix: opus low
 perf-issue: opus high
 hillclimb: opus medium
 judgment and prose: inherit-parent
