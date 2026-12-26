@@ -104,7 +104,6 @@ const createIndexedDbStore = async (
 };
 
 const storePromises = new Map<string, Promise<PendingImportDraftPatchStore>>();
-const openedDraftIds = new Set<string>();
 
 /**
  * One store per draft. IndexedDB when available, in-memory otherwise
@@ -114,7 +113,6 @@ const openedDraftIds = new Set<string>();
 export const getPendingImportDraftPatchStore = (
   draftId: string
 ): Promise<PendingImportDraftPatchStore> => {
-  openedDraftIds.add(draftId);
   const existing = storePromises.get(draftId);
   if (existing) return existing;
   const created = createIndexedDbStore(draftId).catch(() =>
@@ -125,25 +123,9 @@ export const getPendingImportDraftPatchStore = (
 };
 
 /**
- * Working-set replacement (sign-out or household switch) ends the session
- * that owned these edits. Clear every opened draft's store so field values
- * never sit at rest beyond the session that created them.
+ * Clears every draft's edits this browser holds, whichever page load stored
+ * them, so field values never outlive the session that typed them.
  */
-export const clearAllPendingImportDraftPatchStores = async () => {
-  const draftIds = [...openedDraftIds];
-  await Promise.all(
-    draftIds.map(async (draftId) => {
-      const created = storePromises.get(draftId);
-      storePromises.delete(draftId);
-      memoryStores.delete(draftId);
-      if (!created) return;
-      const store = await created.catch(() => undefined);
-      await store?.clear().catch(() => undefined);
-    })
-  );
-};
-
-/** Clears every draft's edits this browser holds, whichever page load opened it. */
 export const clearStoredPendingImportDraftPatches = async () => {
   const databases = await indexedDB.databases();
   await Promise.all(
@@ -152,7 +134,8 @@ export const clearStoredPendingImportDraftPatches = async () => {
         const store = await getPendingImportDraftPatchStore(
           name.slice(DB_PREFIX.length)
         );
-        await store.clear();
+        // One draft failing must not end the wait for the others.
+        await store.clear().catch(() => undefined);
       }
     })
   );
@@ -162,5 +145,4 @@ export const clearStoredPendingImportDraftPatches = async () => {
 export const resetPendingImportDraftPatchStoresForTests = () => {
   storePromises.clear();
   memoryStores.clear();
-  openedDraftIds.clear();
 };

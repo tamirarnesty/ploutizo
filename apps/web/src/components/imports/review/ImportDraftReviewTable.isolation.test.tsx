@@ -11,7 +11,7 @@ import {
   getEffectiveImportDraftRows,
   getImportDraftRowsCollection,
 } from '@/lib/data-access/imports/getImportDraftRowsCollection';
-import { endImportDraftReviewRuntime } from '@/lib/data-access/imports/releaseImportDraftReviewRuntime';
+import { releaseImportDraftReviewRuntime } from '@/lib/data-access/imports/releaseImportDraftReviewRuntime';
 import { applyImportDraftSnapshot } from '@/lib/data-access/imports/importDraftSessionCollections';
 import { importDraftQueryKey } from '@/lib/data-access/imports/queryKeys';
 import { rederiveImportDraftWorkingCopy } from '@/lib/data-access/imports/rederiveImportDraftWorkingCopy';
@@ -117,7 +117,10 @@ const effectiveSelected = (draftId: string, rowId: string) =>
   getEffectiveImportDraftRows(draftId).find((row) => row.id === rowId)
     ?.selectedForImport;
 
+const hydratedDraftIds = new Set<string>();
+
 const hydrateDraftRows = async (draftId: string, rows: (typeof rowA)[]) => {
+  hydratedDraftIds.add(draftId);
   const draft = makeImportDraft({ id: draftId, rows });
   getQueryClient().setQueryData(importDraftQueryKey(draftId), draft);
   applyImportDraftSnapshot(draftId, draft);
@@ -237,7 +240,8 @@ describe('ImportDraftReviewTable row isolation', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    endImportDraftReviewRuntime();
+    hydratedDraftIds.forEach(releaseImportDraftReviewRuntime);
+    hydratedDraftIds.clear();
     await endImportDraftRowsCollections();
     getQueryClient().clear();
   });

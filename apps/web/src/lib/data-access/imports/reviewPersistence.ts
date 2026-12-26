@@ -722,7 +722,7 @@ export const getReviewPersistence = (draftId: string): ReviewPersistence => {
   return created;
 };
 
-/** Household / working-set switch: release every draft's Review persistence. */
+/** A change of member or household releases every draft's Review persistence. */
 export const releaseAllReviewPersistence = () => {
   for (const instance of [...instances.values()]) instance.release();
 };

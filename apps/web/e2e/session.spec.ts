@@ -37,6 +37,27 @@ const openUserMenuAndSignOut = async (page: Page) => {
   await page.locator('.cl-userButtonPopoverActionButton__signOut').click();
 };
 
+/** Leaves an edit in the browser, as an earlier load of a draft would have. */
+const storeDraftEdit = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('ploutizo-pending-import:earlier-load');
+        open.onupgradeneeded = () => {
+          open.result.createObjectStore('patches', { keyPath: 'rowId' });
+        };
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const write = open.result.transaction('patches', 'readwrite');
+          write.objectStore('patches').put({ rowId: 'row' });
+          write.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      })
+  );
+
 const tokenHousehold = async (request: Request) => {
   const token = (await request.allHeaders()).authorization.split('.')[1];
   const claims = JSON.parse(Buffer.from(token, 'base64url').toString());
@@ -83,6 +104,8 @@ test('a write sent as the household switches lands in the household on screen', 
   const name = `E2E ${Date.now()}`;
 
   try {
+    await storeDraftEdit(page);
+    expect(await storedDraftEdits(page)).toBe(1);
     await page.getByRole('button', { name: 'Add category' }).click();
     await page.getByRole('textbox', { name: 'Name' }).fill(name);
     // Cancelling the reload keeps this page alive while its write finishes.
@@ -117,6 +140,7 @@ test('a write sent as the household switches lands in the household on screen', 
     expect(await tokenHousehold(response.request())).toBe(drawn);
     await expect.poll(() => reloads, 'the page reloads itself').toBe(1);
     await expect(page.locator('main'), 'nothing stays drawn').toHaveCount(0);
+    await expect.poll(() => storedDraftEdits(page)).toBe(0);
   } finally {
     await page.evaluate(
       async ({ household, category, created }) => {

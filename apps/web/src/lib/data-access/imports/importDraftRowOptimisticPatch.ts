@@ -36,13 +36,6 @@ export const cancelScheduledImportDraftWorkingCopyRederive = (
   rederiveTimers.delete(draftId);
 };
 
-export const endImportDraftWorkingCopyRederive = () => {
-  for (const timer of rederiveTimers.values()) {
-    clearTimeout(timer);
-  }
-  rederiveTimers.clear();
-};
-
 export const applyOptimisticRowPatch = (
   draftId: string,
   rowId: string,

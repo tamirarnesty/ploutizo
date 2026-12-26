@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionGuard } from './SessionGuard';
 import { sessionQueryOptions } from './session';
 import type { AccessState } from './access-state';
@@ -13,6 +13,7 @@ const clerk = vi.hoisted(() => ({
     orgId?: string | null;
   },
 }));
+const drafts = vi.hoisted(() => ({ clear: vi.fn<() => Promise<void>>() }));
 
 vi.mock('@clerk/tanstack-react-start', () => ({
   useAuth: () => clerk.auth,
@@ -20,8 +21,7 @@ vi.mock('@clerk/tanstack-react-start', () => ({
 vi.mock('./resolve.server', () => ({ getRequestSession: vi.fn() }));
 // jsdom has no IndexedDB.
 vi.mock('@/lib/data-access/imports/pendingImportDraftPatches', () => ({
-  clearAllPendingImportDraftPatchStores: () => new Promise(() => {}),
-  clearStoredPendingImportDraftPatches: vi.fn(),
+  clearStoredPendingImportDraftPatches: drafts.clear,
 }));
 
 const household: AccessState = {
@@ -51,7 +51,14 @@ const renderPage = (drawn: AccessState, auth: typeof clerk.auth) => {
   );
 };
 
-afterEach(cleanup);
+beforeEach(() => {
+  // Never settles, so the page doesn't go on to reload, which jsdom can't do.
+  drafts.clear.mockReset().mockReturnValue(new Promise(() => {}));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('SessionGuard', () => {
   it.each([
@@ -64,6 +71,16 @@ describe('SessionGuard', () => {
     renderPage(drawn, auth);
 
     expect(screen.queryByText('The page')).toBeNull();
+  });
+
+  it('reloads even when the stored draft edits cannot be dropped', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    drafts.clear.mockRejectedValue(new Error('blocked'));
+
+    renderPage(household, live('ada', 'cottage'));
+
+    await waitFor(() => expect(reload).toHaveBeenCalled());
   });
 
   it.each([

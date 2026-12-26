@@ -26,7 +26,7 @@ import {
   REVIEW_PERSISTENCE_PACE_WAIT_MS,
   getReviewPersistence,
 } from './reviewPersistence';
-import { endImportDraftReviewRuntime } from './releaseImportDraftReviewRuntime';
+import { releaseImportDraftReviewRuntime } from './releaseImportDraftReviewRuntime';
 import { endImportDraftRowsCollections } from './getImportDraftRowsCollection';
 import { importDraftQueryKey } from './queryKeys';
 import { applyImportDraftSnapshot } from './importDraftSessionCollections';
@@ -141,7 +141,7 @@ describe('useImportReviewSession', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    endImportDraftReviewRuntime();
+    releaseImportDraftReviewRuntime(draftId);
     await endImportDraftRowsCollections();
     resetPendingImportDraftPatchStoresForTests();
     getQueryClient().clear();

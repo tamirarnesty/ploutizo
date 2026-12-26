@@ -8,12 +8,10 @@ import {
 import { getQueryClient } from '@/lib/queryClient';
 import { fetchUpdateImportDraftRows } from './fetchUpdateImportDraftRows';
 import {
-  clearAllPendingImportDraftPatchStores,
   getPendingImportDraftPatchStore,
   resetPendingImportDraftPatchStoresForTests,
 } from './pendingImportDraftPatches';
 import { getImportReviewRowEvaluation } from './importReviewEvaluations';
-import { endImportDraftReviewRuntime } from './releaseImportDraftReviewRuntime';
 import {
   endImportDraftRowsCollections,
   getImportDraftRowsCollection,
@@ -912,7 +910,7 @@ describe('Review persistence', () => {
       vi.useFakeTimers();
       const persistence = getReviewPersistence(draftId);
       persistence.edit('row_1', { reviewDescription: 'Never sent' });
-      endImportDraftReviewRuntime();
+      releaseAllReviewPersistence();
       await waitOutPace();
 
       expect(fetchUpdateImportDraftRows).not.toHaveBeenCalled();
@@ -942,8 +940,8 @@ describe('Review persistence', () => {
       await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
       expect(persistence.getSnapshot().status).toBe('saving');
 
-      endImportDraftReviewRuntime();
-      await clearAllPendingImportDraftPatchStores();
+      releaseAllReviewPersistence();
+      await (await getPendingImportDraftPatchStore(draftId)).clear();
       resolveSave?.(
         savedRow({
           reviewDescription: 'Held across switch',
