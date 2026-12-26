@@ -46,6 +46,10 @@ import type { RouterContext } from '@/router';
 import { Route as DashboardRoute } from '@/routes/_layout.dashboard';
 import { settlementMember } from '@/test/settlementFixtures';
 import { cookieValueFrom } from '@/lib/cookies/cookie-value';
+import {
+  calendarDateIn,
+  visitorTimeZone,
+} from '@/lib/time-zone/visitor-time-zone';
 
 // Off stands for a page whose queries the browser still has to load.
 const routeLoader = { runs: false };
@@ -295,6 +299,7 @@ const createDashboardRouter = (initialLocation: string) => {
   const layoutRoute = createRoute({
     getParentRoute: () => rootRoute,
     id: '_layout',
+    beforeLoad: () => ({ today: calendarDateIn(visitorTimeZone()) }),
     component: Outlet,
   });
   const { validateSearch, beforeLoad, loaderDeps, loader, component } =

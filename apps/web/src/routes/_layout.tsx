@@ -11,7 +11,10 @@ import { CommandPaletteProvider } from '@/lib/command';
 import { activeImportDraftsQueryOptions } from '@/lib/data-access/imports';
 import { loadForPage } from '@/lib/data-access/loadForPage';
 import { resolveMainContentLayout } from '@/lib/layout/main-content-layout';
-import { visitorTimeZone } from '@/lib/time-zone/visitor-time-zone';
+import {
+  calendarDateIn,
+  visitorTimeZone,
+} from '@/lib/time-zone/visitor-time-zone';
 import { AppSidebar } from '../components/AppSidebar';
 import { TopBar } from '../components/TopBar';
 import { useThemeKeyboardShortcut } from '../hooks/useThemeKeyboardShortcut';
@@ -57,8 +60,9 @@ const LayoutShell = () => {
 export const Route = createFileRoute('/_layout')({
   beforeLoad: async ({ context, location }) => {
     await enforceAccessPolicy(context, 'active-household', location.href);
-    // Worked out here so hydration formats dates in the zone the server used.
-    return { timeZone: visitorTimeZone() };
+    // Worked out here so hydration uses the zone and day the server drew with.
+    const timeZone = visitorTimeZone();
+    return { timeZone, today: calendarDateIn(timeZone) };
   },
   loader: async ({ context }) => {
     await loadForPage(context.queryClient, activeImportDraftsQueryOptions);

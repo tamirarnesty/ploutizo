@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useToday } from '@ploutizo/ui/hooks/use-today';
 import {
   dashboardSearchFromSelection,
   resolveDashboardPeriod,
@@ -14,17 +13,15 @@ import type {
 import type { SpendTrendMode } from '@/lib/spend-trend-mode';
 import { persistDashboardPeriod } from '@/lib/dashboard-period/cookie';
 import { persistSpendTrendMode } from '@/lib/spend-trend-mode/cookie';
+import { useVisitorToday } from '@/lib/time-zone/useVisitorToday';
 
 const dashboardRouteApi = getRouteApi('/_layout/dashboard');
 
 /** The period and spend trend mode the URL names, and setters that change them. */
 export const useDashboardSearch = () => {
-  const {
-    periodSelection,
-    spendTrendMode,
-    today: serverDay,
-  } = dashboardRouteApi.useRouteContext();
-  const today = useToday(serverDay);
+  const { periodSelection, spendTrendMode } =
+    dashboardRouteApi.useRouteContext();
+  const today = useVisitorToday();
   const navigate = useNavigate({ from: '/dashboard' });
 
   const period = useMemo(
