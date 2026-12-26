@@ -58,13 +58,14 @@ const createMemoryStore = (draftId: string): PendingImportDraftPatchStore => {
   };
 };
 
+const DB_PREFIX = 'ploutizo-pending-import:';
 const STORE_NAME = 'patches';
 const OPEN_TIMEOUT_MS = 2000;
 
 const createIndexedDbStore = async (
   draftId: string
 ): Promise<PendingImportDraftPatchStore> => {
-  const opened = openDatabase(`ploutizo-pending-import:${draftId}`, 1, (db) => {
+  const opened = openDatabase(`${DB_PREFIX}${draftId}`, 1, (db) => {
     createObjectStore(db, STORE_NAME, { keyPath: 'rowId' });
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -138,6 +139,21 @@ export const clearAllPendingImportDraftPatchStores = async () => {
       if (!created) return;
       const store = await created.catch(() => undefined);
       await store?.clear().catch(() => undefined);
+    })
+  );
+};
+
+/** Clears every draft's edits this browser holds, whichever page load opened it. */
+export const clearStoredPendingImportDraftPatches = async () => {
+  const databases = await indexedDB.databases();
+  await Promise.all(
+    databases.map(async ({ name }) => {
+      if (name?.startsWith(DB_PREFIX)) {
+        const store = await getPendingImportDraftPatchStore(
+          name.slice(DB_PREFIX.length)
+        );
+        await store.clear();
+      }
     })
   );
 };

@@ -1,7 +1,10 @@
 import { useAuth } from '@clerk/tanstack-react-start';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { clearAllPendingImportDraftPatchStores } from '@/lib/data-access/imports/pendingImportDraftPatches';
+import {
+  clearAllPendingImportDraftPatchStores,
+  clearStoredPendingImportDraftPatches,
+} from '@/lib/data-access/imports/pendingImportDraftPatches';
 import { endImportDraftReviewRuntime } from '@/lib/data-access/imports/releaseImportDraftReviewRuntime';
 import { accessKey } from './access-key';
 import { toAccessState } from './access-state';
@@ -41,6 +44,14 @@ export const SessionGuard = ({ children }: { children: ReactNode }) => {
         orgId,
       })
     );
+
+  // Signing out loads a signed-out page, often before this one sees the change.
+  const drawnSignedOut = session?.status === 'signed-out';
+  useEffect(() => {
+    if (drawnSignedOut) {
+      void clearStoredPendingImportDraftPatches();
+    }
+  }, [drawnSignedOut]);
 
   useEffect(() => {
     if (!changed) {
