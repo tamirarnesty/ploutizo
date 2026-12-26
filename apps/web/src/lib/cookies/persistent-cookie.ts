@@ -9,10 +9,13 @@ export const COOKIE_ATTRIBUTES = `; path=/; max-age=${ONE_YEAR_SECONDS}; samesit
 
 const writeListeners = new Set<() => void>();
 
-const subscribeToWrites = (listener: () => void) => {
+const subscribe = (listener: () => void) => {
   writeListeners.add(listener);
+  // Another tab may have written it meanwhile, and cookies announce nothing.
+  window.addEventListener('focus', listener);
   return () => {
     writeListeners.delete(listener);
+    window.removeEventListener('focus', listener);
   };
 };
 
@@ -29,8 +32,8 @@ export const writeCookie = (name: string, value: string) => {
   }
 };
 
-/** A cookie's value, re-rendering when this page writes it. */
+/** A cookie's value, kept current with writes by this tab and, on focus, by others. */
 export const useCookie = (name: string) => {
   const read = () => readCookie(name);
-  return useSyncExternalStore(subscribeToWrites, read, read);
+  return useSyncExternalStore(subscribe, read, read);
 };
