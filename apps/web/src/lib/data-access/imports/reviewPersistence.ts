@@ -357,6 +357,10 @@ const createReviewPersistence = (draftId: string): ReviewPersistence => {
 
   const drainOnce = async (): Promise<void> => {
     const collection = getImportDraftRowsCollection(draftId);
+    // Until the rows load, a missing one says nothing. Restoring drains after.
+    if (!collection.isReady()) {
+      return;
+    }
     const batch = [...entries.values()].filter((entry) => entry.error === null);
     if (batch.length === 0) return;
 

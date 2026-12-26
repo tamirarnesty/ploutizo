@@ -750,6 +750,63 @@ describe('Review persistence', () => {
       ]);
     });
 
+    describe('when the connection returns before the rows load', () => {
+      const openWithStoredEdit = async () => {
+        const store = await getPendingImportDraftPatchStore(draftId);
+        await store.put({
+          rowId: 'row_1',
+          patch: { reviewDescription: 'Typed offline' },
+          originalValues: { reviewDescription: 'Coffee' },
+          rev: 'offline-rev',
+          updatedAt: '2026-05-20T12:00:00.000Z',
+          error: null,
+        });
+        const persistence = getReviewPersistence(draftId);
+        await vi.waitFor(() =>
+          expect(persistence.getSnapshot().pendingCount).toBe(1)
+        );
+        return { store, persistence };
+      };
+
+      it('sends stored edits once the rows arrive', async () => {
+        let resolveDraft: ((value: typeof draft) => void) | undefined;
+        vi.mocked(fetchImportDraft).mockReturnValue(
+          new Promise((resolve) => {
+            resolveDraft = resolve;
+          })
+        );
+        vi.mocked(fetchUpdateImportDraftRows).mockResolvedValue(
+          savedRow({ reviewDescription: 'Typed offline' })
+        );
+        const { store, persistence } = await openWithStoredEdit();
+
+        window.dispatchEvent(new Event('online'));
+        await new Promise((resolve) => setTimeout(resolve));
+        resolveDraft?.(draft);
+        await persistence.flush();
+
+        expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+          draftId,
+          [{ id: 'row_1', reviewDescription: 'Typed offline' }],
+          expect.any(String)
+        );
+        expect(await store.list()).toEqual([]);
+      });
+
+      it('keeps stored edits pending when the draft fails to load', async () => {
+        vi.mocked(fetchImportDraft).mockRejectedValue({ status: 404 });
+        const { store, persistence } = await openWithStoredEdit();
+
+        window.dispatchEvent(new Event('online'));
+        await persistence.flush();
+
+        expect(persistence.getSnapshot().failedFieldKeys.size).toBe(0);
+        expect(await store.list()).toEqual([
+          expect.objectContaining({ rowId: 'row_1', error: null }),
+        ]);
+      });
+    });
+
     it('reports durable false when the store is memory-backed', async () => {
       await loadCollection();
       const persistence = getReviewPersistence(draftId);
