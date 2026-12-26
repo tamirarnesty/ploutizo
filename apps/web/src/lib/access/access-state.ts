@@ -68,12 +68,10 @@ export const resolveAccessRedirect = (
 
 const RETURN_PATH_ORIGIN = 'https://ploutizo.invalid';
 
-export const sanitizeReturnPath = (value: unknown): string | undefined => {
-  if (
-    typeof value !== 'string' ||
-    !value.startsWith('/') ||
-    value.startsWith('//')
-  ) {
+export const sanitizeReturnPath = (
+  value: string | null
+): string | undefined => {
+  if (!value?.startsWith('/') || value.startsWith('//')) {
     return undefined;
   }
   if (value.includes('\\') || value.includes('://')) {
@@ -97,7 +95,7 @@ export const sanitizeReturnPath = (value: unknown): string | undefined => {
 export const resolveAccessNavigation = (
   state: AccessState,
   policy: AccessPolicy,
-  requestedReturnPath?: unknown
+  requestedReturnPath: string
 ): AccessNavigation | null => {
   const to = resolveAccessRedirect(state, policy);
   if (!to) {

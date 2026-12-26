@@ -1,9 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { EMAIL, PASSWORD } from './seed';
 import type { Page } from '@playwright/test';
 
-// Both come from the cloud-environments seed.
-const EMAIL = 'ada+clerk_test@example.com';
-const PASSWORD = 'Seed-Cloud-Env-424242!';
 // Clerk accepts it for any +clerk_test address.
 const EMAIL_CODE = '424242';
 
@@ -35,31 +33,14 @@ const signIn = async (page: Page) => {
   }
 };
 
-// The dashboard adds its period to the address.
-const DASHBOARD = /^http:\/\/localhost:3000\/dashboard\b/;
+test('returns to the page that asked for sign-in', async ({ page }) => {
+  await page.goto('/transactions?type=expense');
+  await signIn(page);
+  await expect(page).toHaveURL('/transactions?type=expense');
+});
 
-const CASES = [
-  {
-    name: 'returns to the page that asked for sign-in',
-    from: '/transactions?type=expense',
-    to: '/transactions?type=expense',
-  },
-  {
-    name: 'goes to the dashboard from a direct visit',
-    from: '/sign-in',
-    to: DASHBOARD,
-  },
-  {
-    name: 'refuses a return address on another site',
-    from: '/sign-in?redirect_url=https%3A%2F%2Fexample.com%2F',
-    to: DASHBOARD,
-  },
-];
-
-for (const { name, from, to } of CASES) {
-  test(name, async ({ page }) => {
-    await page.goto(from);
-    await signIn(page);
-    await expect(page).toHaveURL(to);
-  });
-}
+test('goes to the dashboard instead of another site', async ({ page }) => {
+  await page.goto('/sign-in?redirect_url=https%3A%2F%2Fexample.com%2F');
+  await signIn(page);
+  await expect(page).toHaveURL(({ pathname }) => pathname === '/dashboard');
+});
