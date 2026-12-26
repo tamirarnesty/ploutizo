@@ -1,7 +1,7 @@
 import { Button } from '@ploutizo/ui/components/button';
 import { LoadingButton } from '@ploutizo/ui/components/loading-button';
 import { Page } from '@ploutizo/ui/components/page';
-import { Text } from '@ploutizo/ui/components/text';
+import { LoadError } from '@/components/LoadError';
 import { PageHeader } from '@/components/PageHeader';
 import { useGetImportHistoryInfinite } from '@/lib/data-access/imports';
 import { ImportHistoryList } from './ImportHistoryList';
@@ -17,10 +17,7 @@ export const ImportHistoryPage = () => {
       <PageHeader title="Import history" />
       <div className="space-y-3">
         {historyQuery.isError ? (
-          <Text variant="error">
-            Couldn&apos;t load import history. Check your connection and try
-            again.
-          </Text>
+          <LoadError label="import history" />
         ) : (
           <>
             <ImportHistoryList
