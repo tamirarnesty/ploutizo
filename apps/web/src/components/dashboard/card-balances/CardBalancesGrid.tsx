@@ -12,7 +12,7 @@ import {
   DashboardLiveDataGridScrollTable,
 } from '@/components/dashboard/DashboardLiveDataGrid';
 import { usePersistedPageSize } from '@/hooks/persistedPageSize';
-import { CARD_BALANCES_PAGE_SIZE_OPTIONS } from '@/lib/prefs/pageSizeConfig';
+import { CARD_BALANCES_PAGE_SIZE_OPTIONS } from '@/lib/prefs/pageSize';
 import { DATA_GRID_PAGINATION_ROW_CLASSNAME } from '@/components/data-grid/dataGridSharedLayout';
 import type { SortingState } from '@tanstack/react-table';
 

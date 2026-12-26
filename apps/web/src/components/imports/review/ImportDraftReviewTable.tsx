@@ -23,7 +23,7 @@ import {
   VIEWPORT_FILLED_DATA_GRID_SCROLL_ORIENTATION,
   VIEWPORT_FILLED_DATA_GRID_SHELL_CLASSNAME,
 } from '@/components/data-grid/dataGridSharedLayout';
-import { IMPORT_REVIEW_PAGE_SIZE_OPTIONS } from '@/lib/prefs';
+import { IMPORT_REVIEW_PAGE_SIZE_OPTIONS } from '@/lib/prefs/pageSize';
 import { shouldDefaultExpandImportRow } from '../lib/importPresentation';
 import { sortImportReviewRows } from '../lib/sortImportReviewRows';
 import { useOptionalImportDraftReviewContext } from './ImportDraftReviewContext';

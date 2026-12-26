@@ -5,8 +5,7 @@ import { whenHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
 import { accountsQueryOptions } from '@/lib/data-access/accounts';
 import { categoriesQueryOptions } from '@/lib/data-access/categories';
 import { householdMembersQueryOptions } from '@/lib/data-access/household';
-import { ensurePageSizeHydrated, usePageSizeStore } from '@/lib/prefs';
-import { ensureTransactionColumnLayoutHydrated } from '@/lib/prefs/transactionColumnLayoutStore';
+import { readPageSize } from '@/lib/prefs/pageSize';
 import { tagsQueryOptions } from '@/lib/data-access/tags';
 import { transactionsQueryOptions } from '@/lib/data-access/transactions';
 import { Transactions } from '../components/transactions/Transactions';
@@ -16,17 +15,12 @@ import {
 } from '../components/transactions/transactionSearch';
 import type { TransactionSearch } from '../components/transactions/transactionSearch';
 
-const loadTransactions = async (
-  context: RouterContext,
-  search: TransactionSearch
-) => {
-  await Promise.all([
-    ensurePageSizeHydrated(),
-    ensureTransactionColumnLayoutHydrated(),
-  ]);
-  await whenHouseholdLoaderReady(context, () => {
-    const limit = usePageSizeStore.getState().pageSizes.transactions;
-    const transactionParams = buildTransactionQueryParams(search, limit);
+const loadTransactions = (context: RouterContext, search: TransactionSearch) =>
+  whenHouseholdLoaderReady(context, () => {
+    const transactionParams = buildTransactionQueryParams(
+      search,
+      readPageSize('transactions')
+    );
 
     return Promise.all([
       context.queryClient.ensureQueryData(
@@ -38,7 +32,6 @@ const loadTransactions = async (
       context.queryClient.ensureQueryData(tagsQueryOptions),
     ]);
   });
-};
 
 export const Route = createFileRoute('/_layout/transactions')({
   staticData: {

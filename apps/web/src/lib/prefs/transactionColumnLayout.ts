@@ -1,14 +1,12 @@
 /**
- * Browser preference for the transactions table: column sequence and widths.
- * The stored value is `{ order, widths }` under
- * `ploutizo:transactions:column-layout`. A missing or unreadable value is the
- * product default. `order: null` means the definition sequence.
+ * Browser preference for the transactions table: column sequence and widths,
+ * each in a cookie. A missing or unreadable value is the product default.
  */
 
 import type { ColumnPinningState } from '@tanstack/react-table';
 
-export const TRANSACTION_COLUMN_LAYOUT_STORAGE_KEY =
-  'ploutizo:transactions:column-layout';
+export const TRANSACTION_COLUMN_ORDER_COOKIE = 'transaction_column_order';
+export const TRANSACTION_COLUMN_WIDTHS_COOKIE = 'transaction_column_widths';
 
 export const TRANSACTION_COLUMN_IDS = [
   'date',
@@ -47,80 +45,36 @@ export const TRANSACTION_COLUMN_SIZES: Record<TransactionColumnId, number> = {
 
 const MIN_COLUMN_WIDTH = 20;
 
-export type TransactionColumnLayout = {
-  order: string[] | null;
-  widths: Record<string, number>;
-};
-
-export const DEFAULT_TRANSACTION_COLUMN_LAYOUT: TransactionColumnLayout = {
-  order: null,
-  widths: {},
-};
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const isStringArray = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((item) => typeof item === 'string');
-
 const sameSequence = (left: readonly string[], right: readonly string[]) =>
   left.length === right.length &&
   left.every((id, index) => id === right[index]);
 
-export const isSameTransactionColumnOrder = (
-  left: readonly string[] | null,
-  right: readonly string[] | null
-) => {
-  if (left === right) return true;
-  if (left === null || right === null) return false;
-  return sameSequence(left, right);
-};
+// `~` and `:` need no cookie encoding and appear in no column id or width.
+export const serializeTransactionColumnOrder = (order: readonly string[]) =>
+  order.join('~');
 
-export const isSameTransactionColumnWidths = (
-  left: Record<string, number>,
-  right: Record<string, number>
-) => {
-  const leftIds = Object.keys(left);
-  if (leftIds.length !== Object.keys(right).length) return false;
-  return leftIds.every((id) => left[id] === right[id]);
-};
+export const parseTransactionColumnOrder = (value: string | undefined) =>
+  value ? value.split('~') : null;
 
-const sanitizeWidths = (value: Record<string, unknown>) => {
+export const serializeTransactionColumnWidths = (
+  widths: Record<string, number>
+) =>
+  Object.entries(widths)
+    .map(([id, width]) => `${id}:${width}`)
+    .join('~');
+
+export const parseTransactionColumnWidths = (
+  value: string | undefined
+): Record<string, number> => {
   const widths: Record<string, number> = {};
-  for (const [id, size] of Object.entries(value)) {
-    if (typeof size !== 'number' || !Number.isFinite(size)) continue;
-    if (size < MIN_COLUMN_WIDTH) continue;
-    widths[id] = size;
+  for (const entry of value?.split('~') ?? []) {
+    const [id, size] = entry.split(':');
+    const width = Number(size);
+    if (Number.isFinite(width) && width >= MIN_COLUMN_WIDTH) {
+      widths[id] = width;
+    }
   }
   return widths;
-};
-
-export const transactionColumnLayoutFromUnknown = (
-  value: unknown
-): TransactionColumnLayout => {
-  if (!isRecord(value)) return DEFAULT_TRANSACTION_COLUMN_LAYOUT;
-  const { order, widths } = value;
-  if (order !== undefined && order !== null && !isStringArray(order)) {
-    return DEFAULT_TRANSACTION_COLUMN_LAYOUT;
-  }
-  if (widths !== undefined && !isRecord(widths)) {
-    return DEFAULT_TRANSACTION_COLUMN_LAYOUT;
-  }
-  return {
-    order: order && order.length > 0 ? order : null,
-    widths: sanitizeWidths(widths ?? {}),
-  };
-};
-
-export const parseStoredTransactionColumnLayout = (
-  raw: string | null
-): TransactionColumnLayout => {
-  if (raw === null || raw === '') return DEFAULT_TRANSACTION_COLUMN_LAYOUT;
-  try {
-    return transactionColumnLayoutFromUnknown(JSON.parse(raw));
-  } catch {
-    return DEFAULT_TRANSACTION_COLUMN_LAYOUT;
-  }
 };
 
 /**

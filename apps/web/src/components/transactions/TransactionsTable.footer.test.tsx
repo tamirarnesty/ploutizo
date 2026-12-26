@@ -1,10 +1,12 @@
 import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
+import { writeCookie } from '@/lib/cookies/persistent-cookie';
 import {
-  ensureTransactionColumnLayoutHydrated,
-  useTransactionColumnLayoutStore,
-} from '@/lib/prefs/transactionColumnLayoutStore';
+  TRANSACTION_COLUMN_ORDER_COOKIE,
+  TRANSACTION_COLUMN_WIDTHS_COOKIE,
+  serializeTransactionColumnOrder,
+} from '@/lib/prefs/transactionColumnLayout';
 import { mockTransactionRow } from '@/test/overlayFixtures';
 import { TransactionsTable } from './TransactionsTable';
 import type { ComponentProps } from 'react';
@@ -65,10 +67,16 @@ const AMOUNT_NOT_LAST_ORDER = [
   'actions',
 ];
 
+const saveOrder = (order: string[]) =>
+  writeCookie(
+    TRANSACTION_COLUMN_ORDER_COOKIE,
+    serializeTransactionColumnOrder(order)
+  );
+
 describe('TransactionsTable amount footer', () => {
-  beforeEach(async () => {
-    await ensureTransactionColumnLayoutHydrated();
-    useTransactionColumnLayoutStore.getState().reset();
+  beforeEach(() => {
+    writeCookie(TRANSACTION_COLUMN_ORDER_COOKIE, '');
+    writeCookie(TRANSACTION_COLUMN_WIDTHS_COOKIE, '');
   });
 
   it('nets the signed amounts of the rows on screen', () => {
@@ -85,19 +93,17 @@ describe('TransactionsTable amount footer', () => {
   });
 
   it('keeps the page net label beside the total when amount is first', () => {
-    useTransactionColumnLayoutStore
-      .getState()
-      .setOrder([
-        'amount',
-        'date',
-        'type',
-        'description',
-        'category',
-        'account',
-        'assignees',
-        'tags',
-        'actions',
-      ]);
+    saveOrder([
+      'amount',
+      'date',
+      'type',
+      'description',
+      'category',
+      'account',
+      'assignees',
+      'tags',
+      'actions',
+    ]);
     renderTable({
       transactions: [
         { ...mockTransactionRow(), id: 'a', type: 'expense', amount: 2_500 },
@@ -124,7 +130,7 @@ describe('TransactionsTable amount footer', () => {
   });
 
   it('left-aligns the page net figure when another data column follows amount', () => {
-    useTransactionColumnLayoutStore.getState().setOrder(AMOUNT_NOT_LAST_ORDER);
+    saveOrder(AMOUNT_NOT_LAST_ORDER);
     renderTable({
       transactions: [
         { ...mockTransactionRow(), id: 'a', type: 'expense', amount: 2_500 },

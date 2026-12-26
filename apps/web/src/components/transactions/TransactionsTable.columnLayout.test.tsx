@@ -1,11 +1,13 @@
 import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
-import { TRANSACTION_COLUMN_IDS } from '@/lib/prefs/transactionColumnLayout';
+import { writeCookie } from '@/lib/cookies/persistent-cookie';
 import {
-  ensureTransactionColumnLayoutHydrated,
-  useTransactionColumnLayoutStore,
-} from '@/lib/prefs/transactionColumnLayoutStore';
+  TRANSACTION_COLUMN_IDS,
+  TRANSACTION_COLUMN_ORDER_COOKIE,
+  TRANSACTION_COLUMN_WIDTHS_COOKIE,
+  serializeTransactionColumnOrder,
+} from '@/lib/prefs/transactionColumnLayout';
 import { mockTransactionRow } from '@/test/overlayFixtures';
 import { TransactionsTable } from './TransactionsTable';
 import type { ComponentProps } from 'react';
@@ -67,10 +69,16 @@ const AMOUNT_NOT_LAST_ORDER = [
   'actions',
 ];
 
+const saveOrder = (order: string[]) =>
+  writeCookie(
+    TRANSACTION_COLUMN_ORDER_COOKIE,
+    serializeTransactionColumnOrder(order)
+  );
+
 describe('TransactionsTable column layout', () => {
-  beforeEach(async () => {
-    await ensureTransactionColumnLayoutHydrated();
-    useTransactionColumnLayoutStore.getState().reset();
+  beforeEach(() => {
+    writeCookie(TRANSACTION_COLUMN_ORDER_COOKIE, '');
+    writeCookie(TRANSACTION_COLUMN_WIDTHS_COOKIE, '');
   });
 
   it('places the reorder grip after the header label', () => {
@@ -99,19 +107,17 @@ describe('TransactionsTable column layout', () => {
   });
 
   it('renders a saved sequence with actions still last', () => {
-    useTransactionColumnLayoutStore
-      .getState()
-      .setOrder([
-        'amount',
-        'date',
-        'type',
-        'description',
-        'category',
-        'account',
-        'assignees',
-        'tags',
-        'actions',
-      ]);
+    saveOrder([
+      'amount',
+      'date',
+      'type',
+      'description',
+      'category',
+      'account',
+      'assignees',
+      'tags',
+      'actions',
+    ]);
     renderTable();
     const headers = screen.getAllByRole('columnheader');
     expect(headerLabels()).toEqual([
@@ -150,7 +156,7 @@ describe('TransactionsTable column layout', () => {
   });
 
   it('left-aligns Amount when another data column follows it', () => {
-    useTransactionColumnLayoutStore.getState().setOrder(AMOUNT_NOT_LAST_ORDER);
+    saveOrder(AMOUNT_NOT_LAST_ORDER);
     renderTable({
       transactions: [
         { ...mockTransactionRow(), type: 'expense', amount: 2_500 },
@@ -162,7 +168,7 @@ describe('TransactionsTable column layout', () => {
   });
 
   it('left-aligns the Amount loading placeholder when another data column follows it', () => {
-    useTransactionColumnLayoutStore.getState().setOrder(AMOUNT_NOT_LAST_ORDER);
+    saveOrder(AMOUNT_NOT_LAST_ORDER);
     renderTable({ isLoading: true, transactions: [] });
 
     expect(
@@ -171,8 +177,8 @@ describe('TransactionsTable column layout', () => {
   });
 
   it('restores right alignment when Amount moves back to the last data column', () => {
-    useTransactionColumnLayoutStore.getState().setOrder(AMOUNT_NOT_LAST_ORDER);
-    useTransactionColumnLayoutStore.getState().reset();
+    saveOrder(AMOUNT_NOT_LAST_ORDER);
+    writeCookie(TRANSACTION_COLUMN_ORDER_COOKIE, '');
     renderTable({
       transactions: [
         { ...mockTransactionRow(), type: 'expense', amount: 2_500 },
