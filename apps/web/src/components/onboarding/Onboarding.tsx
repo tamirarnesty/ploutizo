@@ -1,6 +1,21 @@
 import { CreateOrganization } from '@clerk/tanstack-react-start';
 import { Text } from '@ploutizo/ui/components/text';
+import { useEffect } from 'react';
 import { ClerkCardFallback } from '@/components/ClerkCardFallback';
+
+const HouseholdFormFallback = () => {
+  // Clerk focuses the name while this fallback still hides its form, which
+  // does nothing, so focus it once the fallback goes away.
+  useEffect(() => () => document.getElementById('name-field')?.focus(), []);
+
+  return (
+    <ClerkCardFallback
+      title="Create organization"
+      height="h-[268px]"
+      className="w-[27rem] px-[19px] pt-[15px] pb-4 text-left"
+    />
+  );
+};
 
 export const Onboarding = () => {
   return (
@@ -16,13 +31,7 @@ export const Onboarding = () => {
         </div>
         <CreateOrganization
           afterCreateOrganizationUrl="/dashboard"
-          fallback={
-            <ClerkCardFallback
-              title="Create organization"
-              height="h-[268px]"
-              className="w-[27rem] px-[19px] pt-[15px] pb-4 text-left"
-            />
-          }
+          fallback={<HouseholdFormFallback />}
         />
       </div>
     </div>

@@ -104,8 +104,10 @@ const expectClerkInCardsPlace = async (page: Page, path: string) => {
   }
 };
 
-test("/onboarding card is the size of Clerk's form", ({ page }) =>
-  expectClerkInCardsPlace(page, '/onboarding'));
+test("/onboarding card is the size of Clerk's form", async ({ page }) => {
+  await expectClerkInCardsPlace(page, '/onboarding');
+  await expect(page.getByRole('textbox', { name: 'Name' })).toBeFocused();
+});
 
 test.describe('signed out', () => {
   test.use({ storageState: { cookies: [], origins: [] } });

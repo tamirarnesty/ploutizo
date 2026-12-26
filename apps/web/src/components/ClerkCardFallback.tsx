@@ -1,8 +1,4 @@
-import {
-  ClerkFailed,
-  ClerkLoading,
-  useClerk,
-} from '@clerk/tanstack-react-start';
+import { useClerk } from '@clerk/tanstack-react-start';
 import {
   Card,
   CardContent,
@@ -33,8 +29,9 @@ export const ClerkCardFallback = ({
   height,
   className,
 }: ClerkCardFallbackProps) => {
+  const { publishableKey, status } = useClerk();
   // Clerk adds a "Development mode" line under the form of a test instance.
-  const hasDevNotice = useClerk().publishableKey.startsWith('pk_test_');
+  const hasDevNotice = publishableKey.startsWith('pk_test_');
   const { _splat: laterStep } = useParams({ strict: false });
 
   // Later steps, such as /sign-in/factor-one, have other headings and sizes.
@@ -60,15 +57,14 @@ export const ClerkCardFallback = ({
         ) : null}
       </CardHeader>
       <CardContent className={cn('px-0', height, hasDevNotice && 'mb-7')}>
-        <ClerkLoading>
-          <Skeleton className="h-full" />
-        </ClerkLoading>
-        <ClerkFailed>
+        {status === 'error' ? (
           <Text variant="body-sm" role="alert">
             This form couldn’t load. Check your connection, then reload the
             page.
           </Text>
-        </ClerkFailed>
+        ) : (
+          <Skeleton className="h-full" />
+        )}
       </CardContent>
     </Card>
   );
