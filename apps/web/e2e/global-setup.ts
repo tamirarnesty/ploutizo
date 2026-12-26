@@ -1,10 +1,7 @@
 import { clerk, clerkSetup } from '@clerk/testing/playwright';
 import { chromium, expect } from '@playwright/test';
+import { EMAIL, HOUSEHOLD } from './seed';
 import type { FullConfig } from '@playwright/test';
-
-// Both come from the cloud-environments seed.
-const EMAIL = 'ada+clerk_test@example.com';
-const HOUSEHOLD = 'Cloud Env Seed Household';
 
 // Signs in and makes the import draft. This is global setup rather than a setup
 // project because the report records the requests the Clerk helpers make, with

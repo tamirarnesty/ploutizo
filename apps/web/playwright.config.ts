@@ -47,6 +47,7 @@ export default defineConfig({
       grep: /\/dashboard/,
       use: { timezoneId: otherDayZone },
     },
+    { name: 'sign-in', testMatch: 'sign-in.spec.ts' },
     {
       name: 'hydration',
       testMatch: 'hydration.spec.ts',

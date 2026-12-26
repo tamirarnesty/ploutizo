@@ -1,12 +1,10 @@
 import { SignIn } from '@clerk/tanstack-react-start';
 import { createFileRoute } from '@tanstack/react-router';
 import { ClerkCardFallback } from '@/components/ClerkCardFallback';
-import { sanitizeReturnPath } from '@/lib/access';
 import { enforceAccessPolicy } from '@/lib/access/enforce-access-policy';
 import { PWA_APP_NAME } from '@/pwa/pwa-brand';
 
 const Page = () => {
-  const { redirect: returnPath } = Route.useSearch();
   const fallback = (
     <ClerkCardFallback
       title={`Sign in to ${PWA_APP_NAME}`}
@@ -20,17 +18,12 @@ const Page = () => {
         // The SDK passes `fallback` on to Clerk but leaves it out of its types.
         {...{ fallback }}
         fallbackRedirectUrl="/dashboard"
-        {...(returnPath ? { forceRedirectUrl: returnPath } : {})}
       />
     </div>
   );
 };
 
 export const Route = createFileRoute('/sign-in/$')({
-  validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
-    const redirect = sanitizeReturnPath(search.redirect);
-    return redirect ? { redirect } : {};
-  },
   beforeLoad: async ({ context, location }) => {
     await enforceAccessPolicy(context, 'guest', location.href);
   },
