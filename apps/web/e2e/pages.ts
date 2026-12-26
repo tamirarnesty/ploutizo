@@ -7,7 +7,7 @@ type PageCase = {
   /** Something only the loaded page shows, so an error or empty page fails. */
   content: Locator;
   /** What the response must already hold, so a blank server page fails. */
-  serverHtml?: string;
+  serverHtml: string;
 };
 
 // The rows and names come from the cloud-environments seed.
@@ -93,10 +93,13 @@ export const testEveryPage = (
 
   test.describe('signed out', () => {
     test.use({ storageState: { cookies: [], origins: [] } });
-    // Clerk draws these forms in the browser, so the server sends none of it.
     for (const path of ['/sign-in', '/sign-up']) {
       test(path, ({ page }) =>
-        check(page, { path, content: page.locator('.cl-formButtonPrimary') })
+        check(page, {
+          path,
+          content: page.locator('.cl-formButtonPrimary'),
+          serverHtml: '<h1',
+        })
       );
     }
   });
