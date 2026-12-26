@@ -9,14 +9,15 @@ export interface ExpiryInfo {
 // Days remaining is computed from expiresAt for label text only — never to detect expiry.
 export const getExpiryInfo = (
   expiresAt: string | null,
-  status: PendingInvitationStatus
+  status: PendingInvitationStatus,
+  now: number
 ): ExpiryInfo | null => {
   if (status === 'expired') {
     return { label: 'Expired', className: 'text-destructive' };
   }
   if (!expiresAt) return null;
   const daysLeft = Math.ceil(
-    (new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+    (new Date(expiresAt).getTime() - now) / (1000 * 60 * 60 * 24)
   );
   return {
     label: `Expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`,

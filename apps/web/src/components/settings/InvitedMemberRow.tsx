@@ -1,4 +1,5 @@
-import { formatDistanceToNow } from 'date-fns';
+import { tz } from '@date-fns/tz';
+import { formatDistance } from 'date-fns';
 import { Badge } from '@ploutizo/ui/components/badge';
 import { Item, ItemActions } from '@ploutizo/ui/components/item';
 import { Text } from '@ploutizo/ui/components/text';
@@ -9,17 +10,26 @@ import { getExpiryInfo } from './invitationUtils';
 
 interface InvitedMemberRowProps {
   invitation: PendingInvitation;
+  /** When the invitations were fetched, so server and browser count from one instant. */
+  now: number;
   onRevoke: (invitationId: string) => void;
 }
 
 export const InvitedMemberRow = ({
   invitation,
+  now,
   onRevoke,
 }: InvitedMemberRowProps) => {
-  const invitedAgo = formatDistanceToNow(new Date(invitation.createdAt), {
+  // In the local zone, a clock change since the invite can move the count by a day.
+  const invitedAgo = formatDistance(new Date(invitation.createdAt), now, {
     addSuffix: true,
+    in: tz('UTC'),
   });
-  const expiryInfo = getExpiryInfo(invitation.expiresAt, invitation.status);
+  const expiryInfo = getExpiryInfo(
+    invitation.expiresAt,
+    invitation.status,
+    now
+  );
 
   return (
     <Item variant="outline" className="rounded-md px-4 py-3 opacity-60">
