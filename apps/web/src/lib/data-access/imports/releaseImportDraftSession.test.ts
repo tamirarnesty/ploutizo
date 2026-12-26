@@ -3,6 +3,7 @@ import {
   makeImportDraft,
   makeImportDraftRow,
 } from '@/components/imports/test-fixtures/importDraft';
+import { sessionQueryOptions } from '@/lib/access/session';
 import { getQueryClient } from '@/lib/queryClient';
 import { importDraftQueryKey } from './queryKeys';
 import { fetchImportDraft } from './fetchImportDraft';
@@ -58,6 +59,32 @@ describe('releaseImportDraftSession', () => {
     await releaseImportDraftSession(draft.id);
 
     expect(await store.list()).toEqual([]);
+    resetPendingImportDraftPatchStoresForTests();
+  });
+
+  it("clears another member's edits to the terminated draft", async () => {
+    const openAs = (signedInMemberId: string) => {
+      getQueryClient().setQueryData(sessionQueryOptions.queryKey, {
+        status: 'signed-in-with-active-household',
+        signedInMemberId,
+        activeHouseholdId: 'org_1',
+      });
+      return getPendingImportDraftPatchStore(draft.id);
+    };
+    const adas = await openAs('ada');
+    await adas.put({
+      rowId: 'row_1',
+      patch: { reviewDescription: 'Unsaved' },
+      originalValues: { reviewDescription: 'Coffee' },
+      rev: 'rev_1',
+      updatedAt: '2026-05-20T12:00:00.000Z',
+      error: null,
+    });
+    await openAs('alan');
+
+    await releaseImportDraftSession(draft.id);
+
+    expect(await adas.list()).toEqual([]);
     resetPendingImportDraftPatchStoresForTests();
   });
 });

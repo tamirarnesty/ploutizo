@@ -208,6 +208,20 @@ test('an unsaved draft edit waits for the member who typed it', async ({
   await openDraft(EMAIL);
   await expect(description).toHaveValue('Edited by Ada');
   expect(await adasSave).toEqual([{ id, reviewDescription: 'Edited by Ada' }]);
+
+  // Discarding ends the draft for both. The seeded draft itself is kept.
+  await expect.poll(() => storedDraftEdits(page)).toBe(2);
+  await page.route('**/api/imports/drafts/*', (route) =>
+    route.request().method() === 'DELETE'
+      ? route.fulfill({
+          status: 204,
+          headers: { 'access-control-allow-origin': '*' },
+        })
+      : route.fallback()
+  );
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await page.getByRole('button', { name: 'Discard draft' }).click();
+  await expect.poll(() => storedDraftEdits(page)).toBe(0);
 });
 
 test('signing out in another tab takes the household off this one', async ({

@@ -120,22 +120,38 @@ export const pendingImportDraftPatchesName = (draftId: string) => {
   return `ploutizo-pending-import:${memberId}:${draftId}`;
 };
 
-/**
- * One store per member and draft. IndexedDB when available, in-memory otherwise
- * (private browsing, blocked opens). Both keep entries for the page's
- * lifetime; only IndexedDB survives reloads.
- */
-export const getPendingImportDraftPatchStore = (
-  draftId: string
-): Promise<PendingImportDraftPatchStore> => {
-  const name = pendingImportDraftPatchesName(draftId);
+const storeNamed = (name: string) => {
   const existing = storePromises.get(name);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
   const created = createIndexedDbStore(name).catch(() =>
     createMemoryStore(name)
   );
   storePromises.set(name, created);
   return created;
+};
+
+/**
+ * One store per member and draft. IndexedDB when available, in-memory otherwise
+ * (private browsing, blocked opens). Both keep entries for the page's
+ * lifetime; only IndexedDB survives reloads.
+ */
+export const getPendingImportDraftPatchStore = (draftId: string) =>
+  storeNamed(pendingImportDraftPatchesName(draftId));
+
+/** Clears every member's edits to a draft that is discarded or finalized. */
+export const clearPendingImportDraftPatches = async (draftId: string) => {
+  const stored = 'indexedDB' in globalThis ? await indexedDB.databases() : [];
+  const names = new Set([
+    ...storePromises.keys(),
+    ...stored.map(({ name }) => name ?? ''),
+  ]);
+  await Promise.all(
+    [...names]
+      .filter((name) => name.endsWith(`:${draftId}`))
+      .map(async (name) => (await storeNamed(name)).clear())
+  );
 };
 
 /** Test seam: drop cached store handles so a fresh backend can be chosen. */

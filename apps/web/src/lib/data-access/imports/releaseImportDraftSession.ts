@@ -1,7 +1,7 @@
 import { cancelImportDraftQueryFetches } from './cancelImportDraftQueryFetches';
 import { releaseImportDraftRowsCollection } from './getImportDraftRowsCollection';
 import { clearImportFinalizePreviewSession } from './importFinalizePreviewSession';
-import { getPendingImportDraftPatchStore } from './pendingImportDraftPatches';
+import { clearPendingImportDraftPatches } from './pendingImportDraftPatches';
 import { releaseImportDraftReviewRuntime } from './releaseImportDraftReviewRuntime';
 
 /**
@@ -20,7 +20,5 @@ export const releaseImportDraftSession = async (draftId: string) => {
   clearImportFinalizePreviewSession(draftId);
   await releaseImportDraftRowsCollection(draftId);
   // Discard and finalize are terminal: queued edits must not resurrect.
-  await getPendingImportDraftPatchStore(draftId)
-    .then((store) => store.clear())
-    .catch(() => undefined);
+  await clearPendingImportDraftPatches(draftId).catch(() => undefined);
 };
