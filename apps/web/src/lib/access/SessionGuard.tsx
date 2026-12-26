@@ -40,7 +40,15 @@ export const SessionGuard = ({ children }: { children: ReactNode }) => {
     }
     // A scheduled save can still fire until the reload.
     releaseAllReviewPersistence();
-    window.location.reload();
+    const reload = () => window.location.reload();
+    if (document.hasFocus()) {
+      reload();
+      return;
+    }
+    // Clerk moves the session cookie only from a focused tab, so until then the
+    // server would draw the same page again.
+    window.addEventListener('focus', reload);
+    return () => window.removeEventListener('focus', reload);
   }, [changed]);
 
   return changed ? null : children;

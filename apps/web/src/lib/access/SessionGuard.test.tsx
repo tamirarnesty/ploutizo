@@ -70,6 +70,26 @@ describe('SessionGuard', () => {
     renderPage(drawn, auth);
 
     expect(screen.queryByText('The page')).toBeNull();
+  });
+
+  it('reloads a focused tab at once', () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+
+    renderPage(household, live('ada', 'cottage'));
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('blanks a background tab at once and reloads it when it gets focus', () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+    renderPage(household, live('ada', 'cottage'));
+
+    expect(screen.queryByText('The page')).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event('focus'));
+
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
