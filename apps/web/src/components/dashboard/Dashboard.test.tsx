@@ -54,14 +54,6 @@ import {
 // Off stands for a page whose queries the browser still has to load.
 const routeLoader = { runs: false };
 
-vi.mock('@/lib/cookies/request-cookie.server', async () => {
-  const cookies = await import('@/lib/cookies/cookie-value');
-  return {
-    getRequestCookie: (name: string) =>
-      cookies.cookieValueFrom(document.cookie, name),
-  };
-});
-
 const toastMocks = vi.hoisted(() => ({ error: vi.fn() }));
 
 vi.mock('@ploutizo/ui/components/sonner-api', () => ({

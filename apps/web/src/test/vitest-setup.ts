@@ -3,10 +3,6 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { cookieValueFrom } from '../lib/cookies/cookie-value';
 
-vi.mock('@clerk/shared/loadClerkJsScript', () => ({
-  loadClerkJsScript: vi.fn().mockResolvedValue(undefined),
-}));
-
 // Vitest runs `createIsomorphicFn`'s server branch, which has no request to read.
 vi.mock('../lib/cookies/request-cookie.server', () => ({
   getRequestCookie: (name: string) => cookieValueFrom(document.cookie, name),

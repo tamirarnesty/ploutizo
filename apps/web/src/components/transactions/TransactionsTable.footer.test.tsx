@@ -5,9 +5,9 @@ import { writeCookie } from '@/lib/cookies/persistent-cookie';
 import {
   TRANSACTION_COLUMN_ORDER_COOKIE,
   TRANSACTION_COLUMN_WIDTHS_COOKIE,
-  serializeTransactionColumnOrder,
 } from '@/lib/prefs/transactionColumnLayout';
 import { mockTransactionRow } from '@/test/overlayFixtures';
+import { saveOrder } from '@/test/saveColumnOrder';
 import { TransactionsTable } from './TransactionsTable';
 import type { ComponentProps } from 'react';
 
@@ -66,12 +66,6 @@ const AMOUNT_NOT_LAST_ORDER = [
   'tags',
   'actions',
 ];
-
-const saveOrder = (order: string[]) =>
-  writeCookie(
-    TRANSACTION_COLUMN_ORDER_COOKIE,
-    serializeTransactionColumnOrder(order)
-  );
 
 describe('TransactionsTable amount footer', () => {
   beforeEach(() => {

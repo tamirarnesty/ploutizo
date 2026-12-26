@@ -79,9 +79,6 @@ export default defineConfig({
   },
   define: {
     'import.meta.env.SSR': 'false',
-    'import.meta.env.VITE_CLERK_PUBLISHABLE_KEY': JSON.stringify(
-      'pk_test_Y2xlcmsudGVzdC5kZXYk'
-    ),
   },
   test: {
     environment: 'jsdom',
