@@ -1,4 +1,4 @@
-import { PASSWORD } from './seed';
+import { HOUSEHOLD, PASSWORD } from './seed';
 import type { Page } from '@playwright/test';
 
 // Clerk accepts it for any +clerk_test address.
@@ -30,3 +30,17 @@ export const signIn = async (page: Page, email: string) => {
       .pressSequentially(EMAIL_CODE);
   }
 };
+
+/** Makes the seeded household active on a signed-in page and returns its id. */
+export const openSeededHousehold = (page: Page) =>
+  page.evaluate(async (name) => {
+    const memberships = await window.Clerk.user?.getOrganizationMemberships();
+    const seeded = memberships?.data.find(
+      ({ organization }) => organization.name === name
+    );
+    if (!seeded) {
+      throw new Error(`Not a member of "${name}". Run the seed first.`);
+    }
+    await window.Clerk.setActive({ organization: seeded.organization.id });
+    return seeded.organization.id;
+  }, HOUSEHOLD);

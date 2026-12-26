@@ -1,7 +1,7 @@
 import { clerk } from '@clerk/testing/playwright';
 import { expect, test } from '@playwright/test';
-import { EMAIL, HOUSEHOLD, SECOND_EMAIL } from './seed';
-import { signIn } from './sign-in';
+import { EMAIL, SECOND_EMAIL } from './seed';
+import { openSeededHousehold, signIn } from './sign-in';
 import type { Page, Request } from '@playwright/test';
 
 // Each test signs in for itself. Signing out or switching household would
@@ -18,15 +18,7 @@ const signInToApp = async (page: Page, email: string) => {
       pathname === '/dashboard' || pathname.startsWith('/sign-in/tasks/')
   );
   await clerk.loaded({ page });
-  const household = await page.evaluate(async (name) => {
-    const { data } =
-      await window.Clerk.session!.user.getOrganizationMemberships();
-    const { id } = data.find(
-      ({ organization }) => organization.name === name
-    )!.organization;
-    await window.Clerk.setActive({ organization: id });
-    return id;
-  }, HOUSEHOLD);
+  const household = await openSeededHousehold(page);
   await page.goto('/dashboard');
   await clerk.loaded({ page });
   return household;
