@@ -129,7 +129,7 @@ describe('ImportDraftReviewRow', () => {
     evaluationByRowId.clear();
   });
 
-  it('writes description and notes through the working-copy write API', async () => {
+  it('writes description and notes through the working-copy write API', () => {
     const row = baseRow();
     renderRowFields(row);
 

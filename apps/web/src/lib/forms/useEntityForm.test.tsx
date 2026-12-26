@@ -36,8 +36,9 @@ describe('useEntityForm submit', () => {
     );
 
     let submitPromise: Promise<void> | undefined;
-    await act(async () => {
+    await act(() => {
       submitPromise = result.current.form.handleSubmit();
+      return Promise.resolve();
     });
 
     expect(mutateAsync).toHaveBeenCalledWith({ name: 'Ada' });
@@ -116,8 +117,9 @@ describe('useEntityForm submit', () => {
 
     const { getByRole, getByTestId } = render(<FieldErrorProbe />);
 
-    await act(async () => {
+    await act(() => {
       getByRole('button', { name: 'Save' }).click();
+      return Promise.resolve();
     });
 
     await waitFor(() => {

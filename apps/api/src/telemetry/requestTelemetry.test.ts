@@ -199,7 +199,7 @@ describe('requestTelemetry middleware', () => {
 
   it('does not flush telemetry on each request', async () => {
     const fake = createFakeTelemetryClient();
-    const flush = vi.fn(async () => undefined);
+    const flush = vi.fn(() => Promise.resolve());
     fake.flush = flush;
 
     const res = await buildApp(fake).request('/health');

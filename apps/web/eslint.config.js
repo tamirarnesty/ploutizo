@@ -1,5 +1,6 @@
 //  @ts-check
 
+import { plugin as shadcn } from '@shadcn/lint';
 import { tanstackConfig } from '@tanstack/eslint-config';
 
 import ploutizo from '../../eslint/ploutizo-plugin.mjs';
@@ -18,6 +19,12 @@ const overlayModulePath =
   '@ploutizo\\/ui\\/components\\/(dialog|alert-dialog|sheet|popover)';
 const nextModulePath = '^next($|\\/)';
 
+const testFiles = [
+  'src/test/**/*.{ts,tsx}',
+  '**/*.{test,spec}.{ts,tsx}',
+  '**/*TestHarness.{ts,tsx}',
+];
+
 export default [
   { ignores: ['.output/**', 'dist/**', '.vinxi/**', '**/routeTree.gen.ts'] },
   ...tanstackConfig,
@@ -31,6 +38,8 @@ export default [
     rules: {
       'ploutizo/require-disable-reason': 'error',
       'ploutizo/no-import-then-export': 'error',
+      'ploutizo/no-raw-controls': 'error',
+      'ploutizo/no-inline-colours': 'error',
       'no-restricted-globals': [
         'error',
         {
@@ -218,14 +227,35 @@ export default [
   },
   {
     // Typed storage stores (and tests that stub/assert the underlying storage) own direct access.
-    files: [
-      'src/lib/prefs/**/*.{ts,tsx}',
-      'src/test/**/*.{ts,tsx}',
-      '**/*.test.{ts,tsx}',
-      '**/*TestHarness.{ts,tsx}',
-    ],
+    files: ['src/lib/prefs/**/*.{ts,tsx}', ...testFiles],
     rules: {
       'no-restricted-globals': 'off',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    plugins: { shadcn },
+    rules: {
+      // Class strings also live in shared maps, so check every string literal.
+      'shadcn/no-raw-colors': [
+        'error',
+        { allow: [], deny: ['*-white', '*-black'], scanAllStrings: true },
+      ],
+      // Colours, gradients, shadows and blurs only; other arbitrary values are allowed.
+      'shadcn/no-arbitrary-values': [
+        'error',
+        { deny: ['color', 'effects'], scanAllStrings: true },
+      ],
+    },
+  },
+  {
+    // Test stubs and probes are not product UI.
+    files: testFiles,
+    rules: {
+      'ploutizo/no-raw-controls': 'off',
+      'ploutizo/no-inline-colours': 'off',
+      'shadcn/no-raw-colors': 'off',
+      'shadcn/no-arbitrary-values': 'off',
     },
   },
   {

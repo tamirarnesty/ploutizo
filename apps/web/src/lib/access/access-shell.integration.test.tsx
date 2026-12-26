@@ -49,8 +49,8 @@ describe('access shell integration', () => {
   });
 
   it('shows household route content after the bearer is ready', async () => {
-    const getToken = vi.fn(async (options?: { skipCache?: boolean }) =>
-      options?.skipCache ? householdAJwt : null
+    const getToken = vi.fn((options?: { skipCache?: boolean }) =>
+      Promise.resolve(options?.skipCache ? householdAJwt : null)
     );
     const clerk = createTestClerk({
       isSignedIn: true,

@@ -7,14 +7,14 @@ describe('ChartLazyBoundary', () => {
   it('renders the chart after a failed load is retried', async () => {
     const user = userEvent.setup();
     let loadAttempts = 0;
-    const load = vi.fn(async () => {
+    const load = vi.fn(() => {
       loadAttempts += 1;
       if (loadAttempts === 1) {
-        throw new Error('chunk failed');
+        return Promise.reject(new Error('chunk failed'));
       }
-      return {
+      return Promise.resolve({
         default: () => <span>Chart loaded</span>,
-      };
+      });
     });
 
     render(

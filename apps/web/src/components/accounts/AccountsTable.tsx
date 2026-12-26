@@ -141,7 +141,7 @@ export const AccountsTable = ({
           ) : (
             <Badge
               variant="outline"
-              className="border-green-300 text-green-700"
+              className="border-success/40 text-success-foreground"
             >
               Active
             </Badge>

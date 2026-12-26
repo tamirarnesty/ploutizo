@@ -102,15 +102,10 @@ const ImportDraftReviewContent = ({
     useGetHouseholdMembers();
   const {
     data: accounts,
-    isPending: accountsPending,
-    isError: accountsError,
+    status: accountsQueryStatus,
     refetch: refetchAccounts,
   } = useGetAccounts(true);
-  const accountsStatus = accountsPending
-    ? 'pending'
-    : accountsError && !accounts
-      ? 'error'
-      : 'success';
+  const accountsStatus = accounts ? 'success' : accountsQueryStatus;
   const handleRefetchAccounts = useCallback(() => {
     void refetchAccounts();
   }, [refetchAccounts]);

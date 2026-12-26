@@ -65,19 +65,23 @@ export const useHouseholdMutation = <
   const householdReady = useHouseholdReady();
   const { mutationFn, ...rest } = options;
 
-  return useMutation({
-    ...rest,
-    mutationFn: (variables, mutateContext) => {
-      if (!householdReady) {
-        throw createHouseholdBearerUnavailableError();
-      }
-      if (!mutationFn) {
-        const error = new Error('mutationFn is required');
-        error.name = 'MissingMutationFnError';
-        throw error;
-      }
+  const guardedMutationFn: typeof mutationFn = (variables, mutateContext) => {
+    if (!householdReady) {
+      throw createHouseholdBearerUnavailableError();
+    }
+    if (!mutationFn) {
+      const error = new Error('mutationFn is required');
+      error.name = 'MissingMutationFnError';
+      throw error;
+    }
 
-      return mutationFn(variables, mutateContext);
-    },
-  });
+    return mutationFn(variables, mutateContext);
+  };
+
+  // Callers own cache updates: only they know which queries a write affects.
+  const guardedOptions: typeof options = {
+    ...rest,
+    mutationFn: guardedMutationFn,
+  };
+  return useMutation(guardedOptions);
 };

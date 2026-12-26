@@ -149,7 +149,7 @@ describe('ImportDraftReview', () => {
 
   it('shows account loading instead of empty-account guidance on settlement rows', () => {
     accountsQueryMocks.data = undefined;
-    accountsQueryMocks.isPending = true;
+    accountsQueryMocks.status = 'pending';
     renderReview(
       makeImportDraft({
         rows: [
@@ -171,7 +171,7 @@ describe('ImportDraftReview', () => {
   it('shows a retryable accounts failure instead of empty-account guidance', async () => {
     const user = userEvent.setup();
     accountsQueryMocks.data = undefined;
-    accountsQueryMocks.isError = true;
+    accountsQueryMocks.status = 'error';
     renderReview(
       makeImportDraft({
         rows: [

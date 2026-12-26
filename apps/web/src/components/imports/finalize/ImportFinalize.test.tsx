@@ -245,15 +245,15 @@ describe('ImportFinalize', () => {
     );
   });
 
-  it('clears preview when browser Back returns to Review import', async () => {
+  it('clears preview when browser Back returns to Review import', () => {
     render(<ImportFinalize draftId="draft_1" />);
 
-    await expect(
+    expect(
       routerMocks.shouldBlockFn?.({
         current: { pathname: '/import/draft_1/finalize' },
         next: { pathname: importDraftReviewPathname('draft_1') },
       })
-    ).resolves.toBe(false);
+    ).toBe(false);
 
     expect(getImportFinalizePreviewSession('draft_1')).toBeUndefined();
   });
@@ -315,9 +315,9 @@ describe('ImportFinalize', () => {
 
   it('redirects a successful finalize to the Import hub', async () => {
     const user = userEvent.setup();
-    finalizeMocks.finalize.mutateAsync.mockImplementation(async () => {
+    finalizeMocks.finalize.mutateAsync.mockImplementation(() => {
       clearImportFinalizePreviewSession('draft_1');
-      return completedResult;
+      return Promise.resolve(completedResult);
     });
     render(<ImportFinalize draftId="draft_1" />);
 

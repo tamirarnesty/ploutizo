@@ -17,8 +17,8 @@ const renderBoundaryShell = async (
     isSignedIn: true,
     userId: 'user_a',
     orgId: 'org_a',
-    getToken: vi.fn(async (options?: { skipCache?: boolean }) =>
-      options?.skipCache ? householdAJwt : null
+    getToken: vi.fn((options?: { skipCache?: boolean }) =>
+      Promise.resolve(options?.skipCache ? householdAJwt : null)
     ),
   })
 ) => {
@@ -42,7 +42,7 @@ describe('BearerReadinessBoundary', () => {
         isSignedIn: true,
         userId: 'user_a',
         orgId: 'org_a',
-        getToken: vi.fn(async () => null),
+        getToken: vi.fn(() => Promise.resolve(null)),
       })
     );
 

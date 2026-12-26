@@ -559,16 +559,18 @@ describe('Review persistence', () => {
       await loadCollection();
       const applied: Record<string, unknown>[] = [];
       vi.mocked(fetchUpdateImportDraftRows)
-        .mockImplementationOnce(async (_draftId, rows) => {
+        .mockImplementationOnce((_draftId, rows) => {
           applied.push(...rows);
-          throw new Error('response lost');
+          return Promise.reject(new Error('response lost'));
         })
-        .mockImplementation(async (_draftId, rows) => {
+        .mockImplementation((_draftId, rows) => {
           applied.push(...rows);
-          return savedRow({
-            reviewDescription: 'Replayed',
-            updatedAt: '2026-05-20T12:00:15.000Z',
-          });
+          return Promise.resolve(
+            savedRow({
+              reviewDescription: 'Replayed',
+              updatedAt: '2026-05-20T12:00:15.000Z',
+            })
+          );
         });
 
       vi.useFakeTimers();
@@ -994,13 +996,14 @@ describe('Review persistence', () => {
         expect(collection.toArray).toHaveLength(501);
 
         vi.mocked(fetchUpdateImportDraftRows).mockImplementation(
-          async (_draftId, rows) => ({
-            rows: rows.map((row) => ({
-              id: row.id,
-              updatedAt: '2026-05-20T12:00:05.000Z',
-              reviewNotes: row.reviewNotes,
-            })),
-          })
+          (_draftId, rows) =>
+            Promise.resolve({
+              rows: rows.map((row) => ({
+                id: row.id,
+                updatedAt: '2026-05-20T12:00:05.000Z',
+                reviewNotes: row.reviewNotes,
+              })),
+            })
         );
 
         vi.useFakeTimers();
