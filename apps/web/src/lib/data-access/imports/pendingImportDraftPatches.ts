@@ -140,13 +140,14 @@ const storeNamed = (name: string) => {
 export const getPendingImportDraftPatchStore = (draftId: string) =>
   storeNamed(pendingImportDraftPatchesName(draftId));
 
+const storedDatabaseNames = async () =>
+  (await indexedDB.databases()).map(({ name }) => name ?? '');
+
 /** Clears every member's edits to a draft that is discarded or finalized. */
 export const clearPendingImportDraftPatches = async (draftId: string) => {
-  const stored = 'indexedDB' in globalThis ? await indexedDB.databases() : [];
-  const names = new Set([
-    ...storePromises.keys(),
-    ...stored.map(({ name }) => name ?? ''),
-  ]);
+  // Rejects where the browser blocks IndexedDB, and the edits are in memory.
+  const stored = await storedDatabaseNames().catch(() => []);
+  const names = new Set([...storePromises.keys(), ...stored]);
   await Promise.all(
     [...names]
       .filter((name) => name.endsWith(`:${draftId}`))

@@ -87,4 +87,28 @@ describe('releaseImportDraftSession', () => {
     expect(await adas.list()).toEqual([]);
     resetPendingImportDraftPatchStoresForTests();
   });
+
+  it('clears edits kept in memory when the browser blocks IndexedDB', async () => {
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        throw new Error('blocked');
+      },
+      databases: () => Promise.reject(new Error('blocked')),
+    });
+    const store = await getPendingImportDraftPatchStore(draft.id);
+    await store.put({
+      rowId: 'row_1',
+      patch: { reviewDescription: 'Unsaved' },
+      originalValues: { reviewDescription: 'Coffee' },
+      rev: 'rev_1',
+      updatedAt: '2026-05-20T12:00:00.000Z',
+      error: null,
+    });
+
+    await releaseImportDraftSession(draft.id);
+
+    expect(await store.list()).toEqual([]);
+    resetPendingImportDraftPatchStoresForTests();
+    vi.unstubAllGlobals();
+  });
 });
