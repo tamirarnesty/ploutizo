@@ -1,8 +1,7 @@
 /** @vitest-environment jsdom */
 
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import { createElement } from 'react';
-import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useToday } from './use-today';
@@ -49,8 +48,10 @@ describe('useToday', () => {
     days.length = 0;
     const onRecoverableError = vi.fn();
 
-    act(() => {
-      hydrateRoot(container, createElement(Day), { onRecoverableError });
+    render(createElement(Day), {
+      container,
+      hydrate: true,
+      onRecoverableError,
     });
 
     expect(onRecoverableError).not.toHaveBeenCalled();
