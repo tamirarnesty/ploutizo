@@ -1,6 +1,7 @@
 import { Button } from '@ploutizo/ui/components/button';
 import { Page } from '@ploutizo/ui/components/page';
 import type { MerchantRule } from '@ploutizo/validators';
+import { LoadError } from '@/components/LoadError';
 import { PageHeader } from '@/components/PageHeader';
 import {
   useDeleteMerchantRule,
@@ -12,7 +13,7 @@ import { MerchantRulesList } from './MerchantRulesList';
 import { RuleDialog } from './RuleDialog';
 
 export const MerchantRulesSettings = () => {
-  const { data: rules = [], isLoading } = useGetMerchantRules();
+  const { data: rules = [], isLoading, isLoadingError } = useGetMerchantRules();
   const deleteRule = useDeleteMerchantRule();
   const reorderRules = useReorderMerchantRules();
   const dialog = useSettingsEntityDialog<MerchantRule>();
@@ -32,13 +33,17 @@ export const MerchantRulesSettings = () => {
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <MerchantRulesList
-          isLoading={isLoading}
-          rules={rules}
-          onReorder={handleReorder}
-          onEdit={dialog.openEdit}
-          onDelete={(id) => deleteRule.mutate(id)}
-        />
+        {isLoadingError ? (
+          <LoadError label="merchant rules" />
+        ) : (
+          <MerchantRulesList
+            isLoading={isLoading}
+            rules={rules}
+            onReorder={handleReorder}
+            onEdit={dialog.openEdit}
+            onDelete={(id) => deleteRule.mutate(id)}
+          />
+        )}
       </div>
 
       <RuleDialog

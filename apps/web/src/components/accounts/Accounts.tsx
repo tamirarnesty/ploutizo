@@ -4,6 +4,7 @@ import { Button } from '@ploutizo/ui/components/button';
 import { Page } from '@ploutizo/ui/components/page';
 import type { AccountType } from '@ploutizo/types';
 import type { Account } from '@ploutizo/validators';
+import { LoadError } from '@/components/LoadError';
 import { PageHeader } from '@/components/PageHeader';
 import { useGetAccounts } from '@/lib/data-access/accounts';
 import {
@@ -14,7 +15,7 @@ import { AccountsTable } from './AccountsTable';
 import { AccountSheet } from './AccountSheet';
 
 export const Accounts = () => {
-  const { data: accounts = [], isLoading } = useGetAccounts();
+  const { data: accounts = [], isLoading, isLoadingError } = useGetAccounts();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [createAccountType, setCreateAccountType] = useState<
@@ -82,12 +83,16 @@ export const Accounts = () => {
         }
       />
 
-      <AccountsTable
-        accounts={accounts}
-        isLoading={isLoading}
-        onRowClick={handleRowClick}
-        onAddClick={handleAddClick}
-      />
+      {isLoadingError ? (
+        <LoadError label="accounts" />
+      ) : (
+        <AccountsTable
+          accounts={accounts}
+          isLoading={isLoading}
+          onRowClick={handleRowClick}
+          onAddClick={handleAddClick}
+        />
+      )}
     </Page>
   );
 };
