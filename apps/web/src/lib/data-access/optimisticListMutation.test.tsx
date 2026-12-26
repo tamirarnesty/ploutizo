@@ -89,7 +89,7 @@ describe('useOptimisticListMutation', () => {
       () =>
         useOptimisticListMutation<Item, string, string>({
           queryKey: ['items'],
-          mutationFn: async () => 'ok',
+          mutationFn: () => Promise.resolve('ok'),
           updateCache: (items, id) =>
             items.map((item) =>
               item.id === id ? { ...item, name: 'New' } : item

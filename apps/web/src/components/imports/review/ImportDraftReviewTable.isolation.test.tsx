@@ -279,8 +279,9 @@ describe('ImportDraftReviewTable row isolation', () => {
       expect(screen.getByRole('listbox')).toBeInTheDocument();
     });
 
-    await act(async () => {
+    await act(() => {
       refreshSessionRowsRef.run();
+      return Promise.resolve();
     });
 
     expect(screen.getByRole('listbox')).toBeInTheDocument();
@@ -305,7 +306,7 @@ describe('ImportDraftReviewTable row isolation', () => {
     const liveB = collection.get('row_b');
     if (!liveB) throw new Error('expected row_b in collection');
 
-    await act(async () => {
+    await act(() => {
       confirmPersistIntoCollection(
         collection,
         { row: { ...liveB } },
@@ -315,6 +316,7 @@ describe('ImportDraftReviewTable row isolation', () => {
         draftId,
         { skipRederive: true, skipRefundFacts: true }
       );
+      return Promise.resolve();
     });
 
     expect(screen.getByRole('listbox')).toBeInTheDocument();

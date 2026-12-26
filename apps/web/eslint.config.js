@@ -31,6 +31,8 @@ export default [
     rules: {
       'ploutizo/require-disable-reason': 'error',
       'ploutizo/no-import-then-export': 'error',
+      'ploutizo/no-raw-controls': 'error',
+      'ploutizo/no-hardcoded-colours': 'error',
       'no-restricted-globals': [
         'error',
         {
@@ -226,6 +228,26 @@ export default [
     ],
     rules: {
       'no-restricted-globals': 'off',
+    },
+  },
+  {
+    // Test stubs and probes are not product UI.
+    files: [
+      'src/test/**/*.{ts,tsx}',
+      '**/*.test.{ts,tsx}',
+      '**/*TestHarness.{ts,tsx}',
+    ],
+    rules: {
+      'ploutizo/no-raw-controls': 'off',
+      'ploutizo/no-hardcoded-colours': 'off',
+    },
+  },
+  {
+    // PLO-194: these badge colours are waiting on a design decision. Remove
+    // this block once they use theme tokens.
+    files: ['src/components/transactions/transactionTypeBadgeColours.ts'],
+    rules: {
+      'ploutizo/no-hardcoded-colours': 'off',
     },
   },
   {

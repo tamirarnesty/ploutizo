@@ -42,15 +42,18 @@ const createMemoryStore = (draftId: string): PendingImportDraftPatchStore => {
   const store = entries;
   return {
     kind: 'memory',
-    list: async () => [...store.values()],
-    put: async (entry) => {
+    list: () => Promise.resolve([...store.values()]),
+    put: (entry) => {
       store.set(entry.rowId, entry);
+      return Promise.resolve();
     },
-    remove: async (rowId, rev) => {
+    remove: (rowId, rev) => {
       if (store.get(rowId)?.rev === rev) store.delete(rowId);
+      return Promise.resolve();
     },
-    clear: async () => {
+    clear: () => {
       store.clear();
+      return Promise.resolve();
     },
   };
 };

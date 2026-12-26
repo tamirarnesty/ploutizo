@@ -58,7 +58,7 @@ export const createTestClerk = (options: TestClerkOptions = {}) => {
     isSignedIn = false,
     userId = null,
     orgId = null,
-    getToken = async () => null,
+    getToken = () => Promise.resolve(null),
   } = options;
 
   const listeners = new Set<(payload: unknown) => void>();
@@ -78,10 +78,10 @@ export const createTestClerk = (options: TestClerkOptions = {}) => {
     addListener: vi.fn(
       (
         listener: (payload: unknown) => void,
-        options?: { skipInitialEmit?: boolean }
+        listenerOptions?: { skipInitialEmit?: boolean }
       ) => {
         listeners.add(listener);
-        if (!options?.skipInitialEmit) {
+        if (!listenerOptions?.skipInitialEmit) {
           listener(emittedResources);
         }
         return () => {

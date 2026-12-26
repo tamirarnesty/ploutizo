@@ -6,6 +6,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ploutizo/ui/components/dialog';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@ploutizo/ui/components/table';
 import { Text } from '@ploutizo/ui/components/text';
 import {
   INTERNAL_IMPORT_FORMAT_RULES,
@@ -59,27 +67,24 @@ export const ImportGuideDialog = ({
         </section>
 
         <div className="overflow-hidden rounded-md border border-border">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-muted/40">
-              <tr>
-                <th className="w-32 px-3 py-2 font-medium">Field</th>
-                <th className="px-3 py-2 font-medium">Rule</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-32">Field</TableHead>
+                <TableHead>Rule</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {INTERNAL_IMPORT_FORMAT_RULES.map(([field, rule]) => (
-                <tr
-                  key={field}
-                  className="border-b border-border last:border-0"
-                >
-                  <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                <TableRow key={field}>
+                  <TableCell className="font-mono text-xs text-muted-foreground">
                     {field}
-                  </td>
-                  <td className="px-3 py-2">{rule}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell className="whitespace-normal">{rule}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       </div>
     </DialogContent>

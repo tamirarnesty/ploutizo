@@ -8,7 +8,7 @@
     "dev:host": "vite dev --port 3000 --host",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint",
+    "lint": "eslint --max-warnings 0",
     "lint:fix": "eslint --fix",
     "format": "prettier --write \"**/*.{ts,tsx,js}\" && eslint --fix",
     "format:check": "prettier --check \"**/*.{ts,tsx,js}\"",

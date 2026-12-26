@@ -1,5 +1,3 @@
-/** Matches `memberColors.ts` roster resolution — stable across header + breakdown. */
-
 export const MEMBER_CHART_DOT_CLASSES = [
   'bg-chart-1',
   'bg-chart-2',

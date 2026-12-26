@@ -107,11 +107,12 @@ describe('useTransactionForm pristine state on edit mount', () => {
       accounts
     );
 
-    await act(async () => {
+    await act(() => {
       const field = result.current.form.getFieldInfo('description');
       if (locked && result.current.form.state.values.description !== locked) {
         result.current.form.setFieldValue('description', locked);
       }
+      return Promise.resolve();
     });
 
     await waitFor(() => {
@@ -134,8 +135,9 @@ describe('useTransactionForm pristine state on edit mount', () => {
 
     const split = lrmSplit(1976, ['member-emily']);
 
-    await act(async () => {
+    await act(() => {
       result.current.form.setFieldValue('assignees', split);
+      return Promise.resolve();
     });
 
     await waitFor(() => {

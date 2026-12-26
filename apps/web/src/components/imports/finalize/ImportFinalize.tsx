@@ -4,6 +4,15 @@ import { Button } from '@ploutizo/ui/components/button';
 import { LoadingButton } from '@ploutizo/ui/components/loading-button';
 import { Page } from '@ploutizo/ui/components/page';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@ploutizo/ui/components/table';
 import { Text } from '@ploutizo/ui/components/text';
 import {
   formatAccountLabel,
@@ -69,41 +78,43 @@ const ImportFinalizePreviewRowsTable = ({
       <Text as="h3" variant="h3">
         {caption}
       </Text>
-      <div className="overflow-x-auto rounded-md border border-border">
-        <table className="w-full text-sm">
-          <caption className="sr-only">{caption}</caption>
-          <thead className="bg-muted/40 text-left text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2 font-medium">Date</th>
-              <th className="px-3 py-2 font-medium">Description</th>
-              <th className="px-3 py-2 font-medium">Type</th>
-              <th className="px-3 py-2 font-medium">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-hidden rounded-md border border-border">
+        <Table>
+          <TableCaption className="sr-only">{caption}</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Date</TableHead>
+              <TableHead>Description</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead>Amount</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((row) => {
               const values = row.snapshot.reviewedValues;
               return (
-                <tr key={row.batchRowId} className="border-t border-border">
-                  <td className="px-3 py-2">
+                <TableRow key={row.batchRowId}>
+                  <TableCell>
                     {values.date ? formatTransactionDate(values.date) : '—'}
-                  </td>
-                  <td className="px-3 py-2">{values.description ?? '—'}</td>
-                  <td className="px-3 py-2">
+                  </TableCell>
+                  <TableCell className="whitespace-normal">
+                    {values.description ?? '—'}
+                  </TableCell>
+                  <TableCell>
                     {values.type
                       ? formatTransactionTypeLabel(values.type)
                       : '—'}
-                  </td>
-                  <td className="px-3 py-2">
+                  </TableCell>
+                  <TableCell>
                     {values.amount == null
                       ? '—'
                       : formatCurrency(values.amount)}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </section>
   );
@@ -162,7 +173,7 @@ export const ImportFinalize = ({ draftId }: ImportFinalizeProps) => {
   }, [navigate]);
 
   useBlocker({
-    shouldBlockFn: async ({ current, next }) => {
+    shouldBlockFn: ({ current, next }) => {
       if (leavingRef.current) return false;
       if (current.pathname === next.pathname) return false;
       const goingToReview =

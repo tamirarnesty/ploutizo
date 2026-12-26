@@ -59,6 +59,68 @@ describe('web eslint mechanical bans', () => {
     );
   });
 
+  it('bans every hand-made part of a component that skips the design system', () => {
+    const planted = `
+export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
+  <div role="dialog" aria-label="Planted">
+    <button type="button" className="bg-blue-600" onClick={onClose}>
+      Close
+    </button>
+    <select aria-label="Pick" />
+    <table />
+    <p style={{ color: '#ff0000' }}>Text</p>
+  </div>
+);`;
+    const errors = lint(planted)
+      .filter(({ severity }) => severity === 2)
+      .map(({ ruleId, message }) => `${ruleId}: ${message.split('.')[0]}`);
+    expect(errors).toEqual([
+      'ploutizo/no-raw-controls: Raw role="dialog"',
+      'ploutizo/no-raw-controls: Raw <button>',
+      'ploutizo/no-hardcoded-colours: Hardcoded colour "bg-blue-600"',
+      'ploutizo/no-raw-controls: Raw <select>',
+      'ploutizo/no-raw-controls: Raw <table>',
+      'ploutizo/no-hardcoded-colours: Hardcoded colour "#ff0000"',
+    ]);
+  });
+
+  it.each([
+    'dark:hover:bg-red-500/20',
+    'border-l-emerald-300',
+    'text-white',
+    'bg-[#fff]',
+    'bg-[oklch(0.5_0.1_200)]',
+    'text-(--color-red-500)',
+    'fill-[var(--color-sky-400)]',
+  ])('bans the colour class %s', (className) => {
+    expect(ruleIds(`export const a = 'flex ${className}';`)).toContain(
+      'ploutizo/no-hardcoded-colours'
+    );
+    expect(
+      ruleIds(`export const a = (n: number) => \`${className} w-\${n}\`;`)
+    ).toContain('ploutizo/no-hardcoded-colours');
+  });
+
+  it('allows theme tokens, category colour tokens and url(#id) references', () => {
+    for (const code of [
+      "export const a = 'text-success-foreground bg-chart-1/40 border-border';",
+      "export const a = 'text-transparent bg-current w-[calc(100%-1rem)]';",
+      "export const a = { 'red-500': 'var(--color-red-500)' };",
+      'export const A = () => <rect fill="url(#fade)" />;',
+      "export const A = () => <i style={{ color: 'var(--chart-1)' }} />;",
+    ]) {
+      expect(ruleIds(code)).not.toContain('ploutizo/no-hardcoded-colours');
+    }
+  });
+
+  it('allows raw elements in test stubs only', () => {
+    const code = 'export const A = () => <input aria-label="Amount" />;';
+    expect(ruleIds(code)).toContain('ploutizo/no-raw-controls');
+    expect(ruleIds(code, 'src/test/mockInputGroup.tsx')).not.toContain(
+      'ploutizo/no-raw-controls'
+    );
+  });
+
   it('allows the sanctioned fetch site in queryClient', () => {
     expect(
       ruleIds(
