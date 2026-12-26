@@ -1,0 +1,32 @@
+import { PASSWORD } from './seed';
+import type { Page } from '@playwright/test';
+
+// Clerk accepts it for any +clerk_test address.
+const EMAIL_CODE = '424242';
+
+/** Signs in through Clerk's form, starting from the sign-in page. */
+export const signIn = async (page: Page, email: string) => {
+  const submit = page.locator('.cl-formButtonPrimary');
+  await page.locator('#identifier-field').fill(email);
+  await submit.click();
+  await page.waitForURL((url) => url.pathname === '/sign-in/factor-one');
+  // The address alone must be enough to carry on.
+  await page.reload();
+  await page.locator('input[name="password"]:visible').fill(PASSWORD);
+  // The form takes a code before Clerk has sent one, and then rejects it.
+  const codeSent = page
+    .waitForResponse((response) =>
+      response.url().includes('/prepare_second_factor')
+    )
+    .catch(() => null);
+  await submit.click();
+  await page.waitForURL((url) => url.pathname !== '/sign-in/factor-one');
+  // Clerk asks a new device for an email code, if the instance has that on.
+  if (new URL(page.url()).pathname === '/sign-in/factor-two') {
+    await codeSent;
+    await page
+      .locator('input[autocomplete="one-time-code"]')
+      .first()
+      .pressSequentially(EMAIL_CODE);
+  }
+};

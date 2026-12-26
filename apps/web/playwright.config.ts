@@ -48,6 +48,7 @@ export default defineConfig({
       use: { timezoneId: otherDayZone },
     },
     { name: 'sign-in', testMatch: 'sign-in.spec.ts' },
+    { name: 'session', testMatch: 'session.spec.ts' },
     {
       name: 'hydration',
       testMatch: 'hydration.spec.ts',
