@@ -8,8 +8,6 @@ import { cn } from '@ploutizo/ui/lib/utils';
 import { enforceAccessPolicy } from '@/lib/access/enforce-access-policy';
 import { readCookie } from '@/lib/cookies/persistent-cookie';
 import { CommandPaletteProvider } from '@/lib/command';
-import { activeImportDraftsQueryOptions } from '@/lib/data-access/imports';
-import { loadForPage } from '@/lib/data-access/loadForPage';
 import { resolveMainContentLayout } from '@/lib/layout/main-content-layout';
 import {
   calendarDateIn,
@@ -64,9 +62,6 @@ export const Route = createFileRoute('/_layout')({
     const timeZone = visitorTimeZone();
     return { timeZone, today: calendarDateIn(timeZone) };
   },
-  loader: async ({ context }) => {
-    await loadForPage(context.queryClient, activeImportDraftsQueryOptions);
-    return readCookie('sidebar_state') !== 'false';
-  },
+  loader: () => readCookie('sidebar_state') !== 'false',
   component: LayoutShell,
 });
