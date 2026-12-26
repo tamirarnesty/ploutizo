@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openPage, readErrors, testEveryPage } from './pages';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 // A late font can still move the wordmark by 0.0001. More is a page moving.
 const MAX_SHIFT = 0.0005;
@@ -81,20 +81,15 @@ const boxes = async (card: Locator, heading: Locator) => {
 
 // Clerk replaces the card's elements, so a wrong size is not a layout shift.
 const expectClerkInCardsPlace = async (page: Page, path: string) => {
-  let loadClerk = () => {};
-  const held = new Promise<void>((resolve) => {
-    loadClerk = resolve;
-  });
-  await page.route('**/clerk.browser.js', async (route) => {
-    await held;
-    await route.continue();
+  const clerkScript = new Promise<Route>((resolve) => {
+    void page.route('**/clerk.browser.js', resolve);
   });
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   const card = page.locator('[data-slot=card]');
   await expect(card).toBeVisible();
   const before = await boxes(card, card.getByRole('heading'));
 
-  loadClerk();
+  await (await clerkScript).continue();
   await expect(page.locator('.cl-formButtonPrimary')).toBeVisible();
   const after = await boxes(
     page.locator('.cl-cardBox'),
