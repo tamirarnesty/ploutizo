@@ -72,7 +72,9 @@ const noImportThenExport = {
           scope.set?.get(node.name) ??
           scope.variables.find((v) => v.name === node.name);
         if (variable)
-          return variable.defs?.some((d) => d.type === 'ImportBinding') ?? false;
+          return (
+            variable.defs?.some((d) => d.type === 'ImportBinding') ?? false
+          );
         scope = scope.upper;
       }
       return false;
@@ -100,11 +102,94 @@ const noImportThenExport = {
   },
 };
 
+const UI_REPLACEMENTS = {
+  button: 'Button',
+  input: 'Input, InputGroupInput, Checkbox, RadioGroup or FileField',
+  select: 'Select or Combobox',
+  textarea: 'Textarea',
+  label: 'FieldLabel or Label',
+  dialog: 'Dialog, AlertDialog or Sheet',
+  table: 'Table or DataGrid',
+  caption: 'TableCaption',
+  thead: 'TableHeader',
+  tbody: 'TableBody',
+  tfoot: 'TableFooter',
+  tr: 'TableRow',
+  th: 'TableHead',
+  td: 'TableCell',
+};
+
+const HTML_ROLE =
+  "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role']";
+
+const noRawControls = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'No raw controls, tables or hand-made dialogs; compose @ploutizo/ui',
+    },
+    schema: [],
+  },
+  create(context) {
+    const report = (node, found, replacement) =>
+      context.report({
+        node,
+        message: `Raw ${found}. Use ${replacement} from @ploutizo/ui/components (docs/STANDARDS.md, "UI library composition").`,
+      });
+    return {
+      JSXOpeningElement(node) {
+        if (node.name.type !== 'JSXIdentifier') return;
+        const tag = node.name.name;
+        if (Object.hasOwn(UI_REPLACEMENTS, tag)) {
+          report(node, `<${tag}>`, UI_REPLACEMENTS[tag]);
+        }
+      },
+      [`${HTML_ROLE} Literal[value=/^(alert)?dialog$/]`]: (node) =>
+        report(node, `role="${node.value}"`, UI_REPLACEMENTS.dialog),
+      [`${HTML_ROLE} TemplateElement[value.raw=/^(alert)?dialog$/]`]: (node) =>
+        report(node, `role="${node.value.raw}"`, UI_REPLACEMENTS.dialog),
+    };
+  },
+};
+
+const COLOUR_LITERAL =
+  /(?<!url\(['"]?)#[\da-f]{3,8}\b|(?<![a-z-])(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\(/i;
+const COLOUR_ATTRIBUTE =
+  'JSXAttribute[name.name=/^(style|color|fill|stroke|stopColor)$/]';
+
+const noInlineColours = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: 'No literal colours in JSX style and colour attributes',
+    },
+    schema: [],
+  },
+  create(context) {
+    const check = (node) => {
+      const text = node.type === 'Literal' ? node.value : node.value.raw;
+      const match = typeof text === 'string' ? COLOUR_LITERAL.exec(text) : null;
+      if (!match) return;
+      context.report({
+        node,
+        message: `Inline colour "${match[0]}". Use a theme token from packages/ui/src/styles/globals.css (for example var(--chart-1)).`,
+      });
+    };
+    return {
+      [`${COLOUR_ATTRIBUTE} Literal`]: check,
+      [`${COLOUR_ATTRIBUTE} TemplateElement`]: check,
+    };
+  },
+};
+
 export default {
   meta: { name: 'ploutizo' },
   rules: {
+    'no-inline-colours': noInlineColours,
     'no-inline-org-filter': noInlineOrgFilter,
     'no-import-then-export': noImportThenExport,
+    'no-raw-controls': noRawControls,
     'require-disable-reason': requireDisableReason,
   },
 };

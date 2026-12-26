@@ -10,6 +10,14 @@ export const badgeVariants = cva(
           'bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80',
         destructive:
           'bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20',
+        success: 'bg-success/10 text-success-foreground dark:bg-success/20',
+        warning: 'bg-warning/10 text-warning-foreground dark:bg-warning/20',
+        'highlight-1':
+          'bg-highlight-1/10 text-highlight-1-foreground dark:bg-highlight-1/20',
+        'highlight-2':
+          'bg-highlight-2/10 text-highlight-2-foreground dark:bg-highlight-2/20',
+        'highlight-3':
+          'bg-highlight-3/10 text-highlight-3-foreground dark:bg-highlight-3/20',
         outline:
           'border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground',
         ghost:

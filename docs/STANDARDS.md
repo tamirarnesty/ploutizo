@@ -64,6 +64,22 @@ General workflow:
   tooltip `content` component, addon after `InputGroupInput`), follow that
   structure. Siblings or parallel DOM often break sizing, focus, or theming.
 
+### Enforced by lint
+
+`apps/web` lint fails on:
+
+- `ploutizo/no-raw-controls`: raw form controls, `<table>` parts, `<dialog>`,
+  and `role="dialog"` on an HTML element.
+- `shadcn/no-raw-colors` and `shadcn/no-arbitrary-values`, from
+  [`@shadcn/lint`](https://github.com/shadcn-ui/lint): palette, `white` and
+  `black` colour classes, undeclared colour tokens, and arbitrary colours,
+  gradients, shadows or blurs. Use the tokens in `packages/ui/src/styles/globals.css`.
+- `ploutizo/no-inline-colours`: hex or colour-function values in JSX `style`,
+  `color`, `fill`, `stroke` and `stopColor`.
+
+Test files are exempt. Every package lints with `--max-warnings 0`, so a
+warning fails CI.
+
 ### How to customize (in order)
 
 | Step | When | Examples |

@@ -10,6 +10,7 @@ import { getReviewPersistence } from './reviewPersistence';
  * aborted and resolves to `null` instead of surfacing an error.
  */
 export const useContinueImportDraft = (draftId: string) => {
+  // eslint-disable-next-line react-doctor/query-mutation-missing-invalidation -- it only fetches a preview, so no cached data changes
   const mutation = useMutation<
     ImportFinalizePreview | null,
     ApiErrorBody | ApiResponseContractError,

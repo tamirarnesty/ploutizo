@@ -59,6 +59,102 @@ describe('web eslint mechanical bans', () => {
     );
   });
 
+  it('bans every hand-made part of a component that skips the design system', () => {
+    const planted = `
+export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
+  <div role="dialog" aria-label="Planted">
+    <button type="button" className="bg-blue-600" onClick={onClose}>
+      Close
+    </button>
+    <select aria-label="Pick" />
+    <table />
+    <p style={{ color: '#ff0000' }}>Text</p>
+  </div>
+);`;
+    const errors = lint(planted)
+      .filter(({ severity }) => severity === 2)
+      .map(({ ruleId, message }) => `${ruleId}: ${message.split('.')[0]}`);
+    expect(errors).toEqual([
+      'ploutizo/no-raw-controls: Raw role="dialog"',
+      'ploutizo/no-raw-controls: Raw <button>',
+      'shadcn/no-raw-colors: "bg-blue-600" uses the raw Tailwind palette and no declared theme color is close to it',
+      'ploutizo/no-raw-controls: Raw <select>',
+      'ploutizo/no-raw-controls: Raw <table>',
+      'ploutizo/no-inline-colours: Inline colour "#ff0000"',
+    ]);
+  });
+
+  it.each([
+    "{isAlert ? 'alertdialog' : 'dialog'}",
+    '{`dialog`}',
+    '{`${isAlert ? "alertdialog" : "dialog"}`}',
+  ])('bans the hand-made dialog role=%s', (role) => {
+    expect(
+      ruleIds(
+        `export const A = ({ isAlert }: { isAlert: boolean }) => <div role=${role} data-alert={isAlert} />;`
+      )
+    ).toContain('ploutizo/no-raw-controls');
+  });
+
+  it.each([
+    'dark:hover:bg-red-500/20',
+    'border-l-emerald-300',
+    'text-white',
+    'bg-[#fff]',
+    'bg-[oklch(0.5_0.1_200)]',
+    'fill-[var(--color-sky-400)]',
+    'bg-[var(--color-black)]',
+    'shadow-[0_1px_2px_rgb(0_0_0/0.1)]',
+    'shadow-[0_0_var(--blur)_#fff]',
+    'bg-[linear-gradient(var(--a),#fff)]',
+  ])('bans the colour class %s', (className) => {
+    for (const code of [
+      `export const A = () => <p className="flex ${className}" />;`,
+      `export const TONES = { a: 'flex ${className}' };`,
+    ]) {
+      expect(ruleIds(code)).toContainEqual(
+        expect.stringMatching(/^shadcn\/no-(raw-colors|arbitrary-values)$/)
+      );
+    }
+  });
+
+  it.each([
+    "<p style={{ color: '#f00' }} />",
+    '<rect fill="rgb(0 0 0)" />',
+    '<Bar color="#fff" />',
+  ])('bans the inline colour in %s', (jsx) => {
+    expect(ruleIds(`export const A = () => ${jsx};`)).toContain(
+      'ploutizo/no-inline-colours'
+    );
+  });
+
+  it('allows theme tokens, category colour tokens and url(#id) references', () => {
+    for (const code of [
+      "export const a = 'text-success-foreground bg-chart-1/40 border-border';",
+      "export const a = 'text-transparent bg-current w-[calc(100%-1rem)]';",
+      "export const a = { 'red-500': 'var(--color-red-500)' };",
+      'export const A = () => <rect fill="url(#fade)" />;',
+      `export const A = () => <rect fill="url('#fade')" />;`,
+      "export const A = () => <i style={{ color: 'var(--chart-1)' }} />;",
+    ]) {
+      expect(ruleIds(code)).not.toContainEqual(
+        expect.stringMatching(/^shadcn\/|no-inline-colours$/)
+      );
+    }
+  });
+
+  it('allows raw elements in test stubs only', () => {
+    const code = 'export const A = () => <input aria-label="Amount" />;';
+    expect(ruleIds(code)).toContain('ploutizo/no-raw-controls');
+    for (const filename of [
+      'src/test/mockInputGroup.tsx',
+      'src/lib/amount.test.tsx',
+      'src/lib/amount.spec.tsx',
+    ]) {
+      expect(ruleIds(code, filename)).not.toContain('ploutizo/no-raw-controls');
+    }
+  });
+
   it('allows the sanctioned fetch site in queryClient', () => {
     expect(
       ruleIds(

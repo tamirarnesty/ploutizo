@@ -366,12 +366,13 @@ describe('updateImportDraftRows', () => {
 
   it('takes the lock before applying patches', async () => {
     const order: string[] = [];
-    vi.mocked(lockImportDraftBatch).mockImplementation(async () => {
+    vi.mocked(lockImportDraftBatch).mockImplementation(() => {
       order.push('lock');
+      return Promise.resolve();
     });
-    vi.mocked(applyImportDraftRowPatches).mockImplementation(async () => {
+    vi.mocked(applyImportDraftRowPatches).mockImplementation(() => {
       order.push('apply');
-      return { contexts: [makeContext()], deltas: [] };
+      return Promise.resolve({ contexts: [makeContext()], deltas: [] });
     });
 
     await updateImportDraftRows(ORG, BATCH, {

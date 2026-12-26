@@ -8,7 +8,7 @@ const SAVED_ACK_MS = 2000;
 const iconClassName =
   'absolute size-4 transition-[opacity,scale,filter] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none';
 const iconVisible = 'scale-100 opacity-100 blur-0';
-const iconHidden = 'scale-25 opacity-0 blur-[4px]';
+const iconHidden = 'scale-25 opacity-0 blur-xs';
 
 interface ImportReviewAutosaveStatusProps {
   status: ReviewPersistenceStatus;

@@ -15,7 +15,7 @@ export const CommandPaletteProvider = ({
   const contextValue = useMemo(() => ({ open, setOpen }), [open]);
 
   useCommandPaletteShortcut(() => {
-    setOpen((open) => !open);
+    setOpen((prev) => !prev);
   });
 
   return (

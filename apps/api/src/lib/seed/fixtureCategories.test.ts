@@ -34,34 +34,34 @@ const createMockApi = (
       archivedAt: null,
     }));
 
-  const post = vi.fn(async (_path: string, json: unknown) => {
+  const post = vi.fn((_path: string, json: unknown) => {
     const body = json as { name: string; icon: string; sortOrder: number };
-    return {
+    return Promise.resolve({
       id: `new-${body.name}`,
       name: body.name,
       icon: body.icon,
       sortOrder: body.sortOrder,
-    };
+    });
   });
-  const patch = vi.fn(async (path: string) => {
+  const patch = vi.fn((path: string) => {
     if (!path.endsWith('/restore')) {
-      throw new Error(`Unexpected PATCH ${path}`);
+      return Promise.reject(new Error(`Unexpected PATCH ${path}`));
     }
     const id = path.split('/')[3];
     const stored = storedCategories.find((category) => category.id === id);
-    return {
+    return Promise.resolve({
       id,
       name: stored?.name ?? 'restored',
       icon: stored?.icon ?? null,
       sortOrder: stored?.sortOrder ?? 0,
-    };
+    });
   });
-  const del = vi.fn(async (_path: string) => ({}));
-  const getData = vi.fn(async <T>(path: string): Promise<T> => {
+  const del = vi.fn((_path: string) => Promise.resolve({}));
+  const getData = vi.fn(<T>(path: string): Promise<T> => {
     if (path === '/api/categories?includeArchived=true') {
-      return storedCategories as T;
+      return Promise.resolve(storedCategories as T);
     }
-    return activeCategories as T;
+    return Promise.resolve(activeCategories as T);
   });
 
   return {

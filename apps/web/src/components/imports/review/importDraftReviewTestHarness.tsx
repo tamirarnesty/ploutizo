@@ -58,8 +58,7 @@ const defaultAccountsQueryData: Account[] = [
 
 const accountsQueryMocks = vi.hoisted(() => ({
   data: undefined as Account[] | undefined,
-  isPending: false,
-  isError: false,
+  status: 'success' as 'error' | 'pending' | 'success',
   refetch: vi.fn(),
 }));
 
@@ -236,6 +235,5 @@ export const setupImportDraftReviewTests = () => {
   });
   flush.mockResolvedValue(true);
   accountsQueryMocks.data = defaultAccountsQueryData;
-  accountsQueryMocks.isPending = false;
-  accountsQueryMocks.isError = false;
+  accountsQueryMocks.status = 'success';
 };

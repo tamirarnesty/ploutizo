@@ -36,7 +36,7 @@ export const formatSignedAmountCents = (amountCents: number) => {
   if (amountCents > 0) {
     return {
       displayValue: `+${formatted}`,
-      colorClass: 'text-emerald-600 dark:text-emerald-400',
+      colorClass: 'text-success-foreground',
     };
   }
   return {
