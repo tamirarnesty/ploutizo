@@ -24,7 +24,7 @@ export const CategoriesSettings = () => {
 
   return (
     <Page>
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <Text as="h2" variant="label" className="font-semibold">

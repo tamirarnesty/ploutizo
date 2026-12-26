@@ -1,5 +1,6 @@
 #!/bin/bash
-# start.sh [dev|prod]: starts or restarts Postgres, the API (:8080) and web (:3000).
+# start.sh [dev|prod]: starts or restarts the API (:8080) and web (:3000).
+# Starts the system Postgres unless one already answers on localhost.
 # Migrates the database and seeds it when empty. Logs: /tmp/ploutizo-{api,web,seed}.log
 set -e
 cd "$(dirname "$0")/../.."
@@ -22,7 +23,7 @@ for port in 8080 3000; do
   timeout 10 bash -c "while (: </dev/tcp/localhost/$port) 2>/dev/null; do sleep .2; done" ||
     { echo "port $port is in use by something start.sh didn't start; stop it first"; exit 1; }
 done
-service postgresql status >/dev/null || service postgresql start
+pg_isready -qh 127.0.0.1 || service postgresql start
 until pg_isready -qh 127.0.0.1; do sleep .3; done
 pnpm db:migrate
 if [ "$(psql "$DATABASE_URL" -tAc 'select count(*) from accounts')" = 0 ]; then
