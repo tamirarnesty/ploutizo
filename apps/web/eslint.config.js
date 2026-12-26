@@ -47,12 +47,12 @@ export default [
             {
               name: 'localStorage',
               message:
-                'Direct localStorage access. Use a typed store from src/lib/prefs so keys, serialization, and SSR behavior stay in one place.',
+                'Direct localStorage access. Keep preferences in cookies with lib/cookies/persistent-cookie, so the server renders them too.',
             },
             {
               name: 'sessionStorage',
               message:
-                'Direct sessionStorage access. Use sessionPref from src/lib/prefs for sessionStorage preferences.',
+                'Direct sessionStorage access. Keep preferences in cookies with lib/cookies/persistent-cookie, so the server renders them too.',
             },
           ],
           checkGlobalObject: true,
@@ -200,8 +200,8 @@ export default [
     },
   },
   {
-    // Typed storage stores (and tests that stub/assert the underlying storage) own direct access.
-    files: ['src/lib/prefs/**/*.{ts,tsx}', ...testFiles],
+    // Tests stub and assert the underlying storage.
+    files: testFiles,
     rules: {
       'no-restricted-globals': 'off',
     },

@@ -163,13 +163,4 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
       )
     ).not.toContain('no-restricted-syntax');
   });
-
-  it('allows storage access inside lib/prefs', () => {
-    expect(
-      ruleIds(
-        "export const read = () => localStorage.getItem('k');",
-        'src/lib/prefs/probe.ts'
-      )
-    ).not.toContain('no-restricted-globals');
-  });
 });
