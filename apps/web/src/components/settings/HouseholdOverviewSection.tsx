@@ -6,22 +6,24 @@ import {
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { Text } from '@ploutizo/ui/components/text';
 import { LoadError } from '@/components/LoadError';
+import { hasLoadFailed } from '@/lib/data-access/hasLoadFailed';
 import { useGetHouseholdOverview } from '@/lib/data-access/household';
 
 export const HouseholdOverviewSection = () => {
-  const {
-    data: overview,
-    isLoading,
-    isLoadingError,
-  } = useGetHouseholdOverview();
+  const overviewQuery = useGetHouseholdOverview();
+  const { data: overview, isLoading } = overviewQuery;
 
   return (
     <section className="flex flex-col gap-3">
       <Text as="h2" variant="h3">
         Household
       </Text>
-      {isLoadingError ? (
-        <LoadError label="the household" />
+      {hasLoadFailed(overviewQuery) ? (
+        <LoadError
+          label="the household"
+          isRetrying={overviewQuery.isFetching}
+          onRetry={() => void overviewQuery.refetch()}
+        />
       ) : isLoading ? (
         <Skeleton className="h-10 w-48" />
       ) : (

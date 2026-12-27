@@ -16,6 +16,7 @@ import {
   useComboboxAnchor,
 } from '@ploutizo/ui/components/combobox';
 import { LoadError } from '@/components/LoadError';
+import { hasLoadFailed } from '@/lib/data-access/hasLoadFailed';
 import {
   useArchiveTag,
   useCreateTag,
@@ -23,7 +24,8 @@ import {
 } from '@/lib/data-access/tags';
 
 export const TagsSettingsSection = () => {
-  const { data: tags = [], isLoading, isLoadingError } = useGetTags();
+  const tagsQuery = useGetTags();
+  const { data: tags = [], isLoading } = tagsQuery;
   const archiveTag = useArchiveTag();
   const createTag = useCreateTag();
   const anchor = useComboboxAnchor();
@@ -40,8 +42,12 @@ export const TagsSettingsSection = () => {
         Tags
       </Text>
 
-      {isLoadingError ? (
-        <LoadError label="tags" />
+      {hasLoadFailed(tagsQuery) ? (
+        <LoadError
+          label="tags"
+          isRetrying={tagsQuery.isFetching}
+          onRetry={() => void tagsQuery.refetch()}
+        />
       ) : isLoading ? (
         <Skeleton className="h-9" />
       ) : (

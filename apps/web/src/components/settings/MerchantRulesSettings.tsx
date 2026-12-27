@@ -4,6 +4,7 @@ import type { MerchantRule } from '@ploutizo/validators';
 import { LoadError } from '@/components/LoadError';
 import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { PageHeader } from '@/components/PageHeader';
+import { hasLoadFailed } from '@/lib/data-access/hasLoadFailed';
 import {
   useDeleteMerchantRule,
   useGetMerchantRules,
@@ -14,7 +15,8 @@ import { MerchantRulesList } from './MerchantRulesList';
 import { RuleDialog } from './RuleDialog';
 
 export const MerchantRulesSettings = () => {
-  const { data: rules = [], isLoading, isLoadingError } = useGetMerchantRules();
+  const rulesQuery = useGetMerchantRules();
+  const { data: rules = [], isLoading } = rulesQuery;
   const deleteRule = useDeleteMerchantRule();
   const reorderRules = useReorderMerchantRules();
   const dialog = useSettingsEntityDialog<MerchantRule>();
@@ -34,8 +36,12 @@ export const MerchantRulesSettings = () => {
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {isLoadingError ? (
-          <LoadError label="merchant rules" />
+        {hasLoadFailed(rulesQuery) ? (
+          <LoadError
+            label="merchant rules"
+            isRetrying={rulesQuery.isFetching}
+            onRetry={() => void rulesQuery.refetch()}
+          />
         ) : (
           <AreaBoundary label="merchant rules">
             <MerchantRulesList
