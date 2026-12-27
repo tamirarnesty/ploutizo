@@ -1,6 +1,5 @@
-import { act, renderHook, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, renderHook, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Toaster } from '@ploutizo/ui/components/sonner';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import { getQueryClient } from '@/lib/queryClient';
@@ -68,7 +67,11 @@ const ACTIONS = [
 ] as const;
 
 describe('Changes that fail', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
   afterEach(() => {
+    vi.useRealTimers();
     toast.dismiss();
     getQueryClient().clear();
   });
@@ -80,7 +83,11 @@ describe('Changes that fail', () => {
     act(() => result.current[action]());
     expect(await screen.findByText(message)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Close toast' }));
+    // Well past the few seconds that a toast stays by default.
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(screen.getByText(message)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close toast' }));
     await vi.waitFor(() =>
       expect(screen.queryByText(message)).not.toBeInTheDocument()
     );

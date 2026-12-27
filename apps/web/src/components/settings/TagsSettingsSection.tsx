@@ -59,7 +59,11 @@ export const TagsSettingsSection = () => {
               createTag.mutate(
                 { name: trimmedInput },
                 {
-                  onSuccess: () => form.setFieldValue('inputValue', ''),
+                  // Another name may have been typed meanwhile.
+                  onSuccess: () =>
+                    form.setFieldValue('inputValue', (current) =>
+                      current.trim() === trimmedInput ? '' : current
+                    ),
                 }
               );
             };
