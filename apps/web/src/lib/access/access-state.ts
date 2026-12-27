@@ -106,9 +106,12 @@ export const resolveAccessNavigation = (
     return null;
   }
   if (policy === 'guest') {
-    // The page itself sends on a member who has no household yet.
+    // The page itself sends a member without a household to onboarding. One who
+    // has a household skips it, or they would be asked to create a second.
     const returnPath = returnPathFrom(searchStr);
-    return returnPath ? { href: returnPath } : { to };
+    const isOnboarded =
+      to === '/dashboard' && returnPath?.startsWith('/onboarding');
+    return returnPath && !isOnboarded ? { href: returnPath } : { to };
   }
   // Clerk reads this name itself on sign-in, keeps it on each step of its
   // forms, and refuses an address on another site.

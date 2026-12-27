@@ -204,4 +204,16 @@ describe('resolveAccessNavigation', () => {
       resolveAccessNavigation(signedInNoHousehold, 'guest', locationOf(href))
     ).toEqual({ to: '/onboarding' });
   });
+
+  it('sends a member with a household past onboarding from a sign-in link', () => {
+    const link = locationOf('/sign-in?redirect_url=%2Fonboarding');
+    expect(
+      resolveAccessNavigation(signedInWithHousehold, 'guest', link)
+    ).toEqual({ to: '/dashboard' });
+    expect(resolveAccessNavigation(signedInNoHousehold, 'guest', link)).toEqual(
+      {
+        href: '/onboarding',
+      }
+    );
+  });
 });
