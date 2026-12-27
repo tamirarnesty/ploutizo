@@ -119,7 +119,7 @@ export const TagsSettingsSection = () => {
                           onClick={handleCreate}
                           disabled={createTag.isPending}
                         >
-                          Create “{trimmedInput}”
+                          Create "{trimmedInput}"
                         </Button>
                       </div>
                     ) : null}
