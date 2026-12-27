@@ -1,6 +1,6 @@
-/** What each list endpoint answers, by path. An unlisted one is empty. */
+/** What each endpoint answers, by path. An unlisted one is an empty list. */
 export const fakeListApi = {
-  lists: {} as Record<string, unknown[]>,
+  lists: {} as Record<string, unknown>,
   failing: new Set<string>(),
 };
 

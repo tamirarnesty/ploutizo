@@ -12,6 +12,8 @@ import { UserAvatar } from './UserAvatar';
 
 interface MemberToggleGroupProps {
   members: OrgMember[];
+  /** The list as it reads mid-sentence, when it isn't just "members". */
+  listLabel?: string;
   status: ListStatus;
   onRetry: () => void;
   value: string[];
@@ -24,6 +26,7 @@ interface MemberToggleGroupProps {
 
 export const MemberToggleGroup = ({
   members,
+  listLabel = 'members',
   status,
   onRetry,
   value,
@@ -41,7 +44,9 @@ export const MemberToggleGroup = ({
 
   // Both stand-ins are as tall as one row of toggles.
   if (status === 'error') {
-    return <ListLoadError label="members" onRetry={onRetry} className="h-9" />;
+    return (
+      <ListLoadError label={listLabel} onRetry={onRetry} className="h-9" />
+    );
   }
 
   if (status === 'pending') {
@@ -50,7 +55,7 @@ export const MemberToggleGroup = ({
         variant="body-sm"
         className="flex h-9 items-center text-muted-foreground"
       >
-        Loading members…
+        Loading {listLabel}…
       </Text>
     );
   }

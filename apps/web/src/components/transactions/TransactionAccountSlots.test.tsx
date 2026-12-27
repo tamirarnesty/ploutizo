@@ -39,6 +39,8 @@ const SlotsHarness = ({
     <TransactionAccountSlots
       form={form as unknown as TransactionFormInstance}
       accounts={accounts}
+      accountsStatus="success"
+      refetchAccounts={() => {}}
     />
   );
 };

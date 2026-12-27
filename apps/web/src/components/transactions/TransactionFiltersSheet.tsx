@@ -15,6 +15,7 @@ import {
 } from '@ploutizo/ui/components/sheet';
 import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { useVisitorToday } from '@/lib/time-zone/useVisitorToday';
+import { ListLoadError } from '@/components/ListLoadError';
 import { TransactionDateEditor } from './TransactionDateFilterControl';
 import {
   dateFilterFromSearch,
@@ -31,6 +32,7 @@ import type {
   TransactionFilterHandlers,
   TransactionFilterOption,
   TransactionFilterOptions,
+  UnloadedTransactionFilterList,
 } from './transactionFilterTypes';
 
 type TransactionFiltersSheetProps = {
@@ -74,6 +76,19 @@ const OptionRow = ({
   </Button>
 );
 
+const UnloadedList = ({
+  label,
+  status,
+  onRetry,
+}: UnloadedTransactionFilterList) =>
+  status === 'error' ? (
+    <ListLoadError label={label} onRetry={onRetry} className="h-10 px-4" />
+  ) : (
+    <div className="flex h-10 items-center px-4 text-sm text-muted-foreground">
+      Loading {label}…
+    </div>
+  );
+
 const OptionChecklist = ({
   state,
   onChange,
@@ -102,6 +117,7 @@ const OptionChecklist = ({
               onClick={() => toggle(option.value)}
             />
           ))}
+          {group.unloaded ? <UnloadedList {...group.unloaded} /> : null}
         </div>
       ))}
     </div>

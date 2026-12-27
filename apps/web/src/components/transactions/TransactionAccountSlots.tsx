@@ -8,6 +8,8 @@ import {
   SelectValue,
 } from '@ploutizo/ui/components/select';
 import type { Account } from '@ploutizo/validators';
+import { ListLoadError } from '@/components/ListLoadError';
+import type { ListStatus } from '@/lib/data-access/listStatus';
 import { AccountSlotEmptyState } from './AccountSlotEmptyState';
 import {
   getTransactionFormAccountOptionLabel,
@@ -22,6 +24,8 @@ import type { TransactionFormValues } from './types';
 export interface TransactionAccountSlotsProps {
   form: TransactionFormInstance;
   accounts: Account[];
+  accountsStatus: ListStatus;
+  refetchAccounts: () => void;
 }
 
 const requiredMessage = (label: TransactionFormAccountSlot['label']): string =>
@@ -38,6 +42,8 @@ interface AccountSlotSelectProps {
   form: TransactionFormInstance;
   slot: TransactionFormAccountSlot;
   accounts: Account[];
+  accountsStatus: ListStatus;
+  refetchAccounts: () => void;
   options: Account[];
   date: string;
   otherSelectedAccountId: string;
@@ -47,6 +53,8 @@ const AccountSlotSelect = ({
   form,
   slot,
   accounts,
+  accountsStatus,
+  refetchAccounts,
   options,
   date,
   otherSelectedAccountId,
@@ -71,7 +79,7 @@ const AccountSlotSelect = ({
     }}
   >
     {(field) =>
-      options.length === 0 && slot.required ? (
+      accountsStatus === 'success' && options.length === 0 && slot.required ? (
         <AccountSlotEmptyState
           label={slot.label}
           createAccountType={slot.createAccountType}
@@ -79,38 +87,45 @@ const AccountSlotSelect = ({
       ) : (
         <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
           <FieldLabel htmlFor={`tx-${slot.field}`}>{slot.label}</FieldLabel>
-          <Select
-            items={options.map((account) => ({
-              label: getTransactionFormAccountOptionLabel(account),
-              value: account.id,
-            }))}
-            value={field.state.value}
-            onValueChange={(v) => {
-              if (v !== null) field.handleChange(v);
-            }}
-          >
-            <SelectTrigger id={`tx-${slot.field}`}>
-              <SelectValue>
-                {(selected: string) => {
-                  const selectedAccount = accounts.find(
-                    (account) => account.id === selected
-                  );
-                  return selectedAccount
-                    ? getTransactionFormAccountOptionLabel(selectedAccount)
-                    : 'Select account';
-                }}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {options.map((account) => (
-                  <SelectItem key={account.id} value={account.id}>
-                    {getTransactionFormAccountOptionLabel(account)}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          {accountsStatus === 'error' ? (
+            <ListLoadError label="accounts" onRetry={refetchAccounts} />
+          ) : (
+            <Select
+              disabled={accountsStatus === 'pending'}
+              items={options.map((account) => ({
+                label: getTransactionFormAccountOptionLabel(account),
+                value: account.id,
+              }))}
+              value={field.state.value}
+              onValueChange={(v) => {
+                if (v !== null) field.handleChange(v);
+              }}
+            >
+              <SelectTrigger id={`tx-${slot.field}`}>
+                <SelectValue>
+                  {(selected: string) => {
+                    if (accountsStatus === 'pending')
+                      return 'Loading accounts…';
+                    const selectedAccount = accounts.find(
+                      (account) => account.id === selected
+                    );
+                    return selectedAccount
+                      ? getTransactionFormAccountOptionLabel(selectedAccount)
+                      : 'Select account';
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {options.map((account) => (
+                    <SelectItem key={account.id} value={account.id}>
+                      {getTransactionFormAccountOptionLabel(account)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          )}
           {field.state.meta.errors.length > 0 ? (
             <FieldError errors={field.state.meta.errors} />
           ) : null}
@@ -123,6 +138,8 @@ const AccountSlotSelect = ({
 export const TransactionAccountSlots = ({
   form,
   accounts,
+  accountsStatus,
+  refetchAccounts,
 }: TransactionAccountSlotsProps) => (
   <form.Subscribe
     selector={(s: { values: TransactionFormValues }) => ({
@@ -153,6 +170,8 @@ export const TransactionAccountSlots = ({
             form={form}
             slot={slot}
             accounts={accounts}
+            accountsStatus={accountsStatus}
+            refetchAccounts={refetchAccounts}
             options={options}
             date={date}
             otherSelectedAccountId={otherSelectedAccountId}

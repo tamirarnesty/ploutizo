@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockAccount } from '@/test/overlayFixtures';
+import type { TransactionRow } from '@ploutizo/validators';
+import { mockAccount, mockTransactionRow } from '@/test/overlayFixtures';
 import { fakeListApi } from '@/test/fakeListApi';
 import type * as QueryClientModule from '@/lib/queryClient';
 import { TransactionForm } from './TransactionForm';
@@ -13,14 +14,14 @@ vi.mock('@/lib/queryClient', async (importOriginal) => ({
   apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
 }));
 
-const renderForm = () =>
+const renderForm = (transaction: TransactionRow | null = null) =>
   render(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <TransactionForm transaction={null} onClose={vi.fn()} />
+      <TransactionForm transaction={transaction} onClose={vi.fn()} />
     </QueryClientProvider>
   );
 
@@ -43,6 +44,11 @@ describe('TransactionForm when a list fails to load', () => {
   });
 
   it.each([
+    {
+      path: '/api/accounts',
+      label: 'accounts',
+      control: () => screen.findByRole('combobox', { name: 'Account' }),
+    },
     {
       path: '/api/categories',
       label: 'categories',
@@ -74,4 +80,47 @@ describe('TransactionForm when a list fails to load', () => {
       expect(screen.getByLabelText('Description')).toHaveValue('Lunch');
     }
   );
+
+  it('does not say the household has no account when the accounts failed', async () => {
+    fakeListApi.failing.add('/api/accounts');
+    renderForm();
+
+    await screen.findByLabelText('Description');
+    expect(screen.queryByText(/No eligible account/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the empty state for a household with no accounts', async () => {
+    fakeListApi.lists['/api/accounts'] = [];
+    renderForm();
+
+    expect(await screen.findByText(/No eligible account/)).toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't load/)).not.toBeInTheDocument();
+  });
+
+  it("shows a saved transaction's account once a retry loads it", async () => {
+    const user = userEvent.setup();
+    const transaction = {
+      ...mockTransactionRow(),
+      accountId: 'acct-checking',
+    };
+    fakeListApi.lists['/api/transactions/tx-1'] = transaction;
+    fakeListApi.failing.add('/api/accounts');
+    renderForm(transaction);
+
+    const description = await screen.findByLabelText('Description');
+    await user.clear(description);
+    await user.type(description, 'Lunch');
+
+    fakeListApi.failing.clear();
+    await user.click(
+      screen.getByRole('button', { name: 'Retry loading accounts' })
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('combobox', { name: 'Account' })
+      ).toHaveTextContent('Chequing')
+    );
+    expect(screen.getByLabelText('Description')).toHaveValue('Lunch');
+  });
 });

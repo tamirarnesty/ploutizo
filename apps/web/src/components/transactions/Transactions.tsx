@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Button } from '@ploutizo/ui/components/button';
 import { Page } from '@ploutizo/ui/components/page';
@@ -11,17 +11,32 @@ import { useGetAccounts } from '@/lib/data-access/accounts';
 import { useGetCategories } from '@/lib/data-access/categories';
 import { useGetHouseholdMembers } from '@/lib/data-access/household';
 import { useGetTags } from '@/lib/data-access/tags';
+import { getListStatus } from '@/lib/data-access/listStatus';
 import { useTablePageSize } from '@/hooks/persistedPageSize';
 import { TransactionsTable } from './TransactionsTable';
 import { TransactionSheet } from './TransactionSheet';
 import { TransactionsFilterBar } from './TransactionsFilterBar';
 import { buildTransactionQueryParams } from './transactionSearch';
 import { buildCleanSearch, hasActiveFilters } from './transactionFilterUrl';
-import type { TransactionFilterReferenceData } from './transactionFilterTypes';
+import type {
+  TransactionFilterList,
+  TransactionFilterReferenceData,
+} from './transactionFilterTypes';
 import type { TransactionSearch } from './transactionSearch';
+import type { UseQueryResult } from '@tanstack/react-query';
 
 const NO_TRANSACTIONS: TransactionRow[] = [];
-const NO_REFERENCES: never[] = [];
+
+const useFilterList = <T,>(
+  query: UseQueryResult<T[]>
+): TransactionFilterList<T> => {
+  const { data, refetch } = query;
+  const status = getListStatus(query);
+  return useMemo(
+    () => ({ items: data ?? [], status, onRetry: () => void refetch() }),
+    [data, status, refetch]
+  );
+};
 
 export const Transactions = () => {
   const search = useSearch({ from: '/_layout/transactions' });
@@ -36,16 +51,11 @@ export const Transactions = () => {
     isLoadingError,
   } = useGetTransactions(transactionQueryParams);
 
-  const { data: accounts } = useGetAccounts();
-  const { data: categories } = useGetCategories();
-  const { data: members } = useGetHouseholdMembers();
-  const { data: tags } = useGetTags();
   const filterReferenceData: TransactionFilterReferenceData = {
-    accounts: accounts ?? NO_REFERENCES,
-    categories: categories ?? NO_REFERENCES,
-    members: members ?? NO_REFERENCES,
-    tags: tags ?? NO_REFERENCES,
-    loaded: [accounts, categories, members, tags].every(Boolean),
+    accounts: useFilterList(useGetAccounts()),
+    categories: useFilterList(useGetCategories()),
+    members: useFilterList(useGetHouseholdMembers()),
+    tags: useFilterList(useGetTags()),
   };
 
   const transactions = txData?.data ?? NO_TRANSACTIONS;

@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import { useUser } from '@clerk/tanstack-react-start';
 import {
   AccountFormSchema,
@@ -20,7 +21,8 @@ import { useCreateAccount, useUpdateAccount } from '@/lib/data-access/accounts';
 interface UseAccountFormOptions {
   account: Account | null;
   defaultType?: AccountType;
-  existingMembers: AccountMember[];
+  /** Undefined until an existing account's owners load. */
+  existingMembers: AccountMember[] | undefined;
   orgMembers: OrgMember[];
   onClose: () => void;
 }
@@ -39,8 +41,6 @@ export const useAccountForm = ({
   const currentMemberId =
     orgMembers.find((m) => m.externalId === user?.id)?.id ?? null;
 
-  const loadedMemberIds = existingMembers.map((m) => m.memberId);
-
   const { form } = useEntityForm<AccountFormValues, AccountForm>({
     defaultValues: {
       name: account?.name ?? '',
@@ -51,7 +51,7 @@ export const useAccountForm = ({
         account?.statementDueDay != null ? String(account.statementDueDay) : '',
       // Edit: restore saved members. Create: pre-select current user.
       memberIds: isEditing
-        ? loadedMemberIds
+        ? (existingMembers ?? []).map((m) => m.memberId)
         : currentMemberId
           ? [currentMemberId]
           : [],
@@ -66,6 +66,13 @@ export const useAccountForm = ({
     isEditing,
     onClose,
   });
+
+  // A form that has been typed in ignores new defaults, so owners that load on
+  // a retry have to be put in. Nobody can pick any before then.
+  const ownersLoaded = existingMembers !== undefined;
+  useLayoutEffect(() => {
+    if (ownersLoaded) form.resetField('memberIds');
+  }, [form, ownersLoaded]);
 
   return { form, isEditing };
 };

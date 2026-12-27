@@ -51,6 +51,8 @@ interface TransactionFormProps {
 interface TransactionFormInnerProps {
   transaction: TransactionRow | null;
   accounts: Account[];
+  accountsStatus: ListStatus;
+  refetchAccounts: () => void;
   categories: Category[];
   categoriesStatus: ListStatus;
   refetchCategories: () => void;
@@ -107,6 +109,8 @@ export const TransactionForm = ({
         key={resolvedTransaction?.id ?? 'new'}
         transaction={resolvedTransaction}
         accounts={accountsQuery.data ?? []}
+        accountsStatus={getListStatus(accountsQuery)}
+        refetchAccounts={() => void accountsQuery.refetch()}
         categories={categoriesQuery.data ?? []}
         categoriesStatus={getListStatus(categoriesQuery)}
         refetchCategories={() => void categoriesQuery.refetch()}
@@ -123,6 +127,8 @@ export const TransactionForm = ({
 const TransactionFormInner = ({
   transaction,
   accounts,
+  accountsStatus,
+  refetchAccounts,
   categories,
   categoriesStatus,
   refetchCategories,
@@ -170,7 +176,12 @@ const TransactionFormInner = ({
           />
 
           {/* account slots — labels, options, and same-account exclusion from policy */}
-          <TransactionAccountSlots form={form} accounts={accounts} />
+          <TransactionAccountSlots
+            form={form}
+            accounts={accounts}
+            accountsStatus={accountsStatus}
+            refetchAccounts={refetchAccounts}
+          />
 
           <div className="grid grid-cols-2 gap-4">
             <TransactionAmountField form={form} />
