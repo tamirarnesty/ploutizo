@@ -18,10 +18,8 @@ export const dashboardRecentTransactionsQueryOptions = transactionsQueryOptions(
   DASHBOARD_RECENT_TRANSACTIONS_PARAMS
 );
 
-export type DashboardRecentTransactionsQuery = Pick<
-  UseQueryResult<TransactionListResponse>,
-  'data' | 'isError' | 'isFetching' | 'isPending' | 'refetch'
->;
+export type DashboardRecentTransactionsQuery =
+  UseQueryResult<TransactionListResponse>;
 
 export const useDashboardRecentTransactions =
   (): DashboardRecentTransactionsQuery =>

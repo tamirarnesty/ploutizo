@@ -4,19 +4,21 @@ import {
   CardHeader,
   CardTitle,
 } from '@ploutizo/ui/components/card';
-import { Text } from '@ploutizo/ui/components/text';
 import { cn } from '@ploutizo/ui/lib/utils';
+import { DashboardCardError } from './DashboardCardError';
 import type { ReactNode } from 'react';
 
 type DashboardCardProps = {
   title: string;
+  /** Lowercase noun phrase for the error message, e.g. "card balances". */
+  label: string;
   /** Inline after the title, e.g. a hint popover. */
   titleAddon?: ReactNode;
   /** Header content after the title: `CardDescription`, `CardAction`. */
   header?: ReactNode;
   isBusy: boolean;
-  /** When set, replaces the body with an alert. Recovery is the single header Refresh. */
-  error?: string;
+  /** Replaces the body with an error message. */
+  isError: boolean;
   className?: string;
   children: ReactNode;
 };
@@ -24,10 +26,11 @@ type DashboardCardProps = {
 /** Frame shared by every Dashboard card: title row, header content, and the error body. */
 export const DashboardCard = ({
   title,
+  label,
   titleAddon,
   header,
   isBusy,
-  error,
+  isError,
   className,
   children,
 }: DashboardCardProps) => (
@@ -39,14 +42,12 @@ export const DashboardCard = ({
       </CardTitle>
       {header}
     </CardHeader>
-    {error === undefined ? (
-      children
-    ) : (
+    {isError ? (
       <CardContent className="px-3.5 py-6">
-        <Text variant="caption" role="alert">
-          {error}
-        </Text>
+        <DashboardCardError label={label} />
       </CardContent>
+    ) : (
+      children
     )}
   </Card>
 );

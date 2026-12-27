@@ -21,25 +21,13 @@ export const ErrorBoundary = ({ error }: ErrorComponentProps) => {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-6">
       <div className="flex w-full max-w-lg flex-col items-center">
-        {/* Status bar */}
-        <div className="mb-8 flex w-full items-center justify-between border-b border-border pb-3">
-          <span className="font-mono text-xs tracking-widest text-muted-foreground">
-            ● STATUS — ERROR
-          </span>
-          <span className="font-mono text-xs tracking-widest text-muted-foreground">
-            ploutizo/~/error
-          </span>
-        </div>
-
         {/* Art block */}
-        <pre className="mb-6 font-mono text-xs leading-[1.15] text-muted-foreground opacity-40 select-none">
+        <pre
+          aria-hidden="true"
+          className="mb-6 font-mono text-xs leading-[1.15] text-muted-foreground opacity-40 select-none"
+        >
           {ART_ERR}
         </pre>
-
-        {/* Error label */}
-        <p className="mb-6 font-mono text-xs tracking-widest text-muted-foreground">
-          ERROR · 0x500
-        </p>
 
         {/* Heading + subtext */}
         <div className="mb-8 space-y-2 text-center">
@@ -47,8 +35,7 @@ export const ErrorBoundary = ({ error }: ErrorComponentProps) => {
             Something went wrong
           </Text>
           <Text variant="body-sm" className="text-muted-foreground">
-            An unexpected error occurred. Try again, or head back to the
-            dashboard.
+            Ploutizo couldn't open this page. Try again, or go to the dashboard.
           </Text>
         </div>
 

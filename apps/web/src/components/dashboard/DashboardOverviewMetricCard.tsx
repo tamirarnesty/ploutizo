@@ -11,12 +11,13 @@ import { cn } from '@ploutizo/ui/lib/utils';
 import type { GetDashboardOverviewResponse } from '@ploutizo/validators';
 import { DashboardCard } from '@/components/dashboard/DashboardCard';
 import { getDashboardQueryLiveState } from '@/components/dashboard/dashboardQueryLiveState';
+import type { DashboardQueryLiveStateInput } from '@/components/dashboard/dashboardQueryLiveState';
 import type { ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 
 export type DashboardOverviewQueryState = Pick<
   UseQueryResult<GetDashboardOverviewResponse>,
-  'data' | 'isError' | 'isFetching' | 'isPending'
+  'data' | keyof DashboardQueryLiveStateInput
 >;
 
 type DashboardOverviewMetricCardProps = {
@@ -50,9 +51,10 @@ export const DashboardOverviewMetricCard = ({
   return (
     <DashboardCard
       title={title}
+      label={label}
       header={showError ? null : header?.(data)}
       isBusy={isBusy}
-      error={showError ? `Couldn't load ${label}.` : undefined}
+      isError={showError}
       className={className}
     >
       <CardContent className="flex flex-1 flex-col px-3.5 py-4">
