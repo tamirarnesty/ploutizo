@@ -16,15 +16,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
 import {
   dashboardPriorRange,
@@ -332,12 +324,6 @@ const cardFor = (title: string) => {
   return card as HTMLElement;
 };
 
-/** Lazy chart chunks can exceed RTL’s default 1s timeout under CI load. */
-const CHART_CONTENT_TIMEOUT_MS = 10_000;
-
-const findChartTextInCard = (card: HTMLElement, text: string | RegExp) =>
-  within(card).findByText(text, {}, { timeout: CHART_CONTENT_TIMEOUT_MS });
-
 const cardHeaderFor = (title: string) => {
   const header = screen.getByText(title).closest('[data-slot="card-header"]');
   if (!header) throw new Error(`No card header found for "${title}"`);
@@ -367,13 +353,6 @@ const customPeriodPicker = () => {
 };
 
 describe('Dashboard', () => {
-  beforeAll(async () => {
-    await Promise.all([
-      import('@/components/dashboard/spend-by-category/SpendByCategoryChart'),
-      import('@/components/dashboard/spend-trend/SpendTrendChart'),
-    ]);
-  });
-
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-03-24T12:00:00'));
@@ -733,28 +712,10 @@ describe('Dashboard', () => {
   });
 
   describe('spend by category', () => {
-    /**
-     * jsdom lays nothing out, and Recharts draws nothing in a container it measures at 0×0 on mount. Only the
-     * container gets a size: Recharts also measures tick labels, and oversized labels would be dropped.
-     */
-    const giveChartsRoomToDraw = () => {
-      const measure = HTMLElement.prototype.getBoundingClientRect;
-      vi.spyOn(
-        HTMLElement.prototype,
-        'getBoundingClientRect'
-      ).mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains('recharts-responsive-container')
-          ? DOMRect.fromRect({ width: 480, height: 320 })
-          : measure.call(this);
-      });
-    };
-
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
+    const findCategoryRow = (name: RegExp) =>
+      within(cardFor('Spend by category')).findByRole('row', { name });
 
     it('shows category bars when the overview includes spend', async () => {
-      giveChartsRoomToDraw();
       overviewFixture = () => ({
         ...overviewFor(
           new URL(
@@ -788,16 +749,16 @@ describe('Dashboard', () => {
         ],
       });
       await renderDashboard();
-      const card = cardFor('Spend by category');
-      expect(await findChartTextInCard(card, 'Groceries')).toBeInTheDocument();
       expect(
-        within(card).getByText('All other categories')
+        await findCategoryRow(/^Groceries \$42\.00 \$30\.00/)
       ).toBeInTheDocument();
-      expect(within(card).getByText('Uncategorised')).toBeInTheDocument();
+      expect(
+        await findCategoryRow(/^All other categories/)
+      ).toBeInTheDocument();
+      expect(await findCategoryRow(/^Uncategorised/)).toBeInTheDocument();
     });
 
     it('charts spend that is all uncategorised', async () => {
-      giveChartsRoomToDraw();
       overviewFixture = () => ({
         ...overviewFor(new URL(OVERVIEW_PATH, 'http://localhost')),
         categories: [
@@ -811,12 +772,11 @@ describe('Dashboard', () => {
       });
       await renderDashboard();
       expect(
-        await findChartTextInCard(cardFor('Spend by category'), 'Uncategorised')
+        await findCategoryRow(/^Uncategorised \$7\.00/)
       ).toBeInTheDocument();
     });
 
     it('charts categories that refunds exceed alongside spend', async () => {
-      giveChartsRoomToDraw();
       overviewFixture = () => ({
         ...overviewFor(new URL(OVERVIEW_PATH, 'http://localhost')),
         categories: [
@@ -841,9 +801,8 @@ describe('Dashboard', () => {
         ],
       });
       await renderDashboard();
-      const card = cardFor('Spend by category');
-      expect(await findChartTextInCard(card, 'Groceries')).toBeInTheDocument();
-      expect(within(card).getByText('Travel')).toBeInTheDocument();
+      expect(await findCategoryRow(/^Groceries \$42\.00/)).toBeInTheDocument();
+      expect(await findCategoryRow(/^Travel -\$15\.00/)).toBeInTheDocument();
     });
 
     it('shows an empty state when the period has no category spend', async () => {

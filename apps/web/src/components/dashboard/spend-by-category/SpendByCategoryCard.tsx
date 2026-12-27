@@ -1,16 +1,11 @@
 import { BarChart3 } from 'lucide-react';
-import { ChartLazyBoundary } from '@/components/dashboard/ChartLazyBoundary';
 import { DashboardOverviewMetricCard } from '@/components/dashboard/DashboardOverviewMetricCard';
 import type { DashboardOverviewQueryState } from '@/components/dashboard/DashboardOverviewMetricCard';
+import { SpendByCategoryChart } from '@/components/dashboard/spend-by-category/SpendByCategoryChart';
 import {
   spendTrendPriorRange,
   spendTrendSeriesLabels,
 } from '@/components/dashboard/spend-trend/spendTrendChartUtils';
-
-const loadSpendByCategoryChart = () =>
-  import('@/components/dashboard/spend-by-category/SpendByCategoryChart').then(
-    (module) => ({ default: module.SpendByCategoryChart })
-  );
 
 type SpendByCategoryCardProps = {
   query: DashboardOverviewQueryState;
@@ -31,18 +26,11 @@ export const SpendByCategoryCard = ({
     className={className}
   >
     {(data) => (
-      <ChartLazyBoundary
-        label="spend by category chart"
-        load={loadSpendByCategoryChart}
-      >
-        {(SpendByCategoryChart) => (
-          <SpendByCategoryChart
-            categories={data.categories}
-            hasPriorSeries={spendTrendPriorRange(data.meta) !== null}
-            seriesLabels={spendTrendSeriesLabels(data.meta)}
-          />
-        )}
-      </ChartLazyBoundary>
+      <SpendByCategoryChart
+        categories={data.categories}
+        hasPriorSeries={spendTrendPriorRange(data.meta) !== null}
+        seriesLabels={spendTrendSeriesLabels(data.meta)}
+      />
     )}
   </DashboardOverviewMetricCard>
 );

@@ -54,6 +54,57 @@ testEveryPage(async (page, pageCase) => {
     .toBeLessThanOrEqual(MAX_SHIFT);
 });
 
+// The library swaps the server's drawing for its own, so a redraw is not a layout shift.
+test.describe('dashboard charts', () => {
+  const readCharts = async (page: Page) => {
+    await page.goto('/dashboard?range=6m');
+    const charts = page.locator('[data-slot=chart]');
+    await expect(charts).toHaveCount(2);
+    return () =>
+      charts
+        .locator(
+          'svg.ts-chart :is(path, rect, line), span:not(.ts-chart-tooltip *)'
+        )
+        .evaluateAll((parts) =>
+          parts.map((part) => {
+            const { x, y, width, height } = part.getBoundingClientRect();
+            return [x, y, width, height].map(Math.round);
+          })
+        );
+  };
+
+  test('are drawn in place before JavaScript runs', async ({
+    page,
+    browser,
+    viewport,
+    storageState,
+  }) => {
+    const noScript = await browser.newPage({
+      javaScriptEnabled: false,
+      viewport,
+      storageState,
+    });
+    const readFirstPaint = await readCharts(noScript);
+    const read = await readCharts(page);
+    // The keyboard answers only once the library has taken over.
+    await expect(async () => {
+      await page.getByRole('img', { name: /^Spend by category/ }).press('Home');
+      await expect(page.locator('.ts-chart-tooltip')).toBeVisible({
+        timeout: 200,
+      });
+    }).toPass();
+
+    const firstPaint = await readFirstPaint();
+    const final = await read();
+    expect(final).toHaveLength(firstPaint.length);
+    const moved = final.filter((box, part) =>
+      box.some((side, index) => Math.abs(side - firstPaint[part][index]) > 1)
+    );
+    expect(moved, 'parts that moved').toEqual([]);
+    await noScript.close();
+  });
+});
+
 test('the shift recorder sees an element that moves', async ({ page }) => {
   await recordLayoutShifts(page);
   await page.goto('/accounts');

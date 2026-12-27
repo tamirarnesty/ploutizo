@@ -2,7 +2,6 @@ import type { DashboardOverviewCategoryRow } from '@ploutizo/validators';
 import { colourTokenVar } from '@/components/colour/colour-token-style';
 import { fadedColour } from '@/components/dashboard/dashboardChartColour';
 import { formatPreciseCurrency } from '@/components/dashboard/dashboardFormat';
-import type { TooltipPayloadEntry } from 'recharts';
 
 const shareFormatter = new Intl.NumberFormat('en-CA', {
   style: 'percent',
@@ -115,22 +114,36 @@ export const formatCategorySummary = (row: SpendByCategoryChartRow): string =>
     .filter(Boolean)
     .join(' · ');
 
+/** One bar's place within its row, as shares of the row's height, and its corner radius in pixels. */
+export type CategoryBar = { start: number; size: number; radius: number };
+
+/** About the plot's height at every screen size; bars are a few percent off their nominal pixels elsewhere. */
+const NOMINAL_PLOT_HEIGHT = 180;
+const ROW_PADDING = 0.1;
+const BAR_GAP = 4;
+const PRIOR_BAR_HEIGHT = 6;
+
 /**
- * The tooltip dot for one bar: its row's colour for that period. Recharts gives the tooltip each <Bar>'s own
- * fill, never its <Cell> fills, so the chart resolves the row's colour here.
+ * This period's bar with a thinner prior one under it. Sizes are shares of the row, not pixels, so the server's
+ * bars are right at any card height.
  */
-export const spendByCategoryIndicatorColor = (
-  item: TooltipPayloadEntry
-): string | undefined => {
-  const row = item.payload as SpendByCategoryChartRow | undefined;
-  if (!row) {
-    return undefined;
-  }
-  if (item.dataKey === 'current') {
-    return row.indicator.current;
-  }
-  if (item.dataKey === 'prior') {
-    return row.indicator.prior;
-  }
-  return undefined;
+export const categoryBarLayout = (
+  rowCount: number,
+  hasPriorSeries: boolean
+): { current: CategoryBar; prior: CategoryBar } => {
+  const rowHeight = NOMINAL_PLOT_HEIGHT / rowCount;
+  const padding = rowHeight * ROW_PADDING;
+  const barSpace = rowHeight - 2 * padding;
+  const bar = (top: number, height: number, maxRadius: number) => ({
+    start: top / rowHeight,
+    size: height / rowHeight,
+    radius: Math.min(maxRadius, height / 2),
+  });
+
+  const currentHeight = hasPriorSeries ? (barSpace - BAR_GAP) / 2 : barSpace;
+  const priorHeight = Math.min(PRIOR_BAR_HEIGHT, currentHeight);
+  return {
+    current: bar(padding, currentHeight, 4),
+    prior: bar(padding + currentHeight + BAR_GAP, priorHeight, 3),
+  };
 };

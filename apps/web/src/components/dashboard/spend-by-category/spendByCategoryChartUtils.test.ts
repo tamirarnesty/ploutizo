@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  categoryBarLayout,
   formatCategoryChangeVsPrior,
   formatCategoryShare,
   formatCategorySummary,
-  spendByCategoryIndicatorColor,
   toSpendByCategoryChartRows,
 } from '@/components/dashboard/spend-by-category/spendByCategoryChartUtils';
 
@@ -153,46 +153,25 @@ describe('formatCategorySummary', () => {
   });
 });
 
-describe('spendByCategoryIndicatorColor', () => {
-  const [row, uncategorised] = toSpendByCategoryChartRows(
-    [
-      {
-        kind: 'category',
-        categoryId: 'cat_food',
-        name: 'Food',
-        colour: 'green-500',
-        amountCents: 500,
-        shareOfPeriod: 1,
-        priorAmountCents: 400,
-      },
-      {
-        kind: 'uncategorised',
-        amountCents: 100,
-        shareOfPeriod: 0.2,
-        priorAmountCents: 50,
-      },
-    ],
-    hatch
+describe('categoryBarLayout', () => {
+  it('fills the row, less its padding, without a prior window', () => {
+    const { current } = categoryBarLayout(10, false);
+    expect(current.start).toBeCloseTo(0.1);
+    expect(current.size).toBeCloseTo(0.8);
+  });
+
+  it.each([1, 3, 10])(
+    'keeps both bars of %i rows inside the row and apart',
+    (rowCount) => {
+      const { current, prior } = categoryBarLayout(rowCount, true);
+      expect(prior.start).toBeGreaterThan(current.start + current.size);
+      expect(prior.start + prior.size).toBeLessThanOrEqual(0.9 + 1e-9);
+      expect(prior.size).toBeLessThanOrEqual(current.size);
+    }
   );
-  const item = (dataKey: string, payload = row) => ({
-    dataKey,
-    payload,
-    graphicalItemId: dataKey,
-  });
 
-  it("gives each bar's dot its row's colour for that period", () => {
-    expect(spendByCategoryIndicatorColor(item('current'))).toBe(
-      'var(--color-green-500)'
-    );
-    expect(spendByCategoryIndicatorColor(item('prior'))).toBe(fadedGreen);
-  });
-
-  it('gives hatched bars plain neutral dots, since a pattern is no CSS colour', () => {
-    expect(spendByCategoryIndicatorColor(item('current', uncategorised))).toBe(
-      'var(--muted-foreground)'
-    );
-    expect(spendByCategoryIndicatorColor(item('prior', uncategorised))).toBe(
-      fadedNeutral
-    );
+  it('never rounds a bar past half its height', () => {
+    expect(categoryBarLayout(10, true).current.radius).toBeLessThan(4);
+    expect(categoryBarLayout(3, true).current.radius).toBe(4);
   });
 });
