@@ -78,14 +78,13 @@ export const TransactionForm = ({
     isEditing ? transaction.id : null,
     { initialData: transaction ?? undefined }
   );
-  const { data: accounts = [], isLoading: accountsLoading } =
-    useGetAccounts(true);
+  const accountsQuery = useGetAccounts(true);
   const categoriesQuery = useGetCategories();
   const membersQuery = useGetHouseholdMembers();
 
   // Loading gate: render Spinner until ALL required data is ready
   const isLoading =
-    accountsLoading ||
+    isFirstListLoad(accountsQuery) ||
     isFirstListLoad(categoriesQuery) ||
     isFirstListLoad(membersQuery) ||
     (isEditing && txLoading);
@@ -107,7 +106,7 @@ export const TransactionForm = ({
       <TransactionFormInner
         key={resolvedTransaction?.id ?? 'new'}
         transaction={resolvedTransaction}
-        accounts={accounts}
+        accounts={accountsQuery.data ?? []}
         categories={categoriesQuery.data ?? []}
         categoriesStatus={getListStatus(categoriesQuery)}
         refetchCategories={() => void categoriesQuery.refetch()}

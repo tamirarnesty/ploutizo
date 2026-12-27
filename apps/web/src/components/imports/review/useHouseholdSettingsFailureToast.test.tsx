@@ -3,10 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getQueryClient } from '@/lib/queryClient';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 import type * as QueryClientModule from '@/lib/queryClient';
-import {
-  HOUSEHOLD_SETTINGS_FAILED_TOAST_ID,
-  useHouseholdSettingsFailureToast,
-} from './useHouseholdSettingsFailureToast';
+import { useHouseholdSettingsFailureToast } from './useHouseholdSettingsFailureToast';
 
 const toastMocks = vi.hoisted(() => ({ error: vi.fn(), dismiss: vi.fn() }));
 const apiFetch = vi.hoisted(() => vi.fn());
@@ -21,6 +18,7 @@ vi.mock('@/lib/queryClient', async (importOriginal) => ({
 describe('useHouseholdSettingsFailureToast', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    toastMocks.error.mockReturnValue('toast_1');
     getQueryClient().clear();
     getQueryClient().setDefaultOptions({ queries: { retry: false } });
   });
@@ -44,9 +42,7 @@ describe('useHouseholdSettingsFailureToast', () => {
     });
 
     await waitFor(() =>
-      expect(toastMocks.dismiss).toHaveBeenCalledWith(
-        HOUSEHOLD_SETTINGS_FAILED_TOAST_ID
-      )
+      expect(toastMocks.dismiss).toHaveBeenCalledWith('toast_1')
     );
     await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(2));
     expect(toastMocks.error).toHaveBeenCalledTimes(1);

@@ -1,10 +1,15 @@
 import '@/test/mockTanstackRouter';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import {
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+} from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
 import type { ImportReviewRow } from '@ploutizo/types';
+import { fakeListApi } from '@/test/fakeListApi';
 import type * as QueryClientModule from '@/lib/queryClient';
 import {
   makeImportDraft,
@@ -15,20 +20,9 @@ import { ImportDraftReview } from './ImportDraftReview';
 type ListPath =
   '/api/accounts' | '/api/categories' | '/api/households/members' | '/api/tags';
 
-const api = vi.hoisted(() => ({
-  lists: {} as Record<string, unknown[]>,
-  failing: new Set<string>(),
-}));
-
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
   ...(await importOriginal<typeof QueryClientModule>()),
-  apiFetch: async (path: string) => {
-    const list = path.split('?')[0];
-    // Long enough for the loading state to render, as it does for a member.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    if (api.failing.has(list)) throw new Error(`${list} failed`);
-    return { data: api.lists[list] ?? [] };
-  },
+  apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
 }));
 
 const savedRows = vi.hoisted(() => new Map<string, ImportReviewRow>());
@@ -80,11 +74,11 @@ const failThenRecover = ({
   label: string;
 }) => {
   const user = userEvent.setup();
-  api.failing.add(path);
+  fakeListApi.failing.add(path);
   return {
     user,
     retry: async () => {
-      api.failing.delete(path);
+      fakeListApi.failing.delete(path);
       await user.click(
         await screen.findByRole('button', { name: `Retry loading ${label}` })
       );
@@ -95,8 +89,8 @@ const failThenRecover = ({
 describe('ImportDraftReview when a list fails to load', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    api.failing.clear();
-    api.lists = {
+    fakeListApi.failing.clear();
+    fakeListApi.lists = {
       '/api/categories': [dining],
       '/api/households/members': [tamir],
       '/api/tags': [holiday],
@@ -182,7 +176,7 @@ describe('ImportDraftReview when a list fails to load', () => {
   });
 
   it('keeps the normal picker for a household with no categories', async () => {
-    api.lists['/api/categories'] = [];
+    fakeListApi.lists['/api/categories'] = [];
     renderReview({ reviewCategoryId: null });
 
     const picker = await screen.findByRole('combobox', {
@@ -191,5 +185,19 @@ describe('ImportDraftReview when a list fails to load', () => {
     await waitFor(() => expect(picker).toHaveTextContent('Select category'));
     expect(picker).toBeEnabled();
     expect(screen.queryByText(/Couldn't load/)).not.toBeInTheDocument();
+  });
+
+  it('holds the rows back until the members load when it starts offline', async () => {
+    onlineManager.setOnline(false);
+    renderReview();
+    expect(
+      screen.queryByRole('textbox', { name: 'Description for Coffee' })
+    ).not.toBeInTheDocument();
+
+    act(() => onlineManager.setOnline(true));
+
+    expect(
+      await screen.findByRole('button', { name: 'Tamir Arnesty' })
+    ).toBeInTheDocument();
   });
 });

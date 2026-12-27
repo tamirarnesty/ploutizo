@@ -7,6 +7,7 @@ import type { ImportDraftRowEvaluation } from '@ploutizo/utils';
 import type { Category } from '@ploutizo/validators';
 import { evaluateImportDraftWorkingCopy } from '@/lib/data-access/imports/rederiveImportDraftWorkingCopy';
 import '@/test/mockTanstackRouter';
+import { loadedLists } from '../test-fixtures/loadedLists';
 import { ImportDraftReviewProvider } from './ImportDraftReviewContext';
 import { ImportDraftReviewRowDetails } from './ImportDraftReviewRowDetails';
 import { ImportReviewDescriptionCell } from './importReviewCells';
@@ -108,6 +109,7 @@ const renderRowFields = (row: ImportReviewRow) =>
   render(
     <TooltipProvider delay={0}>
       <ImportDraftReviewProvider
+        {...loadedLists}
         draftId={row.batchId}
         cardAccountId={cardAccountId}
         accounts={[]}

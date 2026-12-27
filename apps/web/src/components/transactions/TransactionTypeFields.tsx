@@ -15,6 +15,7 @@ import { ExpenseFields } from './ExpenseFields';
 import { RefundLinker } from './RefundLinker';
 import { getTransactionFormTypeChangePatch } from './getTransactionFormTypeChange';
 import { TRANSACTION_TYPE_OPTIONS } from './transactionTypes';
+import type { ExpenseFieldsProps } from './ExpenseFields';
 import type { TransactionFormInstance } from './hooks/useTransactionForm';
 import type { TransactionFormValues } from './types';
 
@@ -117,20 +118,13 @@ const TypeSelectField = ({
   </form.AppField>
 );
 
-interface CategoryFieldProps {
-  form: TransactionFormInstance;
-  categories: Category[];
-  categoriesStatus: ListStatus;
-  refetchCategories: () => void;
-}
-
 /** Category Select for refund type — col 2 in the 2-column grid */
 const RefundCategoryField = ({
   form,
   categories,
   categoriesStatus,
   refetchCategories,
-}: CategoryFieldProps) => (
+}: ExpenseFieldsProps) => (
   <form.AppField
     name="categoryId"
     validators={{
@@ -204,18 +198,18 @@ const IncomeTypeField = ({ form }: { form: TransactionFormInstance }) => (
 
 const renderSubtypeField = (
   type: TransactionFormValues['type'],
-  categoryFieldProps: CategoryFieldProps
+  categoryProps: ExpenseFieldsProps
 ) => {
   const scalarFields = getTransactionTypePolicy(type).scalarFields;
   if (scalarFields.categoryId === 'required') {
     return type === 'refund' ? (
-      <RefundCategoryField {...categoryFieldProps} />
+      <RefundCategoryField {...categoryProps} />
     ) : (
-      <ExpenseFields {...categoryFieldProps} />
+      <ExpenseFields {...categoryProps} />
     );
   }
   if (scalarFields.incomeType === 'required') {
-    return <IncomeTypeField form={categoryFieldProps.form} />;
+    return <IncomeTypeField form={categoryProps.form} />;
   }
   return null;
 };

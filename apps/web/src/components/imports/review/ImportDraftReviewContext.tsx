@@ -28,36 +28,22 @@ interface ImportDraftReviewContextValue {
 const ImportDraftReviewContext =
   createContext<ImportDraftReviewContextValue | null>(null);
 
-interface ImportDraftReviewProviderProps {
-  draftId: string;
-  cardAccountId: string;
-  accounts: readonly Account[];
-  accountsStatus?: ListStatus;
-  refetchAccounts?: () => void;
-  categories: Category[];
-  categoriesStatus?: ListStatus;
-  refetchCategories?: () => void;
-  orgMembers: OrgMember[];
-  membersStatus?: ListStatus;
-  refetchMembers?: () => void;
-  updateRow: (rowId: string, patch: UpdateImportDraftRowInput) => void;
+interface ImportDraftReviewProviderProps extends ImportDraftReviewContextValue {
   children: ReactNode;
 }
-
-const noopRefetch = () => {};
 
 export const ImportDraftReviewProvider = ({
   draftId,
   cardAccountId,
   accounts,
-  accountsStatus = 'success',
-  refetchAccounts = noopRefetch,
+  accountsStatus,
+  refetchAccounts,
   categories,
-  categoriesStatus = 'success',
-  refetchCategories = noopRefetch,
+  categoriesStatus,
+  refetchCategories,
   orgMembers,
-  membersStatus = 'success',
-  refetchMembers = noopRefetch,
+  membersStatus,
+  refetchMembers,
   updateRow,
   children,
 }: ImportDraftReviewProviderProps) => {

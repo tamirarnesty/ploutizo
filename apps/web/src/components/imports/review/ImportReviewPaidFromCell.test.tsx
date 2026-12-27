@@ -5,6 +5,7 @@ import type { ImportReviewRow } from '@ploutizo/types';
 import type { Account } from '@ploutizo/validators';
 import { makeImportDraftRow } from '../test-fixtures/importDraft';
 import '@/test/mockTanstackRouter';
+import { loadedLists } from '../test-fixtures/loadedLists';
 import { ImportDraftReviewProvider } from './ImportDraftReviewContext';
 import { ImportReviewPaidFromCell } from './importReviewCells';
 import { ImportReviewRowScopeFixture } from './ImportReviewRowScope';
@@ -103,7 +104,7 @@ const renderPaidFromCell = (
   row: ImportReviewRow,
   {
     accounts = [chequingAccount],
-    accountsStatus,
+    accountsStatus = 'success',
   }: {
     accounts?: Account[];
     accountsStatus?: 'pending' | 'error' | 'success';
@@ -111,6 +112,7 @@ const renderPaidFromCell = (
 ) =>
   render(
     <ImportDraftReviewProvider
+      {...loadedLists}
       draftId={row.batchId}
       cardAccountId={cardAccountId}
       accounts={accounts}

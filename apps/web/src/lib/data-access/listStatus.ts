@@ -10,11 +10,11 @@ export const getListStatus = ({
   data ? 'success' : status;
 
 /**
- * True until a list first loads or fails. A retry is loading too, but by then
- * the screen can hold unsaved edits, so it must stay mounted.
+ * True until a list first loads or fails, offline included. A retry is pending
+ * too, but by then the screen can hold unsaved edits, so it must stay mounted.
  */
 export const isFirstListLoad = ({
-  isLoading,
+  isPending,
   isFetchedAfterMount,
-}: Pick<UseQueryResult, 'isLoading' | 'isFetchedAfterMount'>): boolean =>
-  isLoading && !isFetchedAfterMount;
+}: Pick<UseQueryResult, 'isPending' | 'isFetchedAfterMount'>): boolean =>
+  isPending && !isFetchedAfterMount;

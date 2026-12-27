@@ -25,6 +25,7 @@ import {
   makeImportDraft,
   makeImportDraftRow,
 } from '../test-fixtures/importDraft';
+import { loadedLists } from '../test-fixtures/loadedLists';
 import { ImportDraftReviewProvider } from './ImportDraftReviewContext';
 import { ImportDraftReviewTable } from './ImportDraftReviewTable';
 
@@ -183,6 +184,7 @@ const ReviewTableHarness = ({
 
   return (
     <ImportDraftReviewProvider
+      {...loadedLists}
       draftId={draftId}
       cardAccountId="acct_1"
       accounts={defaultAccounts}
