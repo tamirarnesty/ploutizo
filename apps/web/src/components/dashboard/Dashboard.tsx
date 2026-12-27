@@ -1,15 +1,14 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import { Page } from '@ploutizo/ui/components/page';
 import type { OrgMember } from '@ploutizo/validators';
 import type { PayToward } from '@/components/dashboard/settleFormSchema';
 import type { CardBalanceRowViewModel } from '@/components/dashboard/card-balances/buildCardBalanceViewModels';
 import type { CardBalancesSettleClickHandler } from '@/components/dashboard/card-balances/types';
-import { buildCardBalanceViewModels } from '@/components/dashboard/card-balances/buildCardBalanceViewModels';
+import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { useGetHouseholdMembers } from '@/lib/data-access/household';
 import { useGetDashboardOverview } from '@/lib/data-access/dashboard';
 import { useGetSettlements } from '@/lib/data-access/settlements';
-import { selectCreditCardAccounts } from '@/lib/settlements';
 import { CardBalancesGrid } from '@/components/dashboard/card-balances/CardBalancesGrid';
 import { SpendTrendCard } from '@/components/dashboard/spend-trend/SpendTrendCard';
 import { SpendByCategoryCard } from '@/components/dashboard/spend-by-category/SpendByCategoryCard';
@@ -22,6 +21,12 @@ import { SettlementSummaryPane } from './SettlementSummaryPane';
 import { RecentTransactionsCard } from './recent-transactions/RecentTransactionsCard';
 
 const NO_MEMBERS: OrgMember[] = [];
+
+// Each card's error takes the card's own size, so the cards around it stay put.
+const SPEND_TREND_SIZE = 'min-w-0 flex-[2_1_32rem]';
+const SPEND_BY_CATEGORY_SIZE = 'min-w-0 flex-[1_1_20rem]';
+const CARD_BALANCES_SIZE = 'min-w-0 flex-[3_1_36rem]';
+const SETTLEMENT_SIZE = 'min-w-0 flex-[1_1_18rem]';
 
 // All queries fire at top level — no waterfalls (vercel-react-best-practices).
 export const Dashboard = () => {
@@ -89,16 +94,6 @@ export const Dashboard = () => {
     null
   );
 
-  const creditCardAccounts = useMemo(
-    () => selectCreditCardAccounts(settlements?.accounts),
-    [settlements?.accounts]
-  );
-
-  const cardBalanceRows = useMemo(
-    () => buildCardBalanceViewModels(creditCardAccounts, members),
-    [creditCardAccounts, members]
-  );
-
   const handleSettleClick = useCallback<CardBalancesSettleClickHandler>(
     (account, payToward) => {
       setActiveAccount(account);
@@ -151,32 +146,63 @@ export const Dashboard = () => {
         line stretch to equal height.
       */}
       <div className="flex flex-wrap gap-4">
-        <SpendTrendCard
-          className="min-w-0 flex-[2_1_32rem]"
-          query={overviewQuery}
-          mode={spendTrendMode}
-          onModeChange={selectSpendTrendMode}
-          today={today}
-        />
-        <SpendByCategoryCard
-          className="min-w-0 flex-[1_1_20rem]"
-          query={overviewQuery}
-        />
-        <CardBalancesGrid
-          className="min-w-0 flex-[3_1_36rem]"
-          rows={cardBalanceRows}
-          isLoading={liveSectionsLoading}
-          isError={liveSectionsError}
-          onSettleClick={handleSettleClick}
-        />
-        <SettlementSummaryPane
-          className="min-w-0 flex-[1_1_18rem]"
-          accounts={settlements?.accounts}
-          isError={liveSectionsError}
-          isLoading={liveSectionsLoading}
-          members={members}
-        />
-        <RecentTransactionsCard query={recentTransactionsQuery} />
+        <AreaBoundary
+          label="spend trend"
+          className={SPEND_TREND_SIZE}
+          resetKey={overviewQuery.data}
+        >
+          <SpendTrendCard
+            className={SPEND_TREND_SIZE}
+            query={overviewQuery}
+            mode={spendTrendMode}
+            onModeChange={selectSpendTrendMode}
+            today={today}
+          />
+        </AreaBoundary>
+        <AreaBoundary
+          label="spend by category"
+          className={SPEND_BY_CATEGORY_SIZE}
+          resetKey={overviewQuery.data}
+        >
+          <SpendByCategoryCard
+            className={SPEND_BY_CATEGORY_SIZE}
+            query={overviewQuery}
+          />
+        </AreaBoundary>
+        <AreaBoundary
+          label="card balances"
+          className={CARD_BALANCES_SIZE}
+          resetKey={settlements}
+        >
+          <CardBalancesGrid
+            className={CARD_BALANCES_SIZE}
+            accounts={settlements?.accounts}
+            members={members}
+            isLoading={liveSectionsLoading}
+            isError={liveSectionsError}
+            onSettleClick={handleSettleClick}
+          />
+        </AreaBoundary>
+        <AreaBoundary
+          label="the settlement summary"
+          className={SETTLEMENT_SIZE}
+          resetKey={settlements}
+        >
+          <SettlementSummaryPane
+            className={SETTLEMENT_SIZE}
+            accounts={settlements?.accounts}
+            isError={liveSectionsError}
+            isLoading={liveSectionsLoading}
+            members={members}
+          />
+        </AreaBoundary>
+        <AreaBoundary
+          label="recent transactions"
+          className="flex-none"
+          resetKey={recentTransactionsQuery.data}
+        >
+          <RecentTransactionsCard query={recentTransactionsQuery} />
+        </AreaBoundary>
       </div>
 
       <SettleDialog

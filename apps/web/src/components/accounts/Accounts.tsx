@@ -5,6 +5,7 @@ import { Page } from '@ploutizo/ui/components/page';
 import type { AccountType } from '@ploutizo/types';
 import type { Account } from '@ploutizo/validators';
 import { LoadError } from '@/components/LoadError';
+import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { PageHeader } from '@/components/PageHeader';
 import { useGetAccounts } from '@/lib/data-access/accounts';
 import {
@@ -86,12 +87,14 @@ export const Accounts = () => {
       {isLoadingError ? (
         <LoadError label="accounts" />
       ) : (
-        <AccountsTable
-          accounts={accounts}
-          isLoading={isLoading}
-          onRowClick={handleRowClick}
-          onAddClick={handleAddClick}
-        />
+        <AreaBoundary label="accounts">
+          <AccountsTable
+            accounts={accounts}
+            isLoading={isLoading}
+            onRowClick={handleRowClick}
+            onAddClick={handleAddClick}
+          />
+        </AreaBoundary>
       )}
     </Page>
   );

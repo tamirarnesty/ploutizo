@@ -9,6 +9,7 @@ import {
 } from '@ploutizo/ui/components/sheet';
 import type { TransactionRow } from '@ploutizo/validators';
 import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
+import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { TransactionForm } from './TransactionForm';
 import type { ReactElement, ReactNode } from 'react';
 
@@ -92,12 +93,13 @@ export const TransactionSheet = ({
 
           {/* Mount only while open so a closed sheet cannot keep a stale form (D-09). */}
           {open ? (
-            <TransactionForm
-              key={transaction?.id ?? 'new'}
-              transaction={transaction}
-              onClose={onClose}
-              dirtyRef={dirtyRef}
-            />
+            <AreaBoundary key={transaction?.id ?? 'new'} label="this form">
+              <TransactionForm
+                transaction={transaction}
+                onClose={onClose}
+                dirtyRef={dirtyRef}
+              />
+            </AreaBoundary>
           ) : null}
         </SheetContent>
       </Sheet>

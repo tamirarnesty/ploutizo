@@ -11,6 +11,7 @@ import type { AccountType } from '@ploutizo/types';
 import type { Account } from '@ploutizo/validators';
 import { useArchiveAccount } from '@/lib/data-access/accounts';
 import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
+import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { AccountForm } from './AccountForm';
 import type { ReactElement, ReactNode } from 'react';
 
@@ -102,14 +103,18 @@ export const AccountSheet = ({
 
           {/* Mount only while open so a closed sheet cannot keep a stale form (D-09). */}
           {open ? (
-            <AccountForm
+            <AreaBoundary
               key={account?.id ?? defaultType ?? 'new'}
-              account={account}
-              defaultType={defaultType}
-              onClose={closeSheet}
-              onArchive={handleArchive}
-              dirtyRef={dirtyRef}
-            />
+              label="this form"
+            >
+              <AccountForm
+                account={account}
+                defaultType={defaultType}
+                onClose={closeSheet}
+                onArchive={handleArchive}
+                dirtyRef={dirtyRef}
+              />
+            </AreaBoundary>
           ) : null}
         </SheetContent>
       </Sheet>

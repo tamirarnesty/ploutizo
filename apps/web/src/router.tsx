@@ -1,5 +1,6 @@
 import { createRouter as createTanStackRouter } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
+import { PageError } from './components/error-boundary/PageError';
 import { getQueryClient } from './lib/queryClient';
 import { routeTree } from './routeTree.gen';
 import type { QueryClient } from '@tanstack/react-query';
@@ -17,6 +18,7 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    defaultErrorComponent: PageError,
     defaultPreload: 'intent',
     // Let TanStack Query own freshness; don't let the router cache loader
     // results across preloads independently of Query staleTime.

@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SettleDialog } from '@/components/dashboard/SettleDialog';
 import {
   expectOverlayMounted,
@@ -7,11 +7,21 @@ import {
 } from '@/test/overlayCloseContract';
 import { mockSettlementAccount } from '@/test/overlayFixtures';
 
+const form = vi.hoisted(() => ({ throws: false }));
+
 vi.mock('@/components/dashboard/settle-dialog/SettleDialogForm', () => ({
-  SettleDialogForm: () => <div data-testid="settle-dialog-form" />,
+  SettleDialogForm: () => {
+    if (form.throws) throw new Error('Form broke');
+    return <div data-testid="settle-dialog-form" />;
+  },
 }));
 
 describe('SettleDialog overlay contract', () => {
+  afterEach(() => {
+    form.throws = false;
+    vi.restoreAllMocks();
+  });
+
   it('unmounts when idle (closed and no account)', () => {
     const { container } = render(
       <SettleDialog open={false} account={null} onClose={vi.fn()} />
@@ -60,6 +70,25 @@ describe('SettleDialog overlay contract', () => {
 
     const closeButton = screen.getByRole('button', { name: /close/i });
     closeButton.click();
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('can still be closed when its form fails', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    form.throws = true;
+    const onClose = vi.fn();
+    render(
+      <SettleDialog
+        open
+        account={mockSettlementAccount()}
+        onClose={onClose}
+        initialPayToward="mAda"
+      />
+    );
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    screen.getByRole('button', { name: /close/i }).click();
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });

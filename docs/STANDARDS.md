@@ -14,6 +14,18 @@ Write text the way it reads on screen, in JSX and in strings alike:
 - In JSX, put a character that can't be typed there in a string: `{'<'}`.
 - Escape a character that can't be seen: `{'\u00A0'}`.
 
+## Failures on a page
+
+| What fails | What shows it |
+| ---------- | ------------- |
+| A request | The area that reads the query, with `LoadError` or its own message. Loaders use `loadForPage`, so a failed request never fails the page |
+| One area, unexpectedly | `AreaBoundary` around each independent area: a card, a table, a settings section, the content of a dialog or sheet |
+| A page, unexpectedly | `PageError`, the router's default. The sidebar and top bar stay |
+| The frame itself, or a page without it, like sign-in | `ErrorBoundary`, full screen, set as the route's `errorComponent` |
+
+A boundary only catches what its children throw while drawing, so work out an
+area's data in the component inside it, not in the page around it.
+
 ## UI library composition and customization
 
 `@ploutizo/ui` (shadcn, ReUI, and thin wrappers over libraries)

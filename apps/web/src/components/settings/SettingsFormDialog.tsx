@@ -5,6 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ploutizo/ui/components/dialog';
+import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import type { ReactNode } from 'react';
 
 interface SettingsFormDialogProps {
@@ -30,7 +31,9 @@ export const SettingsFormDialog = ({
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
-      <div key={formKey}>{children}</div>
+      <AreaBoundary key={formKey} label="this form">
+        {children}
+      </AreaBoundary>
     </DialogContent>
   </Dialog>
 );

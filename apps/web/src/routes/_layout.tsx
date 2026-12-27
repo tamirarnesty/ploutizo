@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import {
   Outlet,
   createFileRoute,
@@ -14,6 +15,7 @@ import {
   visitorTimeZone,
 } from '@/lib/time-zone/visitor-time-zone';
 import { AppSidebar } from '../components/AppSidebar';
+import { ErrorBoundary } from '../components/error-boundary/ErrorBoundary';
 import { TopBar } from '../components/TopBar';
 import { useThemeKeyboardShortcut } from '../hooks/useThemeKeyboardShortcut';
 
@@ -45,7 +47,10 @@ const LayoutShell = () => {
                   mainContentLayout === 'viewport' && 'overflow-hidden'
                 )}
               >
-                <Outlet />
+                {/* On the server, a page that throws leaves out only the page. */}
+                <Suspense fallback={null}>
+                  <Outlet />
+                </Suspense>
               </main>
             </SidebarInset>
           </div>
@@ -64,4 +69,6 @@ export const Route = createFileRoute('/_layout')({
   },
   loader: () => readCookie('sidebar_state') !== 'false',
   component: LayoutShell,
+  // This route is the frame, so its own failure takes the whole screen.
+  errorComponent: ErrorBoundary,
 });

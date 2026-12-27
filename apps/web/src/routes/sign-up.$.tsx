@@ -1,6 +1,7 @@
 import { SignUp } from '@clerk/tanstack-react-start';
 import { createFileRoute } from '@tanstack/react-router';
 import { ClerkCardFallback } from '@/components/ClerkCardFallback';
+import { ErrorBoundary } from '@/components/error-boundary/ErrorBoundary';
 import { enforceAccessPolicy } from '@/lib/access/enforce-access-policy';
 
 const Page = () => {
@@ -27,4 +28,5 @@ export const Route = createFileRoute('/sign-up/$')({
     await enforceAccessPolicy(context, 'guest', location);
   },
   component: Page,
+  errorComponent: ErrorBoundary,
 });

@@ -105,6 +105,51 @@ test.describe('dashboard charts', () => {
   });
 });
 
+test('a dashboard card that fails keeps every card in its column', async ({
+  page,
+  browser,
+  viewport,
+  storageState,
+}) => {
+  const readCards = (dashboard: Page) =>
+    dashboard
+      .locator('main :is([data-slot=card], [role=alert])')
+      .evaluateAll((cards) =>
+        cards.map((card) => {
+          const { x, width } = card.getBoundingClientRect();
+          return [x, width].map(Math.round);
+        })
+      );
+  const openDashboard = (dashboard: Page) =>
+    openPage(dashboard, {
+      path: '/dashboard',
+      content: dashboard.getByRole('cell', { name: 'Pizzeria refund' }),
+    });
+  await openDashboard(page);
+  const healthy = await readCards(page);
+
+  const failing = await browser.newPage({ viewport, storageState });
+  // Breaks the card in the browser's copy of the app, where it names itself.
+  await failing.route('**/assets/*.js', async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    await route.fulfill({
+      response,
+      body: body.replace(
+        /(["'`])Card Balances\1/g,
+        '(()=>{throw new Error("Card broke")})()'
+      ),
+    });
+  });
+  await openDashboard(failing);
+
+  await expect(failing.getByRole('alert')).toHaveText(
+    /^Couldn't show card balances/
+  );
+  expect(await readCards(failing)).toEqual(healthy);
+  await failing.close();
+});
+
 test('the shift recorder sees an element that moves', async ({ page }) => {
   await recordLayoutShifts(page);
   await page.goto('/accounts');

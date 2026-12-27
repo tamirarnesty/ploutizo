@@ -12,6 +12,7 @@ import {
 import { Text } from '@ploutizo/ui/components/text';
 import { Page } from '@ploutizo/ui/components/page';
 import { LoadError } from '@/components/LoadError';
+import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { PageHeader } from '@/components/PageHeader';
 import {
   useDiscardImportDraft,
@@ -93,12 +94,14 @@ export const Import = () => {
     <Page>
       <PageHeader title="Import" />
 
-      <ImportUploadForm
-        targets={targets}
-        targetsLoading={targetsLoading}
-        activeDrafts={activeDrafts}
-        activeDraftsLoading={draftsLoading || draftsError}
-      />
+      <AreaBoundary label="the upload form">
+        <ImportUploadForm
+          targets={targets}
+          targetsLoading={targetsLoading}
+          activeDrafts={activeDrafts}
+          activeDraftsLoading={draftsLoading || draftsError}
+        />
+      </AreaBoundary>
 
       <section className="space-y-3">
         <Text as="h2" variant="h3">
@@ -107,13 +110,15 @@ export const Import = () => {
         {draftsError ? (
           <LoadError label="active drafts" />
         ) : (
-          <ImportDraftList
-            drafts={activeDrafts}
-            discardingDraftId={discardDraft.variables}
-            isDiscarding={discardDraft.isPending}
-            isLoading={draftsLoading}
-            onDiscard={handleDiscard}
-          />
+          <AreaBoundary label="active drafts">
+            <ImportDraftList
+              drafts={activeDrafts}
+              discardingDraftId={discardDraft.variables}
+              isDiscarding={discardDraft.isPending}
+              isLoading={draftsLoading}
+              onDiscard={handleDiscard}
+            />
+          </AreaBoundary>
         )}
       </section>
 
@@ -134,7 +139,9 @@ export const Import = () => {
         {historyError ? (
           <LoadError label="import history" />
         ) : (
-          <ImportHistoryList history={history} isLoading={historyLoading} />
+          <AreaBoundary label="import history">
+            <ImportHistoryList history={history} isLoading={historyLoading} />
+          </AreaBoundary>
         )}
       </section>
     </Page>
