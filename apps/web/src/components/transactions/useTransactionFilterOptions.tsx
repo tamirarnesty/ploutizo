@@ -56,7 +56,8 @@ const buildSelection = (
   config: SelectionFilterConfig,
   values: string[],
   groups: TransactionFilterOptionGroup[],
-  status: ListStatus
+  status: ListStatus,
+  firstListed: string | undefined
 ): SelectionFilterState => {
   const labels = new Map(
     groups.flatMap((group) =>
@@ -66,12 +67,13 @@ const buildSelection = (
   const unresolved = {
     pending: 'Loading…',
     error: "Couldn't load",
+    retrying: "Couldn't load",
     success: config.missingLabel,
   }[status];
   for (const value of values) {
     if (!labels.has(value)) labels.set(value, unresolved);
   }
-  return { values, groups, labels };
+  return { values, groups, labels, firstListed };
 };
 
 export const useTransactionFilterOptions = (
@@ -171,22 +173,39 @@ export const useTransactionFilterOptions = (
     const selectionFor = (
       field: SelectionFilterField,
       groups: TransactionFilterOptionGroup[],
-      status: ListStatus
+      status: ListStatus,
+      firstListed?: string
     ) => {
       const config = getSelectionFilter(field);
       return buildSelection(
         config,
         parseFilterList(search[config.param]),
         groups,
-        status
+        status,
+        firstListed
       );
     };
     return {
       type: selectionFor('type', TYPE_GROUPS, 'success'),
-      account: selectionFor('account', accountGroups, accounts.status),
-      assignee: selectionFor('assignee', assigneeGroups, members.status),
-      category: selectionFor('category', categoryGroups, categories.status),
-      tag: selectionFor('tag', tagGroups, tags.status),
+      account: selectionFor(
+        'account',
+        accountGroups,
+        accounts.status,
+        accountGroups[0]?.options[0]?.value
+      ),
+      assignee: selectionFor(
+        'assignee',
+        assigneeGroups,
+        members.status,
+        members.items[0]?.id
+      ),
+      category: selectionFor(
+        'category',
+        categoryGroups,
+        categories.status,
+        categories.items[0]?.id
+      ),
+      tag: selectionFor('tag', tagGroups, tags.status, tags.items[0]?.id),
     };
   }, [
     search,
@@ -195,9 +214,9 @@ export const useTransactionFilterOptions = (
     categoryGroups,
     tagGroups,
     accounts.status,
-    members.status,
-    categories.status,
-    tags.status,
+    members,
+    categories,
+    tags,
   ]);
 
   return {

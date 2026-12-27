@@ -70,6 +70,8 @@ export type SelectionFilterState = {
   values: string[];
   groups: TransactionFilterOptionGroup[];
   labels: ReadonlyMap<string, string>;
+  /** The household list's first option, which takes the place of `unloaded`. */
+  firstListed?: string;
 };
 
 export type TransactionFilterOptions = {

@@ -230,10 +230,10 @@ test('draft review stays in place when its lists fail and load again', async ({
       );
   };
   const retryCategories = table
-    .getByRole('button', { name: 'Retry loading categories' })
+    .getByRole('button', { name: 'Try again to load categories' })
     .first();
   const retryMembers = table
-    .getByRole('button', { name: 'Retry loading members' })
+    .getByRole('button', { name: 'Try again to load members' })
     .first();
   await expect(retryCategories).toBeVisible();
   await expect(retryMembers).toBeVisible();
@@ -292,7 +292,9 @@ for (const { form, api, label, open, loaded } of FORMS_WITH_A_FAILED_LIST) {
     );
     await open(page);
     const sheet = page.getByRole('dialog');
-    const retry = sheet.getByRole('button', { name: `Retry loading ${label}` });
+    const retry = sheet.getByRole('button', {
+      name: `Try again to load ${label}`,
+    });
     await expect(retry).toBeVisible();
     const readFields = () =>
       sheet.evaluate(async (dialog) => {

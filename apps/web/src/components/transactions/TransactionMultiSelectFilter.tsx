@@ -1,4 +1,5 @@
-import { Fragment, useLayoutEffect, useRef } from 'react';
+import { Fragment, useRef } from 'react';
+import { RotateCwIcon } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -9,7 +10,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@ploutizo/ui/components/dropdown-menu';
-import { Text } from '@ploutizo/ui/components/text';
+import { Spinner } from '@ploutizo/ui/components/spinner';
+import { ListLoadErrorText } from '@/components/ListLoadError';
+import { useRetryInPlace } from '@/components/useRetryInPlace';
+import type { ControlRef } from '@/components/useRetryInPlace';
+import { isFailedList } from '@/lib/data-access/listStatus';
 import { TransactionFilterTrigger } from './TransactionFilterTrigger';
 import { summarizeSelection } from './transactionFilterSummary';
 import { useOptimisticSelection } from './useOptimisticSelection';
@@ -31,36 +36,35 @@ const UnloadedListItem = ({
   label,
   status,
   onRetry,
-}: UnloadedTransactionFilterList) => {
-  const itemRef = useRef<HTMLDivElement>(null);
-
-  // The item goes once the list loads. Focus would go with it, and leave the
-  // open menu deaf to the keyboard, so the menu takes it back.
-  useLayoutEffect(() => {
-    const item = itemRef.current;
-    const menu = item?.closest<HTMLElement>('[role=menu]');
-    return () => {
-      if (item === document.activeElement) menu?.focus();
-    };
-  }, []);
+  controlRef,
+}: UnloadedTransactionFilterList & { controlRef: ControlRef }) => {
+  const { messageRef, retry } = useRetryInPlace<HTMLDivElement>({
+    onRetry,
+    controlRef,
+  });
 
   return (
     <DropdownMenuItem
-      ref={itemRef}
+      ref={messageRef}
       closeOnClick={false}
-      disabled={status === 'pending'}
-      onClick={onRetry}
+      disabled={status !== 'error'}
+      onClick={retry}
       className="min-h-7 justify-between"
     >
-      {status === 'pending' ? (
-        `Loading ${label}…`
-      ) : (
+      {isFailedList(status) ? (
         <>
-          <Text as="span" variant="error">
-            Couldn't load {label}
-          </Text>{' '}
-          <span className="text-xs font-medium">Retry</span>
+          <ListLoadErrorText label={label} />{' '}
+          <span className="flex items-center gap-1 text-xs font-medium">
+            {status === 'retrying' ? (
+              <Spinner className="size-3" />
+            ) : (
+              <RotateCwIcon className="size-3" aria-hidden="true" />
+            )}
+            Try again
+          </span>
         </>
+      ) : (
+        `Loading ${label}…`
       )}
     </DropdownMenuItem>
   );
@@ -78,6 +82,7 @@ export const TransactionMultiSelectFilter = ({
     onChange
   );
   const selectedSet = new Set(selected);
+  const firstListedRef = useRef<HTMLDivElement>(null);
 
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
@@ -100,6 +105,11 @@ export const TransactionMultiSelectFilter = ({
               {group.options.map((option) => (
                 <DropdownMenuCheckboxItem
                   key={option.value}
+                  ref={
+                    option.value === state.firstListed
+                      ? firstListedRef
+                      : undefined
+                  }
                   checked={selectedSet.has(option.value)}
                   // Keep the menu open while toggling multiple values.
                   onSelect={(event) => event.preventDefault()}
@@ -111,7 +121,12 @@ export const TransactionMultiSelectFilter = ({
                   </span>
                 </DropdownMenuCheckboxItem>
               ))}
-              {group.unloaded ? <UnloadedListItem {...group.unloaded} /> : null}
+              {group.unloaded ? (
+                <UnloadedListItem
+                  {...group.unloaded}
+                  controlRef={firstListedRef}
+                />
+              ) : null}
             </DropdownMenuGroup>
           </Fragment>
         ))}

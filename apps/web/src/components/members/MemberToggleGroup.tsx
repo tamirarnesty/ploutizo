@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { cn } from '@ploutizo/ui/lib/utils';
 import {
   ToggleGroup,
@@ -7,6 +8,7 @@ import { Text } from '@ploutizo/ui/components/text';
 import { memberFullLabel, memberShortLabel } from '@ploutizo/utils';
 import type { OrgMember } from '@ploutizo/validators';
 import { ListLoadError } from '@/components/ListLoadError';
+import { isFailedList } from '@/lib/data-access/listStatus';
 import type { ListStatus } from '@/lib/data-access/listStatus';
 import { UserAvatar } from './UserAvatar';
 
@@ -36,6 +38,8 @@ export const MemberToggleGroup = ({
   ariaLabel,
   disabled = false,
 }: MemberToggleGroupProps) => {
+  const firstToggleRef = useRef<HTMLButtonElement>(null);
+
   const handleChange = (newIds: string[]) => {
     // Prevent deselecting the only item in single-select mode
     if (!multiple && newIds.length === 0 && value.length > 0) return;
@@ -43,9 +47,15 @@ export const MemberToggleGroup = ({
   };
 
   // Both stand-ins are as tall as one row of toggles.
-  if (status === 'error') {
+  if (isFailedList(status)) {
     return (
-      <ListLoadError label={listLabel} onRetry={onRetry} className="h-9" />
+      <ListLoadError
+        label={listLabel}
+        status={status}
+        onRetry={onRetry}
+        controlRef={firstToggleRef}
+        className="h-9"
+      />
     );
   }
 
@@ -72,9 +82,10 @@ export const MemberToggleGroup = ({
       className={cn('w-full flex-wrap', className)}
       aria-label={ariaLabel}
     >
-      {members.map((member) => (
+      {members.map((member, index) => (
         <ToggleGroupItem
           key={member.id}
+          ref={index === 0 ? firstToggleRef : undefined}
           value={member.id}
           disabled={disabled}
           className="px-3 data-[state=on]:border-primary/30 data-[state=on]:bg-primary/10 data-[state=on]:text-primary"

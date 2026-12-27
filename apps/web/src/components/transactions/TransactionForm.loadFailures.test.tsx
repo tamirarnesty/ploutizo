@@ -73,7 +73,7 @@ describe('TransactionForm when a list fails to load', () => {
 
       fakeListApi.failing.delete(path);
       await user.click(
-        screen.getByRole('button', { name: `Retry loading ${label}` })
+        screen.getByRole('button', { name: `Try again to load ${label}` })
       );
 
       await waitFor(async () => expect(await control()).toBeEnabled());
@@ -116,7 +116,7 @@ describe('TransactionForm when a list fails to load', () => {
 
     fakeListApi.failing.clear();
     await user.click(
-      screen.getByRole('button', { name: 'Retry loading accounts' })
+      screen.getByRole('button', { name: 'Try again to load accounts' })
     );
 
     await waitFor(() =>

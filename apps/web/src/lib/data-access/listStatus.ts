@@ -1,13 +1,25 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 
-export type ListStatus = 'pending' | 'error' | 'success';
+/** `retrying` is a load that follows a failed one, with still nothing to show. */
+export type ListStatus = 'pending' | 'error' | 'retrying' | 'success';
+export type FailedListStatus = Extract<ListStatus, 'error' | 'retrying'>;
 
 /** A list already loaded stays loaded, even when refreshing it fails. */
 export const getListStatus = ({
   data,
   status,
-}: Pick<UseQueryResult, 'data' | 'status'>): ListStatus =>
-  data ? 'success' : status;
+  isFetchedAfterMount,
+}: Pick<
+  UseQueryResult,
+  'data' | 'status' | 'isFetchedAfterMount'
+>): ListStatus => {
+  if (data) return 'success';
+  return status === 'pending' && isFetchedAfterMount ? 'retrying' : status;
+};
+
+/** A failed list keeps its message until it loads, through every retry. */
+export const isFailedList = (status: ListStatus): status is FailedListStatus =>
+  status === 'error' || status === 'retrying';
 
 /**
  * True until a list first loads or fails, offline included. A retry is pending

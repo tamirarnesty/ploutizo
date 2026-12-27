@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
@@ -101,7 +107,7 @@ describe('Transactions filters when a list fails to load', () => {
       fakeListApi.failing.clear();
       await user.click(
         within(menu).getByRole('menuitem', {
-          name: `Couldn't load ${label} Retry`,
+          name: `Couldn't load ${label} Try again`,
         })
       );
 
@@ -132,7 +138,9 @@ describe('Transactions filters when a list fails to load', () => {
 
       fakeListApi.failing.clear();
       await user.click(
-        within(sheet).getByRole('button', { name: `Retry loading ${label}` })
+        within(sheet).getByRole('button', {
+          name: `Try again to load ${label}`,
+        })
       );
 
       expect(
@@ -153,18 +161,75 @@ describe('Transactions filters when a list fails to load', () => {
 
     await user.click(screen.getByRole('button', { name: 'All categories' }));
     const retry = await screen.findByRole('menuitem', {
-      name: "Couldn't load categories Retry",
+      name: "Couldn't load categories Try again",
     });
     await user.keyboard('{End}');
     expect(retry).toHaveFocus();
 
     fakeListApi.failing.clear();
     await user.keyboard('{Enter}');
-    await screen.findByRole('menuitemcheckbox', { name: 'Dining' });
+    const dining = await screen.findByRole('menuitemcheckbox', {
+      name: 'Dining',
+    });
+    await waitFor(() => expect(dining).toHaveFocus());
 
-    await user.keyboard('{ArrowDown}');
-    expect(document.activeElement).toHaveAttribute('role', 'menuitemcheckbox');
+    await user.keyboard('{ArrowUp}');
+    expect(
+      screen.getByRole('menuitemcheckbox', { name: 'Uncategorized' })
+    ).toHaveFocus();
   });
+
+  it("keeps the menu's message and focus through a failed retry", async () => {
+    const user = userEvent.setup();
+    fakeListApi.failing.add('/api/categories');
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'All categories' }));
+    const retry = await screen.findByRole('menuitem', {
+      name: "Couldn't load categories Try again",
+    });
+    await user.keyboard('{End}{Enter}');
+    await waitFor(() => expect(retry).toHaveAttribute('aria-disabled', 'true'));
+    expect(retry).toHaveTextContent("Couldn't load categories");
+    expect(retry).toHaveFocus();
+
+    await waitFor(() =>
+      expect(retry).not.toHaveAttribute('aria-disabled', 'true')
+    );
+    expect(retry).toHaveFocus();
+  });
+
+  it.each(LISTS)(
+    'focuses the first of the $label in the filter sheet, and drops a double tap',
+    async ({ path, label, title, option }) => {
+      const user = userEvent.setup();
+      fakeListApi.failing.add(path);
+      renderPage();
+
+      await user.click(screen.getByRole('button', { name: 'Filters' }));
+      const sheet = await screen.findByRole('dialog');
+      await user.click(
+        within(sheet).getByRole('button', { name: new RegExp(`^${title}`) })
+      );
+      const retry = await within(sheet).findByRole('button', {
+        name: `Try again to load ${label}`,
+      });
+      vi.spyOn(retry.parentElement!, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 100, 300, 40)
+      );
+
+      fakeListApi.failing.clear();
+      await user.click(retry);
+      const first = await within(sheet).findByRole('button', {
+        name: new RegExp(`${option}$`),
+      });
+      await waitFor(() => expect(first).toHaveFocus());
+
+      fireEvent.click(first, { clientX: 150, clientY: 120, detail: 1 });
+      expect(first).toHaveAttribute('aria-pressed', 'false');
+      expect(routerMocks.navigate).not.toHaveBeenCalled();
+    }
+  );
 
   it('names a set filter as failed, and leaves the other filters alone', async () => {
     routerMocks.search = { categoryId: 'cat_1', accountId: 'acct-checking' };
