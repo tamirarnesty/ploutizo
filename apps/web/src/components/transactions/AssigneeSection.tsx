@@ -40,11 +40,11 @@ const isNonEven = (assignees: { percentage: number | null }[]): boolean => {
  * The "Customize split" Collapsible exposes the full SplitSection row editor
  * when needed. Amount changes are carried over to the split by the amount field.
  *
- * Pressed defaults (D-17):
+ * Pressed defaults:
  *   - 1 org member → auto-pressed (100% split) in create mode
  *   - 2+ org members → all un-pressed in create mode
  *
- * Edit mode (D-18):
+ * Edit mode:
  *   - Pressed = member in transaction.assignees; un-pressed = absent
  *   - Collapsible pre-opened if distribution is non-even
  */

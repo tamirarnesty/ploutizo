@@ -1,7 +1,6 @@
 // appValidator: wraps @hono/zod-validator's zValidator with the project error shape.
 // Usage: appValidator('json', schema) or appValidator('query', schema)
 // Access validated data in handlers: c.req.valid('json') — fully typed.
-// Per D-02.
 
 import { zValidator } from '@hono/zod-validator';
 import { respondWithApiError } from './apiErrorResponse';

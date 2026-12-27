@@ -16,7 +16,7 @@ import { isoTimestampSchema } from './shared';
 export const assigneeSchema = z.object({
   memberId: z.string().uuid(),
   amountCents: z.number().int().positive(),
-  /** Display cache (D-09); required on write — server normalizes to canonical values. */
+  /** Display cache; required on write — server normalizes to canonical values. */
   percentage: z.number(),
 });
 
@@ -39,9 +39,9 @@ export const importTransactionProvenanceSchema = z.object({
 
 /**
  * Base fields shared by all 6 transaction types (no import provenance).
- * amount: unsigned integer cents (D-18, D-02) — must be positive, no sign encoding
- * date: ISO date string YYYY-MM-DD (D-18) — z.string().date() validates format only (not datetime)
- * notes: optional free-text field (D-21) — replaces merchant/incomeSource free-text
+ * amount: unsigned integer cents — must be positive, no sign encoding
+ * date: ISO date string YYYY-MM-DD — z.string().date() validates format only (not datetime)
+ * notes: optional free-text field — replaces merchant/incomeSource free-text
  */
 const baseTransactionFieldsSchema = z.object({
   accountId: z.string().uuid(),
@@ -148,7 +148,7 @@ const rejectEmptyAssigneesArray = (
   }
 };
 
-/** PATCH body: full discriminated union without provenance (D-08) plus empty-assignee guard. */
+/** PATCH body: full discriminated union without provenance plus empty-assignee guard. */
 export const patchTransactionSchema = z
   .discriminatedUnion('type', [
     patchExpenseTransactionSchema,

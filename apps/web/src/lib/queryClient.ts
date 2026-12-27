@@ -13,7 +13,7 @@ export type ApiFetchOptions = RequestInit & {
 
 /**
  * A success response whose body does not match its schema. Deterministic, so it is never retried, and
- * `kind: 'malformed'` classifies it as reportable under ADR 0006. `path` and `issues` are diagnostics for
+ * `kind: 'malformed'` classifies it as reportable. `path` and `issues` are diagnostics for
  * error tracking only: the path carries entity ids and the issue paths can carry record keys, so neither
  * belongs in the message, telemetry attributes, or UI.
  */

@@ -4,7 +4,7 @@ const normalizeImportText = (raw: string) => raw.trim() || null;
 
 /**
  * Focus chrome for review text fields. Writes the working copy on change;
- * paced mutations own the only persist debounce (ADR 0005).
+ * paced mutations own the only persist debounce.
  */
 export const useImportReviewTextDraft = (
   savedValue: string | null,

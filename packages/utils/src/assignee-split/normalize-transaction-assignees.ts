@@ -14,7 +14,7 @@ export type NormalizedTransactionAssignee = {
 
 /**
  * Canonical assignee rows for persistence. `amountCents` is authoritative for balances;
- * `percentage` is a display cache (D-09) always populated on write.
+ * `percentage` is a display cache always populated on write.
  *
  * - 1 assignee → full transaction amount, 100%
  * - 2+ with LRM cents → use lrmSplit (even split + display percentages)

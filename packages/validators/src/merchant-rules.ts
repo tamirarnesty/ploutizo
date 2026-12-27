@@ -16,7 +16,7 @@ export type CreateMerchantRuleInput = z.infer<typeof createMerchantRuleSchema>;
 export type UpdateMerchantRuleInput = z.infer<typeof updateMerchantRuleSchema>;
 
 // RuleFormSchema — API schema minus assigneeId and priority (set server-side)
-// categoryId is z.string().uuid().nullable().optional() — null means no category (D-06)
+// categoryId is z.string().uuid().nullable().optional() — null means no category
 export const RuleFormSchema = createMerchantRuleSchema
   .omit({ assigneeId: true, priority: true })
   .extend({

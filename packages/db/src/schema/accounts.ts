@@ -26,7 +26,7 @@ import { financialInstitutions } from './financial-institutions';
  * A financial account belonging to an org (household).
  * Accounts can have multiple owners (via account_members).
  * statementDueDay (1–31, nullable) is used by GET /api/settlements to compute
- * the next upcoming due date and status badge for this account (D-12, D-13).
+ * the next upcoming due date and status badge for this account.
  */
 export const accounts = pgTable(
   'accounts',
@@ -46,7 +46,7 @@ export const accounts = pgTable(
     /**
      * Day of the month (1–31) when a credit-card or similar account's statement is due.
      * Nullable — not all account types have a statement due date.
-     * Used by GET /api/settlements to compute the next dueDate and status (D-12, D-13, D-14).
+     * Used by GET /api/settlements to compute the next dueDate and status.
      */
     statementDueDay: integer('statement_due_day'),
     /** Soft-delete: set to archive the account without losing history. */

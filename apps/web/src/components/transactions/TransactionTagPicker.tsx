@@ -33,7 +33,7 @@ interface TransactionTagPickerProps {
  * present — create option included so it is keyboard-selectable via Enter).
  *
  * form field value (tagIds) always contains only real UUIDs — translation in handleValueChange.
- * T-03.4-11: __create__ strings never reach toApiPayload.
+ * __create__ strings never reach toApiPayload.
  */
 export const TransactionTagPicker = ({
   value,

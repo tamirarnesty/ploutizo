@@ -101,7 +101,7 @@ export const AccountSheet = ({
             </SheetDescription>
           </SheetHeader>
 
-          {/* Mount only while open so a closed sheet cannot keep a stale form (D-09). */}
+          {/* Mount only while open so a closed sheet cannot keep a stale form. */}
           {open ? (
             <AreaBoundary
               key={account?.id ?? defaultType ?? 'new'}

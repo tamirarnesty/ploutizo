@@ -37,7 +37,7 @@ export interface ImportReviewSession {
   rows: ImportReviewRow[];
   isLoading: boolean;
   isError: boolean;
-  /** Single write surface for reviewed import values (ADR 0005). */
+  /** Single write surface for reviewed import values. */
   updateRow: (rowId: string, patch: UpdateImportDraftRowInput) => void;
   /** Session-only import-set selection (match decisions in working copy; server re-verifies at Continue). */
   setSelection: (rowIds: string[], selectedForImport: boolean) => void;
@@ -49,7 +49,7 @@ export interface ImportReviewSession {
 }
 
 /**
- * Review-session working-copy façade (ADR 0005).
+ * Review-session working-copy façade.
  * Hydrates rows collection + slim meta from one draft GET while the review route is mounted.
  */
 export const useImportReviewSession = (

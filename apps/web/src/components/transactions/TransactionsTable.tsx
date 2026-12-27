@@ -150,7 +150,7 @@ export const TransactionsTable = ({
     },
   });
 
-  // Empty states (D-24, D-25) — rendered before DataGrid
+  // Empty states — rendered before DataGrid
   if (!isLoading && transactions.length === 0) {
     if (onFilteredEmpty) {
       return <TransactionsTableEmptyFiltered onClearFilters={onClearFilters} />;

@@ -15,7 +15,7 @@ import {
   updateMerchantRuleRow,
 } from '@/data/merchant-rules';
 
-// Moved from routes/merchant-rules.ts per D-06 — business logic belongs in service
+// Moved from routes/merchant-rules.ts — business logic belongs in service
 const validateRegex = (matchType: string, pattern: string): void => {
   if (matchType !== 'regex') return;
   if (!isValidMerchantRegexPattern(pattern)) {

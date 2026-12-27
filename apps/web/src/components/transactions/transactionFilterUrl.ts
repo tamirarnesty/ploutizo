@@ -6,7 +6,7 @@ import {
 import type { TransactionFilterConfig } from './transactionFilterConfig';
 import type { TransactionSearch } from './transactionSearch';
 
-// Strips URL params that match their defaults to keep the URL clean (D-04)
+// Strips URL params that match their defaults to keep the URL clean
 export const buildCleanSearch = (
   params: Partial<TransactionSearch>
 ): Partial<TransactionSearch> => {

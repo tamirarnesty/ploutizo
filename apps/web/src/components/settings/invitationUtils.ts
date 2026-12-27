@@ -5,7 +5,7 @@ export interface ExpiryInfo {
   className: string;
 }
 
-// Per D-11: Clerk's `status` field is authoritative for the 'Expired' state.
+// Clerk's `status` field is authoritative for the 'Expired' state.
 // Days remaining is computed from expiresAt for label text only — never to detect expiry.
 export const getExpiryInfo = (
   expiresAt: string | null,

@@ -9,7 +9,7 @@
  * enforces type-specific required fields after toApiPayload transforms the form values.
  */
 export interface TransactionFormValues {
-  // Shared base fields (preserved across type changes — D-07)
+  // Shared base fields (preserved across type changes)
   type:
     | 'expense'
     | 'income'
@@ -32,10 +32,10 @@ export interface TransactionFormValues {
   // income
   incomeType: string; // 'direct_deposit' | 'e_transfer' | 'cash' | 'cheque' | 'other'
 
-  // transfer + settlement + contribution (D-03: single counterpart FK)
+  // transfer + settlement + contribution (single counterpart FK)
   counterpartAccountId: string;
 
-  // notes (D-21: optional, always rendered)
+  // notes (optional, always rendered)
   notes: string;
 
   // Split section

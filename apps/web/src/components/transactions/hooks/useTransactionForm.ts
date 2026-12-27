@@ -58,7 +58,7 @@ export const buildDefaultValues = (
       incomeType: '',
       counterpartAccountId: '',
       notes: '',
-      // A household of one has nobody to choose between (D-17).
+      // A household of one has nobody to choose between.
       assignees:
         orgMembers.length === 1
           ? splitAssigneesEvenly(0, [orgMembers[0].id])

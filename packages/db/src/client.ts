@@ -11,7 +11,7 @@ import type {
 // Node 22 provides native WebSocket globally — no 'ws' package needed.
 // CRITICAL: neonConfig must be set BEFORE constructing the Pool.
 // Note: Neon docs recommend TCP (postgres.js) for persistent servers; WebSocket is chosen
-// here explicitly for scale-to-zero benefit (phase 02.1.1 D-05).
+// here explicitly for scale-to-zero benefit.
 neonConfig.webSocketConstructor = globalThis.WebSocket;
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL! });

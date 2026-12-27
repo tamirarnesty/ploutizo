@@ -14,7 +14,7 @@ interface TransactionAssigneesFieldProps {
   transaction: TransactionRow | null;
 }
 
-/** Replaces SplitSection at top level (D-16, D-17, D-18). Reactive to the amount. */
+/** Replaces SplitSection at top level. Reactive to the amount. */
 export const TransactionAssigneesField = ({
   form,
   orgMembers,

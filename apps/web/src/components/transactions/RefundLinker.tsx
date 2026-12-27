@@ -132,7 +132,7 @@ export const RefundLinker = ({ form }: RefundLinkerProps) => {
                 setDraftInput(null);
                 setDebouncedQuery('');
                 field.handleChange('');
-                // D-17: clearing refundOf does NOT reset split
+                // Clearing refundOf does NOT reset split
               }
             }}
             onInputValueChange={(q: string) => {
