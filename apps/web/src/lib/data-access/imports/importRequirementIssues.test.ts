@@ -76,7 +76,7 @@ describe('getImportContinueGateMessage', () => {
         },
       })
     ).toBe(
-      'Lower the refund amount so linked refunds don’t exceed the expense.'
+      "Lower the refund amount so linked refunds don't exceed the expense."
     );
   });
 

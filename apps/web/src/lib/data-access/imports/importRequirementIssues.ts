@@ -46,7 +46,7 @@ const REQUIREMENT_COPY: Record<ImportRequirementKey, string> = {
   'import.refund_link.target_unfinalizable':
     'Fix the linked expense row first, or deselect this row.',
   'import.refund_link.cumulative_exceeds':
-    'Lower the refund amount so linked refunds don’t exceed the expense.',
+    "Lower the refund amount so linked refunds don't exceed the expense.",
   'import.refund_link.self_link':
     'This refund is linked to itself. Deselect this row.',
   'import.refund_link.dual_link':
@@ -56,7 +56,7 @@ const REQUIREMENT_COPY: Record<ImportRequirementKey, string> = {
   'import.match.invalidated_decision':
     'The accepted match is no longer valid. Clear the match.',
   'import.match.advisory_unresolved':
-    'Choose “Use this match” or “Not a match”.',
+    'Choose "Use this match" or "Not a match".',
   'import.match.missing_target':
     'The matched transaction no longer exists. Clear the match.',
   'import.match.wrong_account':

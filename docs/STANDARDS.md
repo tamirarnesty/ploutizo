@@ -4,6 +4,16 @@
 
 Enforced by `packages/db/scripts/check-fk-contracts.js` (runs in `@ploutizo/db` lint, outside vitest) over `packages/db/drizzle/*.sql`: composite `(parent_id, org_id) -> parent(id, org_id)` FKs, column-specific `ON DELETE SET NULL (parent_id)`, and `UNIQUE (id, org_id)` on composite-FK parents. Baseline violations are grandfathered by name in the script (shrinking list). `sql-only-constraints.test.ts` additionally pins the SQL-only FKs Drizzle cannot declare.
 
+## Interface text
+
+Write text the way it reads on screen, in JSX and in strings alike:
+
+- Type the character itself, never an HTML entity: `Couldn't`, not
+  `Couldn&apos;t`. Entities only work in JSX; in a string they show up literally.
+- Use straight quotes and apostrophes (`"`, `'`), not curly ones.
+- In JSX, put a character that can't be typed there in a string: `{'<'}`.
+- Escape a character that can't be seen: `{'\u00A0'}`.
+
 ## UI library composition and customization
 
 `@ploutizo/ui` (shadcn, ReUI, and thin wrappers over libraries such as Recharts)
@@ -81,9 +91,8 @@ Test files are exempt from the rules above.
 
 `apps/web` and `packages/ui` lint, test files included, also fails on:
 
-- `ploutizo/no-html-entities`: HTML entities in JSX text and attributes. Write
-  the character itself (`'`, not `&apos;`). If JSX text can't hold it or it can't
-  be seen, use a string expression (`{'<'}`, `{'\u00A0'}`).
+- `ploutizo/no-html-entities`: HTML entities in JSX text and attributes. See
+  [Interface text](#interface-text).
 
 Every package lints with `--max-warnings 0`, so a warning fails CI.
 

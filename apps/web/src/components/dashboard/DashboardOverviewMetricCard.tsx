@@ -52,7 +52,7 @@ export const DashboardOverviewMetricCard = ({
       title={title}
       header={showError ? null : header?.(data)}
       isBusy={isBusy}
-      error={showError ? `Couldn’t load ${label}.` : undefined}
+      error={showError ? `Couldn't load ${label}.` : undefined}
       className={className}
     >
       <CardContent className="flex flex-1 flex-col px-3.5 py-4">
