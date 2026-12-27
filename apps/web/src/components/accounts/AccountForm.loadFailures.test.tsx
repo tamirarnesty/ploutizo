@@ -123,7 +123,14 @@ describe("AccountForm when the account's owners fail to load", () => {
     await screen.findByText("Couldn't load owners");
 
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(screen.getByText('Owners').parentElement).toHaveAttribute(
+        'data-invalid'
+      )
+    );
     expect(saves()).toEqual([]);
+    // Nobody can be picked yet, so asking for an owner would mislead.
+    expect(screen.queryByText(/owner is required/)).not.toBeInTheDocument();
 
     fakeListApi.failing.clear();
     await user.click(
@@ -160,7 +167,8 @@ describe("AccountForm when the account's owners fail to load", () => {
     );
   });
 
-  it('shows no owner selected for an account that has none', async () => {
+  it('asks for an owner on save once the lists load and none is selected', async () => {
+    const user = userEvent.setup();
     fakeListApi.lists[OWNERS_PATH] = [];
     renderForm();
 
@@ -169,5 +177,9 @@ describe("AccountForm when the account's owners fail to load", () => {
       'false'
     );
     expect(screen.queryByText(/Couldn't load/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/owner is required/)).toBeInTheDocument();
+    expect(saves()).toEqual([]);
   });
 });

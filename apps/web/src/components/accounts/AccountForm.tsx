@@ -216,7 +216,9 @@ const AccountFormInner = ({
                   onChange={(ids) => field.handleChange(ids)}
                   ariaLabel="Owners"
                 />
-                {field.state.meta.errors.length > 0 ? (
+                {/* Nobody can be picked until the list loads. */}
+                {ownerList.status === 'success' &&
+                field.state.meta.errors.length > 0 ? (
                   <FieldError errors={field.state.meta.errors} />
                 ) : null}
               </Field>
