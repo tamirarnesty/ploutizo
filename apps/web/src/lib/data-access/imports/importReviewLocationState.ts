@@ -1,6 +1,6 @@
 import type { ImportRequirementFailure } from '@ploutizo/types';
 
-/** One-shot Review route signals; see ADR 0005 “Ephemeral handoff channels”. */
+/** One-shot Review route signals. */
 export interface ImportReviewLocationState {
   prepareAgain?: boolean;
   issues?: ImportRequirementFailure[];

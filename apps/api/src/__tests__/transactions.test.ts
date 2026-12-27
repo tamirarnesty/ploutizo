@@ -559,7 +559,7 @@ describe('GET /api/transactions/:id', () => {
 });
 
 describe('PATCH /api/transactions/:id', () => {
-  // PATCH now requires createTransactionSchema (discriminated union, D-08) — full payload required
+  // PATCH now requires createTransactionSchema (discriminated union) — full payload required
   it('TXN-PATCH-01: updates fields with full expense payload; assignees replace-all', async () => {
     const res = await app.request('/txn_1', {
       method: 'PATCH',
@@ -607,9 +607,9 @@ describe('PATCH /api/transactions/:id', () => {
   });
 });
 
-describe('PATCH /api/transactions/:id — discriminated union enforcement (D-08)', () => {
+describe('PATCH /api/transactions/:id — discriminated union enforcement', () => {
   it('TXN-PATCH-03: income type without incomeType → 400 VALIDATION_ERROR', async () => {
-    // D-08/T-03.4-03: createTransactionSchema enforces incomeType required for income type
+    // createTransactionSchema enforces incomeType required for income type
     const res = await app.request('/txn_1', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -629,7 +629,7 @@ describe('PATCH /api/transactions/:id — discriminated union enforcement (D-08)
   });
 
   it('TXN-PATCH-04: income type with full required fields → 200', async () => {
-    // D-08: valid income payload passes discriminated union validation
+    // Valid income payload passes discriminated union validation
     const res = await app.request('/txn_1', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -647,7 +647,7 @@ describe('PATCH /api/transactions/:id — discriminated union enforcement (D-08)
   });
 
   it('TXN-PATCH-05: transfer without toAccountId → 400 VALIDATION_ERROR', async () => {
-    // D-08: createTransactionSchema enforces toAccountId required for transfer type
+    // createTransactionSchema enforces toAccountId required for transfer type
     const res = await app.request('/txn_1', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },

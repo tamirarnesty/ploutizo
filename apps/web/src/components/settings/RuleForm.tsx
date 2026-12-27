@@ -47,7 +47,7 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
       pattern: rule?.pattern ?? '',
       matchType: rule?.matchType ?? 'contains',
       renameTo: rule?.renameTo ?? '',
-      categoryId: rule?.categoryId ?? null, // null — NOT "__none__" (D-06)
+      categoryId: rule?.categoryId ?? null, // null — NOT "__none__"
     },
     toPayload: (value) => ({
       pattern: value.pattern.trim(),
@@ -166,7 +166,7 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
           )}
         </form.AppField>
 
-        {/* Field 4: categoryId — null bridge for Radix Select (D-06) */}
+        {/* Field 4: categoryId — null bridge for Radix Select */}
         <form.AppField name="categoryId">
           {(field) => (
             <Field>

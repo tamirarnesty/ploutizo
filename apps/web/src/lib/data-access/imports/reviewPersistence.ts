@@ -45,7 +45,7 @@ export interface ReviewPersistenceSnapshot {
 }
 
 /**
- * Review persistence (ADR 0005): saves reviewed import values for one
+ * Review persistence: saves reviewed import values for one
  * Review import. Edits land in a durable pending store as coalesced
  * absolute patches, apply optimistically, and drain through one serial
  * batch PATCH. Replaying a patch converges to the same server state, so

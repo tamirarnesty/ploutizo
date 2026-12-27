@@ -1,6 +1,5 @@
 // Domain error classes for centralized HTTP error mapping via app.onError().
 // Services throw these; the onError handler in index.ts maps them to responses.
-// Per D-03, D-04.
 
 export class DomainError<TDetails = unknown> extends Error {
   constructor(

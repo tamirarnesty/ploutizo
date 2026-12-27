@@ -6,7 +6,6 @@ import type { WebhookEvent } from '@clerk/backend';
 // webhookAuth: extracts Svix signature verification from the webhooks route handler.
 // CRITICAL: reads raw payload via c.req.text() — JSON parsing would break HMAC verification.
 // Sets c.get('webhookEvent') on context for downstream handlers.
-// Per D-07.
 
 export const webhookAuth = () =>
   createMiddleware<{ Variables: { webhookEvent: WebhookEvent } }>(

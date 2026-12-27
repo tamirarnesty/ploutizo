@@ -96,7 +96,7 @@ export const removeMember = async (
   const member = await fetchOrgMemberWithUser(o, memberId);
   if (!member) throw new NotFoundError('Member not found.');
 
-  // Server-side self-removal guard (T-03.2.1-02-01) — preserve existing behavior
+  // Server-side self-removal guard — preserve existing behavior
   if (member.externalId === callerClerkId) {
     throw new DomainError(
       403,

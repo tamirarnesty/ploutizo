@@ -1,5 +1,5 @@
 /*
- * Tailwind v4 Component Rules (D-07: audit complete, all components compliant)
+ * Tailwind v4 Component Rules (audit complete, all components compliant)
  *
  * ALWAYS use explicit color tokens — bare Tailwind classes changed behavior in v4:
  *   border-border    ✓  (not bare: border — defaults to currentColor in v4, not gray-200)
@@ -24,7 +24,7 @@
 @source '../**/*.{ts,tsx}';
 
 /*
- * Category palette (D-18): Tailwind emits only the theme variables it sees used. Category colours
+ * Category palette: Tailwind emits only the theme variables it sees used. Category colours
  * render as `var(--color-<hue>-<shade>)` inline styles, and those variables are kept because
  * apps/web/src/components/colour/colour-token-style.ts spells each one out literally, which the
  * source scanner picks up. Palette: @ploutizo/types colours.ts.

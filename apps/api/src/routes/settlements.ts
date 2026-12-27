@@ -9,14 +9,14 @@ import type { AppEnv } from '../types';
 
 const settlementsRouter = new Hono<AppEnv>();
 
-// GET / — settlement balances per account, per member (D-02)
+// GET / — settlement balances per account, per member
 settlementsRouter.get('/', async (c) => {
   const orgId = c.get('principal').activeHouseholdId;
   const result = await getSettlementBalances(orgId);
   return c.json(result);
 });
 
-// POST / — record a settlement payment (D-03)
+// POST / — record a settlement payment
 settlementsRouter.post(
   '/',
   appValidator('json', createSettlementSchema),

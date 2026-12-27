@@ -20,7 +20,7 @@ import type {
 
 export { HANDLED_CLERK_WEBHOOK_EVENTS } from './clerkWebhookEvents';
 
-// One handler per Clerk event type — per D-07, D-08.
+// One handler per Clerk event type.
 // Clerk v3 uses Webhook<type, Data> generics so Extract<WebhookEvent, {type}> resolves to never.
 // Import JSON types directly instead of extracting from the discriminated union.
 //
@@ -97,7 +97,7 @@ export const handleOrgMembershipDeleted = async (
   });
 };
 
-// Dispatch event to the appropriate handler based on event.type narrowing (D-08).
+// Dispatch event to the appropriate handler based on event.type narrowing.
 // Casts needed because Clerk v3 Webhook<type, Data> generics cause event.data to not
 // narrow to the concrete JSON types after Extract<WebhookEvent, {type}>.
 export const dispatchWebhookEvent = async (event: WebhookEvent) => {

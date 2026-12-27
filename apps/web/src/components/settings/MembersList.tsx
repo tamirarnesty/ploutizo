@@ -14,7 +14,7 @@ import { MemberRow } from './MemberRow';
 import { MembersEmptyState } from './MembersEmptyState';
 
 export const MembersList = () => {
-  // Per D-13: BOTH queries called unconditionally at top level — no waterfall.
+  // BOTH queries called unconditionally at top level — no waterfall.
   const membersQuery = useGetHouseholdMembers();
   const invitationsQuery = useGetOrgInvitations();
   const { userId } = useAuth();
@@ -35,7 +35,7 @@ export const MembersList = () => {
     [revokeMutation]
   );
 
-  // Per D-14: empty only when both lists are empty.
+  // Empty only when both lists are empty.
   const isEmpty = members.length === 0 && invitations.length === 0;
 
   if (isLoading) {

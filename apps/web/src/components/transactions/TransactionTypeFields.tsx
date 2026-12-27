@@ -19,8 +19,8 @@ import type { ExpenseFieldsProps } from './ExpenseFields';
 import type { TransactionFormInstance } from './hooks/useTransactionForm';
 import type { TransactionFormValues } from './types';
 
-// TODO(03.4-deferred): originalDescription column — add when schema patch lands
-// D-19: import caption (└ Original: ...) is deferred because originalDescription
+// TODO: originalDescription column — add when schema patch lands
+// Import caption (└ Original: ...) is deferred because originalDescription
 // and originalMerchant columns are absent from the current DB schema.
 
 const TRANSACTION_TYPE_ITEMS = TRANSACTION_TYPE_OPTIONS.map(

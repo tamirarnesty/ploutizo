@@ -29,12 +29,12 @@ const sameMemberIdSet = (a: string[], b: string[]): boolean => {
 };
 
 /**
- * Service layer: shapes the raw query rows into the GET /api/settlements response (D-02).
+ * Service layer: shapes the raw query rows into the GET /api/settlements response.
  *   - Groups raw rows by accountId (using a Map for O(1) lookup, per js-perf skill)
  *   - Computes totalBalanceCents per account (Σ personal + shared)
- *   - Filters out zero-balance non-credit accounts (D-08); credit cards always included.
- *     Query layer returns credit cards only, so D-08 is defensive.
- *   - Computes dueDate + status from statementDueDay (D-13, D-14)
+ *   - Filters out zero-balance non-credit accounts; credit cards always included.
+ *     Query layer returns credit cards only, so this filter is defensive.
+ *   - Computes dueDate + status from statementDueDay
  *   - Attaches `account.owners` from `account_members` (not inferred from balances)
  *
  * @param orgId - household scope (from householdGuard principal.activeHouseholdId)
@@ -145,7 +145,7 @@ export const getSettlementBalances = async (
 };
 
 /**
- * POST /api/settlements — createSettlement records a settlement payment (D-03).
+ * POST /api/settlements — createSettlement records a settlement payment.
  *
  * Validates accountId + assignees belong to this org and account is not archived.
  * For 2+ assignees, validates assignee set matches sharedParticipantIds and applies LRM.

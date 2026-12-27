@@ -29,7 +29,7 @@ const useReviewPersistenceSlice = <T>(
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 };
 
-/** Draft-level autosave status for header UI only (ADR 0005). */
+/** Draft-level autosave status for header UI only. */
 export const useImportReviewAutosaveStatus = (
   draftId: string
 ): ReviewPersistenceStatus => useReviewPersistenceSlice(draftId, selectStatus);

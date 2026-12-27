@@ -53,7 +53,7 @@ app.use(
 // 1b. Request telemetry — after CORS, before Clerk (PLO-64)
 app.use('*', requestTelemetry());
 
-// 2. Clerk JWT verification — clockSkewInMs handles Railway container clock drift (D-04)
+// 2. Clerk JWT verification — clockSkewInMs handles Railway container clock drift
 // azp validation uses authorizedPartyGuard + isAllowedParty so Railway PR preview
 // origins can be allowlisted without a static string[].
 app.use(
@@ -85,7 +85,7 @@ app.route('/api/settlements', settlementsRouter);
 app.route('/api/imports', importsRouter);
 app.route('/api/dashboard', dashboardRouter);
 
-// Centralized error handler (D-04) — registered AFTER routes, BEFORE serve()
+// Centralized error handler — registered AFTER routes, BEFORE serve()
 registerApiErrorHandlers(app);
 
 const server = serve({

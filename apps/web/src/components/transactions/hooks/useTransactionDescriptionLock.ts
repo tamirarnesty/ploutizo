@@ -25,7 +25,7 @@ interface UseTransactionDescriptionLockOptions {
 
 /**
  * Locked/generated description state for transfer, settlement, contribution
- * and linked-refund transactions (D-11, D-12). Writes the generated template
+ * and linked-refund transactions. Writes the generated template
  * into the description field, and keeps a manual unlock until the type moves
  * away from a locked type.
  */

@@ -74,7 +74,7 @@ export const TransactionSheet = ({
         {trigger ? (
           <SheetTrigger render={trigger}>{trigger.props.children}</SheetTrigger>
         ) : null}
-        {/* 560px width per D-01: wider than AccountSheet (440px) to accommodate
+        {/* 560px width: wider than AccountSheet (440px) to accommodate
             type-specific field groups + split section */}
         <SheetContent
           side="right"
@@ -91,7 +91,7 @@ export const TransactionSheet = ({
             </SheetDescription>
           </SheetHeader>
 
-          {/* Mount only while open so a closed sheet cannot keep a stale form (D-09). */}
+          {/* Mount only while open so a closed sheet cannot keep a stale form. */}
           {open ? (
             <AreaBoundary key={transaction?.id ?? 'new'} label="this form">
               <TransactionForm

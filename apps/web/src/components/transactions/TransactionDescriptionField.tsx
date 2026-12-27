@@ -22,7 +22,7 @@ interface TransactionDescriptionFieldProps {
   onUnlock: () => void;
 }
 
-/** Locked for transfer/settlement/contribution/linked-refund (D-11, D-12). */
+/** Locked for transfer/settlement/contribution/linked-refund. */
 export const TransactionDescriptionField = ({
   form,
   isLocked,
@@ -85,8 +85,8 @@ export const TransactionDescriptionField = ({
         {field.state.meta.errors.length > 0 ? (
           <FieldError errors={field.state.meta.errors} />
         ) : null}
-        {/* TODO(03.4-deferred): originalDescription column — add when schema patch lands */}
-        {/* D-19: import caption (└ Original: ...) is deferred because originalDescription */}
+        {/* TODO: originalDescription column — add when schema patch lands */}
+        {/* Import caption (└ Original: ...) is deferred because originalDescription */}
         {/* and originalMerchant columns are absent from the current DB schema. */}
       </Field>
     )}

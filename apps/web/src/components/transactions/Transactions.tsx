@@ -120,7 +120,7 @@ export const Transactions = () => {
   }, []);
 
   // Opens the original transaction in edit mode when a refund sub-line is clicked.
-  // Does a client-side lookup in the already-fetched page — no-op if not found (T-03.4.1-TB3).
+  // Does a client-side lookup in the already-fetched page — no-op if not found.
   const handleOpenOriginal = useCallback(
     (id: string) => {
       const tx = transactions.find((t) => t.id === id);

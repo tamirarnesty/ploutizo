@@ -98,7 +98,7 @@ describe('getSettlementBalances service', () => {
     vi.mocked(listAccountMemberDetails).mockResolvedValue([]);
   });
 
-  it('GET-SETTLE-04: omits non-credit accounts where all balances are zero (D-08)', async () => {
+  it('GET-SETTLE-04: omits non-credit accounts where all balances are zero', async () => {
     vi.mocked(listSettlementBalances).mockResolvedValueOnce([
       {
         ...baseRow,

@@ -102,7 +102,7 @@ export const INCOME_TYPE_VALUES = [
 
 export type IncomeType = (typeof INCOME_TYPE_VALUES)[number];
 
-/** Transaction types included in settlement balance aggregates (ADR 0003). */
+/** Transaction types included in settlement balance aggregates. */
 export const SETTLEMENT_QUALIFYING_TRANSACTION_TYPE_VALUES = [
   'expense',
   'refund',

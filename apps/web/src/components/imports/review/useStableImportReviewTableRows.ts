@@ -3,7 +3,7 @@ import type { ImportReviewRow } from '@ploutizo/types';
 
 /**
  * Identity-only rows for TanStack Table `data`. Reviewed values and selection
- * come from row-scoped live queries (ADR 0005). TanStack rebuilds row models
+ * come from row-scoped live queries. TanStack rebuilds row models
  * when any `data[i]` reference changes — so these stubs must not update on
  * field saves or selection toggles.
  */
