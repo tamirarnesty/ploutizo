@@ -1,21 +1,21 @@
 import { useMemo } from 'react';
-import {
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@ploutizo/ui/components/chart';
-import type { ChartConfig } from '@ploutizo/ui/components/chart';
+import { crosshair, defineChart, dot, lineY, ruleY } from '@tanstack/charts';
+import { d3Curve } from '@tanstack/charts/d3/shape';
+import { whenFocused } from '@tanstack/charts/focus/mark';
+import { decorative } from '@tanstack/charts/mark/decorative';
+import { scaleLinear } from '@tanstack/charts/scales/linear';
+import { scalePoint } from '@tanstack/charts/scales/point';
+import { tooltip } from '@tanstack/charts/tooltip';
+import { portal } from '@tanstack/charts/tooltip/portal';
+import { curveMonotoneX } from 'd3-shape';
 import type { DashboardOverviewGrain } from '@ploutizo/types';
+import { DashboardChart } from '@/components/dashboard/chart/DashboardChart';
 import {
-  CartesianGrid,
-  Line,
-  LineChart as RechartsLineChart,
-  ReferenceLine,
-  XAxis,
-  YAxis,
-} from '@/components/dashboard/dashboardRecharts';
+  amountPosition,
+  amountTicks,
+  bucketLabelVisibility,
+} from '@/components/dashboard/chart/chartAxis';
+import { renderStretchedSvg } from '@/components/dashboard/chart/fluidSvg';
 import { fadedColour } from '@/components/dashboard/dashboardChartColour';
 import { amountDomain } from '@/components/dashboard/dashboardChartDomain';
 import { formatWholeCurrency } from '@/components/dashboard/dashboardFormat';
@@ -32,124 +32,229 @@ type SpendTrendChartProps = {
   seriesLabels: SpendTrendSeriesLabels;
 };
 
+const CURRENT_COLOUR = 'var(--chart-1)';
+// Prior is the current colour, faded (and dashed below), as on every dashboard chart.
+const PRIOR_COLOUR = fadedColour(CURRENT_COLOUR);
+
+const curve = d3Curve(curveMonotoneX);
+
+const trendDefinition = ({
+  data,
+  domain,
+  grain,
+  hasPriorSeries,
+  currentLabel,
+  priorLabel,
+}: Pick<SpendTrendChartProps, 'data' | 'grain' | 'hasPriorSeries'> & {
+  domain: [number, number];
+  currentLabel: string;
+  priorLabel: string;
+}) => {
+  return defineChart({
+    margin: 0,
+    guides: false,
+    marks: [
+      decorative(
+        ruleY(amountTicks(domain, 4), {
+          id: 'grid',
+          stroke: 'var(--border)',
+          strokeOpacity: 0.5,
+        })
+      ),
+      ...(domain[0] < 0
+        ? [
+            decorative(
+              ruleY([0], {
+                id: 'zero',
+                stroke: 'var(--border)',
+                strokeOpacity: 0.85,
+              })
+            ),
+          ]
+        : []),
+      // Answers the pointer and keyboard for every bucket; the strokes below draw the visible line.
+      lineY(data, {
+        id: 'current',
+        x: 'bucketStart',
+        y: 'current',
+        strokeOpacity: 0,
+      }),
+      crosshair({ y: false, stroke: 'var(--border)', strokeOpacity: 1 }),
+      decorative(
+        lineY(data, {
+          id: 'complete',
+          x: 'bucketStart',
+          y: 'complete',
+          stroke: CURRENT_COLOUR,
+          strokeWidth: 2,
+          curve,
+        })
+      ),
+      // In-progress buckets: faded like prior, but dotted so the two never read alike.
+      decorative(
+        lineY(data, {
+          id: 'partial',
+          x: 'bucketStart',
+          y: 'partial',
+          stroke: PRIOR_COLOUR,
+          strokeWidth: 2,
+          strokeDasharray: '0 5',
+          lineCap: 'round',
+          curve,
+        })
+      ),
+      ...(hasPriorSeries
+        ? [
+            decorative(
+              lineY(data, {
+                id: 'prior',
+                x: 'bucketStart',
+                y: 'prior',
+                stroke: PRIOR_COLOUR,
+                strokeWidth: 2,
+                strokeDasharray: '6 4',
+                curve,
+              })
+            ),
+            whenFocused(
+              dot(data, {
+                id: 'prior-focus',
+                x: 'bucketStart',
+                y: 'prior',
+                r: 4,
+                fill: PRIOR_COLOUR,
+              }),
+              { match: 'x' }
+            ),
+          ]
+        : []),
+      whenFocused(
+        dot(data, {
+          id: 'current-focus',
+          x: 'bucketStart',
+          y: 'current',
+          r: 4,
+          fill: CURRENT_COLOUR,
+        }),
+        { match: 'x' }
+      ),
+    ],
+    scales: {
+      x: {
+        scale: scalePoint<string>().domain(
+          data.map((point) => point.bucketStart)
+        ),
+      },
+      y: { scale: scaleLinear().domain(domain) },
+    },
+    focus: 'nearest-x',
+    focusRing: false,
+    maxFocusDistance: Number.POSITIVE_INFINITY,
+    tooltip: {
+      use: tooltip,
+      portal,
+      anchor: { x: 'value', y: 'pointer' },
+      placement: ['bottom-right', 'bottom-left', 'top-right', 'top-left'],
+      offset: 10,
+      content: ([focused]) => {
+        const { bucketStart, current, prior } = focused.datum;
+        return {
+          title: formatTrendBucket(bucketStart, grain, 'tooltip'),
+          rows: [
+            {
+              label: currentLabel,
+              value: formatWholeCurrency(current),
+              color: CURRENT_COLOUR,
+            },
+            ...(prior === null
+              ? []
+              : [
+                  {
+                    label: priorLabel,
+                    value: formatWholeCurrency(prior),
+                    color: PRIOR_COLOUR,
+                  },
+                ]),
+          ],
+        };
+      },
+    },
+  });
+};
+
 export const SpendTrendChart = ({
   data,
   grain,
   hasPriorSeries,
-  seriesLabels,
+  seriesLabels: { current: currentLabel, prior: priorLabel },
 }: SpendTrendChartProps) => {
-  // Prior is the current colour, faded (and dashed below), as on every dashboard chart; legend and tooltip follow.
-  // Depend on the label strings, not `seriesLabels.current`: the parent builds a new labels object every render.
-  const { current: currentLabel, prior: priorLabel } = seriesLabels;
-  const chartConfig = useMemo(
-    () =>
-      ({
-        current: { label: currentLabel, color: 'var(--chart-1)' },
-        prior: {
-          label: priorLabel,
-          color: fadedColour('var(--chart-1)'),
-        },
-      }) satisfies ChartConfig,
-    [currentLabel, priorLabel]
+  const domain = useMemo(
+    () => amountDomain(data.flatMap((point) => [point.current, point.prior])),
+    [data]
   );
-  const yDomain = amountDomain(
-    data.flatMap((point) => [point.current, point.prior])
+  const definition = useMemo(
+    () =>
+      trendDefinition({
+        data,
+        domain,
+        grain,
+        hasPriorSeries,
+        currentLabel,
+        priorLabel,
+      }),
+    [data, domain, grain, hasPriorSeries, currentLabel, priorLabel]
   );
 
   return (
-    <ChartContainer
-      config={chartConfig}
-      className="aspect-auto h-full min-h-56 w-full"
-    >
-      <RechartsLineChart
-        data={data}
-        margin={{ left: 8, right: 8, top: 8, bottom: hasPriorSeries ? 8 : 0 }}
-      >
-        <CartesianGrid vertical={false} />
-        <XAxis
-          dataKey="bucketStart"
-          tickLine={false}
-          axisLine={false}
-          tickMargin={8}
-          minTickGap={24}
-          tickFormatter={(bucketStart: string) =>
-            formatTrendBucket(bucketStart, grain, 'axis')
-          }
-        />
-        <YAxis
-          tickLine={false}
-          axisLine={false}
-          tickMargin={8}
-          width="auto"
-          domain={yDomain}
-          tickFormatter={formatWholeCurrency}
-        />
-        {yDomain[0] < 0 ? (
-          <ReferenceLine
-            y={0}
-            stroke="var(--border)"
-            strokeOpacity={0.85}
-            strokeWidth={1}
-          />
-        ) : null}
-        <ChartTooltip
-          content={
-            <ChartTooltipContent
-              labelFormatter={(_label, payload) => {
-                const bucketStart = payload[0]?.payload?.bucketStart;
-                return typeof bucketStart === 'string'
-                  ? formatTrendBucket(bucketStart, grain, 'tooltip')
-                  : '';
-              }}
-              valueFormatter={formatWholeCurrency}
-            />
-          }
-        />
-        {/* Carries the tooltip and active dot; the two strokes below draw the visible line. */}
-        <Line
-          type="monotone"
-          dataKey="current"
-          stroke="var(--color-current)"
-          strokeOpacity={0}
-          dot={false}
-        />
-        <Line
-          type="monotone"
-          dataKey="complete"
-          stroke="var(--color-current)"
-          strokeWidth={2}
-          dot={false}
-          activeDot={false}
-          tooltipType="none"
-          legendType="none"
-        />
-        {/* In-progress buckets: faded like prior, but dotted so the two never read alike. */}
-        <Line
-          type="monotone"
-          dataKey="partial"
-          stroke={fadedColour('var(--color-current)')}
-          strokeWidth={2}
-          strokeDasharray="0 5"
-          strokeLinecap="round"
-          dot={false}
-          activeDot={false}
-          tooltipType="none"
-          legendType="none"
-        />
-        {hasPriorSeries ? (
-          <>
-            <Line
-              type="monotone"
-              dataKey="prior"
-              stroke="var(--color-prior)"
-              strokeWidth={2}
-              strokeDasharray="6 4"
-              dot={false}
-            />
-            <ChartLegend content={<ChartLegendContent />} />
-          </>
-        ) : null}
-      </RechartsLineChart>
-    </ChartContainer>
+    <DashboardChart
+      definition={definition}
+      renderSvg={renderStretchedSvg}
+      label="Spend trend"
+      yAxis={
+        // Every label shares one grid cell, so the column is as wide as the widest.
+        <div className="grid h-full">
+          {amountTicks(domain, 4).map((amount) => (
+            <span
+              key={amount}
+              className="relative col-start-1 row-start-1 h-0 text-right leading-0"
+              style={{ top: `${100 - amountPosition(amount, domain)}%` }}
+            >
+              {formatWholeCurrency(amount)}
+            </span>
+          ))}
+        </div>
+      }
+      xLabels={data.map(({ bucketStart }, index) => ({
+        key: bucketStart,
+        text: formatTrendBucket(bucketStart, grain, 'axis'),
+        position: data.length === 1 ? 50 : (index / (data.length - 1)) * 100,
+        className: bucketLabelVisibility(index, data.length),
+      }))}
+      legend={
+        hasPriorSeries
+          ? [
+              { label: currentLabel, colour: CURRENT_COLOUR },
+              { label: priorLabel, colour: PRIOR_COLOUR },
+            ]
+          : []
+      }
+      table={{
+        columns: [
+          'Period start',
+          currentLabel,
+          ...(hasPriorSeries ? [priorLabel] : []),
+        ],
+        rows: data.map(({ bucketStart, current, prior }) => ({
+          key: bucketStart,
+          cells: [
+            formatTrendBucket(bucketStart, grain, 'tooltip'),
+            formatWholeCurrency(current),
+            ...(hasPriorSeries
+              ? [prior === null ? 'None' : formatWholeCurrency(prior)]
+              : []),
+          ],
+        })),
+      }}
+    />
   );
 };

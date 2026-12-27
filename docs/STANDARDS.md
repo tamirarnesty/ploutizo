@@ -6,7 +6,7 @@ Enforced by `packages/db/scripts/check-fk-contracts.js` (runs in `@ploutizo/db` 
 
 ## UI library composition and customization
 
-`@ploutizo/ui` (shadcn, ReUI, and thin wrappers over libraries such as Recharts)
+`@ploutizo/ui` (shadcn, ReUI, and thin wrappers over libraries)
 is the default toolset for product UI. **Compose** exported primitives and their
 documented capabilities; do not rebuild the same surfaces by hand.
 
@@ -31,8 +31,7 @@ Before you wire a primitive, open its component page (and types in
 | **Respect document order when docs require it** | Some groups (for example input-group addons and focus) depend on DOM order and `align`; follow the page, do not reorder for convenience. |
 | **ReUI and forks** | ReUI blocks under `packages/ui/src/components/reui/` and Ploutizo forks still compose underlying shadcn primitives the same way; use [ReUI](https://reui.io) / inline APIs when the surface is ReUI-specific. |
 
-ReUI-only or engine-wrapped surfaces (for example `ChartContainer` over
-Recharts, `DataGrid`) follow that wrapper’s documented composition the same way
+ReUI-only or engine-wrapped surfaces (for example `DataGrid`) follow that wrapper’s documented composition the same way
 — read **its** page and types, then compose; do not bypass to the underlying
 engine when a wrapper exists.
 
@@ -42,7 +41,7 @@ General workflow:
    `@ploutizo/ui` (shadcn component page, ReUI API, or underlying library docs
    when needed).
 2. **Match documented composition** — slots, subcomponents, and props the
-   registry already exposes (`ChartTooltipContent`, `InputGroupInput`, `Field`,
+   registry already exposes (`SelectContent`, `InputGroupInput`, `Field`,
    `DataGrid` props, form field APIs, and so on).
 3. **Customize through the narrowest supported extension** — prefer targeted
    props over replacing whole UI trees.
@@ -59,9 +58,9 @@ General workflow:
   already implements (tooltips, legends, dialogs, tables, empty states, input
   group chrome).
 - Do not bypass the library to talk to the underlying engine when a wrapper
-  exists (for example raw Recharts tooltip markup next to `ChartContainer`).
-- If the docs place a subpart in a specific tree (legend inside the chart,
-  tooltip `content` component, addon after `InputGroupInput`), follow that
+  exists (for example a raw TanStack Table next to `DataGrid`).
+- If the docs place a subpart in a specific tree (title inside the dialog
+  header, addon after `InputGroupInput`), follow that
   structure. Siblings or parallel DOM often break sizing, focus, or theming.
 
 ### Enforced by lint
@@ -84,22 +83,19 @@ warning fails CI.
 
 | Step | When | Examples |
 | ---- | ---- | -------- |
-| **Usage-site props** | Default looks need small tweaks | `className`, `labelFormatter`, `tickFormatter`, `variant`, `nameKey` |
-| **Shared config objects** | Repeated labels, colors, keys | `chartConfig`, column defs, theme tokens (`var(--color-*)`) |
-| **Library extension points** | One field or region changes | `ChartTooltipContent` `valueFormatter` (value text only) or `indicatorColor` (dot colour only); not the full-row `formatter` unless the whole row is custom |
+| **Usage-site props** | Default looks need small tweaks | `className`, `variant`, `size` |
+| **Shared config objects** | Repeated labels, colors, keys | column defs, theme tokens (`var(--color-*)`) |
+| **Library extension points** | One field or region changes | A column's `cell` renderer; not a replacement for the whole row unless the whole row is custom |
 | **Fork `packages/ui`** | No hook exists; any feature could use it | New optional prop on a primitive; document the fork at the prop/site of change |
 | **New app component** | Orchestration only | Wire data fetching + library pieces; no reimplemented primitive UI |
 
 Read each component’s **types and upstream docs** before choosing a prop. Many
 “custom UI” needs are satisfied by a formatter or key the library already
-documents (shadcn chart tooltips: `labelKey`, `nameKey`, `labelFormatter`,
-`indicator`, `hideLabel`).
+documents.
 
 **Avoid the wrong extension:**
 
-- Props that **replace an entire subtree** when you only need one part (for
-  example `formatter` on `ChartTooltipContent` for currency — use
-  `valueFormatter` instead).
+- Props that **replace an entire subtree** when you only need one part.
 - **Pre-formatted domain values in data** passed to scales or geometry (strings
   instead of numbers) — format at **display edges** (axis, tooltip, cells) so
   math and library behavior stay correct.
@@ -109,38 +105,32 @@ grid) so the product stays consistent.
 
 ### Charts
 
-Charts apply the same shadcn composition rules; the table below is **product**
-guidance on top of the chart primitives. Build with shadcn
-Chart primitives in `@ploutizo/ui` over Recharts (`ChartContainer`,
-`ChartTooltip`, `ChartTooltipContent`, `ChartLegend`, `ChartLegendContent`).
-See [shadcn chart docs](https://ui.shadcn.com/docs/components/chart).
+Charts use [TanStack Charts](https://tanstack.com/charts/latest)
+(`@tanstack/charts`) through `DashboardChart` in
+`apps/web/src/components/dashboard/chart`. The server draws every chart in full,
+and nothing may move when the browser takes over.
 
-| Concern | Use the library / engine |
-| ------- | ------------------------ |
-| Tooltip shell, indicators, layout | `ChartTooltip` + `ChartTooltipContent` |
-| Legend | `ChartLegend` + `ChartLegendContent` inside the chart |
-| Series labels and colors | `chartConfig`; keys match `dataKey` / `name`; colors `var(--color-<key>)` |
-| Tooltip date header | `labelFormatter` |
-| Tooltip amounts | `valueFormatter` (Ploutizo fork on `ChartTooltipContent`) |
-| Prior period | The current series' colour, faded (`fadedColour` in `dashboardChartColour.ts`), plus dashed (`6 4`) for lines; legend and tooltip take it from `chartConfig` |
+The server can't know a card's size, so geometry follows its box instead of being
+measured:
+
+| Concern | How |
+| ------- | --- |
+| Plot | `margin: 0` and `guides: false`. Lines use `renderStretchedSvg`; bars use `renderProportionalSvg`, which keeps corners and patterns unstretched |
+| Axis labels | HTML placed by percentage (`xLabels`, `yAxis`), never SVG text, which would stretch |
+| Label density | Container queries (`bucketLabelVisibility`, `amountLabelVisibility`), never a measurement |
+| Bar thickness | Shares of the row (`categoryBarLayout`), not pixels |
+| Definition | Built from props alone in `useMemo`: no `window`, clock or random values |
+
+Product rules:
+
+| Concern | How |
+| ------- | --- |
+| Tooltip | The library's `tooltip` with `portal` and structured `content`; `DashboardChart` draws it with `ChartTooltipCard`. `content` is also what a screen reader hears |
+| Pointer and keyboard targets | One mark owns interaction, one point per bucket or row; wrap the others in `decorative` |
+| Legend | `legend` on `DashboardChart`, only when there is a prior period. When each row has its own colour it explains the treatment (solid vs faded neutral), not a hue |
+| Prior period | The current series' colour, faded (`fadedColour` in `dashboardChartColour.ts`), plus dashed (`6 4`) for lines |
 | In-progress buckets | The same fade, dotted (`0 5`, round caps) so it never reads as prior; one `FADED_OPACITY` for every de-emphasised mark |
-| Per-point colours (`<Cell>`) | Tooltip dots via `indicatorColor` (Ploutizo fork on `ChartTooltipContent`): Recharts passes the tooltip each series' own colour, never its cells'. The legend then explains the treatment (solid vs faded neutral), not a hue |
-| Axis amounts | `tickFormatter` on `YAxis` / `XAxis` |
-| Missing series in tooltip | Recharts `filterNull` (default); `null` in data, not `0` |
-| Gaps in lines | Do not use `connectNulls` when absence is meaningful |
-| Loading / refetch | Flexible chart slot (`min-h-56 flex-1`, chart at `h-full`); `Spinner` overlay (no skeleton block); empty state only after fetch settles; `placeholderData` on queries when keys change; reference: `DashboardOverviewMetricCard` |
-
-```tsx
-// Compose primitives; format at edges; keep data numeric
-<ChartTooltip
-  content={
-    <ChartTooltipContent
-      labelFormatter={formatBucketDateFromPayload}
-      valueFormatter={(cents) => formatCurrency(cents)}
-    />
-  }
-/>
-<YAxis tickFormatter={(v) => formatCurrency(v)} />
-```
-
-`formatCurrency` and date helpers stay in app/utils — not in `packages/ui`.
+| Missing values | `null` in data, not `0`: the line breaks, and the tooltip leaves the series out |
+| Amounts and dates | Numeric in data; format in axis labels, tooltip `content` and `table` with the same formatter |
+| Exact values | `table` on `DashboardChart` is required: the same figures for screen readers |
+| Loading / refetch | No spinner. `placeholderData` keeps the previous chart, dimmed, until new data arrives; a skeleton only when there is none; empty state only after the fetch settles. Reference: `DashboardOverviewMetricCard` |

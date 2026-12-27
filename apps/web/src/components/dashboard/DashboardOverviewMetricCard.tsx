@@ -6,7 +6,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@ploutizo/ui/components/empty';
-import { Spinner } from '@ploutizo/ui/components/spinner';
+import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { cn } from '@ploutizo/ui/lib/utils';
 import type { GetDashboardOverviewResponse } from '@ploutizo/validators';
 import { DashboardCard } from '@/components/dashboard/DashboardCard';
@@ -33,7 +33,7 @@ type DashboardOverviewMetricCardProps = {
   className?: string;
 };
 
-/** Dashboard card for a metric from the period overview: loading overlay, error, and empty state. */
+/** Dashboard card for a metric from the period overview: previous figures dimmed while loading, error, and empty state. */
 export const DashboardOverviewMetricCard = ({
   title,
   label,
@@ -79,14 +79,13 @@ export const DashboardOverviewMetricCard = ({
                 children(data)
               )}
             </div>
-          ) : null}
+          ) : (
+            <Skeleton className="h-full min-h-56" />
+          )}
           {isBusy ? (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <span className="sr-only" role="status">
-                Loading {label}
-              </span>
-              <Spinner className="size-6 text-muted-foreground" aria-hidden />
-            </div>
+            <span className="sr-only" role="status">
+              Loading {label}
+            </span>
           ) : null}
         </div>
       </CardContent>
