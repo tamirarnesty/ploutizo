@@ -170,6 +170,7 @@ const TransactionFormInner = ({
           <TransactionTypeFields
             form={form}
             accounts={accounts}
+            accountsStatus={accountsStatus}
             categories={categories}
             categoriesStatus={categoriesStatus}
             refetchCategories={refetchCategories}

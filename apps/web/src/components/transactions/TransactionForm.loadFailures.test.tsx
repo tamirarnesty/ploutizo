@@ -110,6 +110,9 @@ describe('TransactionForm when a list fails to load', () => {
     const description = await screen.findByLabelText('Description');
     await user.clear(description);
     await user.type(description, 'Lunch');
+    // Switching type drops an account that the new type can't use, and until
+    // the accounts load that would be every account.
+    expect(screen.getByRole('combobox', { name: 'Type' })).toBeDisabled();
 
     fakeListApi.failing.clear();
     await user.click(
@@ -122,5 +125,6 @@ describe('TransactionForm when a list fails to load', () => {
       ).toHaveTextContent('Chequing')
     );
     expect(screen.getByLabelText('Description')).toHaveValue('Lunch');
+    expect(screen.getByRole('combobox', { name: 'Type' })).toBeEnabled();
   });
 });

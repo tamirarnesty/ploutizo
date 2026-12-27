@@ -130,6 +130,7 @@ describe("AccountForm when the account's owners fail to load", () => {
       screen.getByRole('button', { name: 'Retry loading owners' })
     );
     await screen.findByRole('button', { name: 'Alan' });
+    expect(screen.queryByText(/owner is required/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
