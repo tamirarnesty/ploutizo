@@ -116,7 +116,7 @@ const AccountFormInner = ({
   onArchive,
   dirtyRef,
 }: AccountFormInnerProps) => {
-  const { form, isEditing, submitError } = useAccountForm({
+  const { form, formRef, isEditing, submitError } = useAccountForm({
     account,
     defaultType,
     existingMembers,
@@ -128,6 +128,7 @@ const AccountFormInner = ({
 
   return (
     <form
+      ref={formRef}
       className="flex flex-1 flex-col overflow-hidden"
       onSubmit={(e) => {
         e.preventDefault();

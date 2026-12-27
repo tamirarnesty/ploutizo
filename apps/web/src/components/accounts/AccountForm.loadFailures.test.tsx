@@ -130,14 +130,18 @@ describe("AccountForm when the account's owners fail to load", () => {
     );
     expect(saves()).toEqual([]);
     // Nobody can be picked yet, so asking for an owner would mislead.
-    expect(screen.queryByText(/owner is required/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Choose at least one owner/)
+    ).not.toBeInTheDocument();
 
     fakeListApi.failing.clear();
     await user.click(
       screen.getByRole('button', { name: 'Try again to load owners' })
     );
     await screen.findByRole('button', { name: 'Alan' });
-    expect(screen.queryByText(/owner is required/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Choose at least one owner/)
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -179,7 +183,9 @@ describe("AccountForm when the account's owners fail to load", () => {
     expect(screen.queryByText(/Couldn't load/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(await screen.findByText(/owner is required/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Choose at least one owner/)
+    ).toBeInTheDocument();
     expect(saves()).toEqual([]);
   });
 });

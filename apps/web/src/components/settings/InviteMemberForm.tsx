@@ -1,6 +1,6 @@
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import { InviteMemberFormSchema } from '@ploutizo/validators';
-import { FieldError } from '@ploutizo/ui/components/field';
+import { Field, FieldError } from '@ploutizo/ui/components/field';
 import { Input } from '@ploutizo/ui/components/input';
 import { Label } from '@ploutizo/ui/components/label';
 import { LoadingButton } from '@ploutizo/ui/components/loading-button';
@@ -20,7 +20,7 @@ export const InviteMemberForm = () => {
   const inviteEmailInputRef = useMembersInviteEmailInputRef();
   const inviteMutation = useInviteMember();
 
-  const { form } = useEntityForm({
+  const { form, formRef } = useEntityForm({
     defaultValues: { email: '' },
     toPayload: ({ email }) => email,
     create: inviteMutation,
@@ -38,6 +38,7 @@ export const InviteMemberForm = () => {
 
   return (
     <form
+      ref={formRef}
       // The browser's own email check would stop the submit before ours runs.
       noValidate
       onSubmit={(e) => {
@@ -57,7 +58,10 @@ export const InviteMemberForm = () => {
               validators={{ onSubmit: InviteMemberFormSchema.shape.email }}
             >
               {(field) => (
-                <div className="flex flex-1 flex-col gap-1">
+                <Field
+                  data-invalid={field.state.meta.errors.length > 0 || undefined}
+                  className="flex-1 gap-1"
+                >
                   <Input
                     ref={inviteEmailInputRef}
                     id="invite-email"
@@ -79,7 +83,7 @@ export const InviteMemberForm = () => {
                     className="flex-1"
                   />
                   <FieldError errors={field.state.meta.errors} />
-                </div>
+                </Field>
               )}
             </form.AppField>
             <LoadingButton type="submit" loading={isSubmitting}>

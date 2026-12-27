@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { format, isValid, parseISO } from 'date-fns';
 import { CalendarIcon } from 'lucide-react';
+import { useFieldControl } from '@ploutizo/ui/hooks/use-field-control';
 import {
   type DatePickerDisabledDates,
   toCalendarDisabled,
@@ -45,6 +46,11 @@ export const DatePicker = ({
   const parsedDate = value ? parseISO(value) : undefined;
   const selectedDate =
     parsedDate && isValid(parsedDate) ? parsedDate : undefined;
+  // A label replaces the button's own text, so the date is read as a description.
+  const valueId = useId();
+  const fieldControl = useFieldControl({
+    'aria-describedby': selectedDate ? valueId : undefined,
+  });
   const calendarDisabled = toCalendarDisabled(disabledDates);
 
   return (
@@ -64,11 +70,14 @@ export const DatePicker = ({
               className
             )}
             onBlur={onBlur}
+            {...fieldControl}
           />
         }
       >
         <CalendarIcon className="mr-2 size-4" aria-hidden="true" />
-        {selectedDate ? format(selectedDate, 'MMM d, yyyy') : placeholder}
+        <span id={valueId}>
+          {selectedDate ? format(selectedDate, 'MMM d, yyyy') : placeholder}
+        </span>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar

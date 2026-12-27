@@ -144,7 +144,7 @@ const TransactionFormInner = ({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const flushPendingInputs = useFlushPendingInputs();
 
-  const { form, submitError, setRequestError } = useTransactionForm({
+  const { form, formRef, submitError, setRequestError } = useTransactionForm({
     transaction,
     accounts,
     orgMembers,
@@ -158,6 +158,7 @@ const TransactionFormInner = ({
 
   return (
     <form
+      ref={formRef}
       className="flex flex-1 flex-col overflow-hidden"
       data-testid="transaction-form"
       action={() => {

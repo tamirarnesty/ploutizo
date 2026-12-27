@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { isoTimestampSchema } from './shared';
 
 export const createTagSchema = z.object({
-  name: z.string().trim().min(1, 'Tag name is required.'),
+  name: z.string().trim().min(1, 'Enter a tag name.'),
   colour: z.string().optional(),
 });
 

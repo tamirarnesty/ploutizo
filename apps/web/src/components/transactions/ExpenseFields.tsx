@@ -21,7 +21,7 @@ export const ExpenseFields = ({
     name="categoryId"
     validators={{
       onSubmit: ({ value }: { value: string }) =>
-        !value ? 'Category is required for expense transactions.' : undefined,
+        !value ? 'Choose a category.' : undefined,
     }}
   >
     {(field) => (

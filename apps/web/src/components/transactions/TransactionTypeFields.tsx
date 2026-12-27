@@ -135,7 +135,7 @@ const RefundCategoryField = ({
     name="categoryId"
     validators={{
       onSubmit: ({ value }: { value: string }) =>
-        !value ? 'Category is required for refund transactions.' : undefined,
+        !value ? 'Choose a category.' : undefined,
     }}
   >
     {(field) => (
@@ -163,7 +163,7 @@ const IncomeTypeField = ({ form }: { form: TransactionFormInstance }) => (
     name="incomeType"
     validators={{
       onSubmit: ({ value }: { value: string }) =>
-        !value ? 'Income type is required.' : undefined,
+        !value ? 'Choose an income type.' : undefined,
     }}
   >
     {(field) => (

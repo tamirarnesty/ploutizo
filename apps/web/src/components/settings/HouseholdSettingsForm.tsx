@@ -102,7 +102,7 @@ const HouseholdSettingsFormFields = ({
     { minimumFractionDigits: 0, maximumFractionDigits: 0 }
   );
 
-  const { form, submitError } = useEntityForm<
+  const { form, formRef, submitError } = useEntityForm<
     HouseholdSettingsFormType,
     {
       settlementThreshold: number | null;
@@ -126,6 +126,7 @@ const HouseholdSettingsFormFields = ({
 
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault();
         void form.handleSubmit();

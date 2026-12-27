@@ -37,7 +37,7 @@ export const CategoryForm = ({ category, onClose }: CategoryFormProps) => {
   const updateCategory = useUpdateCategory(category?.id ?? '');
   const { data: categories = [] } = useGetCategories();
 
-  const { form, submitError } = useEntityForm<
+  const { form, formRef, submitError } = useEntityForm<
     CategoryFormType,
     CategoryFormType
   >({
@@ -63,6 +63,7 @@ export const CategoryForm = ({ category, onClose }: CategoryFormProps) => {
 
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault();
         void form.handleSubmit();

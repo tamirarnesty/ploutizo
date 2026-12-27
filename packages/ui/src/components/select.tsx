@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Select as SelectPrimitive } from '@base-ui/react/select';
 
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
+import { useFieldControl } from '@ploutizo/ui/hooks/use-field-control';
 import { cn } from '@/lib/utils';
 
 const Select = SelectPrimitive.Root;
@@ -36,6 +37,8 @@ function SelectTrigger({
 }: SelectPrimitive.Trigger.Props & {
   size?: 'sm' | 'default';
 }) {
+  const fieldControl = useFieldControl(props);
+
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
@@ -45,6 +48,7 @@ function SelectTrigger({
         className
       )}
       {...props}
+      {...fieldControl}
     >
       {children}
       <SelectPrimitive.Icon

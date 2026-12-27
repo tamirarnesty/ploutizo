@@ -105,13 +105,13 @@ describe('updateAccountSchema', () => {
         { type: 'credit_card', institutionId: null },
         {}
       )
-    ).toBe('Financial institution is required.');
+    ).toBe('Choose a financial institution.');
     expect(
       mergeAccountInstitutionViolation(
         { type: 'chequing', institutionId: 'td' },
         { institutionId: null }
       )
-    ).toBe('Financial institution is required.');
+    ).toBe('Choose a financial institution.');
   });
 
   it('rejects clearing the Financial institution on a required account type', () => {
@@ -161,7 +161,7 @@ describe('updateAccountSchema', () => {
     if (!empty.success) {
       expect(
         empty.error.issues.some(
-          (i) => i.message === 'At least one owner is required.'
+          (i) => i.message === 'Choose at least one owner.'
         )
       ).toBe(true);
     }
@@ -220,7 +220,7 @@ describe('AccountFormSchema', () => {
       const nameErrors = result.error.issues.filter((i) =>
         i.path.includes('name')
       );
-      expect(nameErrors[0]?.message).toBe('Account name is required.');
+      expect(nameErrors[0]?.message).toBe('Enter an account name.');
     }
   });
 
@@ -342,7 +342,7 @@ describe('CategoryFormSchema', () => {
       const nameErrors = result.error.issues.filter((i) =>
         i.path.includes('name')
       );
-      expect(nameErrors[0]?.message).toBe('Category name is required.');
+      expect(nameErrors[0]?.message).toBe('Enter a category name.');
     }
   });
 });

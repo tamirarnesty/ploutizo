@@ -15,9 +15,8 @@ const institutionIdSchema = z.preprocess(
   z.enum(FINANCIAL_INSTITUTION_IDS).nullable().optional()
 );
 
-export const OWNERS_REQUIRED_MESSAGE = 'At least one owner is required.';
-export const STATEMENT_DUE_DAY_MESSAGE =
-  'Statement due day must be between 1 and 31.';
+export const OWNERS_REQUIRED_MESSAGE = 'Choose at least one owner.';
+export const STATEMENT_DUE_DAY_MESSAGE = 'Enter a day from 1 to 31.';
 
 const ownerIdsSchema = z
   .array(z.string().uuid())
@@ -50,7 +49,7 @@ export const accountInstitutionViolation = (
   institutionId: string | null | undefined
 ): string | null => {
   if (!accountRequiresFinancialInstitution(type)) return null;
-  return institutionId ? null : 'Financial institution is required.';
+  return institutionId ? null : 'Choose a financial institution.';
 };
 
 /** Validates institution rules after merging a partial PATCH with the stored account. */
@@ -103,7 +102,7 @@ const refineAccountInstitution = (
     ctx.addIssue({
       code: 'custom',
       path: ['institutionId'],
-      message: 'Financial institution is required.',
+      message: 'Choose a financial institution.',
     });
   }
 };
@@ -146,8 +145,8 @@ export const toAccountWritePayload = (data: {
 
 export const createAccountSchema = z
   .object({
-    name: z.string().trim().min(1, 'Account name is required.'),
-    type: z.enum(ACCOUNT_TYPE_VALUES, { error: 'Account type is required.' }),
+    name: z.string().trim().min(1, 'Enter an account name.'),
+    type: z.enum(ACCOUNT_TYPE_VALUES, { error: 'Choose an account type.' }),
     institutionId: institutionIdSchema,
     lastFour: z.string().max(4).optional(),
     statementDueDay: statementDueDaySchema.optional(),
@@ -158,7 +157,7 @@ export const createAccountSchema = z
 
 export const updateAccountSchema = z
   .object({
-    name: z.string().trim().min(1, 'Account name is required.').optional(),
+    name: z.string().trim().min(1, 'Enter an account name.').optional(),
     type: z.enum(ACCOUNT_TYPE_VALUES).optional(),
     institutionId: institutionIdSchema,
     lastFour: z.string().max(4).optional().nullable(),
@@ -173,8 +172,8 @@ export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
 
 export const accountFormFieldsSchema = z
   .object({
-    name: z.string().trim().min(1, 'Account name is required.'),
-    type: z.enum(ACCOUNT_TYPE_VALUES, { error: 'Account type is required.' }),
+    name: z.string().trim().min(1, 'Enter an account name.'),
+    type: z.enum(ACCOUNT_TYPE_VALUES, { error: 'Choose an account type.' }),
     institutionId: institutionIdSchema,
     lastFour: z.string().max(4).optional(),
     statementDueDay: z.string().optional(),

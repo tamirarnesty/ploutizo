@@ -29,7 +29,7 @@ export const TransactionDateField = ({
       name="date"
       validators={{
         onSubmit: ({ value }: { value: string }) => {
-          if (!value) return 'Date is required.';
+          if (!value) return 'Choose a date.';
           return getTransactionFormArchiveDateError({
             accounts,
             date: value,
@@ -41,7 +41,7 @@ export const TransactionDateField = ({
     >
       {(field) => (
         <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
-          <FieldLabel>Date</FieldLabel>
+          <FieldLabel htmlFor="tx-date">Date</FieldLabel>
           <DatePicker
             id="tx-date"
             value={field.state.value}

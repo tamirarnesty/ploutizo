@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Combobox as ComboboxPrimitive } from '@base-ui/react';
 
 import { CheckIcon, ChevronDownIcon, XIcon } from 'lucide-react';
+import { useFieldControl } from '@ploutizo/ui/hooks/use-field-control';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/button';
 import {
@@ -265,11 +266,14 @@ function ComboboxChipsInput({
   className,
   ...props
 }: ComboboxPrimitive.Input.Props) {
+  const fieldControl = useFieldControl(props);
+
   return (
     <ComboboxPrimitive.Input
       data-slot="combobox-chip-input"
       className={cn('min-w-16 flex-1 outline-none', className)}
       {...props}
+      {...fieldControl}
     />
   );
 }

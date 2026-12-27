@@ -67,6 +67,11 @@ if (typeof Element.prototype.setPointerCapture === 'undefined') {
   Element.prototype.setPointerCapture = () => {};
 }
 
+/** Forms scroll to the first field with a problem. */
+if (typeof Element.prototype.scrollIntoView === 'undefined') {
+  Element.prototype.scrollIntoView = () => {};
+}
+
 /** Base UI ScrollArea reads animation state from the viewport in jsdom. */
 if (typeof Element.prototype.getAnimations === 'undefined') {
   Element.prototype.getAnimations = () => [];

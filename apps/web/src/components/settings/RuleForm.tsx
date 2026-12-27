@@ -31,6 +31,9 @@ import {
   isMerchantRuleMatchType,
 } from './merchant-rule-labels';
 
+const INVALID_PATTERN_MESSAGE =
+  "This pattern isn't valid. Check the brackets and slashes.";
+
 interface RuleFormProps {
   rule: MerchantRule | null;
   onClose: () => void;
@@ -42,7 +45,7 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
   const createRule = useCreateMerchantRule();
   const updateRule = useUpdateMerchantRule(rule?.id ?? '');
 
-  const { form, submitError } = useEntityForm({
+  const { form, formRef, submitError } = useEntityForm({
     defaultValues: {
       pattern: rule?.pattern ?? '',
       matchType: rule?.matchType ?? 'contains',
@@ -62,13 +65,22 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
     mapMutationError: (err) => {
       const e = err as { error?: { code: string } };
       return e.error?.code === 'INVALID_REGEX'
-        ? { field: 'pattern', message: 'Invalid regular expression.' }
+        ? { field: 'pattern', message: INVALID_PATTERN_MESSAGE }
         : undefined;
     },
   });
 
+  // The pattern is checked when leaving the field. Once it has a message, a
+  // change checks it again, so the message goes as soon as the pattern is right.
+  const recheckPattern = () => {
+    if (form.getFieldMeta('pattern')?.errorMap.onBlur) {
+      void form.validateField('pattern', 'blur');
+    }
+  };
+
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault();
         void form.handleSubmit();
@@ -83,7 +95,9 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
               <Select
                 value={field.state.value}
                 onValueChange={(v) => {
-                  if (v) field.handleChange(v);
+                  if (!v) return;
+                  field.handleChange(v);
+                  recheckPattern();
                 }}
               >
                 <SelectTrigger className="w-full">
@@ -112,9 +126,9 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
           name="pattern"
           validators={{
             onChange: ({ value }) =>
-              !value.trim() ? 'Pattern is required.' : undefined,
+              !value.trim() ? 'Enter the text to match.' : undefined,
             onSubmit: ({ value }) =>
-              !value.trim() ? 'Pattern is required.' : undefined,
+              !value.trim() ? 'Enter the text to match.' : undefined,
             onBlur: ({ value, fieldApi }) => {
               const matchType = fieldApi.form.getFieldValue('matchType');
               if (matchType !== 'regex') return undefined;
@@ -122,7 +136,7 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
                 new RegExp(value);
                 return undefined;
               } catch {
-                return 'Invalid regular expression.';
+                return INVALID_PATTERN_MESSAGE;
               }
             },
           }}
@@ -131,11 +145,15 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
             <Field
               data-invalid={field.state.meta.errors.length > 0 || undefined}
             >
-              <FieldLabel>Pattern</FieldLabel>
+              <FieldLabel htmlFor="rule-pattern">Pattern</FieldLabel>
               <Input
+                id="rule-pattern"
                 autoComplete="off"
                 value={field.state.value}
-                onChange={(e) => field.handleChange(e.target.value)}
+                onChange={(e) => {
+                  field.handleChange(e.target.value);
+                  recheckPattern();
+                }}
                 onBlur={field.handleBlur}
                 placeholder={
                   form.getFieldValue('matchType') === 'regex'

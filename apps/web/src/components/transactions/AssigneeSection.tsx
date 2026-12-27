@@ -70,6 +70,7 @@ export const AssigneeSection = ({
       <Text variant="label">Assignees</Text>
 
       <MemberToggleGroup
+        ariaLabel="Assignees"
         members={orgMembers}
         status={membersStatus}
         onRetry={refetchMembers}
