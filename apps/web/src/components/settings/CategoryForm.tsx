@@ -37,7 +37,10 @@ export const CategoryForm = ({ category, onClose }: CategoryFormProps) => {
   const updateCategory = useUpdateCategory(category?.id ?? '');
   const { data: categories = [] } = useGetCategories();
 
-  const { form } = useEntityForm<CategoryFormType, CategoryFormType>({
+  const { form, submitError } = useEntityForm<
+    CategoryFormType,
+    CategoryFormType
+  >({
     defaultValues: {
       name: category?.name ?? '',
       icon: category?.icon ?? undefined,
@@ -116,7 +119,7 @@ export const CategoryForm = ({ category, onClose }: CategoryFormProps) => {
         </form.AppField>
       </FieldGroup>
 
-      <FormSubmitError form={form} />
+      <FormSubmitError message={submitError} />
 
       <DialogFooter className="mt-4">
         <Button variant="outline" type="button" onClick={onClose}>

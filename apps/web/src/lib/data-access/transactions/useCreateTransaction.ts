@@ -19,8 +19,5 @@ export const useCreateTransaction = () => {
       toast.success('Transaction created.');
       invalidateSpendQueries(qc);
     },
-    onError: () => {
-      toast.error('Failed to create transaction.');
-    },
   });
 };

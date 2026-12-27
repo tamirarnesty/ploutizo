@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account, AccountMember } from '@ploutizo/validators';
 import { AccountForm } from '@/components/accounts/AccountForm';
+import { DEFAULT_SUBMIT_ERROR_MESSAGE } from '@/lib/forms/useEntityForm';
 
 const ADA_ID = '123e4567-e89b-12d3-a456-426614174000';
 const ALAN_ID = '123e4567-e89b-12d3-a456-426614174001';
@@ -240,6 +241,26 @@ describe('AccountForm', () => {
       ).toBeInTheDocument();
     });
     expect(mocks.updateMutate).not.toHaveBeenCalled();
+  });
+
+  it('says a save failed in the bar with the Save button, and keeps what was typed', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    mocks.accountMembers = [
+      { id: 'am_1', accountId: 'acct_1', memberId: ADA_ID },
+    ];
+    mocks.updateMutate.mockRejectedValue(new Error('offline'));
+    render(<AccountForm account={accountFixture()} onClose={onClose} />);
+
+    await user.type(screen.getByLabelText('Name'), ' 2');
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    await user.click(save);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(DEFAULT_SUBMIT_ERROR_MESSAGE);
+    expect(save.closest('[data-slot=sheet-footer]')).toContainElement(alert);
+    expect(screen.getByLabelText('Name')).toHaveValue('Joint Chequing 2');
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('shows statement due day only for credit cards', async () => {

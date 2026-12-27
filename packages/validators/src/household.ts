@@ -56,7 +56,10 @@ export type HouseholdSettingsForm = z.infer<typeof HouseholdSettingsFormSchema>;
 
 // InviteMemberFormSchema — email field for household member invite
 export const InviteMemberFormSchema = z.object({
-  email: z.string().email('Enter a valid email address'),
+  email: z
+    .string()
+    .min(1, { error: 'Enter an email address.', abort: true })
+    .email('Enter a valid email address.'),
 });
 export type InviteMemberForm = z.infer<typeof InviteMemberFormSchema>;
 

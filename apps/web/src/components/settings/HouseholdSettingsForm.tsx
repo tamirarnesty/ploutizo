@@ -101,7 +101,7 @@ const HouseholdSettingsFormFields = ({
     { minimumFractionDigits: 0, maximumFractionDigits: 0 }
   );
 
-  const { form } = useEntityForm<
+  const { form, submitError } = useEntityForm<
     HouseholdSettingsFormType,
     {
       settlementThreshold: number | null;
@@ -244,7 +244,7 @@ const HouseholdSettingsFormFields = ({
             )}
           </form.Subscribe>
         </div>
-        <FormSubmitError form={form} />
+        <FormSubmitError message={submitError} />
       </div>
     </form>
   );

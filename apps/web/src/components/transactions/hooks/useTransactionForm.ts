@@ -124,7 +124,7 @@ export const useTransactionForm = ({
 }: UseTransactionFormOptions) => {
   const isEditing = transaction !== null;
 
-  const { form } = useEntityForm({
+  return useEntityForm({
     defaultValues: buildDefaultValues(transaction, accounts, orgMembers),
     validate: (value) =>
       schemaSubmitValidator(createTransactionSchema)(
@@ -136,8 +136,6 @@ export const useTransactionForm = ({
     isEditing,
     onClose,
   });
-
-  return { form, isEditing };
 };
 
 export type TransactionFormInstance = ReturnType<

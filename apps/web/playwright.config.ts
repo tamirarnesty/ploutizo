@@ -43,7 +43,7 @@ export default defineConfig({
     { name: 'sign-in', testMatch: 'sign-in.spec.ts' },
     {
       name: 'session',
-      testMatch: ['session.spec.ts', 'top-bar.spec.ts'],
+      testMatch: ['session.spec.ts', 'top-bar.spec.ts', 'failed-save.spec.ts'],
     },
     {
       name: 'hydration',
