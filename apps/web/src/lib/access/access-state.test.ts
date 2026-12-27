@@ -139,13 +139,81 @@ describe('sanitizeReturnPath', () => {
   });
 });
 
+const locationOf = (href: string) => ({
+  href,
+  searchStr: new URL(href, 'https://app.example').search,
+});
+
 describe('resolveAccessNavigation', () => {
   it('preserves a local return path when sending a signed-out visitor to sign-in', () => {
     expect(
-      resolveAccessNavigation(signedOut, 'active-household', '/accounts')
+      resolveAccessNavigation(
+        signedOut,
+        'active-household',
+        locationOf('/accounts')
+      )
     ).toEqual({
       to: '/sign-in/$',
       search: { redirect_url: '/accounts' },
     });
+  });
+
+  it('keeps the requested page when sending a member without a household to onboarding', () => {
+    expect(
+      resolveAccessNavigation(
+        signedInNoHousehold,
+        'active-household',
+        locationOf('/transactions?type=expense')
+      )
+    ).toEqual({
+      to: '/onboarding',
+      search: { redirect_url: '/transactions?type=expense' },
+    });
+  });
+
+  it.each([signedInWithHousehold, signedInNoHousehold])(
+    'sends a member with status $status from a sign-in link to its return path',
+    (state) => {
+      expect(
+        resolveAccessNavigation(
+          state,
+          'guest',
+          locationOf(
+            '/sign-in?redirect_url=%2Ftransactions%3Fsearch%3D%25222024%2522%26type%3Dexpense'
+          )
+        )
+      ).toEqual({ href: '/transactions?search=%222024%22&type=expense' });
+    }
+  );
+
+  it.each([
+    ['no return path', '/sign-in'],
+    [
+      'another site',
+      '/sign-in?redirect_url=https%3A%2F%2Fevil.example%2Fsteal',
+    ],
+    [
+      'a protocol-relative address',
+      '/sign-in?redirect_url=%2F%2Fevil.example%2Fsteal',
+    ],
+  ])('sends a member on from a sign-in link with %s', (_, href) => {
+    expect(
+      resolveAccessNavigation(signedInWithHousehold, 'guest', locationOf(href))
+    ).toEqual({ to: '/dashboard' });
+    expect(
+      resolveAccessNavigation(signedInNoHousehold, 'guest', locationOf(href))
+    ).toEqual({ to: '/onboarding' });
+  });
+
+  it('sends a member with a household past onboarding from a sign-in link', () => {
+    const link = locationOf('/sign-in?redirect_url=%2Fonboarding');
+    expect(
+      resolveAccessNavigation(signedInWithHousehold, 'guest', link)
+    ).toEqual({ to: '/dashboard' });
+    expect(resolveAccessNavigation(signedInNoHousehold, 'guest', link)).toEqual(
+      {
+        href: '/onboarding',
+      }
+    );
   });
 });

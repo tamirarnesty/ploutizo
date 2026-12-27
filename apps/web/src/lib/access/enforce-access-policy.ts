@@ -8,7 +8,11 @@ import type { AccessPolicy } from './access-state';
 export const enforceAccessPolicy = async (
   { queryClient }: Pick<RouterContext, 'queryClient'>,
   policy: AccessPolicy,
-  { href, state }: Pick<ParsedLocation, 'href' | 'state'>
+  {
+    href,
+    searchStr,
+    state,
+  }: Pick<ParsedLocation, 'href' | 'searchStr' | 'state'>
 ) => {
   const session = await queryClient.query(sessionQueryOptions);
   if (!session) {
@@ -19,11 +23,14 @@ export const enforceAccessPolicy = async (
     }
     return;
   }
-  const target = resolveAccessNavigation(session, policy, href);
+  const target = resolveAccessNavigation(session, policy, { href, searchStr });
   if (!target) {
     return;
   }
   if (import.meta.env.SSR) {
+    if ('href' in target) {
+      throw redirect({ href: target.href });
+    }
     throw redirect(target);
   }
   // The browser's session is the one the page was drawn with, so the server has to answer again.

@@ -1,3 +1,5 @@
+import type { ParsedLocation } from '@tanstack/react-router';
+
 export type AccessState =
   | { status: 'signed-out' }
   | { status: 'signed-in-no-household'; signedInMemberId: string }
@@ -11,10 +13,8 @@ export type AccessPolicy = 'guest' | 'signed-in' | 'active-household';
 
 export type AccessRedirect = '/sign-in/$' | '/onboarding' | '/dashboard';
 
-export type AccessNavigation = {
-  to: AccessRedirect;
-  search?: { redirect_url: string };
-};
+export type AccessNavigation =
+  { to: AccessRedirect; search?: { redirect_url: string } } | { href: string };
 
 export const toAccessState = ({
   isAuthenticated,
@@ -92,19 +92,28 @@ export const sanitizeReturnPath = (
   }
 };
 
+/** The page a link asks to go on to, unless it is on another site. */
+export const returnPathFrom = (searchStr: string) =>
+  sanitizeReturnPath(new URLSearchParams(searchStr).get('redirect_url'));
+
 export const resolveAccessNavigation = (
   state: AccessState,
   policy: AccessPolicy,
-  requestedReturnPath: string
+  { href, searchStr }: Pick<ParsedLocation, 'href' | 'searchStr'>
 ): AccessNavigation | null => {
   const to = resolveAccessRedirect(state, policy);
   if (!to) {
     return null;
   }
-  if (to !== '/sign-in/$') {
-    return { to };
+  if (policy === 'guest') {
+    // The page itself sends a member without a household to onboarding. One who
+    // has a household skips it, or they would be asked to create a second.
+    const returnPath = returnPathFrom(searchStr);
+    const isOnboarded =
+      to === '/dashboard' && returnPath?.startsWith('/onboarding');
+    return returnPath && !isOnboarded ? { href: returnPath } : { to };
   }
-  // Clerk reads this name itself, keeps it on each step of its forms, and
-  // refuses an address on another site.
-  return { to, search: { redirect_url: requestedReturnPath } };
+  // Clerk reads this name itself on sign-in, keeps it on each step of its
+  // forms, and refuses an address on another site.
+  return { to, search: { redirect_url: href } };
 };

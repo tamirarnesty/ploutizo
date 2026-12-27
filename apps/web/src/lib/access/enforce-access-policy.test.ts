@@ -9,6 +9,7 @@ vi.mock('./session', () => ({
 const openFromOfflineShell = (state: { offlineReturn?: true } = {}) =>
   enforceAccessPolicy({ queryClient: new QueryClient() }, 'active-household', {
     href: '/transactions',
+    searchStr: '',
     state: { __TSR_index: 0, ...state },
   });
 

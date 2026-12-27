@@ -1,7 +1,9 @@
 import { CreateOrganization } from '@clerk/tanstack-react-start';
 import { Text } from '@ploutizo/ui/components/text';
+import { useLocation } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { ClerkCardFallback } from '@/components/ClerkCardFallback';
+import { returnPathFrom } from '@/lib/access/access-state';
 
 const HouseholdFormFallback = () => {
   // Clerk focuses the name while this fallback still hides its form, which
@@ -18,6 +20,10 @@ const HouseholdFormFallback = () => {
 };
 
 export const Onboarding = () => {
+  const returnPath = useLocation({
+    select: ({ searchStr }) => returnPathFrom(searchStr),
+  });
+
   return (
     <div className="min-h-screen bg-background pt-[20vh]">
       <div className="mx-auto w-full max-w-md space-y-4 px-6">
@@ -30,7 +36,8 @@ export const Onboarding = () => {
           </Text>
         </div>
         <CreateOrganization
-          afterCreateOrganizationUrl="/dashboard"
+          // In a string, Clerk would swap each `:name` for a household field.
+          afterCreateOrganizationUrl={() => returnPath ?? '/dashboard'}
           fallback={<HouseholdFormFallback />}
         />
       </div>
