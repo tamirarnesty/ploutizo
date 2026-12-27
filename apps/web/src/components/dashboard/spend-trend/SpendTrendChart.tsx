@@ -38,6 +38,9 @@ const PRIOR_COLOUR = fadedColour(CURRENT_COLOUR);
 
 const curve = d3Curve(curveMonotoneX);
 
+/** One bucket has no line to draw, so its round cap shows it as a dot. */
+const DOT_STROKE = { strokeWidth: 6, lineCap: 'round' } as const;
+
 const trendDefinition = ({
   data,
   domain,
@@ -50,6 +53,7 @@ const trendDefinition = ({
   currentLabel: string;
   priorLabel: string;
 }) => {
+  const isSingleBucket = data.length === 1;
   return defineChart({
     margin: 0,
     guides: false,
@@ -86,7 +90,7 @@ const trendDefinition = ({
           x: 'bucketStart',
           y: 'complete',
           stroke: CURRENT_COLOUR,
-          strokeWidth: 2,
+          ...(isSingleBucket ? DOT_STROKE : { strokeWidth: 2 }),
           curve,
         })
       ),
@@ -97,9 +101,9 @@ const trendDefinition = ({
           x: 'bucketStart',
           y: 'partial',
           stroke: PRIOR_COLOUR,
-          strokeWidth: 2,
-          strokeDasharray: '0 5',
-          lineCap: 'round',
+          ...(isSingleBucket
+            ? DOT_STROKE
+            : { strokeWidth: 2, strokeDasharray: '0 5', lineCap: 'round' }),
           curve,
         })
       ),
@@ -111,8 +115,14 @@ const trendDefinition = ({
                 x: 'bucketStart',
                 y: 'prior',
                 stroke: PRIOR_COLOUR,
-                strokeWidth: 2,
-                strokeDasharray: '6 4',
+                // Round caps, the library's default, would nearly fill the gaps.
+                ...(isSingleBucket
+                  ? DOT_STROKE
+                  : {
+                      strokeWidth: 2,
+                      strokeDasharray: '6 4',
+                      lineCap: 'butt',
+                    }),
                 curve,
               })
             ),

@@ -28,8 +28,8 @@ export const amountLabelVisibility = (
     ? 'hidden @md:block'
     : undefined;
 
-/** The most gaps between bucket labels that fit a chart at least 0, 28, 36 and 64rem wide. */
-const MAX_GAPS = { base: 3, md: 5, xl: 7, '5xl': 12 };
+/** The most gaps between bucket labels that fit a chart at least 0, 18, 28, 36 and 64rem wide. */
+const MAX_GAPS = { base: 2, '2xs': 3, md: 5, xl: 7, '5xl': 12 };
 
 /**
  * Shows every nth bucket label, counting back from the last, with n growing as the chart narrows. CSS picks n, not
@@ -41,6 +41,7 @@ export const bucketLabelVisibility = (index: number, count: number): string => {
     fromEnd % Math.max(1, Math.ceil((count - 1) / maxGaps)) === 0;
   return cn(
     isShown(MAX_GAPS.base) ? 'block' : 'hidden',
+    isShown(MAX_GAPS['2xs']) ? '@2xs:block' : '@2xs:hidden',
     isShown(MAX_GAPS.md) ? '@md:block' : '@md:hidden',
     isShown(MAX_GAPS.xl) ? '@xl:block' : '@xl:hidden',
     isShown(MAX_GAPS['5xl']) ? '@5xl:block' : '@5xl:hidden'

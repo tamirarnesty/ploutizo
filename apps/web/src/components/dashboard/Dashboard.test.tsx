@@ -16,15 +16,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
 import {
   dashboardPriorRange,
@@ -361,13 +353,6 @@ const customPeriodPicker = () => {
 };
 
 describe('Dashboard', () => {
-  beforeAll(async () => {
-    await Promise.all([
-      import('@/components/dashboard/spend-by-category/SpendByCategoryChart'),
-      import('@/components/dashboard/spend-trend/SpendTrendChart'),
-    ]);
-  });
-
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-03-24T12:00:00'));

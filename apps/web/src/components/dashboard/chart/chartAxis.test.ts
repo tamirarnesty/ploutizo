@@ -36,14 +36,15 @@ describe('bucketLabelVisibility', () => {
     );
 
   it('shows fewer labels in a narrower chart, always with the last', () => {
-    expect(shownAt(27, /(^| )block/)).toEqual([8, 17, 26]);
+    expect(shownAt(27, /(^| )block/)).toEqual([0, 13, 26]);
+    expect(shownAt(27, /@2xs:block/)).toEqual([8, 17, 26]);
     expect(shownAt(27, /@md:block/)).toEqual([2, 8, 14, 20, 26]);
     expect(shownAt(27, /@xl:block/)).toEqual([2, 6, 10, 14, 18, 22, 26]);
     expect(shownAt(27, /@5xl:block/)).toHaveLength(9);
   });
 
   it('shows every label when they all fit, and the only one', () => {
-    expect(shownAt(4, /(^| )block/)).toEqual([0, 1, 2, 3]);
+    expect(shownAt(3, /(^| )block/)).toEqual([0, 1, 2]);
     expect(shownAt(1, /(^| )block/)).toEqual([0]);
   });
 });
