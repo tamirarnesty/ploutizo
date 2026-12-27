@@ -11,6 +11,7 @@ import { useGetAccounts } from '@/lib/data-access/accounts';
 import { useGetCategories } from '@/lib/data-access/categories';
 import { useGetHouseholdMembers } from '@/lib/data-access/household';
 import { useGetTags } from '@/lib/data-access/tags';
+import { hasLoadFailed } from '@/lib/data-access/hasLoadFailed';
 import { getListStatus } from '@/lib/data-access/listStatus';
 import { useTablePageSize } from '@/hooks/persistedPageSize';
 import { TransactionsTable } from './TransactionsTable';
@@ -45,11 +46,8 @@ export const Transactions = () => {
 
   // Fire ALL queries at top level — no waterfalls (vercel-react-best-practices)
   const transactionQueryParams = buildTransactionQueryParams(search, limit);
-  const {
-    data: txData,
-    isLoading,
-    isLoadingError,
-  } = useGetTransactions(transactionQueryParams);
+  const transactionsQuery = useGetTransactions(transactionQueryParams);
+  const { data: txData, isLoading } = transactionsQuery;
 
   const filterReferenceData: TransactionFilterReferenceData = {
     accounts: useFilterList(useGetAccounts()),
@@ -168,8 +166,12 @@ export const Transactions = () => {
         referenceData={filterReferenceData}
       />
 
-      {isLoadingError ? (
-        <LoadError label="transactions" />
+      {hasLoadFailed(transactionsQuery) ? (
+        <LoadError
+          label="transactions"
+          isRetrying={transactionsQuery.isFetching}
+          onRetry={() => void transactionsQuery.refetch()}
+        />
       ) : (
         <AreaBoundary label="transactions" resetKey={txData}>
           <TransactionsTable

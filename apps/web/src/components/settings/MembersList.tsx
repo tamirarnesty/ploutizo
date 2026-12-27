@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useAuth } from '@clerk/tanstack-react-start';
 import { ItemGroup } from '@ploutizo/ui/components/item';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
+import { hasLoadFailed } from '@/lib/data-access/hasLoadFailed';
 import {
   useGetOrgInvitations,
   useRemoveMember,
@@ -24,7 +25,7 @@ export const MembersList = () => {
   const members = membersQuery.data ?? [];
   const invitations = invitationsQuery.data ?? [];
   const isLoading = membersQuery.isLoading || invitationsQuery.isLoading;
-  const isError = membersQuery.isError || invitationsQuery.isError;
+  const failedQueries = [membersQuery, invitationsQuery].filter(hasLoadFailed);
 
   const handleRemove = useCallback(
     (memberId: string) => removeMutation.mutate(memberId),
@@ -38,6 +39,18 @@ export const MembersList = () => {
   // Per D-14: empty only when both lists are empty.
   const isEmpty = members.length === 0 && invitations.length === 0;
 
+  if (failedQueries.length > 0) {
+    return (
+      <LoadError
+        label="members"
+        isRetrying={failedQueries.some((query) => query.isFetching)}
+        onRetry={() => {
+          for (const query of failedQueries) void query.refetch();
+        }}
+      />
+    );
+  }
+
   if (isLoading) {
     return (
       <div className="flex flex-col gap-2">
@@ -46,10 +59,6 @@ export const MembersList = () => {
         ))}
       </div>
     );
-  }
-
-  if (isError) {
-    return <LoadError label="members" />;
   }
 
   if (isEmpty) {

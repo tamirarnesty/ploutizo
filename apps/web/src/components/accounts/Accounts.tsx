@@ -8,6 +8,7 @@ import { LoadError } from '@/components/LoadError';
 import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { PageHeader } from '@/components/PageHeader';
 import { useGetAccounts } from '@/lib/data-access/accounts';
+import { hasLoadFailed } from '@/lib/data-access/hasLoadFailed';
 import {
   accountsRoute,
   parseAccountCreateLocationState,
@@ -16,7 +17,8 @@ import { AccountsTable } from './AccountsTable';
 import { AccountSheet } from './AccountSheet';
 
 export const Accounts = () => {
-  const { data: accounts = [], isLoading, isLoadingError } = useGetAccounts();
+  const accountsQuery = useGetAccounts();
+  const { data: accounts = [], isLoading } = accountsQuery;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [createAccountType, setCreateAccountType] = useState<
@@ -84,8 +86,12 @@ export const Accounts = () => {
         }
       />
 
-      {isLoadingError ? (
-        <LoadError label="accounts" />
+      {hasLoadFailed(accountsQuery) ? (
+        <LoadError
+          label="accounts"
+          isRetrying={accountsQuery.isFetching}
+          onRetry={() => void accountsQuery.refetch()}
+        />
       ) : (
         <AreaBoundary label="accounts">
           <AccountsTable
