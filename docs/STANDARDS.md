@@ -77,8 +77,15 @@ General workflow:
 - `ploutizo/no-inline-colours`: hex or colour-function values in JSX `style`,
   `color`, `fill`, `stroke` and `stopColor`.
 
-Test files are exempt. Every package lints with `--max-warnings 0`, so a
-warning fails CI.
+Test files are exempt from the rules above.
+
+`apps/web` and `packages/ui` lint, test files included, also fails on:
+
+- `ploutizo/no-html-entities`: HTML entities in JSX text and attributes. Write
+  the character itself (`'`, not `&apos;`). If JSX text can't hold it or it can't
+  be seen, use a string expression (`{'<'}`, `{'\u00A0'}`).
+
+Every package lints with `--max-warnings 0`, so a warning fails CI.
 
 ### How to customize (in order)
 

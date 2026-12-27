@@ -45,14 +45,14 @@ export const ImportDraftReviewHeader = ({
         meta ? (
           formatAccountLabel(meta.account)
         ) : (
-          <Skeleton className="w-48">&nbsp;</Skeleton>
+          <Skeleton className="w-48">{'\u00A0'}</Skeleton>
         )
       }
       description={
         meta ? (
           formatImportDraftReviewSubtitle(toLiveSubtitleMeta(meta, rows))
         ) : (
-          <Skeleton className="w-56">&nbsp;</Skeleton>
+          <Skeleton className="w-56">{'\u00A0'}</Skeleton>
         )
       }
       actions={

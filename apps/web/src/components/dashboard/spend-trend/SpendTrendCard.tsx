@@ -47,7 +47,7 @@ export const SpendTrendCard = ({
           {data ? (
             spendTrendCaption(data.meta, mode)
           ) : (
-            <Skeleton className="w-56 max-w-full">&nbsp;</Skeleton>
+            <Skeleton className="w-56 max-w-full">{'\u00A0'}</Skeleton>
           )}
         </CardDescription>
         <CardAction className="row-span-1 self-center">

@@ -38,6 +38,7 @@ export default [
     rules: {
       'ploutizo/require-disable-reason': 'error',
       'ploutizo/no-import-then-export': 'error',
+      'ploutizo/no-html-entities': 'error',
       'ploutizo/no-raw-controls': 'error',
       'ploutizo/no-inline-colours': 'error',
       'no-restricted-globals': [
