@@ -40,7 +40,7 @@ vi.mock('@ploutizo/ui/components/sonner-api', () => ({
   toast: { error: vi.fn() },
 }));
 
-const topBar = (
+const topBar = () => (
   <SidebarProvider>
     <TopBar />
   </SidebarProvider>
@@ -48,7 +48,7 @@ const topBar = (
 
 const openMenu = async (name: string) => {
   const user = userEvent.setup();
-  render(topBar);
+  render(topBar());
   await user.click(screen.getByRole('button', { name }));
   await screen.findByRole('menu');
   return user;
@@ -58,6 +58,7 @@ const openHouseholdMenu = () => openMenu('Household: Lovelace home');
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.clerk.setActive.mockResolvedValue(undefined);
+  mocks.clerk.status = 'ready';
   mocks.auth = {
     orgId: HOME.id,
     sessionClaims: {
@@ -76,7 +77,7 @@ beforeEach(() => {
 
 describe('TopBar', () => {
   it('has the household name and both images in the server HTML', () => {
-    const html = renderToString(topBar);
+    const html = renderToString(topBar());
 
     expect(html).toContain('>Lovelace home</span>');
     expect(html).toContain('src="/home.png"');
@@ -85,7 +86,7 @@ describe('TopBar', () => {
 
   it('shows no menus to a signed-out visitor', () => {
     mocks.auth = { orgId: null, sessionClaims: null };
-    render(topBar);
+    render(topBar());
 
     expect(screen.queryByRole('button', { name: /^Household/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Account menu' })).toBeNull();
@@ -120,7 +121,8 @@ describe('TopBar', () => {
 
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        'Failed to switch household. Try again.'
+        "Couldn't switch household. Try again.",
+        { duration: Infinity, closeButton: true }
       )
     );
   });
@@ -143,12 +145,94 @@ describe('TopBar', () => {
     });
   });
 
+  it('says so when joining fails', async () => {
+    const accept = vi.fn(() => Promise.reject(new Error('offline')));
+    mocks.lists = {
+      ...mocks.lists,
+      userInvitations: list([
+        { id: 'inv', publicOrganizationData: COTTAGE, accept },
+      ]),
+    };
+    const user = await openHouseholdMenu();
+    await user.click(screen.getByRole('menuitem', { name: 'Join Cottage' }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Couldn't join the household. Try again.",
+        { duration: Infinity, closeButton: true }
+      )
+    );
+  });
+
+  it('loads the failed list again from the keyboard, with the menu open', async () => {
+    const failed = { ...list(), isError: true };
+    const userInvitations = list();
+    mocks.lists = { isLoaded: true, userMemberships: failed, userInvitations };
+    const user = userEvent.setup();
+    const { rerender } = render(topBar());
+    screen.getByRole('button', { name: 'Household: Lovelace home' }).focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('menu');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "Couldn't load your households. Try again."
+    );
+
+    const line = screen.getByRole('menuitem', { name: /Couldn't load/ });
+    await user.keyboard('{ArrowDown}');
+    if (document.activeElement !== line) await user.keyboard('{ArrowDown}');
+    expect(line).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(failed.revalidate).toHaveBeenCalledOnce();
+    expect(userInvitations.revalidate).not.toHaveBeenCalled();
+
+    mocks.lists = {
+      isLoaded: true,
+      userMemberships: { ...failed, isFetching: true },
+      userInvitations,
+    };
+    rerender(topBar());
+    const loading = screen.getByRole('menuitem', {
+      name: /Loading households/,
+    });
+    expect(loading).toHaveFocus();
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    mocks.lists = {
+      isLoaded: true,
+      userMemberships: list([
+        { organization: HOME },
+        { organization: COTTAGE },
+      ]),
+      userInvitations,
+    };
+    rerender(topBar());
+    expect(
+      screen.getByRole('menuitemradio', { name: COTTAGE.name })
+    ).toBeVisible();
+    expect(screen.getByRole('menu')).toBeVisible();
+  });
+
+  it('says to reload the page when Clerk failed to start', async () => {
+    mocks.clerk.status = 'error';
+    mocks.lists = { ...mocks.lists, isLoaded: false };
+    await openHouseholdMenu();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "Couldn't load your households. Reload the page."
+    );
+    expect(screen.queryByText(/Try again/)).toBeNull();
+    expect(
+      screen.getByRole('menuitemradio', { name: HOME.name })
+    ).toBeChecked();
+  });
+
   it.each([
     ['is loading', { isLoaded: false }, /Loading households/],
     [
       'failed to load',
       { userMemberships: { ...list(), isError: true } },
-      "Couldn't load your households.",
+      "Couldn't load your households. Try again.",
     ],
   ])('keeps the active household when the list %s', async (_, state, text) => {
     mocks.lists = { ...mocks.lists, ...state };
