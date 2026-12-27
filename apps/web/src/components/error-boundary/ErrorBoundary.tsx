@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { Button } from '@ploutizo/ui/components/button';
 import { Text } from '@ploutizo/ui/components/text';
 import type { ErrorComponentProps } from '@tanstack/react-router';
@@ -11,7 +11,8 @@ const ART_ERR = ` ███████╗██████╗ █████�
  ███████╗██║  ██║██║  ██║
  ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝`;
 
-export const ErrorBoundary = ({ error, reset }: ErrorComponentProps) => {
+export const ErrorBoundary = ({ error }: ErrorComponentProps) => {
+  const router = useRouter();
   const [showDetails, setShowDetails] = useState(false);
   const devErrorMessage =
     error instanceof Error ? error.message : String(error);
@@ -53,7 +54,7 @@ export const ErrorBoundary = ({ error, reset }: ErrorComponentProps) => {
 
         {/* Action buttons */}
         <div className="flex justify-center gap-2">
-          <Button onClick={reset}>Try again</Button>
+          <Button onClick={() => void router.invalidate()}>Try again</Button>
           <Button
             nativeButton={false}
             render={<Link to="/dashboard" />}

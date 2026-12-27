@@ -3,6 +3,7 @@ import { Page } from '@ploutizo/ui/components/page';
 import { Text } from '@ploutizo/ui/components/text';
 import type { Category } from '@ploutizo/validators';
 import { LoadError } from '@/components/LoadError';
+import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import {
   useArchiveCategory,
   useGetCategories,
@@ -48,17 +49,21 @@ export const CategoriesSettings = () => {
           {catLoadingError ? (
             <LoadError label="categories" />
           ) : (
-            <CategoriesList
-              isLoading={catLoading}
-              categories={categories}
-              onReorder={handleReorder}
-              onEdit={dialog.openEdit}
-              onArchive={(id) => archiveCategory.mutate(id)}
-            />
+            <AreaBoundary label="categories">
+              <CategoriesList
+                isLoading={catLoading}
+                categories={categories}
+                onReorder={handleReorder}
+                onEdit={dialog.openEdit}
+                onArchive={(id) => archiveCategory.mutate(id)}
+              />
+            </AreaBoundary>
           )}
         </section>
 
-        <TagsSettingsSection />
+        <AreaBoundary label="tags">
+          <TagsSettingsSection />
+        </AreaBoundary>
       </div>
 
       <CategoryDialog

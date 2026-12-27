@@ -4,6 +4,7 @@ import { Button } from '@ploutizo/ui/components/button';
 import { Page } from '@ploutizo/ui/components/page';
 import type { TransactionRow } from '@ploutizo/validators';
 import { LoadError } from '@/components/LoadError';
+import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { PageHeader } from '@/components/PageHeader';
 import { useGetTransactions } from '@/lib/data-access/transactions';
 import { useGetAccounts } from '@/lib/data-access/accounts';
@@ -160,23 +161,25 @@ export const Transactions = () => {
       {isLoadingError ? (
         <LoadError label="transactions" />
       ) : (
-        <TransactionsTable
-          transactions={transactions}
-          total={total}
-          isLoading={isLoading}
-          page={page}
-          limit={limit}
-          sort={sort}
-          order={order}
-          onPageChange={handlePageChange}
-          onLimitChange={handleLimitChange}
-          onSortChange={handleSortChange}
-          onFilteredEmpty={hasActiveFilters(search)}
-          onClearFilters={handleClearAllNarrowing}
-          onAddTransaction={handleAddClick}
-          onEdit={handleEdit}
-          onOpenOriginal={handleOpenOriginal}
-        />
+        <AreaBoundary label="transactions" resetKey={txData}>
+          <TransactionsTable
+            transactions={transactions}
+            total={total}
+            isLoading={isLoading}
+            page={page}
+            limit={limit}
+            sort={sort}
+            order={order}
+            onPageChange={handlePageChange}
+            onLimitChange={handleLimitChange}
+            onSortChange={handleSortChange}
+            onFilteredEmpty={hasActiveFilters(search)}
+            onClearFilters={handleClearAllNarrowing}
+            onAddTransaction={handleAddClick}
+            onEdit={handleEdit}
+            onOpenOriginal={handleOpenOriginal}
+          />
+        </AreaBoundary>
       )}
     </Page>
   );

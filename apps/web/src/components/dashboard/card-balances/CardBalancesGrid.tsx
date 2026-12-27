@@ -4,6 +4,7 @@ import { CardFooter } from '@ploutizo/ui/components/card';
 import { dataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import { DataGridPagination } from '@ploutizo/ui/components/reui/data-grid/data-grid-pagination';
 import type { CardBalancesGridProps } from '@/components/dashboard/card-balances/types';
+import { buildCardBalanceViewModels } from '@/components/dashboard/card-balances/buildCardBalanceViewModels';
 import { buildCardBalancesColumns } from '@/components/dashboard/card-balances/buildCardBalancesColumns';
 import { CardBalancesEmpty } from '@/components/dashboard/card-balances/CardBalancesEmpty';
 import { CardBalancesTotal } from '@/components/dashboard/card-balances/CardBalancesTotal';
@@ -12,12 +13,14 @@ import {
   DashboardLiveDataGridScrollTable,
 } from '@/components/dashboard/DashboardLiveDataGrid';
 import { usePersistedPageSize } from '@/hooks/persistedPageSize';
+import { selectCreditCardAccounts } from '@/lib/settlements';
 import { CARD_BALANCES_PAGE_SIZE_OPTIONS } from '@/lib/prefs/pageSize';
 import { DATA_GRID_PAGINATION_ROW_CLASSNAME } from '@/components/data-grid/dataGridSharedLayout';
 import type { SortingState } from '@tanstack/react-table';
 
 export const CardBalancesGrid = ({
-  rows,
+  accounts,
+  members,
   isLoading,
   isError,
   onSettleClick,
@@ -25,6 +28,12 @@ export const CardBalancesGrid = ({
 }: CardBalancesGridProps) => {
   const [sorting, setSorting] = useState<SortingState>([]);
   const { pagination, setPagination } = usePersistedPageSize('card-balances');
+
+  const rows = useMemo(
+    () =>
+      buildCardBalanceViewModels(selectCreditCardAccounts(accounts), members),
+    [accounts, members]
+  );
 
   const columns = useMemo(
     () => buildCardBalancesColumns(onSettleClick),

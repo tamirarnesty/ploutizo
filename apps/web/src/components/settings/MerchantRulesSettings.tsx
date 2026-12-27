@@ -2,6 +2,7 @@ import { Button } from '@ploutizo/ui/components/button';
 import { Page } from '@ploutizo/ui/components/page';
 import type { MerchantRule } from '@ploutizo/validators';
 import { LoadError } from '@/components/LoadError';
+import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { PageHeader } from '@/components/PageHeader';
 import {
   useDeleteMerchantRule,
@@ -36,13 +37,15 @@ export const MerchantRulesSettings = () => {
         {isLoadingError ? (
           <LoadError label="merchant rules" />
         ) : (
-          <MerchantRulesList
-            isLoading={isLoading}
-            rules={rules}
-            onReorder={handleReorder}
-            onEdit={dialog.openEdit}
-            onDelete={(id) => deleteRule.mutate(id)}
-          />
+          <AreaBoundary label="merchant rules">
+            <MerchantRulesList
+              isLoading={isLoading}
+              rules={rules}
+              onReorder={handleReorder}
+              onEdit={dialog.openEdit}
+              onDelete={(id) => deleteRule.mutate(id)}
+            />
+          </AreaBoundary>
         )}
       </div>
 

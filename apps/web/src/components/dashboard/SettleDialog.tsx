@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Dialog, DialogContent } from '@ploutizo/ui/components/dialog';
 import type { SettlementAccountRow } from '@ploutizo/validators';
+import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { SettleDialogForm } from '@/components/dashboard/settle-dialog/SettleDialogForm';
 import type { PayToward } from '@/components/dashboard/settleFormSchema';
 
@@ -33,12 +34,16 @@ export const SettleDialog = ({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent>
         {account && resolvedPayToward ? (
-          <SettleDialogForm
+          <AreaBoundary
             key={`${account.account.id}:${resolvedPayToward}`}
-            account={account}
-            initialPayToward={resolvedPayToward}
-            onClose={onClose}
-          />
+            label="this form"
+          >
+            <SettleDialogForm
+              account={account}
+              initialPayToward={resolvedPayToward}
+              onClose={onClose}
+            />
+          </AreaBoundary>
         ) : null}
       </DialogContent>
     </Dialog>

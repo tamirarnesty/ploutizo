@@ -13,6 +13,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@ploutizo/ui/components/sheet';
+import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { useVisitorToday } from '@/lib/time-zone/useVisitorToday';
 import { TransactionDateEditor } from './TransactionDateFilterControl';
 import {
@@ -169,6 +170,97 @@ const AccordionSection = ({
   </Collapsible>
 );
 
+const FilterSections = ({
+  search,
+  options,
+  handlers,
+  expanded,
+  onExpandedChange,
+}: Pick<TransactionFiltersSheetProps, 'search' | 'options' | 'handlers'> & {
+  expanded: TransactionFilterField | null;
+  onExpandedChange: (field: TransactionFilterField | null) => void;
+}) => {
+  const today = useVisitorToday();
+  const dateFilter = dateFilterFromSearch(search);
+  const dateFilterKey = [
+    search.dateFrom ?? '',
+    search.dateTo ?? '',
+    search.dateRange_op ?? '',
+  ].join(':');
+  const sectionProps = (field: TransactionFilterField) => ({
+    open: expanded === field,
+    onOpenChange: (next: boolean) => onExpandedChange(next ? field : null),
+  });
+
+  return TRANSACTION_FILTERS.map((filter) => {
+    switch (filter.kind) {
+      case 'selection': {
+        const state = options.selections[filter.field];
+        return (
+          <AccordionSection
+            key={filter.field}
+            title={filter.label}
+            summary={summarizeSelection(
+              state.values,
+              state.labels,
+              filter.allLabel
+            )}
+            {...sectionProps(filter.field)}
+          >
+            <OptionChecklist
+              state={state}
+              onChange={(values) => handlers.onSelectionChange(filter, values)}
+            />
+          </AccordionSection>
+        );
+      }
+      case 'date':
+        return (
+          <AccordionSection
+            key={filter.field}
+            title={filter.label}
+            summary={formatTransactionDateFilterLabel(dateFilter, today)}
+            {...sectionProps(filter.field)}
+          >
+            <TransactionDateEditor
+              key={dateFilterKey}
+              filter={dateFilter}
+              numberOfMonths={1}
+              onApply={(next) => {
+                handlers.onDateChange(next);
+                onExpandedChange(null);
+              }}
+              onCancel={() => onExpandedChange(null)}
+            />
+          </AccordionSection>
+        );
+      case 'importResult':
+        return search.importBatchId ? (
+          <AccordionSection
+            key={filter.field}
+            title={filter.label}
+            summary={
+              options.importOptions.find(
+                (option) => option.value === options.importValue
+              )?.label ?? filter.allLabel
+            }
+            {...sectionProps(filter.field)}
+          >
+            <SingleChoiceList
+              options={options.importOptions}
+              value={options.importValue}
+              allLabel={filter.allLabel}
+              onChange={(value) => {
+                handlers.onImportOutcomeChange(value);
+                onExpandedChange(null);
+              }}
+            />
+          </AccordionSection>
+        ) : null;
+    }
+  });
+};
+
 export const TransactionFiltersSheet = ({
   open,
   focusField,
@@ -179,7 +271,6 @@ export const TransactionFiltersSheet = ({
   activeFilterCount,
   onClearAllFilters,
 }: TransactionFiltersSheetProps) => {
-  const today = useVisitorToday();
   const [expanded, setExpanded] = useState<TransactionFilterField | null>(null);
   const [openState, setOpenState] = useState({ open, focusField });
 
@@ -189,17 +280,6 @@ export const TransactionFiltersSheet = ({
     if (open) setExpanded(focusField);
   }
 
-  const dateFilter = dateFilterFromSearch(search);
-  const dateFilterKey = [
-    search.dateFrom ?? '',
-    search.dateTo ?? '',
-    search.dateRange_op ?? '',
-  ].join(':');
-  const sectionProps = (field: TransactionFilterField) => ({
-    open: expanded === field,
-    onOpenChange: (next: boolean) => setExpanded(next ? field : null),
-  });
-
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="max-h-[85dvh] gap-0 p-0">
@@ -207,78 +287,15 @@ export const TransactionFiltersSheet = ({
           <SheetTitle>Filters</SheetTitle>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto pb-2">
-          {TRANSACTION_FILTERS.map((filter) => {
-            switch (filter.kind) {
-              case 'selection': {
-                const state = options.selections[filter.field];
-                return (
-                  <AccordionSection
-                    key={filter.field}
-                    title={filter.label}
-                    summary={summarizeSelection(
-                      state.values,
-                      state.labels,
-                      filter.allLabel
-                    )}
-                    {...sectionProps(filter.field)}
-                  >
-                    <OptionChecklist
-                      state={state}
-                      onChange={(values) =>
-                        handlers.onSelectionChange(filter, values)
-                      }
-                    />
-                  </AccordionSection>
-                );
-              }
-              case 'date':
-                return (
-                  <AccordionSection
-                    key={filter.field}
-                    title={filter.label}
-                    summary={formatTransactionDateFilterLabel(
-                      dateFilter,
-                      today
-                    )}
-                    {...sectionProps(filter.field)}
-                  >
-                    <TransactionDateEditor
-                      key={dateFilterKey}
-                      filter={dateFilter}
-                      numberOfMonths={1}
-                      onApply={(next) => {
-                        handlers.onDateChange(next);
-                        setExpanded(null);
-                      }}
-                      onCancel={() => setExpanded(null)}
-                    />
-                  </AccordionSection>
-                );
-              case 'importResult':
-                return search.importBatchId ? (
-                  <AccordionSection
-                    key={filter.field}
-                    title={filter.label}
-                    summary={
-                      options.importOptions.find(
-                        (option) => option.value === options.importValue
-                      )?.label ?? filter.allLabel
-                    }
-                    {...sectionProps(filter.field)}
-                  >
-                    <SingleChoiceList
-                      options={options.importOptions}
-                      value={options.importValue}
-                      allLabel={filter.allLabel}
-                      onChange={(value) => {
-                        handlers.onImportOutcomeChange(value);
-                        setExpanded(null);
-                      }}
-                    />
-                  </AccordionSection>
-                ) : null;
-            }
-          })}
+          <AreaBoundary label="filters">
+            <FilterSections
+              search={search}
+              options={options}
+              handlers={handlers}
+              expanded={expanded}
+              onExpandedChange={setExpanded}
+            />
+          </AreaBoundary>
         </div>
         <SheetFooter className="flex-row justify-between border-t">
           <Button

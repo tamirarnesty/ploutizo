@@ -1,3 +1,4 @@
+import type { OrgMember, SettlementAccountRow } from '@ploutizo/validators';
 import type { CardBalanceRowViewModel } from '@/components/dashboard/card-balances/buildCardBalanceViewModels';
 import type { PayToward } from '@/components/dashboard/settleFormSchema';
 
@@ -7,7 +8,8 @@ export type CardBalancesSettleClickHandler = (
 ) => void;
 
 export interface CardBalancesGridProps {
-  rows: CardBalanceRowViewModel[];
+  accounts: SettlementAccountRow[] | undefined;
+  members: OrgMember[];
   isLoading: boolean;
   isError: boolean;
   onSettleClick: CardBalancesSettleClickHandler;
