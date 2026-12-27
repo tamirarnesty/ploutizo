@@ -107,7 +107,7 @@ describe('Transactions filters when a list fails to load', () => {
       fakeListApi.failing.clear();
       await user.click(
         within(menu).getByRole('menuitem', {
-          name: `Couldn't load ${label} Try again`,
+          name: `Couldn't load ${label}. Try again`,
         })
       );
 
@@ -161,7 +161,7 @@ describe('Transactions filters when a list fails to load', () => {
 
     await user.click(screen.getByRole('button', { name: 'All categories' }));
     const retry = await screen.findByRole('menuitem', {
-      name: "Couldn't load categories Try again",
+      name: "Couldn't load categories. Try again",
     });
     await user.keyboard('{End}');
     expect(retry).toHaveFocus();
@@ -186,7 +186,7 @@ describe('Transactions filters when a list fails to load', () => {
 
     await user.click(screen.getByRole('button', { name: 'All categories' }));
     const retry = await screen.findByRole('menuitem', {
-      name: "Couldn't load categories Try again",
+      name: "Couldn't load categories. Try again",
     });
     await user.keyboard('{End}{Enter}');
     await waitFor(() => expect(retry).toHaveAttribute('aria-disabled', 'true'));

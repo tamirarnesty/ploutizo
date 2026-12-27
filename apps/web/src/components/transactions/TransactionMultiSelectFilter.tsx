@@ -1,5 +1,4 @@
 import { Fragment, useRef } from 'react';
-import { RotateCwIcon } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -46,22 +45,25 @@ const UnloadedListItem = ({
   return (
     <DropdownMenuItem
       ref={messageRef}
+      // An alert's words don't count towards the name of the item around it.
+      aria-label={
+        isFailedList(status) ? `Couldn't load ${label}. Try again` : undefined
+      }
       closeOnClick={false}
-      disabled={status !== 'error'}
-      onClick={retry}
+      disabled={status === 'pending'}
+      // Disabling it would drop the focus of a member who uses a mouse.
+      aria-disabled={status !== 'error'}
+      onClick={status === 'error' ? retry : undefined}
       className="min-h-7 justify-between"
     >
       {isFailedList(status) ? (
         <>
-          <ListLoadErrorText label={label} />{' '}
-          <span className="flex items-center gap-1 text-xs font-medium">
-            {status === 'retrying' ? (
-              <Spinner className="size-3" />
-            ) : (
-              <RotateCwIcon className="size-3" aria-hidden="true" />
-            )}
-            Try again
-          </span>
+          <ListLoadErrorText label={label} />
+          {status === 'retrying' ? (
+            <Spinner className="size-3" />
+          ) : (
+            <span className="text-xs font-medium">Try again</span>
+          )}
         </>
       ) : (
         `Loading ${label}…`

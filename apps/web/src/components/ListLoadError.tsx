@@ -71,7 +71,8 @@ export const ListLoadError = ({
         variant="ghost"
         size="xs"
         aria-label={`Try again to load ${label}`}
-        // The spinner takes the icon's place, so the button keeps its size.
+        // The spinner takes the icon's place at its size, so nothing moves.
+        className="[&_svg]:size-3"
         icon={<RotateCwIcon aria-hidden="true" />}
         loading={status === 'retrying'}
         focusableWhenDisabled
