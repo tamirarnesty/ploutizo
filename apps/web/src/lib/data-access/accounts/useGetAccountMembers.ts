@@ -1,7 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { accountMemberSchema, dataEnvelope } from '@ploutizo/validators';
 import type { AccountMember } from '@ploutizo/validators';
-import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 import type { UseQueryResult } from '@tanstack/react-query';
 
@@ -23,7 +23,7 @@ export const accountMembersQueryKey = (accountId: string | null) =>
 export const useGetAccountMembers = (
   accountId: string | null
 ): UseQueryResult<AccountMember[]> => {
-  return useHouseholdQuery({
+  return useQuery({
     queryKey: accountMembersQueryKey(accountId),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       fetchAccountMembers(accountId as string, signal),

@@ -1,16 +1,14 @@
+import { getToken } from '@clerk/tanstack-react-start';
+import { QueryClient } from '@tanstack/react-query';
+import { createIsomorphicFn } from '@tanstack/react-start';
 import type { HttpMethod } from '@ploutizo/telemetry';
+import { getRequestBearer } from '@/lib/access/resolve.server';
+import { sessionQueryOptions } from '@/lib/access/session';
 import { getApiBaseUrl } from '@/lib/api-base-url';
-import { getHouseholdBearer } from '@/lib/access/working-set';
 import type { z } from 'zod';
 
 export type ApiFetchOptions = RequestInit & {
   signal?: AbortSignal;
-};
-
-export const createHouseholdBearerUnavailableError = () => {
-  const error = new Error('Household bearer unavailable');
-  error.name = 'HouseholdBearerUnavailableError';
-  return error;
 };
 
 /**
@@ -44,6 +42,17 @@ export class ApiResponseContractError extends Error {
 const requestMethod = (options?: ApiFetchOptions): HttpMethod =>
   (options?.method?.toUpperCase() ?? 'GET') as HttpMethod;
 
+const getHouseholdBearer = createIsomorphicFn()
+  .client(async () => {
+    const session = await getQueryClient().query(sessionQueryOptions);
+    if (session?.status !== 'signed-in-with-active-household') {
+      return null;
+    }
+    // Pinned, so a switch in another tab can't move this page's requests.
+    return getToken({ organizationId: session.activeHouseholdId });
+  })
+  .server(() => getRequestBearer());
+
 /** Sends an authorised request; a non-OK response throws its parsed error body. */
 const request = async (
   path: string,
@@ -51,7 +60,9 @@ const request = async (
 ): Promise<Response> => {
   const token = await getHouseholdBearer();
   if (!token) {
-    throw createHouseholdBearerUnavailableError();
+    const error = new Error('Household bearer unavailable');
+    error.name = 'HouseholdBearerUnavailableError';
+    throw error;
   }
   const res = await fetch(`${getApiBaseUrl()}${path}`, {
     ...options,
@@ -110,6 +121,28 @@ export const shouldRetryApiRequest = (
   failureCount: number,
   error: unknown
 ): boolean => !(error instanceof ApiResponseContractError) && failureCount < 1;
+
+const createQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 1000 * 60,
+        // A retry on the server would only hold the page; the browser tries again.
+        retry: import.meta.env.SSR ? false : shouldRetryApiRequest,
+      },
+    },
+  });
+
+let browserQueryClient: QueryClient | undefined;
+
+/** The browser's one cache, also read outside React. Each server request gets its own. */
+export const getQueryClient = () => {
+  if (import.meta.env.SSR) {
+    return createQueryClient();
+  }
+  browserQueryClient ??= createQueryClient();
+  return browserQueryClient;
+};
 
 export interface ApiErrorBody {
   error?: {

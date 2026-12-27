@@ -44,6 +44,7 @@ const app = createRouteTestApp(
   }
 );
 
+const DRAFT_ID = '33333333-3333-4333-8333-333333333333';
 const ROW_ID = '11111111-1111-4111-8111-111111111111';
 const ROW_ID_2 = '22222222-2222-4222-8222-222222222222';
 const SELECTED_ROW_IDS = [ROW_ID, ROW_ID_2];
@@ -211,14 +212,22 @@ describe('imports router', () => {
       ],
     } as never);
 
-    const res = await app.request('/drafts/draft_1');
+    const res = await app.request(`/drafts/${DRAFT_ID}`);
     const body = (await res.json()) as {
       data: { rows: Record<string, unknown>[] };
     };
 
     expect(res.status).toBe(200);
     expect(body.data.rows[0]).not.toHaveProperty('selectedForImport');
-    expect(getImportDraft).toHaveBeenCalledWith('org_1', 'draft_1');
+    expect(getImportDraft).toHaveBeenCalledWith('org_1', DRAFT_ID);
+  });
+
+  it('answers NOT_FOUND for a draft id that is not a UUID', async () => {
+    const res = await app.request('/drafts/not-a-uuid');
+
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+    expect(getImportDraft).not.toHaveBeenCalled();
   });
 
   it('validates batch row patch payloads before updating draft rows', async () => {

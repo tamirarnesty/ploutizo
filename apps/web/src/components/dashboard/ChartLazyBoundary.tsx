@@ -1,4 +1,5 @@
 import { Component, Suspense, lazy, useMemo, useState } from 'react';
+import { ClientOnly } from '@tanstack/react-router';
 import { Button } from '@ploutizo/ui/components/button';
 import { Text } from '@ploutizo/ui/components/text';
 import { ChartLazyFallback } from '@/components/dashboard/ChartLazyFallback';
@@ -92,11 +93,14 @@ export const ChartLazyBoundary = <TChartProps extends object>({
     setLoadAttempt((attempt) => attempt + 1);
   };
 
+  const pending = fallback ?? <ChartLazyFallback />;
+
   return (
     <ChartLazyErrorBoundary label={label} onRetry={handleRetry}>
-      <Suspense fallback={fallback ?? <ChartLazyFallback />}>
-        {children(LazyChart)}
-      </Suspense>
+      {/* A chart sizes itself from its box, which the server can't measure. */}
+      <ClientOnly fallback={pending}>
+        <Suspense fallback={pending}>{children(LazyChart)}</Suspense>
+      </ClientOnly>
     </ChartLazyErrorBoundary>
   );
 };

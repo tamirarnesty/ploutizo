@@ -15,7 +15,7 @@
     "pwa:icons": "node --experimental-strip-types scripts/generate-pwa-icons.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sw.json",
     "test": "vitest run",
-    "test:e2e": "NODE_USE_ENV_PROXY=1 playwright test --project=\"layout-*\" --project=sign-in",
+    "test:e2e": "NODE_USE_ENV_PROXY=1 playwright test --project=\"layout-*\" --project=sign-in --project=session",
     "test:e2e:hydration": "NODE_USE_ENV_PROXY=1 playwright test --project=hydration"
   },
   "dependencies": {
@@ -38,6 +38,7 @@
     "@tanstack/react-pacer": "^0.24.1",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-router-ssr-query": "^1.167.4",
     "@tanstack/react-start": "^1.170.1",
     "@tanstack/react-table": "^9.3.1",
     "@tanstack/react-virtual": "^3.14.34",
@@ -52,8 +53,7 @@
     "react-is": "^19.3.1",
     "recharts": "^3.10.1",
     "tailwindcss": "^4.3.5",
-    "zod": "^4.6.7",
-    "zustand": "^5.1.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@clerk/testing": "^2.3.22",

@@ -1,4 +1,3 @@
-import '@/lib/access/working-set-cleanup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BatchUpdateImportDraftRowsResult } from '@ploutizo/validators';
 import {
@@ -6,14 +5,12 @@ import {
   makeImportDraftRow,
   toPersistedImportDraftRow,
 } from '@/components/imports/test-fixtures/importDraft';
-import {
-  getActiveQueryClient,
-  replaceActiveWorkingSet,
-  resetWorkingSetRegistryForTests,
-} from '@/lib/access/working-set-registry';
+import { sessionQueryOptions } from '@/lib/access/session';
+import { getQueryClient } from '@/lib/queryClient';
 import { fetchUpdateImportDraftRows } from './fetchUpdateImportDraftRows';
 import {
   getPendingImportDraftPatchStore,
+  pendingImportDraftPatchesName,
   resetPendingImportDraftPatchStoresForTests,
 } from './pendingImportDraftPatches';
 import { getImportReviewRowEvaluation } from './importReviewEvaluations';
@@ -64,7 +61,7 @@ const savedRow = (
   }) satisfies BatchUpdateImportDraftRowsResult;
 
 const loadCollection = async (source = draft) => {
-  getActiveQueryClient().setQueryData(importDraftQueryKey(source.id), source);
+  getQueryClient().setQueryData(importDraftQueryKey(source.id), source);
   applyImportDraftSnapshot(source.id, source);
   vi.mocked(fetchImportDraft).mockResolvedValue(source);
   const collection = getImportDraftRowsCollection(source.id);
@@ -79,7 +76,7 @@ const waitOutPace = async () => {
 
 describe('Review persistence', () => {
   beforeEach(() => {
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
     vi.mocked(fetchImportDraft).mockReset();
     vi.mocked(fetchUpdateImportDraftRows).mockReset();
   });
@@ -89,8 +86,7 @@ describe('Review persistence', () => {
     releaseAllReviewPersistence();
     await endImportDraftRowsCollections();
     resetPendingImportDraftPatchStoresForTests();
-    resetWorkingSetRegistryForTests();
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
   });
 
   describe('edit', () => {
@@ -644,7 +640,7 @@ describe('Review persistence', () => {
       const persistence = getReviewPersistence(draftId);
       persistence.edit('row_1', { reviewDescription: 'Tab A' });
       const otherTab = new BroadcastChannel(
-        `ploutizo-pending-import:${draftId}`
+        pendingImportDraftPatchesName(draftId)
       );
       otherTab.postMessage({
         rowId: 'row_1',
@@ -754,6 +750,63 @@ describe('Review persistence', () => {
           error: expect.stringContaining('not found'),
         }),
       ]);
+    });
+
+    describe('when the connection returns before the rows load', () => {
+      const openWithStoredEdit = async () => {
+        const store = await getPendingImportDraftPatchStore(draftId);
+        await store.put({
+          rowId: 'row_1',
+          patch: { reviewDescription: 'Typed offline' },
+          originalValues: { reviewDescription: 'Coffee' },
+          rev: 'offline-rev',
+          updatedAt: '2026-05-20T12:00:00.000Z',
+          error: null,
+        });
+        const persistence = getReviewPersistence(draftId);
+        await vi.waitFor(() =>
+          expect(persistence.getSnapshot().pendingCount).toBe(1)
+        );
+        return { store, persistence };
+      };
+
+      it('sends stored edits once the rows arrive', async () => {
+        let resolveDraft: ((value: typeof draft) => void) | undefined;
+        vi.mocked(fetchImportDraft).mockReturnValue(
+          new Promise((resolve) => {
+            resolveDraft = resolve;
+          })
+        );
+        vi.mocked(fetchUpdateImportDraftRows).mockResolvedValue(
+          savedRow({ reviewDescription: 'Typed offline' })
+        );
+        const { store, persistence } = await openWithStoredEdit();
+
+        window.dispatchEvent(new Event('online'));
+        await new Promise((resolve) => setTimeout(resolve));
+        resolveDraft?.(draft);
+        await persistence.flush();
+
+        expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+          draftId,
+          [{ id: 'row_1', reviewDescription: 'Typed offline' }],
+          expect.any(String)
+        );
+        expect(await store.list()).toEqual([]);
+      });
+
+      it('keeps stored edits pending when the draft fails to load', async () => {
+        vi.mocked(fetchImportDraft).mockRejectedValue({ status: 404 });
+        const { store, persistence } = await openWithStoredEdit();
+
+        window.dispatchEvent(new Event('online'));
+        await persistence.flush();
+
+        expect(persistence.getSnapshot().failedFieldKeys.size).toBe(0);
+        expect(await store.list()).toEqual([
+          expect.objectContaining({ rowId: 'row_1', error: null }),
+        ]);
+      });
     });
 
     it('reports durable false when the store is memory-backed', async () => {
@@ -910,13 +963,13 @@ describe('Review persistence', () => {
     });
   });
 
-  describe('working-set switch', () => {
-    it('does not mark the row saving when the scope is stale at commit', async () => {
+  describe('leaving the household', () => {
+    it('does not save an edit still pending when persistence is released', async () => {
       await loadCollection();
       vi.useFakeTimers();
       const persistence = getReviewPersistence(draftId);
-      persistence.edit('row_1', { reviewDescription: 'Stale scope' });
-      replaceActiveWorkingSet();
+      persistence.edit('row_1', { reviewDescription: 'Never sent' });
+      releaseAllReviewPersistence();
       await waitOutPace();
 
       expect(fetchUpdateImportDraftRows).not.toHaveBeenCalled();
@@ -946,7 +999,7 @@ describe('Review persistence', () => {
       await vi.advanceTimersByTimeAsync(REVIEW_PERSISTENCE_PACE_WAIT_MS);
       expect(persistence.getSnapshot().status).toBe('saving');
 
-      replaceActiveWorkingSet();
+      releaseAllReviewPersistence();
       resolveSave?.(
         savedRow({
           reviewDescription: 'Held across switch',
@@ -956,21 +1009,54 @@ describe('Review persistence', () => {
       await inFlightSave;
       await vi.advanceTimersByTimeAsync(0);
 
-      // The stale save landing proves nothing and confirms nothing.
+      // The stale save landing confirms nothing, so the edit stays stored.
       expect(fetchUpdateImportDraftRows).toHaveBeenCalledTimes(1);
-      expect(
-        getImportDraftRowsCollection(draftId).get('row_1')
-      ).toBeUndefined();
-
-      // Working-set replacement ends the session: pending stores clear so
-      // edited field values never sit at rest beyond their owning session.
-      await vi.advanceTimersByTimeAsync(0);
       const store = await getPendingImportDraftPatchStore(draftId);
-      expect(await store.list()).toEqual([]);
-      expect(getReviewPersistence(draftId).getSnapshot()).toMatchObject({
-        status: 'idle',
-        pendingCount: 0,
+      expect(await store.list()).toEqual([
+        expect.objectContaining({
+          rowId: 'row_1',
+          patch: { reviewDescription: 'Held across switch' },
+        }),
+      ]);
+    });
+
+    it('keeps an edit for the member who typed it, out of reach of another', async () => {
+      const openAs = async (signedInMemberId: string) => {
+        getQueryClient().setQueryData(sessionQueryOptions.queryKey, {
+          status: 'signed-in-with-active-household',
+          signedInMemberId,
+          activeHouseholdId: 'home',
+        });
+        const persistence = getReviewPersistence(draftId);
+        await persistence.flush();
+        return persistence;
+      };
+      const collection = await loadCollection();
+      vi.mocked(fetchUpdateImportDraftRows).mockRejectedValue(
+        new TypeError('Failed to fetch')
+      );
+      const ada = await openAs('ada');
+      ada.edit('row_1', { reviewDescription: 'Typed by Ada' });
+      await vi.waitFor(async () => {
+        const store = await getPendingImportDraftPatchStore(draftId);
+        expect(await store.list()).toHaveLength(1);
       });
+      releaseAllReviewPersistence();
+
+      const alan = await openAs('alan');
+
+      expect(alan.getSnapshot().pendingCount).toBe(0);
+      expect(fetchUpdateImportDraftRows).not.toHaveBeenCalled();
+      expect(collection.get('row_1')?.reviewDescription).toBe('Coffee');
+      releaseAllReviewPersistence();
+
+      await openAs('ada');
+
+      expect(fetchUpdateImportDraftRows).toHaveBeenCalledWith(
+        draftId,
+        [{ id: 'row_1', reviewDescription: 'Typed by Ada' }],
+        expect.any(String)
+      );
     });
   });
 

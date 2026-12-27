@@ -25,13 +25,3 @@ export const getImportDraftReviewRuntime = (
 export const deleteImportDraftReviewRuntime = (draftId: string) => {
   runtimes.delete(draftId);
 };
-
-export const clearAllImportDraftReviewRuntimes = () => {
-  runtimes.clear();
-};
-
-export const eachImportDraftReviewRuntime = (
-  visit: (runtime: ImportDraftReviewRuntime) => void
-) => {
-  for (const runtime of runtimes.values()) visit(runtime);
-};

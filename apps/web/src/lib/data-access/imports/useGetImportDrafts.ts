@@ -1,8 +1,7 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { dataEnvelope, importDraftSummarySchema } from '@ploutizo/validators';
 import type { ImportDraftSummary } from '@ploutizo/validators';
-import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 import { activeImportDraftsQueryKey } from './queryKeys';
 import type { UseQueryResult } from '@tanstack/react-query';
@@ -30,7 +29,7 @@ type UseGetImportDraftsOptions = {
 export const useGetImportDrafts = (
   options?: UseGetImportDraftsOptions
 ): UseQueryResult<ImportDraftSummary[]> => {
-  return useHouseholdQuery({
+  return useQuery({
     ...activeImportDraftsQueryOptions,
     enabled: options?.enabled ?? true,
   });

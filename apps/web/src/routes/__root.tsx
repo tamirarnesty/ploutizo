@@ -39,6 +39,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       ...installLinks,
     ],
   }),
+  // A signed-in page names the member and household, the not-found page too.
+  headers: () => ({ 'Cache-Control': 'private, no-store' }),
   shellComponent: RootDocument,
   notFoundComponent: NotFound,
   errorComponent: ErrorBoundary,

@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
 import {
   batchUpdateImportDraftRowsSchema,
   continueImportDraftSchema,
@@ -7,6 +8,7 @@ import {
   importHistoryQuerySchema,
 } from '@ploutizo/validators';
 import type { AppEnv } from '@/types';
+import { NotFoundError } from '@/lib/errors';
 import { appValidator } from '@/lib/validator';
 import {
   createImportDraft,
@@ -51,7 +53,12 @@ importsRouter.post(
 
 importsRouter.get('/drafts/:id', async (c) => {
   const orgId = c.get('principal').activeHouseholdId;
-  const row = await getImportDraft(orgId, c.req.param('id'));
+  const id = c.req.param('id');
+  // Postgres rejects anything else as a server error.
+  if (!z.uuid().safeParse(id).success) {
+    throw new NotFoundError('Import draft not found.');
+  }
+  const row = await getImportDraft(orgId, id);
   return c.json({ data: row });
 });
 

@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { Users } from 'lucide-react';
-import { whenHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
+import { loadForPage } from '@/lib/data-access/loadForPage';
 import { HouseholdSettings } from '@/components/settings/HouseholdSettings';
 import {
   householdMembersQueryOptions,
@@ -21,13 +21,11 @@ export const Route = createFileRoute('/_layout/settings/household')({
     },
   },
   loader: ({ context }) =>
-    whenHouseholdLoaderReady(context, () =>
-      Promise.all([
-        context.queryClient.ensureQueryData(householdOverviewQueryOptions),
-        context.queryClient.ensureQueryData(householdMembersQueryOptions),
-        context.queryClient.ensureQueryData(orgInvitationsQueryOptions),
-        context.queryClient.ensureQueryData(householdSettingsQueryOptions),
-      ])
-    ),
+    Promise.all([
+      loadForPage(context.queryClient, householdOverviewQueryOptions),
+      loadForPage(context.queryClient, householdMembersQueryOptions),
+      loadForPage(context.queryClient, orgInvitationsQueryOptions),
+      loadForPage(context.queryClient, householdSettingsQueryOptions),
+    ]),
   component: HouseholdSettings,
 });

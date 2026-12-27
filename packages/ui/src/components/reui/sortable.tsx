@@ -6,6 +6,7 @@ import {
   isValidElement,
   useCallback,
   useContext,
+  useId,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -215,6 +216,8 @@ function Sortable<T>({
 
   return (
     <DndContext
+      // Without one, dnd-kit counts ids across server requests and hydration mismatches.
+      id={useId()}
       sensors={sensors}
       modifiers={modifiers}
       measuring={{

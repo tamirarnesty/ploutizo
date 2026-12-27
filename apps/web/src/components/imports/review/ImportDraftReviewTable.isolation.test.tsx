@@ -1,18 +1,17 @@
-import '@/lib/access/working-set-cleanup';
 import { useEffect, useState } from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account, Category, OrgMember } from '@ploutizo/validators';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import { confirmPersistIntoCollection } from '@/lib/data-access/imports/reviewPersistence';
 import {
   endImportDraftRowsCollections,
   getEffectiveImportDraftRows,
   getImportDraftRowsCollection,
 } from '@/lib/data-access/imports/getImportDraftRowsCollection';
-import { endImportDraftReviewRuntime } from '@/lib/data-access/imports/releaseImportDraftReviewRuntime';
+import { releaseImportDraftReviewRuntime } from '@/lib/data-access/imports/releaseImportDraftReviewRuntime';
 import { applyImportDraftSnapshot } from '@/lib/data-access/imports/importDraftSessionCollections';
 import { importDraftQueryKey } from '@/lib/data-access/imports/queryKeys';
 import { rederiveImportDraftWorkingCopy } from '@/lib/data-access/imports/rederiveImportDraftWorkingCopy';
@@ -118,9 +117,12 @@ const effectiveSelected = (draftId: string, rowId: string) =>
   getEffectiveImportDraftRows(draftId).find((row) => row.id === rowId)
     ?.selectedForImport;
 
+const hydratedDraftIds = new Set<string>();
+
 const hydrateDraftRows = async (draftId: string, rows: (typeof rowA)[]) => {
+  hydratedDraftIds.add(draftId);
   const draft = makeImportDraft({ id: draftId, rows });
-  getActiveQueryClient().setQueryData(importDraftQueryKey(draftId), draft);
+  getQueryClient().setQueryData(importDraftQueryKey(draftId), draft);
   applyImportDraftSnapshot(draftId, draft);
   const collection = getImportDraftRowsCollection(draftId);
   await collection.preload();
@@ -228,7 +230,7 @@ describe('ImportDraftReviewTable row isolation', () => {
   );
 
   beforeEach(() => {
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
     useImportReviewRowSpy.mockClear();
     HTMLElement.prototype.scrollIntoView = vi.fn();
   });
@@ -238,9 +240,10 @@ describe('ImportDraftReviewTable row isolation', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    endImportDraftReviewRuntime();
+    hydratedDraftIds.forEach(releaseImportDraftReviewRuntime);
+    hydratedDraftIds.clear();
     await endImportDraftRowsCollections();
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
   });
 
   it('toggles row selection on and off from the checkbox', async () => {

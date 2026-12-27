@@ -1,7 +1,6 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { dataEnvelope } from '@ploutizo/validators';
-import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 import type { UseQueryResult } from '@tanstack/react-query';
 
@@ -41,6 +40,6 @@ export const defineListQuery = <TItem>({
     queryKey,
     fetch,
     queryOptions: options,
-    useQuery: (): UseQueryResult<TItem[]> => useHouseholdQuery(options),
+    useQuery: (): UseQueryResult<TItem[]> => useQuery(options),
   };
 };

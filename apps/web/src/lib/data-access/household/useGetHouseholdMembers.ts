@@ -1,8 +1,7 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { dataEnvelope, orgMemberSchema } from '@ploutizo/validators';
 import type { OrgMember } from '@ploutizo/validators';
-import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 import type { UseQueryResult } from '@tanstack/react-query';
 
@@ -23,5 +22,5 @@ export const householdMembersQueryOptions = queryOptions({
 });
 
 export const useGetHouseholdMembers = (): UseQueryResult<OrgMember[]> => {
-  return useHouseholdQuery(householdMembersQueryOptions);
+  return useQuery(householdMembersQueryOptions);
 };

@@ -13,12 +13,14 @@ import {
 } from '@ploutizo/ui/components/empty';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ImportRequirementFailure } from '@ploutizo/types';
+import { LoadError } from '@/components/LoadError';
 import {
   IMPORT_REVIEW_PREPARE_AGAIN_MESSAGE,
   importDraftQueryKey,
   useImportReviewSession,
 } from '@/lib/data-access/imports';
 import { importDraftReviewRoute } from '@/lib/navigation';
+import { getApiErrorCode } from '@/lib/queryClient';
 import { ImportDraftReview } from './ImportDraftReview';
 import { ImportReviewAutosaveFailureNotifier } from './ImportReviewAutosaveFailureNotifier';
 import { ImportReviewLeaveGuard } from './ImportReviewLeaveGuard';
@@ -90,6 +92,13 @@ export const ImportReview = ({ draftId }: ImportReviewProps) => {
     }
 
     if (isError || !meta) {
+      // Only the API can say a draft is gone. Any other failure may pass.
+      const error = queryClient.getQueryState(
+        importDraftQueryKey(draftId)
+      )?.error;
+      if (getApiErrorCode(error) !== 'NOT_FOUND') {
+        return <LoadError label="this draft" />;
+      }
       return (
         <Empty className="min-h-[360px] border border-dashed">
           <EmptyHeader>

@@ -2,6 +2,7 @@ import { Button } from '@ploutizo/ui/components/button';
 import { Page } from '@ploutizo/ui/components/page';
 import { Text } from '@ploutizo/ui/components/text';
 import type { Category } from '@ploutizo/validators';
+import { LoadError } from '@/components/LoadError';
 import {
   useArchiveCategory,
   useGetCategories,
@@ -13,7 +14,11 @@ import { CategoryDialog } from './CategoryDialog';
 import { TagsSettingsSection } from './TagsSettingsSection';
 
 export const CategoriesSettings = () => {
-  const { data: categories = [], isLoading: catLoading } = useGetCategories();
+  const {
+    data: categories = [],
+    isLoading: catLoading,
+    isLoadingError: catLoadingError,
+  } = useGetCategories();
   const archiveCategory = useArchiveCategory();
   const reorderCategories = useReorderCategories();
   const dialog = useSettingsEntityDialog<Category>();
@@ -40,13 +45,17 @@ export const CategoriesSettings = () => {
             </Button>
           </div>
 
-          <CategoriesList
-            isLoading={catLoading}
-            categories={categories}
-            onReorder={handleReorder}
-            onEdit={dialog.openEdit}
-            onArchive={(id) => archiveCategory.mutate(id)}
-          />
+          {catLoadingError ? (
+            <LoadError label="categories" />
+          ) : (
+            <CategoriesList
+              isLoading={catLoading}
+              categories={categories}
+              onReorder={handleReorder}
+              onEdit={dialog.openEdit}
+              onArchive={(id) => archiveCategory.mutate(id)}
+            />
+          )}
         </section>
 
         <TagsSettingsSection />

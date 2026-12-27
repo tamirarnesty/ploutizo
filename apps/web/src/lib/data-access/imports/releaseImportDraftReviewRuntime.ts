@@ -1,28 +1,10 @@
-import {
-  cancelScheduledImportDraftWorkingCopyRederive,
-  endImportDraftWorkingCopyRederive,
-} from './importDraftRowOptimisticPatch';
-import {
-  clearAllImportDraftReviewRuntimes,
-  deleteImportDraftReviewRuntime,
-} from './importDraftReviewRuntime';
-import {
-  getReviewPersistence,
-  releaseAllReviewPersistence,
-} from './reviewPersistence';
-import { endImportReviewEvaluations } from './importReviewEvaluations';
+import { cancelScheduledImportDraftWorkingCopyRederive } from './importDraftRowOptimisticPatch';
+import { deleteImportDraftReviewRuntime } from './importDraftReviewRuntime';
+import { getReviewPersistence } from './reviewPersistence';
 
 /** Review persistence, evaluations, and debounced rederive for one draft. */
 export const releaseImportDraftReviewRuntime = (draftId: string) => {
   cancelScheduledImportDraftWorkingCopyRederive(draftId);
   getReviewPersistence(draftId).release();
   deleteImportDraftReviewRuntime(draftId);
-};
-
-/** Household / working-set switch: clear all draft review runtime state. */
-export const endImportDraftReviewRuntime = () => {
-  releaseAllReviewPersistence();
-  endImportDraftWorkingCopyRederive();
-  endImportReviewEvaluations();
-  clearAllImportDraftReviewRuntimes();
 };

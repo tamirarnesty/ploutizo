@@ -1,7 +1,6 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { dataEnvelope, householdOverviewSchema } from '@ploutizo/validators';
 import type { HouseholdOverview } from '@ploutizo/validators';
-import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 import type { UseQueryResult } from '@tanstack/react-query';
 
@@ -23,5 +22,5 @@ export const householdOverviewQueryOptions = queryOptions({
 
 export const useGetHouseholdOverview =
   (): UseQueryResult<HouseholdOverview> => {
-    return useHouseholdQuery(householdOverviewQueryOptions);
+    return useQuery(householdOverviewQueryOptions);
   };

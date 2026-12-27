@@ -1,13 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
-import { usePageSizeStore } from '@/lib/prefs';
-import type { PageSizeScope } from '@/lib/prefs';
+import { persistPageSize, usePageSize } from '@/lib/prefs/pageSize';
+import type { PageSizeScope } from '@/lib/prefs/pageSize';
 import type { PaginationState, Updater } from '@tanstack/react-table';
 
-const useStoredPageSize = (scope: PageSizeScope) =>
-  usePageSizeStore((state) => state.pageSizes[scope]);
-
 export const usePersistedPageSize = (scope: PageSizeScope) => {
-  const pageSize = useStoredPageSize(scope);
+  const pageSize = usePageSize(scope);
   const [pageIndex, setPageIndex] = useState(0);
 
   const pagination = useMemo(
@@ -22,7 +19,7 @@ export const usePersistedPageSize = (scope: PageSizeScope) => {
           ? updater({ pageIndex, pageSize })
           : updater;
       if (next.pageSize !== pageSize) {
-        usePageSizeStore.getState().setPageSize(scope, next.pageSize);
+        persistPageSize(scope, next.pageSize);
       }
       setPageIndex(next.pageIndex);
     },
@@ -33,11 +30,11 @@ export const usePersistedPageSize = (scope: PageSizeScope) => {
 };
 
 export const useTablePageSize = (scope: PageSizeScope) => {
-  const pageSize = useStoredPageSize(scope);
+  const pageSize = usePageSize(scope);
 
   const setPageSize = useCallback(
     (nextPageSize: number) => {
-      usePageSizeStore.getState().setPageSize(scope, nextPageSize);
+      persistPageSize(scope, nextPageSize);
     },
     [scope]
   );

@@ -19,6 +19,8 @@ export const RootDocument = ({ children }: { children: ReactNode }) => {
           <meta key={meta.media} {...meta} />
         ))}
         <HeadContent />
+        {/* Paint the page once, with all its content, instead of growing as HTML arrives. */}
+        <link rel="expect" href="#page-end" blocking="render" />
         <ScriptOnce>{TIME_ZONE_SCRIPT}</ScriptOnce>
       </head>
       <body>
@@ -41,6 +43,7 @@ export const RootDocument = ({ children }: { children: ReactNode }) => {
             </TooltipProvider>
           </HotkeysProvider>
         </ThemeProvider>
+        <div id="page-end" hidden />
         <Scripts />
       </body>
     </html>

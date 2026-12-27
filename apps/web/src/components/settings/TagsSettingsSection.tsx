@@ -15,6 +15,7 @@ import {
   ComboboxValue,
   useComboboxAnchor,
 } from '@ploutizo/ui/components/combobox';
+import { LoadError } from '@/components/LoadError';
 import {
   useArchiveTag,
   useCreateTag,
@@ -22,7 +23,7 @@ import {
 } from '@/lib/data-access/tags';
 
 export const TagsSettingsSection = () => {
-  const { data: tags = [], isLoading } = useGetTags();
+  const { data: tags = [], isLoading, isLoadingError } = useGetTags();
   const archiveTag = useArchiveTag();
   const createTag = useCreateTag();
   const anchor = useComboboxAnchor();
@@ -39,7 +40,9 @@ export const TagsSettingsSection = () => {
         Tags
       </Text>
 
-      {isLoading ? (
+      {isLoadingError ? (
+        <LoadError label="tags" />
+      ) : isLoading ? (
         <Skeleton className="h-9" />
       ) : (
         <form.Subscribe selector={(s) => s.values.inputValue}>

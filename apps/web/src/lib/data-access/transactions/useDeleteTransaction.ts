@@ -1,7 +1,6 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { TransactionListResponse } from '@ploutizo/validators';
 import { invalidateSpendQueries } from '@/lib/data-access/invalidateSpendQueries';
-import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import { apiSend } from '@/lib/queryClient';
 import { transactionsQueryRootKey } from './useGetTransactions';
 import type { QueryKey } from '@tanstack/react-query';
@@ -10,7 +9,7 @@ type Snapshot = [QueryKey, TransactionListResponse | undefined][];
 
 export const useDeleteTransaction = () => {
   const qc = useQueryClient();
-  return useHouseholdMutation({
+  return useMutation({
     mutationFn: (id: string) =>
       apiSend(`/api/transactions/${id}`, {
         method: 'DELETE',

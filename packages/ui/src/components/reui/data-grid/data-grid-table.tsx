@@ -85,6 +85,10 @@ const assignRef = <T,>(ref: Ref<T> | undefined, value: T | null) => {
   (ref as { current: T | null }).current = value;
 };
 
+/** `100cqw` is the width of `DataGridContainer`, so the server's HTML already fills it. */
+const getDataGridFillSize = (totalSize: number) =>
+  `max(0px, 100cqw - ${totalSize}px)`;
+
 const getDataGridTableFillMeasurementTarget = (
   node: HTMLElement
 ): HTMLElement => {
@@ -188,10 +192,9 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
   // Live mode moves only the resized columns' variables, so the table and
   // viewport widths and the fill strip have to move with them, or
   // table-layout: fixed spreads the difference across every column until
-  // the commit. Each is written in the exact form the commit render and
-  // syncFillWidth produce, so the handover at release is seamless. A
-  // standalone virtual viewport is the scroll container at width auto, and
-  // keeps it.
+  // the commit. Each is written in the exact form the commit render produces,
+  // so the handover at release is seamless. A standalone virtual viewport is
+  // the scroll container at width auto, and keeps it.
   const liveViewportElement =
     liveTableElement?.closest<HTMLElement>(
       '[data-slot="data-grid-table-viewport"]'
@@ -297,36 +300,33 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
 
     if (liveTableElement) {
       let totalSize = totalSizeStart;
-      columnSizingStart.forEach(([columnId, headerSize]) => {
-        const nextSize = nextColumnSizing[columnId];
-        if (typeof nextSize !== 'number') return;
-        totalSize += nextSize - headerSize;
+      const setLiveColumnSize = (columnId: string, size: number) => {
+        if (columnId === fillColumnId) {
+          return;
+        }
         liveTableElement.style.setProperty(
           `--col-${columnId}-size`,
-          columnId === fillColumnId
-            ? `calc(${nextSize} + var(--data-grid-fill, 0))`
-            : String(nextSize)
+          String(size)
         );
         liveTableElement.style.setProperty(
           `--header-${columnId}-size`,
-          String(nextSize)
+          String(size)
         );
+      };
+      columnSizingStart.forEach(([columnId, headerSize]) => {
+        const nextSize = nextColumnSizing[columnId];
+        if (typeof nextSize !== 'number') {
+          return;
+        }
+        totalSize += nextSize - headerSize;
+        setLiveColumnSize(columnId, nextSize);
       });
       const preview = autoSize?.preview(liveContainerWidth - totalSize);
       autoSizePreview =
         preview && !(preview.columnId in nextColumnSizing) ? preview : null;
       if (autoSizePreview && preview) {
         totalSize += preview.size - preview.current;
-        liveTableElement.style.setProperty(
-          `--col-${preview.columnId}-size`,
-          preview.columnId === fillColumnId
-            ? `calc(${preview.size} + var(--data-grid-fill, 0))`
-            : String(preview.size)
-        );
-        liveTableElement.style.setProperty(
-          `--header-${preview.columnId}-size`,
-          String(preview.size)
-        );
+        setLiveColumnSize(preview.columnId, preview.size);
       }
       for (const spanningHeader of liveSpanningHeaders) {
         let size = 0;
@@ -348,12 +348,10 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
         if (liveViewportWidthIsComputed) {
           liveViewportElement.style.width = width;
         }
-        const fill = Math.max(0, liveContainerWidth - totalSize);
         liveViewportElement.style.setProperty(
           '--data-grid-fill-size',
-          `${fill}px`
+          getDataGridFillSize(totalSize)
         );
-        liveViewportElement.style.setProperty('--data-grid-fill', String(fill));
       }
     } else {
       table.setColumnResizing((old) => ({
@@ -740,14 +738,16 @@ const DataGridTableBase = ({ children }: { children: ReactNode }) => {
     const fillColumnId = table
       .getVisibleLeafColumns()
       .find((column) => column.columnDef.meta?.fillWidth)?.id;
-    const colSizes: Record<string, number | string> = {};
+    const colSizes: Record<string, number> = {};
     for (let i = 0; i < headers.length; i++) {
       const header = headers[i];
+      // With no variable the fill column's width is `auto`, so it takes
+      // whatever the other columns leave of the table.
+      if (header.column.id === fillColumnId) {
+        continue;
+      }
       colSizes[`--header-${header.id}-size`] = header.getSize();
-      colSizes[`--col-${header.column.id}-size`] =
-        header.column.id === fillColumnId
-          ? `calc(${header.column.getSize()} + var(--data-grid-fill, 0))`
-          : header.column.getSize();
+      colSizes[`--col-${header.column.id}-size`] = header.column.getSize();
     }
     return colSizes;
   }, [
@@ -850,7 +850,7 @@ const DataGridTableViewport = ({
   useDataGridAtom(table.atoms.columnSizing);
   const isColumnsResizable = !!props.tableLayout?.columnsResizable;
   const viewportNodeRef = useRef<HTMLDivElement | null>(null);
-  const fillStateRef = useRef({ containerWidth: 0, appliedFill: -1 });
+  const containerWidthRef = useRef(0);
   const stopContainerObserverRef = useRef<(() => void) | null>(null);
   // v9 hands out a new table per state change. Closing over it gave the ref
   // callback below a new identity every render, and React then detached and
@@ -862,22 +862,14 @@ const DataGridTableViewport = ({
     latestRef.current = { table, autoSize };
   });
 
-  const syncFillWidth = useCallback(() => {
+  const syncAutoSizeWidth = useCallback(() => {
     const node = viewportNodeRef.current;
     if (!node) return;
 
     const latest = latestRef.current;
-    const freeSpace =
-      fillStateRef.current.containerWidth - latest.table.getTotalSize();
-    const fillWidth = Math.max(0, freeSpace);
-
-    if (fillStateRef.current.appliedFill !== fillWidth) {
-      fillStateRef.current.appliedFill = fillWidth;
-      node.style.setProperty('--data-grid-fill-size', `${fillWidth}px`);
-      node.style.setProperty('--data-grid-fill', String(fillWidth));
-    }
-
-    latest.autoSize?.apply(freeSpace);
+    latest.autoSize?.apply(
+      containerWidthRef.current - latest.table.getTotalSize()
+    );
   }, []);
 
   const handleViewportRef = useCallback(
@@ -887,20 +879,15 @@ const DataGridTableViewport = ({
       viewportNodeRef.current = node;
       assignRef(viewportRef, node);
 
-      if (!node) return;
-
-      if (!isColumnsResizable) {
-        fillStateRef.current.appliedFill = -1;
-        node.style.removeProperty('--data-grid-fill-size');
-        node.style.removeProperty('--data-grid-fill');
+      if (!node || !isColumnsResizable) {
         return;
       }
 
       const measurementTarget = getDataGridTableFillMeasurementTarget(node);
 
       const measure = () => {
-        fillStateRef.current.containerWidth = measurementTarget.clientWidth;
-        syncFillWidth();
+        containerWidthRef.current = measurementTarget.clientWidth;
+        syncAutoSizeWidth();
       };
 
       measure();
@@ -911,12 +898,12 @@ const DataGridTableViewport = ({
         stopContainerObserverRef.current = () => observer.disconnect();
       }
     },
-    [isColumnsResizable, syncFillWidth, viewportRef]
+    [isColumnsResizable, syncAutoSizeWidth, viewportRef]
   );
 
   useLayoutEffect(() => {
     if (!isColumnsResizable) return;
-    syncFillWidth();
+    syncAutoSizeWidth();
   });
 
   return (
@@ -927,6 +914,9 @@ const DataGridTableViewport = ({
       style={{
         ...(isColumnsResizable
           ? {
+              '--data-grid-fill-size': getDataGridFillSize(
+                table.getTotalSize()
+              ),
               width: `calc(${table.getTotalSize()}px + var(--data-grid-fill-size, 0px))`,
             }
           : undefined),

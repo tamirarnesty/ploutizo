@@ -3,7 +3,7 @@ import {
   makeImportDraft,
   makeImportDraftRow,
 } from '@/components/imports/test-fixtures/importDraft';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import {
   endImportDraftRowsCollections,
   getImportDraftRowsCollection,
@@ -23,13 +23,13 @@ vi.mock('./fetchImportDraft', () => ({
 
 describe('rederiveImportDraftWorkingCopy', () => {
   beforeEach(() => {
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
     vi.mocked(fetchImportDraft).mockReset();
   });
 
   afterEach(async () => {
     await endImportDraftRowsCollections();
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
   });
 
   it('resolves same-import refund targets from batch rows without external facts', async () => {
@@ -62,7 +62,7 @@ describe('rederiveImportDraftWorkingCopy', () => {
       ],
     });
 
-    getActiveQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
+    getQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
     applyImportDraftSnapshot(draft.id, draft);
     vi.mocked(fetchImportDraft).mockResolvedValue(draft);
     const collection = getImportDraftRowsCollection(draft.id);
@@ -108,7 +108,7 @@ describe('rederiveImportDraftWorkingCopy', () => {
       ],
     });
 
-    getActiveQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
+    getQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
     applyImportDraftSnapshot(draft.id, draft);
     vi.mocked(fetchImportDraft).mockResolvedValue(draft);
     const collection = getImportDraftRowsCollection(draft.id);

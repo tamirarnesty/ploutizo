@@ -1,6 +1,7 @@
 import { clerk, clerkSetup } from '@clerk/testing/playwright';
 import { chromium, expect } from '@playwright/test';
-import { EMAIL, HOUSEHOLD } from './seed';
+import { EMAIL } from './seed';
+import { openSeededHousehold } from './sign-in';
 import type { FullConfig } from '@playwright/test';
 
 // Signs in and makes the import draft. This is global setup rather than a setup
@@ -15,16 +16,7 @@ const signInAndDraft = async (config: FullConfig) => {
   await clerkSetup();
   await page.goto('/sign-in');
   await clerk.signIn({ page, emailAddress: EMAIL });
-  await page.evaluate(async (name) => {
-    const memberships = await window.Clerk.user?.getOrganizationMemberships();
-    const seeded = memberships?.data.find(
-      ({ organization }) => organization.name === name
-    );
-    if (!seeded) {
-      throw new Error(`Not a member of "${name}". Run the seed first.`);
-    }
-    await window.Clerk.setActive({ organization: seeded.organization.id });
-  }, HOUSEHOLD);
+  await openSeededHousehold(page);
 
   // A draft left by an earlier run is reused, so reruns don't pile them up.
   await page.goto('/import');

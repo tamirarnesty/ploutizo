@@ -15,10 +15,9 @@ import type {
   ImportTargetAccount,
 } from '@ploutizo/validators';
 import { useCreateImportDraft } from '@/lib/data-access/imports';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
 import { invalidateActiveImportDraftsQuery } from '@/lib/data-access/imports/invalidateActiveImportDraftsQuery';
 import { importDraftReviewRoute } from '@/lib/navigation';
-import { getApiErrorMessage } from '@/lib/queryClient';
+import { getApiErrorMessage, getQueryClient } from '@/lib/queryClient';
 import type { ReactNode } from 'react';
 
 export type ImportUploadChooseFormatStep = {
@@ -96,7 +95,7 @@ export const ImportUploadProvider = ({
     (draftId: string) => {
       void Promise.resolve(navigate(importDraftReviewRoute(draftId))).then(
         () => {
-          invalidateActiveImportDraftsQuery(getActiveQueryClient());
+          invalidateActiveImportDraftsQuery(getQueryClient());
         }
       );
     },

@@ -1,13 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import '@/lib/access/working-set-cleanup';
 import {
   makeImportDraft,
   makeImportDraftRow,
 } from '@/components/imports/test-fixtures/importDraft';
-import {
-  getActiveQueryClient,
-  resetWorkingSetRegistryForTests,
-} from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import {
   endImportDraftRowsCollections,
   getEffectiveImportDraftRows,
@@ -35,15 +31,14 @@ const draft = makeImportDraft({
 
 describe('setImportDraftSelection', () => {
   beforeEach(() => {
-    getActiveQueryClient().clear();
-    getActiveQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
+    getQueryClient().clear();
+    getQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
     applyImportDraftSnapshot(draft.id, draft);
     vi.mocked(fetchImportDraft).mockResolvedValue(draft);
   });
 
   afterEach(async () => {
     await endImportDraftRowsCollections();
-    resetWorkingSetRegistryForTests();
   });
 
   it('updates selection in the working copy without a network call', async () => {

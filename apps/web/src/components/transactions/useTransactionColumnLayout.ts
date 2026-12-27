@@ -1,12 +1,22 @@
 import { useCallback, useMemo } from 'react';
-import { useTransactionColumnLayoutStore } from '@/lib/prefs/transactionColumnLayoutStore';
+import {
+  readCookie,
+  useCookie,
+  writeCookie,
+} from '@/lib/cookies/persistent-cookie';
 import {
   TRANSACTION_COLUMN_IDS,
+  TRANSACTION_COLUMN_ORDER_COOKIE,
   TRANSACTION_COLUMN_SIZES,
+  TRANSACTION_COLUMN_WIDTHS_COOKIE,
   isTransactionColumnLayoutCustom,
   moveTransactionColumn,
+  parseTransactionColumnOrder,
+  parseTransactionColumnWidths,
   resolveTransactionColumnOrder,
   resolveTransactionColumnWidths,
+  serializeTransactionColumnOrder,
+  serializeTransactionColumnWidths,
 } from '@/lib/prefs/transactionColumnLayout';
 import type {
   ColumnOrderState,
@@ -14,51 +24,52 @@ import type {
   Updater,
 } from '@tanstack/react-table';
 
-const commitOrder = (order: readonly string[]) => {
-  const resolved = resolveTransactionColumnOrder(order, TRANSACTION_COLUMN_IDS);
-  const stored = isTransactionColumnLayoutCustom(
-    resolved,
-    {},
-    TRANSACTION_COLUMN_IDS
-  )
-    ? resolved
-    : null;
-  useTransactionColumnLayoutStore.getState().setOrder(stored);
-};
-
-const commitWidths = (widths: ColumnSizingState) => {
-  useTransactionColumnLayoutStore
-    .getState()
-    .setWidths(
-      resolveTransactionColumnWidths(widths, TRANSACTION_COLUMN_SIZES)
-    );
-};
-
-const currentOrder = (): ColumnOrderState =>
+const orderFrom = (value: string | undefined): ColumnOrderState =>
   resolveTransactionColumnOrder(
-    useTransactionColumnLayoutStore.getState().order,
+    parseTransactionColumnOrder(value),
     TRANSACTION_COLUMN_IDS
   );
 
-const currentWidths = (): ColumnSizingState =>
+const widthsFrom = (value: string | undefined): ColumnSizingState =>
   resolveTransactionColumnWidths(
-    useTransactionColumnLayoutStore.getState().widths,
+    parseTransactionColumnWidths(value),
     TRANSACTION_COLUMN_SIZES
   );
 
-export const useTransactionColumnLayout = () => {
-  const storedOrder = useTransactionColumnLayoutStore((state) => state.order);
-  const storedWidths = useTransactionColumnLayoutStore((state) => state.widths);
+const commitOrder = (order: readonly string[]) => {
+  const resolved = resolveTransactionColumnOrder(order, TRANSACTION_COLUMN_IDS);
+  const isCustom = isTransactionColumnLayoutCustom(
+    resolved,
+    {},
+    TRANSACTION_COLUMN_IDS
+  );
+  writeCookie(
+    TRANSACTION_COLUMN_ORDER_COOKIE,
+    isCustom ? serializeTransactionColumnOrder(resolved) : ''
+  );
+};
 
-  const columnOrder = useMemo(
-    () => resolveTransactionColumnOrder(storedOrder, TRANSACTION_COLUMN_IDS),
-    [storedOrder]
+const commitWidths = (widths: ColumnSizingState) => {
+  writeCookie(
+    TRANSACTION_COLUMN_WIDTHS_COOKIE,
+    serializeTransactionColumnWidths(
+      resolveTransactionColumnWidths(widths, TRANSACTION_COLUMN_SIZES)
+    )
   );
-  const columnSizing = useMemo(
-    () =>
-      resolveTransactionColumnWidths(storedWidths, TRANSACTION_COLUMN_SIZES),
-    [storedWidths]
-  );
+};
+
+const currentOrder = () =>
+  orderFrom(readCookie(TRANSACTION_COLUMN_ORDER_COOKIE));
+
+const currentWidths = () =>
+  widthsFrom(readCookie(TRANSACTION_COLUMN_WIDTHS_COOKIE));
+
+export const useTransactionColumnLayout = () => {
+  const storedOrder = useCookie(TRANSACTION_COLUMN_ORDER_COOKIE);
+  const storedWidths = useCookie(TRANSACTION_COLUMN_WIDTHS_COOKIE);
+
+  const columnOrder = useMemo(() => orderFrom(storedOrder), [storedOrder]);
+  const columnSizing = useMemo(() => widthsFrom(storedWidths), [storedWidths]);
   const isCustom = isTransactionColumnLayoutCustom(
     columnOrder,
     columnSizing,
@@ -84,15 +95,12 @@ export const useTransactionColumnLayout = () => {
   );
 
   const moveColumn = useCallback((activeId: string, overId: string) => {
-    const current = resolveTransactionColumnOrder(
-      useTransactionColumnLayoutStore.getState().order,
-      TRANSACTION_COLUMN_IDS
-    );
-    commitOrder(moveTransactionColumn(current, activeId, overId));
+    commitOrder(moveTransactionColumn(currentOrder(), activeId, overId));
   }, []);
 
   const reset = useCallback(() => {
-    useTransactionColumnLayoutStore.getState().reset();
+    commitOrder(TRANSACTION_COLUMN_IDS);
+    commitWidths({});
   }, []);
 
   return {

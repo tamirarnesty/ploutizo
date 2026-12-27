@@ -169,4 +169,20 @@ describe('HouseholdSettingsForm', () => {
     ).toBeInTheDocument();
     expect(mocks.mutate).not.toHaveBeenCalled();
   });
+
+  it('offers nothing to save when the stored settings fail to load', () => {
+    mocks.getHouseholdSettings.mockReturnValue({
+      isLoading: false,
+      isLoadingError: true,
+    });
+
+    render(<HouseholdSettingsForm />);
+
+    expect(
+      screen.getByText(/couldn.t load household settings/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /save changes/i })
+    ).not.toBeInTheDocument();
+  });
 });

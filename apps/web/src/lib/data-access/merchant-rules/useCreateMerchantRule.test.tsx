@@ -1,21 +1,10 @@
-import '@/lib/access/working-set-cleanup';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MerchantRule } from '@ploutizo/validators';
-import {
-  getActiveQueryClient,
-  resetWorkingSetRegistryForTests,
-} from '@/lib/access/working-set-registry';
+import { apiFetch, getQueryClient } from '@/lib/queryClient';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
-import { apiFetch } from '@/lib/queryClient';
 import { useCreateMerchantRule } from './useCreateMerchantRule';
 import { merchantRulesQueryKey } from './useGetMerchantRules';
-
-vi.mock('@/lib/access/access-context', async () => {
-  const { householdAccessProviderMock } =
-    await import('@/test/householdAccessMock');
-  return householdAccessProviderMock;
-});
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -49,12 +38,12 @@ const createBody = {
 
 describe('useCreateMerchantRule', () => {
   afterEach(() => {
-    resetWorkingSetRegistryForTests();
     vi.mocked(apiFetch).mockReset();
+    getQueryClient().clear();
   });
 
   it('appends the created rule to a loaded list and still invalidates on settle', async () => {
-    const qc = getActiveQueryClient();
+    const qc = getQueryClient();
     qc.setQueryData(merchantRulesQueryKey, [existingRule]);
     const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
     vi.mocked(apiFetch).mockResolvedValue({ data: createdRule } as never);
@@ -77,7 +66,7 @@ describe('useCreateMerchantRule', () => {
   });
 
   it('writes nothing when the list has not loaded, leaving the settle refetch to populate it', async () => {
-    const qc = getActiveQueryClient();
+    const qc = getQueryClient();
     const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
     vi.mocked(apiFetch).mockResolvedValue({ data: createdRule } as never);
 

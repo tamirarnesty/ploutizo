@@ -1,8 +1,7 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { dataEnvelope, importTargetAccountSchema } from '@ploutizo/validators';
 import type { ImportTargetAccount } from '@ploutizo/validators';
-import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 import { importTargetsQueryKey } from './queryKeys';
 import type { UseQueryResult } from '@tanstack/react-query';
@@ -26,5 +25,5 @@ export const importTargetsQueryOptions = queryOptions({
 export const useGetImportTargets = (): UseQueryResult<
   ImportTargetAccount[]
 > => {
-  return useHouseholdQuery(importTargetsQueryOptions);
+  return useQuery(importTargetsQueryOptions);
 };

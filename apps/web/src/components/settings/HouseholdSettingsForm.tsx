@@ -28,6 +28,7 @@ import {
   useEntityForm,
 } from '@/lib/forms/useEntityForm';
 import { FormSubmitError } from '@/components/FormSubmitError';
+import { LoadError } from '@/components/LoadError';
 import { CurrencyInput } from '@/components/currency/CurrencyInput';
 import {
   useGetHouseholdSettings,
@@ -250,7 +251,12 @@ const HouseholdSettingsFormFields = ({
 };
 
 export const HouseholdSettingsForm = () => {
-  const { data, isLoading } = useGetHouseholdSettings();
+  const { data, isLoading, isLoadingError } = useGetHouseholdSettings();
+
+  // Saving a form drawn from defaults would overwrite the stored settings.
+  if (isLoadingError) {
+    return <LoadError label="household settings" />;
+  }
 
   if (isLoading) {
     return <Skeleton className="h-9 w-48" />;

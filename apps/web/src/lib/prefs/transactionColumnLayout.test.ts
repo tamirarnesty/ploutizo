@@ -5,9 +5,12 @@ import {
   TRANSACTION_COLUMN_SIZES,
   isTransactionColumnLayoutCustom,
   moveTransactionColumn,
-  parseStoredTransactionColumnLayout,
+  parseTransactionColumnOrder,
+  parseTransactionColumnWidths,
   resolveTransactionColumnOrder,
   resolveTransactionColumnWidths,
+  serializeTransactionColumnOrder,
+  serializeTransactionColumnWidths,
 } from './transactionColumnLayout';
 
 const ids = [...TRANSACTION_COLUMN_IDS];
@@ -73,40 +76,26 @@ describe('transactionColumnLayout', () => {
     ]);
   });
 
-  it('falls back to the default sequence and widths when the save cannot be read', () => {
-    expect(parseStoredTransactionColumnLayout(null)).toEqual({
-      order: null,
-      widths: {},
-    });
-    expect(parseStoredTransactionColumnLayout('not-json')).toEqual({
-      order: null,
-      widths: {},
-    });
+  it('falls back to the default sequence and widths when the cookies are missing or damaged', () => {
+    expect(parseTransactionColumnOrder(undefined)).toBeNull();
+    expect(parseTransactionColumnOrder('')).toBeNull();
+    expect(parseTransactionColumnWidths(undefined)).toEqual({});
     expect(
-      parseStoredTransactionColumnLayout(
-        JSON.stringify({ order: 'date', widths: [] })
-      )
-    ).toEqual({ order: null, widths: {} });
+      parseTransactionColumnWidths('date~type:wide~amount:4~:~tags:')
+    ).toEqual({});
   });
 
-  it('keeps a readable sequence and drops widths that are not usable', () => {
+  it('reads back a saved sequence and widths', () => {
     expect(
-      parseStoredTransactionColumnLayout(
-        JSON.stringify({
-          order: ['amount', 'date'],
-          widths: {
-            date: 180,
-            amount: 4,
-            actions: 80,
-            gone: 90,
-            type: 'wide',
-          },
-        })
+      parseTransactionColumnOrder(
+        serializeTransactionColumnOrder(['amount', 'date'])
       )
-    ).toEqual({
-      order: ['amount', 'date'],
-      widths: { date: 180, actions: 80, gone: 90 },
-    });
+    ).toEqual(['amount', 'date']);
+    expect(
+      parseTransactionColumnWidths(
+        serializeTransactionColumnWidths({ date: 180.5, amount: 90 })
+      )
+    ).toEqual({ date: 180.5, amount: 90 });
     expect(
       resolveTransactionColumnWidths(
         { date: 180, gone: 90, amount: TRANSACTION_COLUMN_SIZES.amount },

@@ -2,10 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import type { ImportDraftRowEvaluation } from '@ploutizo/utils';
 import type { ImportReviewRow, ImportRowStatus } from '@ploutizo/types';
-import {
-  eachImportDraftReviewRuntime,
-  getImportDraftReviewRuntime,
-} from './importDraftReviewRuntime';
+import { getImportDraftReviewRuntime } from './importDraftReviewRuntime';
 
 export const publishImportReviewEvaluations = (
   draftId: string,
@@ -104,13 +101,6 @@ export const subscribeImportReviewEvaluations = (
   return () => {
     runtime.evaluationListeners.delete(listener);
   };
-};
-
-export const endImportReviewEvaluations = () => {
-  eachImportDraftReviewRuntime((runtime) => {
-    runtime.evaluations = new Map();
-    runtime.evaluationListeners.clear();
-  });
 };
 
 /** Per-row evaluation subscription shared by the review context and row cells. */

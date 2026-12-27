@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { History } from 'lucide-react';
-import { whenHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
 import { importHistoryInfiniteQueryOptions } from '@/lib/data-access/imports';
+import { loadInfiniteForPage } from '@/lib/data-access/loadForPage';
 import { ImportHistoryPage } from '../../components/imports/hub/ImportHistoryPage';
 
 export const Route = createFileRoute('/_layout/import/history')({
@@ -14,10 +14,6 @@ export const Route = createFileRoute('/_layout/import/history')({
     },
   },
   loader: ({ context }) =>
-    whenHouseholdLoaderReady(context, () =>
-      context.queryClient.prefetchInfiniteQuery(
-        importHistoryInfiniteQueryOptions
-      )
-    ),
+    loadInfiniteForPage(context.queryClient, importHistoryInfiniteQueryOptions),
   component: ImportHistoryPage,
 });

@@ -1,17 +1,10 @@
-import '@/lib/access/working-set-cleanup';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImportCompletedResult } from '@ploutizo/validators';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 import { fetchFinalizeImportDraft } from './fetchFinalizeImportDraft';
 import { useFinalizeImportDraft } from './useFinalizeImportDraft';
-
-vi.mock('@/lib/access/access-context', async () => {
-  const { householdAccessProviderMock } =
-    await import('@/test/householdAccessMock');
-  return householdAccessProviderMock;
-});
 
 const toastMocks = vi.hoisted(() => ({
   loading: vi.fn(),
@@ -77,7 +70,7 @@ const completedResult: ImportCompletedResult = {
 
 describe('useFinalizeImportDraft', () => {
   beforeEach(() => {
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
     vi.clearAllMocks();
     vi.mocked(fetchFinalizeImportDraft).mockReset();
   });

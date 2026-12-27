@@ -11,6 +11,7 @@ import {
 } from '@ploutizo/ui/components/empty';
 import { Text } from '@ploutizo/ui/components/text';
 import { Page } from '@ploutizo/ui/components/page';
+import { LoadError } from '@/components/LoadError';
 import { PageHeader } from '@/components/PageHeader';
 import {
   useDiscardImportDraft,
@@ -74,10 +75,7 @@ export const Import = () => {
     return (
       <Page>
         <PageHeader title="Import" />
-        <Text variant="error">
-          Couldn&apos;t load import targets. Check your connection and try
-          again.
-        </Text>
+        <LoadError label="import targets" />
       </Page>
     );
   }
@@ -107,10 +105,7 @@ export const Import = () => {
           Active drafts
         </Text>
         {draftsError ? (
-          <Text variant="error">
-            Couldn&apos;t load active drafts. Check your connection and try
-            again.
-          </Text>
+          <LoadError label="active drafts" />
         ) : (
           <ImportDraftList
             drafts={activeDrafts}
@@ -137,10 +132,7 @@ export const Import = () => {
           </Button>
         </div>
         {historyError ? (
-          <Text variant="error">
-            Couldn&apos;t load import history. Check your connection and try
-            again.
-          </Text>
+          <LoadError label="import history" />
         ) : (
           <ImportHistoryList history={history} isLoading={historyLoading} />
         )}

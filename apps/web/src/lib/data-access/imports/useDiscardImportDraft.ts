@@ -1,6 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ImportDraftSummary } from '@ploutizo/validators';
-import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import { apiSend } from '@/lib/queryClient';
 import { cancelImportDraftQueryFetches } from './cancelImportDraftQueryFetches';
 import { releaseImportDraftSession } from './releaseImportDraftSession';
@@ -8,7 +7,7 @@ import { activeImportDraftsQueryKey, importHistoryQueryKey } from './queryKeys';
 
 export const useDiscardImportDraft = () => {
   const qc = useQueryClient();
-  return useHouseholdMutation({
+  return useMutation({
     mutationFn: (id: string) =>
       apiSend(`/api/imports/drafts/${id}`, {
         method: 'DELETE',

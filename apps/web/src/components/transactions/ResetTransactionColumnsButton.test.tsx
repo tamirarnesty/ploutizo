@@ -2,18 +2,17 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
-import { TRANSACTION_COLUMN_LAYOUT_STORAGE_KEY } from '@/lib/prefs/transactionColumnLayout';
+import { readCookie, writeCookie } from '@/lib/cookies/persistent-cookie';
 import {
-  ensureTransactionColumnLayoutHydrated,
-  useTransactionColumnLayoutStore,
-} from '@/lib/prefs/transactionColumnLayoutStore';
+  TRANSACTION_COLUMN_ORDER_COOKIE,
+  TRANSACTION_COLUMN_WIDTHS_COOKIE,
+} from '@/lib/prefs/transactionColumnLayout';
 import { ResetTransactionColumnsButton } from './ResetTransactionColumnsButton';
 
 describe('ResetTransactionColumnsButton', () => {
-  beforeEach(async () => {
-    localStorage.removeItem(TRANSACTION_COLUMN_LAYOUT_STORAGE_KEY);
-    await ensureTransactionColumnLayoutHydrated();
-    useTransactionColumnLayoutStore.getState().reset();
+  beforeEach(() => {
+    writeCookie(TRANSACTION_COLUMN_ORDER_COOKIE, '');
+    writeCookie(TRANSACTION_COLUMN_WIDTHS_COOKIE, '');
   });
 
   it('stays hidden when the table is still on the default layout', () => {
@@ -29,8 +28,8 @@ describe('ResetTransactionColumnsButton', () => {
 
   it('clears a customized sequence and widths', async () => {
     const user = userEvent.setup();
-    useTransactionColumnLayoutStore.getState().setOrder(['amount', 'date']);
-    useTransactionColumnLayoutStore.getState().setWidths({ date: 180 });
+    writeCookie(TRANSACTION_COLUMN_ORDER_COOKIE, 'amount~date');
+    writeCookie(TRANSACTION_COLUMN_WIDTHS_COOKIE, 'date:180');
     render(
       <TooltipProvider delay={0}>
         <ResetTransactionColumnsButton />
@@ -42,8 +41,7 @@ describe('ResetTransactionColumnsButton', () => {
     expect(
       screen.queryByRole('button', { name: 'Reset columns' })
     ).not.toBeInTheDocument();
-    expect(
-      localStorage.getItem(TRANSACTION_COLUMN_LAYOUT_STORAGE_KEY)
-    ).toBeNull();
+    expect(readCookie(TRANSACTION_COLUMN_ORDER_COOKIE)).toBe('');
+    expect(readCookie(TRANSACTION_COLUMN_WIDTHS_COOKIE)).toBe('');
   });
 });

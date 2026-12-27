@@ -5,7 +5,7 @@ import { ActiveFilterChips } from '@ploutizo/ui/components/active-filter-chips';
 import { Badge } from '@ploutizo/ui/components/badge';
 import { Button } from '@ploutizo/ui/components/button';
 import { useIsMobile } from '@ploutizo/ui/hooks/use-mobile';
-import { useToday } from '@ploutizo/ui/hooks/use-today';
+import { useVisitorToday } from '@/lib/time-zone/useVisitorToday';
 import { TransactionFilterSearch } from './TransactionFilterSearch';
 import { TransactionFiltersSheet } from './TransactionFiltersSheet';
 import { TransactionsDesktopFilterControls } from './TransactionsDesktopFilterControls';
@@ -39,7 +39,7 @@ export const TransactionsFilterBar = ({
 }: TransactionsFilterBarProps) => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const today = useToday();
+  const today = useVisitorToday();
 
   const [openField, setOpenField] = useState<TransactionFilterField | null>(
     null

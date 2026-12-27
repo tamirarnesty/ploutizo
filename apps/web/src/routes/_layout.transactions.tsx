@@ -1,12 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { Wallet } from 'lucide-react';
 import type { RouterContext } from '@/router';
-import { whenHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
+import { loadForPage } from '@/lib/data-access/loadForPage';
 import { accountsQueryOptions } from '@/lib/data-access/accounts';
 import { categoriesQueryOptions } from '@/lib/data-access/categories';
 import { householdMembersQueryOptions } from '@/lib/data-access/household';
-import { ensurePageSizeHydrated, usePageSizeStore } from '@/lib/prefs';
-import { ensureTransactionColumnLayoutHydrated } from '@/lib/prefs/transactionColumnLayoutStore';
+import { readPageSize } from '@/lib/prefs/pageSize';
 import { tagsQueryOptions } from '@/lib/data-access/tags';
 import { transactionsQueryOptions } from '@/lib/data-access/transactions';
 import { Transactions } from '../components/transactions/Transactions';
@@ -16,29 +15,22 @@ import {
 } from '../components/transactions/transactionSearch';
 import type { TransactionSearch } from '../components/transactions/transactionSearch';
 
-const loadTransactions = async (
-  context: RouterContext,
+const loadTransactions = (
+  { queryClient }: RouterContext,
   search: TransactionSearch
-) => {
-  await Promise.all([
-    ensurePageSizeHydrated(),
-    ensureTransactionColumnLayoutHydrated(),
+) =>
+  Promise.all([
+    loadForPage(
+      queryClient,
+      transactionsQueryOptions(
+        buildTransactionQueryParams(search, readPageSize('transactions'))
+      )
+    ),
+    loadForPage(queryClient, accountsQueryOptions()),
+    loadForPage(queryClient, categoriesQueryOptions),
+    loadForPage(queryClient, householdMembersQueryOptions),
+    loadForPage(queryClient, tagsQueryOptions),
   ]);
-  await whenHouseholdLoaderReady(context, () => {
-    const limit = usePageSizeStore.getState().pageSizes.transactions;
-    const transactionParams = buildTransactionQueryParams(search, limit);
-
-    return Promise.all([
-      context.queryClient.ensureQueryData(
-        transactionsQueryOptions(transactionParams)
-      ),
-      context.queryClient.ensureQueryData(accountsQueryOptions()),
-      context.queryClient.ensureQueryData(categoriesQueryOptions),
-      context.queryClient.ensureQueryData(householdMembersQueryOptions),
-      context.queryClient.ensureQueryData(tagsQueryOptions),
-    ]);
-  });
-};
 
 export const Route = createFileRoute('/_layout/transactions')({
   staticData: {

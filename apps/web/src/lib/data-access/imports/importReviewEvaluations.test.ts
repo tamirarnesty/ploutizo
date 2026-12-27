@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ImportDraftRowEvaluation } from '@ploutizo/utils';
 import {
-  endImportReviewEvaluations,
   getImportReviewRowEvaluation,
   publishImportReviewEvaluations,
   subscribeImportReviewEvaluations,
 } from './importReviewEvaluations';
+import { deleteImportDraftReviewRuntime } from './importDraftReviewRuntime';
 
 const evaluation = (
   overrides: Partial<ImportDraftRowEvaluation> = {}
@@ -21,7 +21,7 @@ const evaluation = (
 
 describe('importReviewEvaluations', () => {
   afterEach(() => {
-    endImportReviewEvaluations();
+    deleteImportDraftReviewRuntime('draft_1');
   });
 
   it('reuses stable evaluation object references when unchanged', () => {

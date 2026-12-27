@@ -1,6 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { invalidateSpendQueries } from '@/lib/data-access/invalidateSpendQueries';
-import { useHouseholdMutation } from '@/lib/data-access/useHouseholdQuery';
 import { apiSend } from '@/lib/queryClient';
 
 // body: unknown is intentional — payload is produced by toApiPayload in useTransactionForm,
@@ -8,7 +7,7 @@ import { apiSend } from '@/lib/queryClient';
 // This hook is a thin transport layer and does not re-validate.
 export const useUpdateTransaction = (id: string) => {
   const qc = useQueryClient();
-  return useHouseholdMutation({
+  return useMutation({
     mutationFn: (body: unknown) =>
       apiSend(`/api/transactions/${id}`, {
         method: 'PATCH',

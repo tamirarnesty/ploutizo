@@ -5,14 +5,14 @@ import {
 } from '@tanstack/react-router';
 import { SidebarInset, SidebarProvider } from '@ploutizo/ui/components/sidebar';
 import { cn } from '@ploutizo/ui/lib/utils';
-import { BearerReadinessBoundary } from '@/lib/access';
 import { enforceAccessPolicy } from '@/lib/access/enforce-access-policy';
-import { whenHouseholdLoaderReady } from '@/lib/access/household-loader-ready';
 import { readCookie } from '@/lib/cookies/persistent-cookie';
 import { CommandPaletteProvider } from '@/lib/command';
-import { activeImportDraftsQueryOptions } from '@/lib/data-access/imports';
 import { resolveMainContentLayout } from '@/lib/layout/main-content-layout';
-import { visitorTimeZone } from '@/lib/time-zone/visitor-time-zone';
+import {
+  calendarDateIn,
+  visitorTimeZone,
+} from '@/lib/time-zone/visitor-time-zone';
 import { AppSidebar } from '../components/AppSidebar';
 import { TopBar } from '../components/TopBar';
 import { useThemeKeyboardShortcut } from '../hooks/useThemeKeyboardShortcut';
@@ -45,9 +45,7 @@ const LayoutShell = () => {
                   mainContentLayout === 'viewport' && 'overflow-hidden'
                 )}
               >
-                <BearerReadinessBoundary>
-                  <Outlet />
-                </BearerReadinessBoundary>
+                <Outlet />
               </main>
             </SidebarInset>
           </div>
@@ -59,15 +57,11 @@ const LayoutShell = () => {
 
 export const Route = createFileRoute('/_layout')({
   beforeLoad: async ({ context, location }) => {
-    await enforceAccessPolicy(context, 'active-household', location.href);
-    // Worked out here so hydration formats dates in the zone the server used.
-    return { timeZone: visitorTimeZone() };
+    await enforceAccessPolicy(context, 'active-household', location);
+    // Worked out here so hydration uses the zone and day the server drew with.
+    const timeZone = visitorTimeZone();
+    return { timeZone, today: calendarDateIn(timeZone) };
   },
-  loader: async ({ context }) => {
-    await whenHouseholdLoaderReady(context, () =>
-      context.queryClient.ensureQueryData(activeImportDraftsQueryOptions)
-    );
-    return readCookie('sidebar_state') !== 'false';
-  },
+  loader: () => readCookie('sidebar_state') !== 'false',
   component: LayoutShell,
 });

@@ -1,8 +1,11 @@
-import { keepPreviousData, queryOptions } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+} from '@tanstack/react-query';
 import { dashboardOverviewResponseSchema } from '@ploutizo/validators';
 import type { ResolvedDashboardPeriod } from '@ploutizo/utils/dashboard-period';
 import type { GetDashboardOverviewResponse } from '@ploutizo/validators';
-import { useHouseholdQuery } from '@/lib/data-access/useHouseholdQuery';
 import { apiFetch } from '@/lib/queryClient';
 import type { UseQueryResult } from '@tanstack/react-query';
 
@@ -43,4 +46,4 @@ export const dashboardOverviewQueryOptions = (
 export const useGetDashboardOverview = (
   period: ResolvedDashboardPeriod
 ): UseQueryResult<GetDashboardOverviewResponse> =>
-  useHouseholdQuery(dashboardOverviewQueryOptions(period));
+  useQuery(dashboardOverviewQueryOptions(period));

@@ -3,6 +3,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Button } from '@ploutizo/ui/components/button';
 import { Page } from '@ploutizo/ui/components/page';
 import type { TransactionRow } from '@ploutizo/validators';
+import { LoadError } from '@/components/LoadError';
 import { PageHeader } from '@/components/PageHeader';
 import { useGetTransactions } from '@/lib/data-access/transactions';
 import { useGetAccounts } from '@/lib/data-access/accounts';
@@ -28,9 +29,11 @@ export const Transactions = () => {
 
   // Fire ALL queries at top level — no waterfalls (vercel-react-best-practices)
   const transactionQueryParams = buildTransactionQueryParams(search, limit);
-  const { data: txData, isLoading } = useGetTransactions(
-    transactionQueryParams
-  );
+  const {
+    data: txData,
+    isLoading,
+    isLoadingError,
+  } = useGetTransactions(transactionQueryParams);
 
   const { data: accounts } = useGetAccounts();
   const { data: categories } = useGetCategories();
@@ -154,23 +157,27 @@ export const Transactions = () => {
         referenceData={filterReferenceData}
       />
 
-      <TransactionsTable
-        transactions={transactions}
-        total={total}
-        isLoading={isLoading}
-        page={page}
-        limit={limit}
-        sort={sort}
-        order={order}
-        onPageChange={handlePageChange}
-        onLimitChange={handleLimitChange}
-        onSortChange={handleSortChange}
-        onFilteredEmpty={hasActiveFilters(search)}
-        onClearFilters={handleClearAllNarrowing}
-        onAddTransaction={handleAddClick}
-        onEdit={handleEdit}
-        onOpenOriginal={handleOpenOriginal}
-      />
+      {isLoadingError ? (
+        <LoadError label="transactions" />
+      ) : (
+        <TransactionsTable
+          transactions={transactions}
+          total={total}
+          isLoading={isLoading}
+          page={page}
+          limit={limit}
+          sort={sort}
+          order={order}
+          onPageChange={handlePageChange}
+          onLimitChange={handleLimitChange}
+          onSortChange={handleSortChange}
+          onFilteredEmpty={hasActiveFilters(search)}
+          onClearFilters={handleClearAllNarrowing}
+          onAddTransaction={handleAddClick}
+          onEdit={handleEdit}
+          onOpenOriginal={handleOpenOriginal}
+        />
+      )}
     </Page>
   );
 };

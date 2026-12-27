@@ -4,7 +4,7 @@ import {
   makeImportDraft,
   makeImportDraftRow,
 } from '@/components/imports/test-fixtures/importDraft';
-import { getActiveQueryClient } from '@/lib/access/working-set-registry';
+import { getQueryClient } from '@/lib/queryClient';
 import {
   importMatchTransactionIdForDraft,
   sanitizeImportMatchPatch,
@@ -43,12 +43,12 @@ describe('importMatchTargetOnAccount', () => {
   });
 
   beforeEach(() => {
-    getActiveQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
+    getQueryClient().setQueryData(importDraftQueryKey(draft.id), draft);
     applyImportDraftSnapshot(draft.id, draft);
   });
 
   afterEach(() => {
-    getActiveQueryClient().clear();
+    getQueryClient().clear();
   });
 
   it('allows same-account match ids and rejects cross-account or unknown ids', () => {

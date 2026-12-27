@@ -47,12 +47,12 @@ export default [
             {
               name: 'localStorage',
               message:
-                'Direct localStorage access. Use a typed store from src/lib/prefs so keys, serialization, and SSR behavior stay in one place.',
+                'Direct localStorage access. Keep preferences in cookies with lib/cookies/persistent-cookie, so the server renders them too.',
             },
             {
               name: 'sessionStorage',
               message:
-                'Direct sessionStorage access. Use sessionPref from src/lib/prefs for sessionStorage preferences.',
+                'Direct sessionStorage access. Keep preferences in cookies with lib/cookies/persistent-cookie, so the server renders them too.',
             },
           ],
           checkGlobalObject: true,
@@ -171,12 +171,12 @@ export default [
               name: '@clerk/tanstack-react-start',
               importNames: ['auth'],
               message:
-                'auth() is not isomorphic. Use getHouseholdBearer from lib/access.',
+                'auth() is not isomorphic. Read it through lib/access/resolve.server.',
             },
             {
               name: '@clerk/tanstack-react-start/server',
               message:
-                'Clerk server auth() is not isomorphic. Use getHouseholdBearer from lib/access.',
+                'Clerk server auth() is not isomorphic. Read it through lib/access/resolve.server.',
             },
           ],
           patterns: serverDbPatterns,
@@ -192,32 +192,6 @@ export default [
     },
   },
   {
-    files: ['src/lib/data-access/**/*.ts', 'src/lib/data-access/**/*.tsx'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: '@tanstack/react-query',
-              importNames: ['useQuery', 'useInfiniteQuery', 'useMutation'],
-              message:
-                'Use useHouseholdQuery, useHouseholdInfiniteQuery, or useHouseholdMutation from useHouseholdQuery.ts.',
-            },
-          ],
-          patterns: serverDbPatterns,
-        },
-      ],
-    },
-  },
-  {
-    files: ['src/lib/data-access/useHouseholdQuery.ts'],
-    rules: {
-      // Direct react-query use is sanctioned here; the db ban still applies.
-      'no-restricted-imports': ['error', { patterns: serverDbPatterns }],
-    },
-  },
-  {
     // apiFetch/apiSend (queryClient) and the list-query signal fetch are the only sanctioned fetch sites.
     // Whole-rule exemption: these files contain no JSX fields or overlay mocks for the other selectors to guard.
     files: ['src/lib/queryClient.ts', 'src/lib/data-access/defineListQuery.ts'],
@@ -226,8 +200,8 @@ export default [
     },
   },
   {
-    // Typed storage stores (and tests that stub/assert the underlying storage) own direct access.
-    files: ['src/lib/prefs/**/*.{ts,tsx}', ...testFiles],
+    // Tests stub and assert the underlying storage.
+    files: testFiles,
     rules: {
       'no-restricted-globals': 'off',
     },
