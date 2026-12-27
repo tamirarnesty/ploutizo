@@ -33,14 +33,11 @@ export const settleFormSchema = z.object({
   amountDollars: settleAmountDollarsFieldSchema.refine(
     (v) => dollarsToCents(v) >= 1,
     {
-      message: 'Amount must be at least $0.01.',
+      message: 'Enter an amount of at least $0.01.',
     }
   ),
-  sourceAccountId: z.string().min(1, 'Select a source account.'),
-  date: z
-    .string()
-    .min(1, 'Date is required.')
-    .refine(isValidIsoDateOnly, 'Enter a valid date (YYYY-MM-DD).'),
+  sourceAccountId: z.string().min(1, 'Choose the account you paid from.'),
+  date: z.string().refine(isValidIsoDateOnly, 'Choose a date.'),
   notes: z
     .string()
     .max(1000, 'Notes must be 1000 characters or fewer.')

@@ -7,6 +7,7 @@ import { apiSend } from '@/lib/queryClient';
 // Settlement POST creates a transaction row — invalidate both settlements and
 // transactions so card balances and the transactions table stay in sync without a refresh.
 // The created row is not used, so the body is not read.
+// The settle dialog shows a failure itself.
 export const useCreateSettlement = () => {
   const qc = useQueryClient();
   return useMutation({
@@ -18,9 +19,6 @@ export const useCreateSettlement = () => {
     onSuccess: () => {
       toast.success('Settlement recorded');
       invalidateSpendQueries(qc);
-    },
-    onError: () => {
-      toast.error('Failed to record settlement. Try again.');
     },
   });
 };

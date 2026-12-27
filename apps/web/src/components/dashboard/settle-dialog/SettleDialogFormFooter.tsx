@@ -6,14 +6,14 @@ import { dollarsToCents, formatCurrency } from '@ploutizo/utils/currency';
 
 export type SettleDialogFormFooterProps = {
   onClose: () => void;
-  submitError: unknown;
+  hasFailed: boolean;
   isSubmitting: boolean;
   amountDollars: number;
 };
 
 export const SettleDialogFormFooter = ({
   onClose,
-  submitError,
+  hasFailed,
   isSubmitting,
   amountDollars,
 }: SettleDialogFormFooterProps) => {
@@ -26,8 +26,10 @@ export const SettleDialogFormFooter = ({
   return (
     <DialogFooter className="mt-6 sm:justify-between">
       <div aria-live="polite" className="min-w-0 flex-1">
-        {submitError ? (
-          <Text variant="error">{String(submitError)}</Text>
+        {hasFailed ? (
+          <Text variant="error">
+            Couldn't record the settlement. Try again.
+          </Text>
         ) : null}
       </div>
       <div className="flex shrink-0 gap-2">
