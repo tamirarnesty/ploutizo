@@ -1,7 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { AreaError } from './AreaError';
 
-/** Stands in for a page that failed to load or draw. The frame around it stays. */
+/** Stands in for a page inside the frame. Pages without the frame use `ErrorBoundary`. */
 export const PageError = () => {
   const router = useRouter();
 

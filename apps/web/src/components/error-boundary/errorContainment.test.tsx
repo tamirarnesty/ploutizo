@@ -236,6 +236,18 @@ describe.each([
   });
 });
 
+it.each(['/', '/onboarding', '/sign-in', '/sign-up'])(
+  'takes the whole screen when %s fails, as it has no frame',
+  async (path) => {
+    broken.add('the session');
+    await openPage(path);
+
+    expect(
+      screen.getByRole('heading', { name: 'Something went wrong' })
+    ).toBeInTheDocument();
+  }
+);
+
 it('takes the whole screen when the frame itself fails, until retried', async () => {
   broken.add('the session');
   await openPage('/accounts');

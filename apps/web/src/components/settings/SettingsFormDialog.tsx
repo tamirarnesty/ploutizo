@@ -32,7 +32,7 @@ export const SettingsFormDialog = ({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <AreaBoundary key={formKey} label="this form">
-        <div>{children}</div>
+        {children}
       </AreaBoundary>
     </DialogContent>
   </Dialog>

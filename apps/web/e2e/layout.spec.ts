@@ -105,7 +105,7 @@ test.describe('dashboard charts', () => {
   });
 });
 
-test('a dashboard card that fails keeps its place', async ({
+test('a dashboard card that fails keeps every card in its column', async ({
   page,
   browser,
   viewport,

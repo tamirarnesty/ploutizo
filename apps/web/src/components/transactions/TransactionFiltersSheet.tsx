@@ -287,7 +287,7 @@ export const TransactionFiltersSheet = ({
           <SheetTitle>Filters</SheetTitle>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto pb-2">
-          <AreaBoundary label="filters">
+          <AreaBoundary label="filters" resetKey={search}>
             <FilterSections
               search={search}
               options={options}
