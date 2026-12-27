@@ -87,14 +87,25 @@ describe('InviteMemberForm', () => {
     }
   );
 
-  it('says the invite could not be sent when the network fails', async () => {
+  it('sends the same email again after the network fails', async () => {
     const { user, email, send } = renderForm();
-    apiSend.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    apiSend
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce();
 
     await user.type(email, 'grace@example.com');
     await user.click(send);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Couldn't send the invite. Try again."
+    );
+
+    await user.click(send);
+    await waitFor(() => expect(email).toHaveValue(''));
+    expect(apiSend).toHaveBeenCalledTimes(2);
+    expect(apiSend.mock.calls[1]).toEqual(apiSend.mock.calls[0]);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+      'Invite sent to grace@example.com.'
     );
   });
 
