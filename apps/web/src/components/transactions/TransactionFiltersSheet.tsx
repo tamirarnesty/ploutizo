@@ -110,7 +110,7 @@ const OptionChecklist = ({
 }) => {
   const { selected, toggle } = useOptimisticSelection(state.values, onChange);
   const selectedSet = new Set(selected);
-  const firstListedRef = useRef<HTMLButtonElement>(null);
+  const afterRetryRef = useRef<HTMLButtonElement>(null);
 
   return (
     <div className="py-1">
@@ -125,7 +125,9 @@ const OptionChecklist = ({
             <OptionRow
               key={option.value}
               ref={
-                option.value === state.firstListed ? firstListedRef : undefined
+                option.value === state.focusAfterRetry
+                  ? afterRetryRef
+                  : undefined
               }
               label={option.label}
               icon={option.icon}
@@ -134,7 +136,7 @@ const OptionChecklist = ({
             />
           ))}
           {group.unloaded ? (
-            <UnloadedList {...group.unloaded} controlRef={firstListedRef} />
+            <UnloadedList {...group.unloaded} controlRef={afterRetryRef} />
           ) : null}
         </div>
       ))}

@@ -84,7 +84,7 @@ export const TransactionMultiSelectFilter = ({
     onChange
   );
   const selectedSet = new Set(selected);
-  const firstListedRef = useRef<HTMLDivElement>(null);
+  const afterRetryRef = useRef<HTMLDivElement>(null);
 
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
@@ -108,8 +108,8 @@ export const TransactionMultiSelectFilter = ({
                 <DropdownMenuCheckboxItem
                   key={option.value}
                   ref={
-                    option.value === state.firstListed
-                      ? firstListedRef
+                    option.value === state.focusAfterRetry
+                      ? afterRetryRef
                       : undefined
                   }
                   checked={selectedSet.has(option.value)}
@@ -126,7 +126,7 @@ export const TransactionMultiSelectFilter = ({
               {group.unloaded ? (
                 <UnloadedListItem
                   {...group.unloaded}
-                  controlRef={firstListedRef}
+                  controlRef={afterRetryRef}
                 />
               ) : null}
             </DropdownMenuGroup>

@@ -57,7 +57,7 @@ const buildSelection = (
   values: string[],
   groups: TransactionFilterOptionGroup[],
   status: ListStatus,
-  firstListed: string | undefined
+  firstListed?: string
 ): SelectionFilterState => {
   const labels = new Map(
     groups.flatMap((group) =>
@@ -73,7 +73,12 @@ const buildSelection = (
   for (const value of values) {
     if (!labels.has(value)) labels.set(value, unresolved);
   }
-  return { values, groups, labels, firstListed };
+  return {
+    values,
+    groups,
+    labels,
+    focusAfterRetry: firstListed ?? groups[0]?.options[0]?.value,
+  };
 };
 
 export const useTransactionFilterOptions = (
@@ -187,12 +192,7 @@ export const useTransactionFilterOptions = (
     };
     return {
       type: selectionFor('type', TYPE_GROUPS, 'success'),
-      account: selectionFor(
-        'account',
-        accountGroups,
-        accounts.status,
-        accountGroups[0]?.options[0]?.value
-      ),
+      account: selectionFor('account', accountGroups, accounts.status),
       assignee: selectionFor(
         'assignee',
         assigneeGroups,

@@ -231,6 +231,33 @@ describe('Transactions filters when a list fails to load', () => {
     }
   );
 
+  it.each([
+    { path: '/api/categories', title: 'Category', fixed: 'Uncategorized' },
+    { path: '/api/tags', title: 'Tags', fixed: 'No tags' },
+  ])(
+    'focuses $fixed in the filter sheet when a retry finds an empty list',
+    async ({ path, title, fixed }) => {
+      const user = userEvent.setup();
+      fakeListApi.lists[path] = [];
+      fakeListApi.failing.add(path);
+      renderPage();
+
+      await user.click(screen.getByRole('button', { name: 'Filters' }));
+      const sheet = await screen.findByRole('dialog');
+      await user.click(
+        within(sheet).getByRole('button', { name: new RegExp(`^${title}`) })
+      );
+      fakeListApi.failing.clear();
+      await user.click(
+        await within(sheet).findByRole('button', { name: /^Try again/ })
+      );
+
+      await waitFor(() =>
+        expect(within(sheet).getByRole('button', { name: fixed })).toHaveFocus()
+      );
+    }
+  );
+
   it('names a set filter as failed, and leaves the other filters alone', async () => {
     routerMocks.search = { categoryId: 'cat_1', accountId: 'acct-checking' };
     fakeListApi.failing.add('/api/categories');
