@@ -79,4 +79,20 @@ describe('RuleForm', () => {
     await user.type(pattern, 'B');
     expect(pattern).toHaveAccessibleDescription('');
   });
+
+  it('lets a rejected pattern be saved once the match type makes it right', async () => {
+    sendRule.mockRejectedValueOnce({ error: { code: 'INVALID_REGEX' } });
+    const { user, pattern, save } = renderForm(regexRule);
+    await user.click(save);
+    await vi.waitFor(() =>
+      expect(pattern).toHaveAccessibleDescription(INVALID)
+    );
+    expect(save).toBeDisabled();
+
+    const [matchType] = screen.getAllByRole('combobox');
+    await user.click(matchType);
+    await user.click(await screen.findByRole('option', { name: 'Contains' }));
+    expect(pattern).toHaveAccessibleDescription('');
+    expect(save).toBeEnabled();
+  });
 });

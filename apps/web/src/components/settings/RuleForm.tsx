@@ -72,8 +72,10 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
 
   // The pattern is checked when leaving the field. Once it has a message, a
   // change checks it again, so the message goes as soon as the pattern is right.
+  // That includes a pattern the server rejected, which is stored on submit.
   const recheckPattern = () => {
-    if (form.getFieldMeta('pattern')?.errorMap.onBlur) {
+    const errors = form.getFieldMeta('pattern')?.errorMap;
+    if (errors?.onBlur || errors?.onSubmit) {
       void form.validateField('pattern', 'blur');
     }
   };

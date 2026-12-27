@@ -67,3 +67,30 @@ it('drops the messages that a new account type makes wrong, and saves', async ()
   await user.click(save);
   await waitFor(() => expect(sendAccount).toHaveBeenCalledOnce());
 });
+
+it('describes the owners each time focus comes back, until one is chosen', async () => {
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AccountForm account={mockAccount()} onClose={vi.fn()} />
+    </QueryClientProvider>
+  );
+  // The fake list makes Ada an owner, so leave the account with nobody.
+  const ada = await screen.findByRole('button', { name: /ada/i });
+  await user.click(ada);
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+  await waitFor(() => expect(ada).toHaveFocus());
+  const owners = screen.getByRole('group', { name: 'Owners' });
+  expect(owners).toContainElement(ada);
+  expect(owners).toHaveAccessibleDescription('Choose at least one owner.');
+
+  await user.tab();
+  expect(ada).not.toHaveFocus();
+  await user.tab({ shift: true });
+  expect(ada).toHaveFocus();
+  expect(owners).toHaveAccessibleDescription('Choose at least one owner.');
+
+  await user.keyboard(' ');
+  expect(owners).toHaveAccessibleDescription('');
+});
