@@ -198,9 +198,9 @@ const noHtmlEntities = {
     const check = (node, quoteLength) => {
       const start = node.range[0] + quoteLength;
       const text = sourceCode.text.slice(start, node.range[1] - quoteLength);
-      // The parser decodes real entities, so unchanged text such as "AT&T;" has none.
-      if (node.value === text) return;
       for (const { 0: entity, index } of text.matchAll(HTML_ENTITY)) {
+        // The parser decodes real entities, so a match still in the value is plain text, as in "AT&T;".
+        if (node.value.includes(entity)) continue;
         context.report({
           loc: {
             start: sourceCode.getLocFromIndex(start + index),

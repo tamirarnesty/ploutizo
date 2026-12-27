@@ -172,6 +172,13 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
     }
   });
 
+  it('reports only the real entity next to a plain ampersand', () => {
+    const found = ruleIds(
+      'export const A = () => <p>AT&T; can&apos;t load</p>;'
+    ).filter((ruleId) => ruleId === 'ploutizo/no-html-entities');
+    expect(found).toHaveLength(1);
+  });
+
   it('allows plain ampersands, escapes and entities in ordinary strings', () => {
     for (const code of [
       "export const A = () => <p>Couldn't load “fees & charges”, AT&T; retry</p>;",
