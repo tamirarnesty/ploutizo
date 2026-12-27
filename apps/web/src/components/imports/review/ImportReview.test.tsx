@@ -84,6 +84,7 @@ vi.mock('@/lib/data-access/categories', () => ({
 const membersMocks = vi.hoisted(() => ({ isPending: false }));
 
 vi.mock('@/lib/data-access/household', () => ({
+  useGetHouseholdSettings: () => ({ isLoadingError: false }),
   useGetHouseholdMembers: () => ({
     isPending: membersMocks.isPending,
     data: membersMocks.isPending

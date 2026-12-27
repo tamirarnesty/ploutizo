@@ -24,6 +24,8 @@ import {
   useUpdateMerchantRule,
 } from '@/lib/data-access/merchant-rules';
 import { useGetCategories } from '@/lib/data-access/categories';
+import { getListStatus } from '@/lib/data-access/listStatus';
+import { CategorySelect } from '@/components/categories/CategorySelect';
 import {
   MATCH_TYPE_LABELS,
   isMerchantRuleMatchType,
@@ -36,7 +38,7 @@ interface RuleFormProps {
 
 export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
   const isEditing = rule !== null;
-  const { data: categories = [] } = useGetCategories();
+  const categoriesQuery = useGetCategories();
   const createRule = useCreateMerchantRule();
   const updateRule = useUpdateMerchantRule(rule?.id ?? '');
 
@@ -169,38 +171,27 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
           {(field) => (
             <Field>
               <FieldLabel>Category (optional)</FieldLabel>
-              <Select
+              <CategorySelect
+                categories={categoriesQuery.data ?? []}
+                status={getListStatus(categoriesQuery)}
+                onRetry={() => void categoriesQuery.refetch()}
                 value={field.state.value ?? ''}
-                onValueChange={(v) => field.handleChange(v === '' ? null : v)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue>
-                    {(v: string) =>
-                      v ? (
-                        (categories.find((c) => c.id === v)?.name ?? v)
-                      ) : (
-                        <Text
-                          as="span"
-                          variant="body-sm"
-                          className="text-muted-foreground"
-                        >
-                          No category
-                        </Text>
-                      )
-                    }
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {/* NO SelectItem with value="" — Radix throws at runtime */}
-                    {categories.map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+                onValueChange={field.handleChange}
+                triggerClassName="w-full"
+                placeholder={
+                  field.state.value ? (
+                    'Unavailable category'
+                  ) : (
+                    <Text
+                      as="span"
+                      variant="body-sm"
+                      className="text-muted-foreground"
+                    >
+                      No category
+                    </Text>
+                  )
+                }
+              />
             </Field>
           )}
         </form.AppField>

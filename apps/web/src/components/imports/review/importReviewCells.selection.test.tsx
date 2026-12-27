@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type { Category } from '@ploutizo/validators';
 import { makeImportDraftRow } from '../test-fixtures/importDraft';
+import { loadedLists } from '../test-fixtures/loadedLists';
 import { ImportDraftReviewProvider } from './ImportDraftReviewContext';
 import { ImportReviewSelectionCell } from './importReviewCells';
 import { ImportReviewRowScopeFixture } from './ImportReviewRowScope';
@@ -25,6 +26,7 @@ const renderSelectionCell = (row: ImportReviewRow) => {
   render(
     <TooltipProvider delay={0}>
       <ImportDraftReviewProvider
+        {...loadedLists}
         draftId={row.batchId}
         cardAccountId="99999999-9999-4999-8999-999999999999"
         accounts={[]}

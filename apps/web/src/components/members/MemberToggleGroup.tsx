@@ -3,12 +3,17 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@ploutizo/ui/components/toggle-group';
+import { Text } from '@ploutizo/ui/components/text';
 import { memberFullLabel, memberShortLabel } from '@ploutizo/utils';
 import type { OrgMember } from '@ploutizo/validators';
+import { ListLoadError } from '@/components/ListLoadError';
+import type { ListStatus } from '@/lib/data-access/listStatus';
 import { UserAvatar } from './UserAvatar';
 
 interface MemberToggleGroupProps {
   members: OrgMember[];
+  status: ListStatus;
+  onRetry: () => void;
   value: string[];
   onChange: (ids: string[]) => void;
   multiple?: boolean;
@@ -19,6 +24,8 @@ interface MemberToggleGroupProps {
 
 export const MemberToggleGroup = ({
   members,
+  status,
+  onRetry,
   value,
   onChange,
   multiple = true,
@@ -31,6 +38,22 @@ export const MemberToggleGroup = ({
     if (!multiple && newIds.length === 0 && value.length > 0) return;
     onChange(newIds);
   };
+
+  // Both stand-ins are as tall as one row of toggles.
+  if (status === 'error') {
+    return <ListLoadError label="members" onRetry={onRetry} className="h-9" />;
+  }
+
+  if (status === 'pending') {
+    return (
+      <Text
+        variant="body-sm"
+        className="flex h-9 items-center text-muted-foreground"
+      >
+        Loading members…
+      </Text>
+    );
+  }
 
   return (
     <ToggleGroup

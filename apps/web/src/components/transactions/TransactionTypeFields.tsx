@@ -9,10 +9,13 @@ import {
 } from '@ploutizo/ui/components/select';
 import { getTransactionTypePolicy } from '@ploutizo/utils/transaction-policy';
 import type { Account, Category } from '@ploutizo/validators';
+import type { ListStatus } from '@/lib/data-access/listStatus';
+import { CategorySelect } from '@/components/categories/CategorySelect';
 import { ExpenseFields } from './ExpenseFields';
 import { RefundLinker } from './RefundLinker';
 import { getTransactionFormTypeChangePatch } from './getTransactionFormTypeChange';
 import { TRANSACTION_TYPE_OPTIONS } from './transactionTypes';
+import type { ExpenseFieldsProps } from './ExpenseFields';
 import type { TransactionFormInstance } from './hooks/useTransactionForm';
 import type { TransactionFormValues } from './types';
 
@@ -36,6 +39,8 @@ interface TransactionTypeFieldsProps {
   form: TransactionFormInstance;
   accounts: Account[];
   categories: Category[];
+  categoriesStatus: ListStatus;
+  refetchCategories: () => void;
   /** Called after any type-switch, before field clears. Plan 06 passes () => setIsDescriptionUnlocked(false). */
   onTypeChange?: () => void;
 }
@@ -117,10 +122,9 @@ const TypeSelectField = ({
 const RefundCategoryField = ({
   form,
   categories,
-}: {
-  form: TransactionFormInstance;
-  categories: Category[];
-}) => (
+  categoriesStatus,
+  refetchCategories,
+}: ExpenseFieldsProps) => (
   <form.AppField
     name="categoryId"
     validators={{
@@ -131,34 +135,14 @@ const RefundCategoryField = ({
     {(field) => (
       <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
         <FieldLabel htmlFor="tx-refund-categoryId">Category</FieldLabel>
-        <Select
-          items={categories.map((category) => ({
-            label: category.name,
-            value: category.id,
-          }))}
+        <CategorySelect
+          id="tx-refund-categoryId"
+          categories={categories}
+          status={categoriesStatus}
+          onRetry={refetchCategories}
           value={field.state.value}
-          onValueChange={(v) => {
-            if (v !== null) field.handleChange(v);
-          }}
-        >
-          <SelectTrigger id="tx-refund-categoryId">
-            <SelectValue>
-              {(selected: string) =>
-                categories.find((category) => category.id === selected)?.name ??
-                'Select category'
-              }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {categories.map((category) => (
-                <SelectItem key={category.id} value={category.id}>
-                  {category.name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
+          onValueChange={field.handleChange}
+        />
         {field.state.meta.errors.length > 0 ? (
           <FieldError errors={field.state.meta.errors} />
         ) : null}
@@ -214,19 +198,18 @@ const IncomeTypeField = ({ form }: { form: TransactionFormInstance }) => (
 
 const renderSubtypeField = (
   type: TransactionFormValues['type'],
-  form: TransactionFormInstance,
-  categories: Category[]
+  categoryProps: ExpenseFieldsProps
 ) => {
   const scalarFields = getTransactionTypePolicy(type).scalarFields;
   if (scalarFields.categoryId === 'required') {
     return type === 'refund' ? (
-      <RefundCategoryField form={form} categories={categories} />
+      <RefundCategoryField {...categoryProps} />
     ) : (
-      <ExpenseFields form={form} categories={categories} />
+      <ExpenseFields {...categoryProps} />
     );
   }
   if (scalarFields.incomeType === 'required') {
-    return <IncomeTypeField form={form} />;
+    return <IncomeTypeField form={categoryProps.form} />;
   }
   return null;
 };
@@ -235,6 +218,8 @@ export const TransactionTypeFields = ({
   form,
   accounts,
   categories,
+  categoriesStatus,
+  refetchCategories,
   onTypeChange,
 }: TransactionTypeFieldsProps) => (
   <form.Subscribe selector={(s) => s.values.type}>
@@ -259,7 +244,12 @@ export const TransactionTypeFields = ({
                 accounts={accounts}
                 onTypeChange={onTypeChange}
               />
-              {renderSubtypeField(type, form, categories)}
+              {renderSubtypeField(type, {
+                form,
+                categories,
+                categoriesStatus,
+                refetchCategories,
+              })}
             </div>
           )}
 

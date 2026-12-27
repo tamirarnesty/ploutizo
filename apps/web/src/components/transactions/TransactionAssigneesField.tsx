@@ -1,5 +1,6 @@
 import { Field, FieldError } from '@ploutizo/ui/components/field';
 import type { OrgMember, TransactionRow } from '@ploutizo/validators';
+import type { ListStatus } from '@/lib/data-access/listStatus';
 import { AssigneeSection } from './AssigneeSection';
 import { formAmountToCents } from './assigneeSplit';
 import type { TransactionFormInstance } from './hooks/useTransactionForm';
@@ -8,6 +9,8 @@ import type { AssigneeFormRow } from './types';
 interface TransactionAssigneesFieldProps {
   form: TransactionFormInstance;
   orgMembers: OrgMember[];
+  membersStatus: ListStatus;
+  refetchMembers: () => void;
   transaction: TransactionRow | null;
 }
 
@@ -15,6 +18,8 @@ interface TransactionAssigneesFieldProps {
 export const TransactionAssigneesField = ({
   form,
   orgMembers,
+  membersStatus,
+  refetchMembers,
   transaction,
 }: TransactionAssigneesFieldProps) => (
   <form.Subscribe selector={(s) => s.values.amount}>
@@ -35,6 +40,8 @@ export const TransactionAssigneesField = ({
               onChange={field.handleChange}
               amountCents={formAmountToCents(amount)}
               orgMembers={orgMembers}
+              membersStatus={membersStatus}
+              refetchMembers={refetchMembers}
               transaction={transaction}
             />
             {field.state.meta.errors.length > 0 ? (

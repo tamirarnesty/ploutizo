@@ -203,3 +203,55 @@ test.describe('signed out', () => {
       expectClerkInCardsPlace(page, path));
   }
 });
+
+test('draft review stays in place when its lists fail and load again', async ({
+  page,
+}) => {
+  await recordLayoutShifts(page);
+  let failing = true;
+  for (const path of ['categories', 'households/members']) {
+    await page.route(`**/api/${path}`, (route) =>
+      failing ? route.abort() : route.continue()
+    );
+  }
+  await page.goto(process.env.E2E_DRAFT_PATH!);
+  const table = page.getByRole('table');
+  const readRow = async () => {
+    await page.evaluate(() => document.fonts.ready);
+    return table
+      .locator('tbody tr')
+      .first()
+      .locator('td')
+      .evaluateAll((cells) =>
+        cells.map((cell) => {
+          const { x, y, width, height } = cell.getBoundingClientRect();
+          return [x, y, width, height].map(Math.round);
+        })
+      );
+  };
+  const retryCategories = table
+    .getByRole('button', { name: 'Retry loading categories' })
+    .first();
+  const retryMembers = table
+    .getByRole('button', { name: 'Retry loading members' })
+    .first();
+  await expect(retryCategories).toBeVisible();
+  await expect(retryMembers).toBeVisible();
+  // Reaching both buttons can scroll the table, so do it before measuring.
+  await retryMembers.scrollIntoViewIfNeeded();
+  const failed = await readRow();
+
+  failing = false;
+  await retryCategories.dispatchEvent('click');
+  await retryMembers.dispatchEvent('click');
+  await expect(
+    table.getByRole('combobox', { name: /^Category for/ }).first()
+  ).toBeEnabled();
+  await expect(
+    table.getByRole('button', { name: 'Ada Lovelace' }).first()
+  ).toBeVisible();
+
+  expect(await readRow()).toEqual(failed);
+  const { total, moved } = await readLayoutShift(page);
+  expect(total, `layout shift, moved: ${moved}`).toBeLessThanOrEqual(MAX_SHIFT);
+});
