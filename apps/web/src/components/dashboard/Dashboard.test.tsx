@@ -16,7 +16,15 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { Toaster } from '@ploutizo/ui/components/sonner';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
@@ -967,6 +975,53 @@ describe('Dashboard', () => {
     await waitFor(() =>
       expect(screen.queryByText(OUT_OF_DATE)).not.toBeInTheDocument()
     );
+  });
+
+  it('closes the out-of-date message on leaving the dashboard', async () => {
+    const user = userEvent.setup();
+    const router = await renderDashboard();
+    await screen.findByText('Visa');
+    failingPaths.add(SETTLEMENTS_PATH);
+    await user.click(refreshButton());
+    await screen.findByText(OUT_OF_DATE);
+
+    await act(() => router.navigate({ to: '/' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText(OUT_OF_DATE)).not.toBeInTheDocument()
+    );
+  });
+
+  it('shows no out-of-date message on another page when a refresh was still running', async () => {
+    const showError = vi.spyOn(toast, 'error');
+    onTestFinished(() => showError.mockRestore());
+    const user = userEvent.setup();
+    const router = await renderDashboard();
+    await screen.findByText('Visa');
+    await refreshSettled();
+    failingPaths.add(SETTLEMENTS_PATH);
+    // The settlements fail while the transactions are still loading.
+    const answer = fetchMock.getMockImplementation()!;
+    onTestFinished(() => void fetchMock.mockImplementation(answer));
+    let release = () => {};
+    fetchMock.mockImplementation(async (input) => {
+      if (String(input).includes(TRANSACTIONS_PATH)) {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
+      return answer(input);
+    });
+    await user.click(refreshButton());
+    await waitFor(() => expect(requestCount(SETTLEMENTS_PATH)).toBe(2));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    await act(() => router.navigate({ to: '/' }));
+    release();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(screen.getByText('Home')).toBeInTheDocument();
+    expect(showError).not.toHaveBeenCalled();
   });
 
   it('dismisses the out-of-date message, and shows it again after another failure', async () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import { Page } from '@ploutizo/ui/components/page';
 import type { OrgMember } from '@ploutizo/validators';
@@ -86,6 +86,14 @@ export const Dashboard = () => {
     setDialogOpen(false);
   }, []);
 
+  const isOpen = useRef(false);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
+
   const handleRefresh = useCallback(() => {
     void Promise.all([
       refetchOverview(),
@@ -94,7 +102,7 @@ export const Dashboard = () => {
       refetchRecentTransactions(),
     ]).then((results) => {
       // A failed refetch keeps cached data on screen, so flag it as out of date.
-      if (results.some((r) => r.isRefetchError)) {
+      if (isOpen.current && results.some((r) => r.isRefetchError)) {
         toast.error('Refresh failed.', {
           id: OUT_OF_DATE_TOAST_ID,
           description: 'The dashboard may be out of date.',
@@ -110,9 +118,13 @@ export const Dashboard = () => {
     refetchRecentTransactions,
   ]);
 
-  // Any later load can bring the data up to date, not only Refresh.
+  // Any later load can bring the data up to date, not only Refresh. Closes on
+  // leaving too, as other pages can't tell when that happens.
   useEffect(() => {
-    if (!isOutOfDate) toast.dismiss(OUT_OF_DATE_TOAST_ID);
+    if (!isOutOfDate) return;
+    return () => {
+      toast.dismiss(OUT_OF_DATE_TOAST_ID);
+    };
   }, [isOutOfDate]);
 
   const refresh = useMemo(
