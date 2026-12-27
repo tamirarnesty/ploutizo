@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { RotateCwIcon } from 'lucide-react';
 import { useStore } from '@tanstack/react-form';
 import { useDebouncer } from '@tanstack/react-pacer';
 import { Field, FieldLabel } from '@ploutizo/ui/components/field';
@@ -11,6 +12,7 @@ import {
   ComboboxList,
 } from '@ploutizo/ui/components/combobox';
 import { Spinner } from '@ploutizo/ui/components/spinner';
+import { Text } from '@ploutizo/ui/components/text';
 import { formatCurrency } from '@ploutizo/utils/currency';
 import type { TransactionRow } from '@ploutizo/validators';
 import {
@@ -30,6 +32,11 @@ import type { TransactionFormInstance } from './hooks/useTransactionForm';
 export interface RefundLinkerProps {
   form: TransactionFormInstance;
 }
+
+/** Value of the "Try again" option, which no transaction's label can be. */
+const RETRY_VALUE = '__retry__';
+
+const EMPTY_RESULTS: TransactionRow[] = [];
 
 /** Stable unique key used as Combobox value for selection matching */
 const buildLabel = (tx: TransactionRow) =>
@@ -57,20 +64,23 @@ export const RefundLinker = ({ form }: RefundLinkerProps) => {
   const inputValue =
     draftInput ?? (selectedTx ? buildDisplayName(selectedTx) : '');
 
-  const { data: recentExpensesResponse } = useGetTransactions({
+  const recentQuery = useGetTransactions({
     page: 1,
     limit: 10,
     sort: 'date',
     order: 'desc',
     type: 'expense',
   });
-  const recentExpenses = recentExpensesResponse?.data ?? [];
+  const searchQuery = useSearchTransactions(debouncedQuery, 'expense');
 
-  const { data: searchResults = [], isLoading: searching } =
-    useSearchTransactions(debouncedQuery, 'expense');
-
-  const displayedResults =
-    debouncedQuery.length >= 2 ? searchResults : recentExpenses;
+  const isSearch = debouncedQuery.length >= 2;
+  const results = isSearch ? searchQuery.data : recentQuery.data?.data;
+  const { isFetchedAfterMount, isFetching, refetch } = isSearch
+    ? searchQuery
+    : recentQuery;
+  // Stays true while it tries again, so the message and option stay in place.
+  const hasFailed = !results && isFetchedAfterMount;
+  const displayedResults = results ?? EMPTY_RESULTS;
 
   // label → tx map for O(1) lookup in onValueChange
   const resultsByLabel = React.useMemo(
@@ -86,7 +96,13 @@ export const RefundLinker = ({ form }: RefundLinkerProps) => {
           <Combobox
             value={selectedTx ? buildLabel(selectedTx) : null}
             inputValue={inputValue}
-            onValueChange={(label: string | null) => {
+            onValueChange={(label: string | null, eventDetails) => {
+              if (label === RETRY_VALUE) {
+                // Not a choice: the list stays open and the typed text stays.
+                eventDetails.cancel();
+                void refetch();
+                return;
+              }
               if (label) {
                 const tx = resultsByLabel.get(label);
                 if (tx) {
@@ -146,12 +162,27 @@ export const RefundLinker = ({ form }: RefundLinkerProps) => {
               autoComplete="off"
             />
             <ComboboxContent>
-              {searching ? (
+              {!results && !hasFailed ? (
                 <div className="flex justify-center py-2">
                   <Spinner />
                 </div>
               ) : null}
+              {hasFailed ? (
+                <ComboboxEmpty className="justify-start px-1.5 pb-1">
+                  <Text as="span" variant="error">
+                    {isSearch
+                      ? "Couldn't search transactions"
+                      : "Couldn't load recent transactions"}
+                  </Text>
+                </ComboboxEmpty>
+              ) : null}
               <ComboboxList>
+                {hasFailed ? (
+                  <ComboboxItem value={RETRY_VALUE}>
+                    {isFetching ? <Spinner /> : <RotateCwIcon />}
+                    Try again
+                  </ComboboxItem>
+                ) : null}
                 {displayedResults.map((tx) => (
                   <ComboboxItem key={tx.id} value={buildLabel(tx)}>
                     <div className="flex w-full min-w-0 flex-col gap-0.5 py-0.5">
@@ -176,10 +207,10 @@ export const RefundLinker = ({ form }: RefundLinkerProps) => {
                     </div>
                   </ComboboxItem>
                 ))}
-                {/* Only show empty state when not loading — never show spinner + empty together */}
-                {displayedResults.length === 0 && !searching ? (
+                {/* Only for a request that worked, never while loading or after a failure */}
+                {results?.length === 0 ? (
                   <ComboboxEmpty>
-                    {debouncedQuery.length >= 2
+                    {isSearch
                       ? 'No matching transactions found.'
                       : 'No recent expense transactions found.'}
                   </ComboboxEmpty>

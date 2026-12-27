@@ -1,4 +1,5 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
+import { RotateCwIcon } from 'lucide-react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import {
   Command,
@@ -9,6 +10,8 @@ import {
   CommandItem,
   CommandList,
 } from '@ploutizo/ui/components/command';
+import { LoadingButton } from '@ploutizo/ui/components/loading-button';
+import { Text } from '@ploutizo/ui/components/text';
 
 import type { ImportDraftSummary } from '@ploutizo/validators';
 import type { CommandDefinition } from '@/lib/command/types';
@@ -17,14 +20,17 @@ import { getCommandGroups } from '@/lib/command/getCommandGroups';
 import { useCommandPalette } from '@/lib/command/useCommandPalette';
 import { useGetImportDrafts } from '@/lib/data-access/imports';
 import { importDraftReviewRoute } from '@/lib/navigation';
+import type { RefObject } from 'react';
 
 const EMPTY_IMPORT_DRAFTS: readonly ImportDraftSummary[] = [];
 
 const CommandPaletteContent = ({
   drafts,
+  inputRef,
   onRun,
 }: {
   drafts: readonly ImportDraftSummary[];
+  inputRef: RefObject<HTMLInputElement | null>;
   onRun: (command: CommandDefinition) => void;
 }) => {
   const router = useRouter();
@@ -35,7 +41,7 @@ const CommandPaletteContent = ({
 
   return (
     <Command>
-      <CommandInput placeholder="Type a command or search..." />
+      <CommandInput ref={inputRef} placeholder="Type a command or search..." />
       <CommandList>
         <CommandEmpty>No results found.</CommandEmpty>
         {commandGroups.map((group) => (
@@ -63,10 +69,51 @@ const CommandPaletteContent = ({
   );
 };
 
+/**
+ * Below the commands rather than among them, so Enter never runs it in place of
+ * a command and a search never hides it.
+ */
+const DraftsLoadError = ({
+  isRetrying,
+  onRetry,
+}: {
+  isRetrying: boolean;
+  onRetry: () => void;
+}) => (
+  <div className="flex items-center gap-1 border-t px-3 py-1.5">
+    <Text as="span" variant="error" role="alert">
+      Couldn't load import drafts
+    </Text>
+    <LoadingButton
+      type="button"
+      variant="ghost"
+      size="xs"
+      icon={<RotateCwIcon />}
+      loading={isRetrying}
+      focusableWhenDisabled
+      onClick={onRetry}
+    >
+      Try again
+    </LoadingButton>
+  </div>
+);
+
 export const CommandPalette = () => {
   const { open, setOpen } = useCommandPalette();
   const navigate = useNavigate();
-  const draftsQuery = useGetImportDrafts({ enabled: open });
+  const {
+    data: drafts,
+    isFetchedAfterMount,
+    isFetching,
+    refetch,
+  } = useGetImportDrafts({ enabled: open });
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const loadDraftsAgain = async () => {
+    const { data } = await refetch();
+    // The button is gone once the drafts load, so its focus goes to the search.
+    if (data) inputRef.current?.focus();
+  };
 
   const runCommand = useCallback(
     (command: CommandDefinition) => {
@@ -84,9 +131,16 @@ export const CommandPalette = () => {
     <CommandDialog open={open} onOpenChange={setOpen}>
       <AreaBoundary label="commands">
         <CommandPaletteContent
-          drafts={draftsQuery.data ?? EMPTY_IMPORT_DRAFTS}
+          drafts={drafts ?? EMPTY_IMPORT_DRAFTS}
+          inputRef={inputRef}
           onRun={runCommand}
         />
+        {!drafts && isFetchedAfterMount ? (
+          <DraftsLoadError
+            isRetrying={isFetching}
+            onRetry={() => void loadDraftsAgain()}
+          />
+        ) : null}
       </AreaBoundary>
     </CommandDialog>
   );
