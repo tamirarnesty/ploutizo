@@ -25,7 +25,7 @@ type DashboardHeaderProps = {
   isRefreshing: boolean;
 };
 
-/** One Refresh for the whole page — individual cards never own a refresh control. */
+/** One Refresh for the whole page. A failed card's message offers the same one. */
 export const DashboardHeader = ({
   periodSelection,
   period,

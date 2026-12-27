@@ -11,13 +11,13 @@ import type { ReactNode } from 'react';
 
 type DashboardLiveCardProps = {
   title: string;
+  /** Lowercase noun phrase for the error message, e.g. "card balances". */
+  label: string;
   description?: string;
   /** Right-hand header content; render it as a `CardAction`. */
   action?: ReactNode;
   isLoading: boolean;
   isError: boolean;
-  /** Replaces the card body when `isError`. */
-  errorMessage: string;
   className?: string;
   children: ReactNode;
 };
@@ -25,16 +25,17 @@ type DashboardLiveCardProps = {
 /** Dashboard card for the sections that ignore any date range: adds an all-time hint to the title. */
 export const DashboardLiveCard = ({
   title,
+  label,
   description,
   action,
   isLoading,
   isError,
-  errorMessage,
   className,
   children,
 }: DashboardLiveCardProps) => (
   <DashboardCard
     title={title}
+    label={label}
     titleAddon={
       // Popover, not Tooltip: tooltips never open on touch.
       <Popover>
@@ -68,7 +69,7 @@ export const DashboardLiveCard = ({
       </>
     }
     isBusy={isLoading}
-    error={isError ? errorMessage : undefined}
+    isError={isError}
     className={className}
   >
     {children}

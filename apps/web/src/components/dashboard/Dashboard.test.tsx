@@ -17,6 +17,8 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Toaster } from '@ploutizo/ui/components/sonner';
+import { toast } from '@ploutizo/ui/components/sonner-api';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
 import {
   dashboardPriorRange,
@@ -45,12 +47,6 @@ import {
 
 // Off stands for a page whose queries the browser still has to load.
 const routeLoader = { runs: false };
-
-const toastMocks = vi.hoisted(() => ({ error: vi.fn() }));
-
-vi.mock('@ploutizo/ui/components/sonner-api', () => ({
-  toast: { error: toastMocks.error },
-}));
 
 vi.mock('@clerk/tanstack-react-start/server', () => ({
   auth: () =>
@@ -271,6 +267,7 @@ const createDashboardRouter = (initialLocation: string) => {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delay={0}>
           <Outlet />
+          <Toaster />
         </TooltipProvider>
       </QueryClientProvider>
     ),
@@ -316,7 +313,24 @@ const renderDashboard = async (initialLocation = '/dashboard') => {
   return router;
 };
 
-const refreshButton = () => screen.getByRole('button', { name: 'Refresh' });
+/** The header's Refresh; a failed card's message has one too. */
+const refreshButton = () => {
+  const button = screen
+    .getAllByRole('button', { name: 'Refresh' })
+    .find((el) => !el.closest('[data-slot="card"]'));
+  if (!button) throw new Error('No Refresh in the header');
+  return button;
+};
+
+const cardRefreshButton = (title: string) =>
+  within(cardFor(title)).getByRole('button', { name: 'Refresh' });
+
+const refreshSettled = () =>
+  waitFor(() =>
+    expect(refreshButton()).toHaveAttribute('aria-disabled', 'false')
+  );
+
+const OUT_OF_DATE = 'The dashboard may be out of date.';
 
 const cardFor = (title: string) => {
   const card = screen.getByText(title).closest('[data-slot="card"]');
@@ -371,7 +385,7 @@ describe('Dashboard', () => {
     failingPaths.clear();
     requestGate = null;
     fetchMock.mockClear();
-    toastMocks.error.mockClear();
+    toast.dismiss();
     vi.stubGlobal('fetch', fetchMock);
   });
 
@@ -921,9 +935,128 @@ describe('Dashboard', () => {
       within(cardHeaderFor('Card Balances')).getByText(CARD_BALANCES_TOTAL)
     ).toBeVisible();
     expect(within(cardFor('Settlement')).getByText(ADA_PERSONAL)).toBeVisible();
-    expect(toastMocks.error).toHaveBeenCalledWith('Refresh failed.', {
-      description: 'The dashboard may be out of date.',
+    expect(await screen.findByText(OUT_OF_DATE)).toBeInTheDocument();
+  });
+
+  it('keeps one out-of-date message until a refresh works', async () => {
+    const user = userEvent.setup();
+    await renderDashboard();
+    await screen.findByText('Visa');
+    await refreshSettled();
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      shouldAdvanceTime: true,
     });
+
+    failingPaths.add(SETTLEMENTS_PATH);
+    await user.click(refreshButton());
+    await screen.findByText(OUT_OF_DATE);
+    act(() => {
+      vi.advanceTimersByTime(10 * 60 * 1000);
+    });
+    expect(screen.getByText(OUT_OF_DATE)).toBeInTheDocument();
+
+    await refreshSettled();
+    await user.click(refreshButton());
+    await waitFor(() => expect(requestCount(SETTLEMENTS_PATH)).toBe(3));
+    await refreshSettled();
+    expect(screen.getAllByText(OUT_OF_DATE)).toHaveLength(1);
+
+    failingPaths.clear();
+    await user.click(refreshButton());
+    await waitFor(() =>
+      expect(screen.queryByText(OUT_OF_DATE)).not.toBeInTheDocument()
+    );
+  });
+
+  it('dismisses the out-of-date message, and shows it again after another failure', async () => {
+    const user = userEvent.setup();
+    await renderDashboard();
+    await screen.findByText('Visa');
+    failingPaths.add(SETTLEMENTS_PATH);
+    await user.click(refreshButton());
+    await screen.findByText(OUT_OF_DATE);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close toast' }));
+    await waitFor(() =>
+      expect(screen.queryByText(OUT_OF_DATE)).not.toBeInTheDocument()
+    );
+
+    await user.click(refreshButton());
+    expect(await screen.findByText(OUT_OF_DATE)).toBeInTheDocument();
+  });
+
+  describe.each([
+    ['Spend trend', 'spend trend', OVERVIEW_PATH],
+    ['Spend by category', 'spend by category', OVERVIEW_PATH],
+    ['Card Balances', 'card balances', SETTLEMENTS_PATH],
+    ['Settlement', 'settlement summary', SETTLEMENTS_PATH],
+    ['Recent transactions', 'recent transactions', TRANSACTIONS_PATH],
+  ])('when the %s card fails', (title, label, path) => {
+    it('refreshes the whole page from its message, once, and keeps focus if that fails', async () => {
+      const user = userEvent.setup();
+      failingPaths.add(path);
+      await renderDashboard();
+      const alert = await within(cardFor(title)).findByRole('alert');
+      expect(alert).toHaveTextContent(
+        `Couldn't load ${label}. Refresh to try again.`
+      );
+      await refreshSettled();
+      fetchMock.mockClear();
+
+      const release = holdRequests();
+      const button = cardRefreshButton(title);
+      button.focus();
+      await user.keyboard('{Enter}');
+      await waitFor(() =>
+        expect(button).toHaveAttribute('aria-disabled', 'true')
+      );
+      await user.click(button);
+      expect(button).toHaveFocus();
+      release();
+      await refreshSettled();
+
+      for (const each of [
+        OVERVIEW_PATH,
+        SETTLEMENTS_PATH,
+        MEMBERS_PATH,
+        TRANSACTIONS_PATH,
+      ]) {
+        expect(requestCount(each)).toBe(1);
+      }
+      expect(alert).toBeInTheDocument();
+      expect(button).toHaveFocus();
+
+      failingPaths.clear();
+      await user.click(button);
+      await waitFor(() =>
+        expect(
+          within(cardFor(title)).queryByRole('alert')
+        ).not.toBeInTheDocument()
+      );
+    });
+  });
+
+  it('keeps the message while refreshing a period that failed after another loaded', async () => {
+    const user = userEvent.setup();
+    await renderDashboard();
+    await screen.findByText('Spend per day vs Feb 1 – Feb 24, 2026');
+    failingPaths.add(OVERVIEW_PATH);
+    await user.click(screen.getByRole('button', { name: 'YTD' }));
+    const alert = await within(cardFor('Spend trend')).findByRole('alert');
+    await refreshSettled();
+
+    const release = holdRequests();
+    const button = cardRefreshButton('Spend trend');
+    await user.click(button);
+    await waitFor(() =>
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+    );
+    expect(alert).toBeInTheDocument();
+
+    release();
+    await refreshSettled();
+    expect(button).toHaveFocus();
   });
 
   it.each([

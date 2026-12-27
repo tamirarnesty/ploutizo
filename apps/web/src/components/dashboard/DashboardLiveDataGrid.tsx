@@ -8,7 +8,6 @@ import { DataGridTable } from '@ploutizo/ui/components/reui/data-grid/data-grid-
 import type { DataGridProps } from '@ploutizo/ui/components/reui/data-grid/data-grid';
 import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import { DashboardLiveCard } from '@/components/dashboard/DashboardLiveCard';
-import { dashboardLiveCardErrorMessage } from '@/components/dashboard/dashboardLiveCardErrorMessage';
 import { PAGINATED_DATA_GRID_SCROLL_ORIENTATION } from '@/components/data-grid/dataGridSharedLayout';
 import type { ReactNode } from 'react';
 import type { Table } from '@tanstack/react-table';
@@ -18,8 +17,8 @@ type DashboardLiveDataGridProps<TData extends object> = {
   recordCount: number;
   isLoading: boolean;
   title: string;
-  /** Lowercase resource phrase for the error message, e.g. "card balances". */
-  errorResource: string;
+  /** Lowercase noun phrase for the error message, e.g. "card balances". */
+  label: string;
   isError: boolean;
   action?: ReactNode;
   className?: string;
@@ -32,7 +31,7 @@ export const DashboardLiveDataGrid = <TData extends object>({
   recordCount,
   isLoading,
   title,
-  errorResource,
+  label,
   isError,
   action,
   className,
@@ -51,10 +50,10 @@ export const DashboardLiveDataGrid = <TData extends object>({
   >
     <DashboardLiveCard
       title={title}
+      label={label}
       action={action}
       isLoading={isLoading}
       isError={isError}
-      errorMessage={dashboardLiveCardErrorMessage(errorResource)}
       className={className}
     >
       {children}

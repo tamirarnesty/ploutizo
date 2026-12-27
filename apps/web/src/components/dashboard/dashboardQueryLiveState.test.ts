@@ -4,17 +4,19 @@ import {
   getDashboardQueryLiveState,
 } from './dashboardQueryLiveState';
 
-const pendingIdle = {
-  isPending: false,
+const idle = {
+  isFetchedAfterMount: false,
   isFetching: false,
-  isError: false,
+  isLoadingError: false,
+  isPending: false,
+  isPlaceholderData: false,
 };
 
 describe('getDashboardQueryLiveState', () => {
   it('is busy on first load', () => {
     expect(
       getDashboardQueryLiveState({
-        ...pendingIdle,
+        ...idle,
         data: undefined,
         isFetching: true,
         isPending: true,
@@ -26,7 +28,7 @@ describe('getDashboardQueryLiveState', () => {
     expect(
       getDashboardQueryLiveState(
         {
-          ...pendingIdle,
+          ...idle,
           data: undefined,
           isPending: true,
         },
@@ -38,21 +40,36 @@ describe('getDashboardQueryLiveState', () => {
   it('shows error after a failed first load settles', () => {
     expect(
       getDashboardQueryLiveState({
-        ...pendingIdle,
+        ...idle,
         data: undefined,
-        isError: true,
+        isFetchedAfterMount: true,
+        isLoadingError: true,
       })
     ).toEqual({ showError: true, isBusy: false });
   });
 
-  it('is busy while retrying after a failed first load', () => {
+  it.each([
+    ['nothing else to show', { data: undefined, isPending: true }],
+    [
+      'the previous period as placeholder data',
+      { data: { ok: true }, isPlaceholderData: true },
+    ],
+  ])('keeps the error, busy, while retrying with %s', (_label, retrying) => {
+    expect(
+      getDashboardQueryLiveState(
+        { ...idle, isFetchedAfterMount: true, isFetching: true, ...retrying },
+        { busyWhileRefetching: false }
+      )
+    ).toEqual({ showError: true, isBusy: true });
+  });
+
+  it('shows the previous period, not an error, while a new period first loads', () => {
     expect(
       getDashboardQueryLiveState({
-        ...pendingIdle,
-        data: undefined,
-        isError: true,
+        ...idle,
+        data: { ok: true },
         isFetching: true,
-        isPending: true,
+        isPlaceholderData: true,
       })
     ).toEqual({ showError: false, isBusy: true });
   });
@@ -60,7 +77,7 @@ describe('getDashboardQueryLiveState', () => {
   it('is busy while refetching when busyWhileRefetching is true', () => {
     expect(
       getDashboardQueryLiveState({
-        ...pendingIdle,
+        ...idle,
         data: { ok: true },
         isFetching: true,
       })
@@ -71,11 +88,11 @@ describe('getDashboardQueryLiveState', () => {
     expect(
       getCombinedDashboardQueryLiveState([
         {
-          ...pendingIdle,
+          ...idle,
           data: { ok: true },
         },
         {
-          ...pendingIdle,
+          ...idle,
           data: undefined,
           isFetching: true,
           isPending: true,
@@ -88,7 +105,7 @@ describe('getDashboardQueryLiveState', () => {
     expect(
       getDashboardQueryLiveState(
         {
-          ...pendingIdle,
+          ...idle,
           data: { ok: true },
           isFetching: true,
         },

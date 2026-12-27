@@ -63,7 +63,7 @@ export const CardBalancesGrid = ({
       recordCount={rows.length}
       isLoading={isLoading}
       title="Card Balances"
-      errorResource="card balances"
+      label="card balances"
       isError={isError}
       action={
         isError || isEmpty ? undefined : (
