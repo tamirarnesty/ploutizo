@@ -10,10 +10,18 @@ test('returns to the page that asked for sign-in', async ({ page }) => {
   await page.goto(path);
   await signIn(page, EMAIL);
   await expect(page).toHaveURL(path);
+
+  // The same sign-in link, opened again once signed in.
+  await page.goto(`/sign-in?redirect_url=${encodeURIComponent(path)}`);
+  await expect(page).toHaveURL(path);
 });
 
 test('goes to the dashboard instead of another site', async ({ page }) => {
-  await page.goto('/sign-in?redirect_url=https%3A%2F%2Fexample.com%2F');
+  const link = '/sign-in?redirect_url=https%3A%2F%2Fexample.com%2F';
+  await page.goto(link);
   await signIn(page, EMAIL);
+  await expect(page).toHaveURL(({ pathname }) => pathname === '/dashboard');
+
+  await page.goto(link);
   await expect(page).toHaveURL(({ pathname }) => pathname === '/dashboard');
 });
