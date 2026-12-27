@@ -47,10 +47,10 @@ interface AccountFormProps {
 interface AccountFormInnerProps {
   account: Account | null;
   defaultType?: AccountType;
-  existingMembers: AccountMember[];
+  existingMembers: AccountMember[] | undefined;
   orgMembers: OrgMember[];
-  orgMembersStatus: ListStatus;
-  refetchOrgMembers: () => void;
+  ownerList: { label: string; status: ListStatus };
+  retryOwnerList: () => void;
   onClose: () => void;
   onArchive?: () => void;
   dirtyRef?: RefObject<() => boolean>;
@@ -64,11 +64,13 @@ export const AccountForm = ({
   dirtyRef,
 }: AccountFormProps) => {
   // Both queries fire simultaneously — no sequential waterfall (async-parallel rule)
-  const { data: existingMembers, isLoading: membersLoading } =
-    useGetAccountMembers(account?.id ?? null);
+  const ownersQuery = useGetAccountMembers(account?.id ?? null);
   const orgMembersQuery = useGetHouseholdMembers();
 
-  if (membersLoading || isFirstListLoad(orgMembersQuery)) {
+  if (
+    (account && isFirstListLoad(ownersQuery)) ||
+    isFirstListLoad(orgMembersQuery)
+  ) {
     return (
       <div className="flex flex-1 items-center justify-center">
         <Spinner />
@@ -76,15 +78,26 @@ export const AccountForm = ({
     );
   }
 
+  // A new account has no owners to load.
+  const ownersStatus = account ? getListStatus(ownersQuery) : 'success';
+  const orgMembersStatus = getListStatus(orgMembersQuery);
+
   return (
     <AccountFormInner
       key={account?.id ?? defaultType ?? 'new'}
       account={account}
       defaultType={defaultType}
-      existingMembers={existingMembers ?? []}
+      existingMembers={ownersQuery.data}
       orgMembers={orgMembersQuery.data ?? []}
-      orgMembersStatus={getListStatus(orgMembersQuery)}
-      refetchOrgMembers={() => void orgMembersQuery.refetch()}
+      ownerList={
+        ownersStatus === 'success'
+          ? { label: 'members', status: orgMembersStatus }
+          : { label: 'owners', status: ownersStatus }
+      }
+      retryOwnerList={() => {
+        if (ownersStatus === 'error') void ownersQuery.refetch();
+        if (orgMembersStatus === 'error') void orgMembersQuery.refetch();
+      }}
       onClose={onClose}
       onArchive={onArchive}
       dirtyRef={dirtyRef}
@@ -97,8 +110,8 @@ const AccountFormInner = ({
   defaultType,
   existingMembers,
   orgMembers,
-  orgMembersStatus,
-  refetchOrgMembers,
+  ownerList,
+  retryOwnerList,
   onClose,
   onArchive,
   dirtyRef,
@@ -196,13 +209,16 @@ const AccountFormInner = ({
                 <FieldLabel>Owners</FieldLabel>
                 <MemberToggleGroup
                   members={orgMembers}
-                  status={orgMembersStatus}
-                  onRetry={refetchOrgMembers}
+                  listLabel={ownerList.label}
+                  status={ownerList.status}
+                  onRetry={retryOwnerList}
                   value={field.state.value}
                   onChange={(ids) => field.handleChange(ids)}
                   ariaLabel="Owners"
                 />
-                {field.state.meta.errors.length > 0 ? (
+                {/* Nobody can be picked until the list loads. */}
+                {ownerList.status === 'success' &&
+                field.state.meta.errors.length > 0 ? (
                   <FieldError errors={field.state.meta.errors} />
                 ) : null}
               </Field>

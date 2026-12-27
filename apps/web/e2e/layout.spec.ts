@@ -255,3 +255,66 @@ test('draft review stays in place when its lists fail and load again', async ({
   const { total, moved } = await readLayoutShift(page);
   expect(total, `layout shift, moved: ${moved}`).toBeLessThanOrEqual(MAX_SHIFT);
 });
+
+const FORMS_WITH_A_FAILED_LIST = [
+  {
+    form: 'the transaction form',
+    api: /\/api\/accounts\?/,
+    label: 'accounts',
+    open: async (page: Page) => {
+      const content = page.getByRole('cell', { name: 'Loblaws' });
+      await openPage(page, { path: '/transactions', content });
+      await page.getByRole('button', { name: 'Add transaction' }).click();
+    },
+    loaded: (form: Locator) => form.getByRole('combobox', { name: 'Account' }),
+  },
+  {
+    form: 'the account form',
+    api: /\/api\/accounts\/[^/]+\/members/,
+    label: 'owners',
+    open: async (page: Page) => {
+      const content = page.getByRole('cell', { name: 'Joint Chequing' });
+      await openPage(page, { path: '/accounts', content });
+      await content.click();
+    },
+    loaded: (form: Locator) =>
+      form.getByRole('button', { name: 'Ada Lovelace' }),
+  },
+];
+
+for (const { form, api, label, open, loaded } of FORMS_WITH_A_FAILED_LIST) {
+  test(`${form} stays in place when its ${label} fail and load again`, async ({
+    page,
+  }) => {
+    let failing = true;
+    await page.route(api, (route) =>
+      failing ? route.abort() : route.continue()
+    );
+    await open(page);
+    const sheet = page.getByRole('dialog');
+    const retry = sheet.getByRole('button', { name: `Retry loading ${label}` });
+    await expect(retry).toBeVisible();
+    const readFields = () =>
+      sheet.evaluate(async (dialog) => {
+        await document.fonts.ready;
+        // The sheet slides in, so read it once it has arrived.
+        await Promise.all(
+          dialog.getAnimations().map((animation) => animation.finished)
+        );
+        return [...dialog.querySelectorAll('[data-slot=field]')].map(
+          (field) => {
+            const { x, y, width, height } = field.getBoundingClientRect();
+            return [x, y, width, height].map(Math.round);
+          }
+        );
+      });
+    const failed = await readFields();
+    expect(failed.length).toBeGreaterThan(3);
+
+    failing = false;
+    await retry.click();
+    await expect(loaded(sheet)).toBeEnabled();
+
+    expect(await readFields()).toEqual(failed);
+  });
+}

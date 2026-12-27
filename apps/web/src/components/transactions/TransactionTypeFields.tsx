@@ -38,6 +38,7 @@ const INCOME_TYPE_ITEMS = [
 interface TransactionTypeFieldsProps {
   form: TransactionFormInstance;
   accounts: Account[];
+  accountsStatus: ListStatus;
   categories: Category[];
   categoriesStatus: ListStatus;
   refetchCategories: () => void;
@@ -51,10 +52,12 @@ interface TransactionTypeFieldsProps {
 const TypeSelectField = ({
   form,
   accounts,
+  accountsStatus,
   onTypeChange,
 }: {
   form: TransactionFormInstance;
   accounts: Account[];
+  accountsStatus: ListStatus;
   onTypeChange?: () => void;
 }) => (
   <form.AppField
@@ -90,6 +93,9 @@ const TypeSelectField = ({
         <Select
           items={TRANSACTION_TYPE_ITEMS}
           value={field.state.value}
+          // A switch keeps only the accounts that the new type allows, so with
+          // none loaded it would clear them all.
+          disabled={accountsStatus !== 'success'}
           onValueChange={(v) => {
             if (v) field.handleChange(v);
           }}
@@ -217,6 +223,7 @@ const renderSubtypeField = (
 export const TransactionTypeFields = ({
   form,
   accounts,
+  accountsStatus,
   categories,
   categoriesStatus,
   refetchCategories,
@@ -234,6 +241,7 @@ export const TransactionTypeFields = ({
             <TypeSelectField
               form={form}
               accounts={accounts}
+              accountsStatus={accountsStatus}
               onTypeChange={onTypeChange}
             />
           ) : (
@@ -242,6 +250,7 @@ export const TransactionTypeFields = ({
               <TypeSelectField
                 form={form}
                 accounts={accounts}
+                accountsStatus={accountsStatus}
                 onTypeChange={onTypeChange}
               />
               {renderSubtypeField(type, {

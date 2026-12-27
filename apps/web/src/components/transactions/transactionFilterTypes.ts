@@ -1,4 +1,5 @@
 import type { AccountType } from '@ploutizo/types';
+import type { ListStatus } from '@/lib/data-access/listStatus';
 import type { ReactNode } from 'react';
 import type { SelectionFilterConfig } from './transactionFilterConfig';
 import type { TransactionDateFilter } from './transactionDateFilter';
@@ -30,12 +31,18 @@ export type TransactionFilterTag = {
   colour?: string | null;
 };
 
+/** A household list that a filter offers, and how its load went. */
+export type TransactionFilterList<T> = {
+  items: T[];
+  status: ListStatus;
+  onRetry: () => void;
+};
+
 export type TransactionFilterReferenceData = {
-  accounts: TransactionFilterAccount[];
-  categories: TransactionFilterCategory[];
-  members: TransactionFilterMember[];
-  tags: TransactionFilterTag[];
-  loaded: boolean;
+  accounts: TransactionFilterList<TransactionFilterAccount>;
+  categories: TransactionFilterList<TransactionFilterCategory>;
+  members: TransactionFilterList<TransactionFilterMember>;
+  tags: TransactionFilterList<TransactionFilterTag>;
 };
 
 export type TransactionFilterOption = {
@@ -44,10 +51,19 @@ export type TransactionFilterOption = {
   icon?: ReactNode;
 };
 
+export type UnloadedTransactionFilterList = {
+  /** The list as it reads mid-sentence, such as "categories". */
+  label: string;
+  status: Exclude<ListStatus, 'success'>;
+  onRetry: () => void;
+};
+
 export type TransactionFilterOptionGroup = {
   key: string;
   label?: string;
   options: TransactionFilterOption[];
+  /** Set until the list behind these options loads, to show in its place. */
+  unloaded?: UnloadedTransactionFilterList;
 };
 
 export type SelectionFilterState = {
