@@ -16,6 +16,8 @@ import type {
 import { useGetHouseholdMembers } from '@/lib/data-access/household';
 import { useGetCategories } from '@/lib/data-access/categories';
 import { useGetAccounts } from '@/lib/data-access/accounts';
+import { getListStatus, isFirstListLoad } from '@/lib/data-access/listStatus';
+import type { ListStatus } from '@/lib/data-access/listStatus';
 import {
   useCreateTransaction,
   useDeleteTransaction,
@@ -50,7 +52,11 @@ interface TransactionFormInnerProps {
   transaction: TransactionRow | null;
   accounts: Account[];
   categories: Category[];
+  categoriesStatus: ListStatus;
+  refetchCategories: () => void;
   orgMembers: OrgMember[];
+  membersStatus: ListStatus;
+  refetchMembers: () => void;
   onClose: () => void;
   dirtyRef?: RefObject<() => boolean>;
 }
@@ -74,16 +80,14 @@ export const TransactionForm = ({
   );
   const { data: accounts = [], isLoading: accountsLoading } =
     useGetAccounts(true);
-  const { data: categories = [], isLoading: categoriesLoading } =
-    useGetCategories();
-  const { data: orgMembers = [], isLoading: membersLoading } =
-    useGetHouseholdMembers();
+  const categoriesQuery = useGetCategories();
+  const membersQuery = useGetHouseholdMembers();
 
   // Loading gate: render Spinner until ALL required data is ready
   const isLoading =
     accountsLoading ||
-    categoriesLoading ||
-    membersLoading ||
+    isFirstListLoad(categoriesQuery) ||
+    isFirstListLoad(membersQuery) ||
     (isEditing && txLoading);
 
   if (isLoading) {
@@ -104,8 +108,12 @@ export const TransactionForm = ({
         key={resolvedTransaction?.id ?? 'new'}
         transaction={resolvedTransaction}
         accounts={accounts}
-        categories={categories}
-        orgMembers={orgMembers}
+        categories={categoriesQuery.data ?? []}
+        categoriesStatus={getListStatus(categoriesQuery)}
+        refetchCategories={() => void categoriesQuery.refetch()}
+        orgMembers={membersQuery.data ?? []}
+        membersStatus={getListStatus(membersQuery)}
+        refetchMembers={() => void membersQuery.refetch()}
         onClose={onClose}
         dirtyRef={dirtyRef}
       />
@@ -117,7 +125,11 @@ const TransactionFormInner = ({
   transaction,
   accounts,
   categories,
+  categoriesStatus,
+  refetchCategories,
   orgMembers,
+  membersStatus,
+  refetchMembers,
   onClose,
   dirtyRef,
 }: TransactionFormInnerProps) => {
@@ -154,6 +166,8 @@ const TransactionFormInner = ({
             form={form}
             accounts={accounts}
             categories={categories}
+            categoriesStatus={categoriesStatus}
+            refetchCategories={refetchCategories}
           />
 
           {/* account slots — labels, options, and same-account exclusion from policy */}
@@ -190,6 +204,8 @@ const TransactionFormInner = ({
           <TransactionAssigneesField
             form={form}
             orgMembers={orgMembers}
+            membersStatus={membersStatus}
+            refetchMembers={refetchMembers}
             transaction={transaction}
           />
 

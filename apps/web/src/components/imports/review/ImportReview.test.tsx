@@ -81,12 +81,13 @@ vi.mock('@/lib/data-access/categories', () => ({
   }),
 }));
 
-const membersMocks = vi.hoisted(() => ({ isPending: false }));
+const membersMocks = vi.hoisted(() => ({ isLoading: false }));
 
 vi.mock('@/lib/data-access/household', () => ({
+  useGetHouseholdSettings: () => ({ isLoadingError: false }),
   useGetHouseholdMembers: () => ({
-    isPending: membersMocks.isPending,
-    data: membersMocks.isPending
+    isLoading: membersMocks.isLoading,
+    data: membersMocks.isLoading
       ? undefined
       : [
           {
@@ -154,7 +155,7 @@ describe('ImportReview', () => {
     vi.clearAllMocks();
     continueMocks.error = null;
     continueMocks.isPending = false;
-    membersMocks.isPending = false;
+    membersMocks.isLoading = false;
     continueMocks.continueImport.mockResolvedValue({
       batchId: 'draft_1',
       rowCount: 1,
@@ -215,7 +216,7 @@ describe('ImportReview', () => {
   });
 
   it('shows the header while the household members load', () => {
-    membersMocks.isPending = true;
+    membersMocks.isLoading = true;
     vi.mocked(useImportReviewSession).mockReturnValue(toSession());
 
     renderReview();

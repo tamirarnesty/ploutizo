@@ -24,6 +24,7 @@ import { getApiErrorCode } from '@/lib/queryClient';
 import { ImportDraftReview } from './ImportDraftReview';
 import { ImportReviewAutosaveFailureNotifier } from './ImportReviewAutosaveFailureNotifier';
 import { ImportReviewLeaveGuard } from './ImportReviewLeaveGuard';
+import { useHouseholdSettingsFailureToast } from './useHouseholdSettingsFailureToast';
 
 interface ImportReviewProps {
   draftId: string;
@@ -43,6 +44,7 @@ export const ImportReview = ({ draftId }: ImportReviewProps) => {
   const session = useImportReviewSession(draftId);
   const { meta, rows, isLoading, isError, flush, retryAutosave } = session;
   const reviewProps = sessionReviewProps(session);
+  useHouseholdSettingsFailureToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const importReviewState = useRouterState({

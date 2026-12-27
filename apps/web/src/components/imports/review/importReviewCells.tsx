@@ -22,6 +22,7 @@ import { IMPORT_TRANSACTION_TYPE_VALUES } from '@ploutizo/types';
 import type { ImportReviewRow, ImportTransactionType } from '@ploutizo/types';
 import { useImportReviewRow } from '@/lib/data-access/imports/useImportReviewRow';
 import { isImportRowSelectedForImport } from '@/lib/data-access/imports/importReviewSelection';
+import { ListLoadError } from '@/components/ListLoadError';
 import { CategorySelect } from '@/components/categories/CategorySelect';
 import { CurrencyInput } from '@/components/currency/CurrencyInput';
 import { getSettlementSourceAccounts } from '@/lib/settlements/settlementSourceAccounts';
@@ -291,7 +292,8 @@ ImportReviewDescriptionCell.displayName = 'ImportReviewDescriptionCell';
 
 export const ImportReviewCategoryCell = memo(() => {
   const { row } = useImportReviewRowScope();
-  const { categories } = useImportDraftReviewContext();
+  const { categories, categoriesStatus, refetchCategories } =
+    useImportDraftReviewContext();
   const { saveField, disabled } = useImportDraftReviewRowSave();
   const rowLabel = getImportRowLabel(row);
 
@@ -301,6 +303,8 @@ export const ImportReviewCategoryCell = memo(() => {
       ariaLabel={`Category for ${rowLabel}`}
       triggerClassName="w-full"
       categories={categories}
+      status={categoriesStatus}
+      onRetry={refetchCategories}
       value={row.reviewCategoryId ?? ''}
       disabled={disabled}
       onValueChange={(nextCategoryId) => {
@@ -368,21 +372,7 @@ export const ImportReviewPaidFromCell = memo(() => {
   }
 
   if (accountsStatus === 'error') {
-    return (
-      <div className="flex items-center gap-1">
-        <Text variant="error">Couldn't load accounts</Text>
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          onClick={() => {
-            refetchAccounts();
-          }}
-        >
-          Retry
-        </Button>
-      </div>
-    );
+    return <ListLoadError label="accounts" onRetry={refetchAccounts} />;
   }
 
   if (paidFromItems.length === 0) {
@@ -460,7 +450,8 @@ ImportReviewCategoryOrPaidFromCell.displayName =
 
 export const ImportReviewAssigneeCell = memo(() => {
   const { row } = useImportReviewRowScope();
-  const { orgMembers } = useImportDraftReviewContext();
+  const { orgMembers, membersStatus, refetchMembers } =
+    useImportDraftReviewContext();
   const { saveField, disabled } = useImportDraftReviewRowSave();
   const rowLabel = getImportRowLabel(row);
   const { type } = resolveReviewedImportValues(row);
@@ -473,6 +464,8 @@ export const ImportReviewAssigneeCell = memo(() => {
     <ImportAssigneeField
       row={row}
       orgMembers={orgMembers}
+      membersStatus={membersStatus}
+      refetchMembers={refetchMembers}
       disabled={disabled}
       ariaLabel={assigneeLabel}
       onSave={(memberIds) => {

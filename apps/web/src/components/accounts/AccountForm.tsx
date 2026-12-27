@@ -26,6 +26,8 @@ import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog'
 import { FormSubmitError } from '@/components/FormSubmitError';
 import { useGetAccountMembers } from '@/lib/data-access/accounts';
 import { useGetHouseholdMembers } from '@/lib/data-access/household';
+import { getListStatus, isFirstListLoad } from '@/lib/data-access/listStatus';
+import type { ListStatus } from '@/lib/data-access/listStatus';
 import { MemberToggleGroup } from '@/components/members/MemberToggleGroup';
 import { useRegisterDirtyRef } from '@/lib/forms/useRegisterDirtyRef';
 import { ACCOUNT_TYPE_OPTIONS, getAccountTypeLabel } from './accountTypes';
@@ -47,6 +49,8 @@ interface AccountFormInnerProps {
   defaultType?: AccountType;
   existingMembers: AccountMember[];
   orgMembers: OrgMember[];
+  orgMembersStatus: ListStatus;
+  refetchOrgMembers: () => void;
   onClose: () => void;
   onArchive?: () => void;
   dirtyRef?: RefObject<() => boolean>;
@@ -62,10 +66,9 @@ export const AccountForm = ({
   // Both queries fire simultaneously — no sequential waterfall (async-parallel rule)
   const { data: existingMembers, isLoading: membersLoading } =
     useGetAccountMembers(account?.id ?? null);
-  const { data: orgMembers = [], isLoading: orgLoading } =
-    useGetHouseholdMembers();
+  const orgMembersQuery = useGetHouseholdMembers();
 
-  if (membersLoading || orgLoading) {
+  if (membersLoading || isFirstListLoad(orgMembersQuery)) {
     return (
       <div className="flex flex-1 items-center justify-center">
         <Spinner />
@@ -79,7 +82,9 @@ export const AccountForm = ({
       account={account}
       defaultType={defaultType}
       existingMembers={existingMembers ?? []}
-      orgMembers={orgMembers}
+      orgMembers={orgMembersQuery.data ?? []}
+      orgMembersStatus={getListStatus(orgMembersQuery)}
+      refetchOrgMembers={() => void orgMembersQuery.refetch()}
       onClose={onClose}
       onArchive={onArchive}
       dirtyRef={dirtyRef}
@@ -92,6 +97,8 @@ const AccountFormInner = ({
   defaultType,
   existingMembers,
   orgMembers,
+  orgMembersStatus,
+  refetchOrgMembers,
   onClose,
   onArchive,
   dirtyRef,
@@ -189,6 +196,8 @@ const AccountFormInner = ({
                 <FieldLabel>Owners</FieldLabel>
                 <MemberToggleGroup
                   members={orgMembers}
+                  status={orgMembersStatus}
+                  onRetry={refetchOrgMembers}
                   value={field.state.value}
                   onChange={(ids) => field.handleChange(ids)}
                   ariaLabel="Owners"

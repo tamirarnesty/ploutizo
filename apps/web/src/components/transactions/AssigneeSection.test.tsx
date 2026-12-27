@@ -95,6 +95,8 @@ const AssigneeSectionHarness = ({
         onChange={setAssignees}
         amountCents={initialAmountCents}
         orgMembers={members}
+        membersStatus="success"
+        refetchMembers={vi.fn()}
         transaction={transaction}
       />
       <output data-testid="assignees">{JSON.stringify(assignees)}</output>

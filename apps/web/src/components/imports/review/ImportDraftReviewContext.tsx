@@ -6,19 +6,22 @@ import type {
   OrgMember,
   UpdateImportDraftRowInput,
 } from '@ploutizo/validators';
+import type { ListStatus } from '@/lib/data-access/listStatus';
 import { useImportReviewRowEvaluation } from '@/lib/data-access/imports/importReviewEvaluations';
 import type { ReactNode } from 'react';
-
-export type ImportReviewAccountsStatus = 'pending' | 'error' | 'success';
 
 interface ImportDraftReviewContextValue {
   draftId: string;
   cardAccountId: string;
   accounts: readonly Account[];
-  accountsStatus: ImportReviewAccountsStatus;
+  accountsStatus: ListStatus;
   refetchAccounts: () => void;
   categories: Category[];
+  categoriesStatus: ListStatus;
+  refetchCategories: () => void;
   orgMembers: OrgMember[];
+  membersStatus: ListStatus;
+  refetchMembers: () => void;
   updateRow: (rowId: string, patch: UpdateImportDraftRowInput) => void;
 }
 
@@ -29,24 +32,32 @@ interface ImportDraftReviewProviderProps {
   draftId: string;
   cardAccountId: string;
   accounts: readonly Account[];
-  accountsStatus?: ImportReviewAccountsStatus;
+  accountsStatus?: ListStatus;
   refetchAccounts?: () => void;
   categories: Category[];
+  categoriesStatus?: ListStatus;
+  refetchCategories?: () => void;
   orgMembers: OrgMember[];
+  membersStatus?: ListStatus;
+  refetchMembers?: () => void;
   updateRow: (rowId: string, patch: UpdateImportDraftRowInput) => void;
   children: ReactNode;
 }
 
-const noopRefetchAccounts = () => {};
+const noopRefetch = () => {};
 
 export const ImportDraftReviewProvider = ({
   draftId,
   cardAccountId,
   accounts,
   accountsStatus = 'success',
-  refetchAccounts = noopRefetchAccounts,
+  refetchAccounts = noopRefetch,
   categories,
+  categoriesStatus = 'success',
+  refetchCategories = noopRefetch,
   orgMembers,
+  membersStatus = 'success',
+  refetchMembers = noopRefetch,
   updateRow,
   children,
 }: ImportDraftReviewProviderProps) => {
@@ -58,7 +69,11 @@ export const ImportDraftReviewProvider = ({
       accountsStatus,
       refetchAccounts,
       categories,
+      categoriesStatus,
+      refetchCategories,
       orgMembers,
+      membersStatus,
+      refetchMembers,
       updateRow,
     }),
     [
@@ -68,7 +83,11 @@ export const ImportDraftReviewProvider = ({
       accountsStatus,
       refetchAccounts,
       categories,
+      categoriesStatus,
+      refetchCategories,
       orgMembers,
+      membersStatus,
+      refetchMembers,
       updateRow,
     ]
   );

@@ -8,6 +8,7 @@ import {
 import { Text } from '@ploutizo/ui/components/text';
 import { cn } from '@ploutizo/ui/lib/utils';
 import type { OrgMember, TransactionRow } from '@ploutizo/validators';
+import type { ListStatus } from '@/lib/data-access/listStatus';
 import { MemberToggleGroup } from '@/components/members/MemberToggleGroup';
 import { splitAssigneesEvenly } from './assigneeSplit';
 import { SplitSection } from './SplitSection';
@@ -18,6 +19,8 @@ interface AssigneeSectionProps {
   onChange: (assignees: AssigneeFormRow[]) => void;
   amountCents: number;
   orgMembers: OrgMember[];
+  membersStatus: ListStatus;
+  refetchMembers: () => void;
   transaction?: TransactionRow | null;
 }
 
@@ -50,6 +53,8 @@ export const AssigneeSection = ({
   onChange,
   amountCents,
   orgMembers,
+  membersStatus,
+  refetchMembers,
   transaction,
 }: AssigneeSectionProps) => {
   const [customizeOpen, setCustomizeOpen] = useState(() =>
@@ -66,6 +71,8 @@ export const AssigneeSection = ({
 
       <MemberToggleGroup
         members={orgMembers}
+        status={membersStatus}
+        onRetry={refetchMembers}
         value={pressedMemberIds}
         onChange={(newIds) => {
           onChange(splitAssigneesEvenly(amountCents, newIds));

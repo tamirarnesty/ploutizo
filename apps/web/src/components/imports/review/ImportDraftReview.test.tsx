@@ -189,7 +189,9 @@ describe('ImportDraftReview', () => {
       screen.queryByText('Add a chequing or savings account')
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Retry loading accounts' })
+    );
     expect(accountsQueryMocks.refetch).toHaveBeenCalledTimes(1);
   });
 

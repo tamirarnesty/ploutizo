@@ -18,7 +18,12 @@ import type {
   ImportRequirementFailure,
   ImportReviewRow,
 } from '@ploutizo/types';
-import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
+import type {
+  Account,
+  Category,
+  OrgMember,
+  UpdateImportDraftRowInput,
+} from '@ploutizo/validators';
 import type { ImportDraftMeta } from '@/lib/data-access/imports';
 import {
   getImportContinueGateMessage,
@@ -38,6 +43,7 @@ import { useGetAccounts } from '@/lib/data-access/accounts';
 import { importDraftFinalizeRoute } from '@/lib/navigation';
 import { useGetCategories } from '@/lib/data-access/categories';
 import { useGetHouseholdMembers } from '@/lib/data-access/household';
+import { getListStatus, isFirstListLoad } from '@/lib/data-access/listStatus';
 import {
   PendingInputFlushProvider,
   useFlushPendingInputs,
@@ -52,6 +58,9 @@ import { presentImportRequirementIssues } from './importDraftReviewHelpers';
 import { ImportRequirementIssueList } from './ImportRequirementIssueList';
 
 const NO_ROWS: ImportReviewRow[] = [];
+const NO_ACCOUNTS: Account[] = [];
+const NO_CATEGORIES: Category[] = [];
+const NO_MEMBERS: OrgMember[] = [];
 const NO_INBOUND_ISSUES: ImportRequirementFailure[] = [];
 
 interface ImportDraftReviewProps {
@@ -97,18 +106,22 @@ const ImportDraftReviewContent = ({
   inboundIssues = NO_INBOUND_ISSUES,
 }: ImportDraftReviewProps) => {
   const navigate = useNavigate();
-  const { data: categories = [] } = useGetCategories();
-  const { data: orgMembers = [], isPending: membersPending } =
-    useGetHouseholdMembers();
-  const {
-    data: accounts,
-    status: accountsQueryStatus,
-    refetch: refetchAccounts,
-  } = useGetAccounts(true);
-  const accountsStatus = accounts ? 'success' : accountsQueryStatus;
+  const categoriesQuery = useGetCategories();
+  const membersQuery = useGetHouseholdMembers();
+  const accountsQuery = useGetAccounts(true);
+  const { refetch: refetchCategories } = categoriesQuery;
+  const { refetch: refetchMembers } = membersQuery;
+  const { refetch: refetchAccounts } = accountsQuery;
+  const handleRefetchCategories = useCallback(() => {
+    void refetchCategories();
+  }, [refetchCategories]);
+  const handleRefetchMembers = useCallback(() => {
+    void refetchMembers();
+  }, [refetchMembers]);
   const handleRefetchAccounts = useCallback(() => {
     void refetchAccounts();
   }, [refetchAccounts]);
+  const waitingForMembers = isFirstListLoad(membersQuery);
   const [issues, setIssues] = useState<ImportRequirementFailure[]>([]);
   const priorityRowIds = useMemo(
     () => getImportRequirementIssueRowIds(issues),
@@ -118,7 +131,7 @@ const ImportDraftReviewContent = ({
     meta,
     rows,
     // Assignee toggles set the row height, so the rows wait for the members.
-    isLoading: isLoading || membersPending,
+    isLoading: isLoading || waitingForMembers,
     setSelection,
     priorityRowIds,
   });
@@ -222,15 +235,19 @@ const ImportDraftReviewContent = ({
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
-        ) : meta && !membersPending ? (
+        ) : meta && !waitingForMembers ? (
           <ImportDraftReviewProvider
             draftId={meta.id}
             cardAccountId={meta.account.id}
-            accounts={accounts ?? []}
-            accountsStatus={accountsStatus}
+            accounts={accountsQuery.data ?? NO_ACCOUNTS}
+            accountsStatus={getListStatus(accountsQuery)}
             refetchAccounts={handleRefetchAccounts}
-            categories={categories}
-            orgMembers={orgMembers}
+            categories={categoriesQuery.data ?? NO_CATEGORIES}
+            categoriesStatus={getListStatus(categoriesQuery)}
+            refetchCategories={handleRefetchCategories}
+            orgMembers={membersQuery.data ?? NO_MEMBERS}
+            membersStatus={getListStatus(membersQuery)}
+            refetchMembers={handleRefetchMembers}
             updateRow={updateRow}
           >
             <ImportDraftReviewTable

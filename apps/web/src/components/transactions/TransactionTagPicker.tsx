@@ -12,7 +12,9 @@ import {
   ComboboxValue,
   useComboboxAnchor,
 } from '@ploutizo/ui/components/combobox';
+import { ListLoadError } from '@/components/ListLoadError';
 import { useCreateTag, useGetTags } from '@/lib/data-access/tags';
+import { getListStatus } from '@/lib/data-access/listStatus';
 
 interface TransactionTagPickerProps {
   value: string[]; // current tagIds array from form field state
@@ -41,10 +43,17 @@ export const TransactionTagPicker = ({
   allowCreate = true,
   disabled = false,
 }: TransactionTagPickerProps) => {
-  const { data: tags = [] } = useGetTags();
+  const tagsQuery = useGetTags();
+  const { data: tags = [], refetch } = tagsQuery;
+  const status = getListStatus(tagsQuery);
   const createTagMutation = useCreateTag();
   const [tagInputValue, setTagInputValue] = useState('');
   const anchor = useComboboxAnchor();
+
+  // Without the list, the selected tags can't be shown or kept through a change.
+  if (status === 'error') {
+    return <ListLoadError label="tags" onRetry={() => void refetch()} />;
+  }
 
   // Filter out archived tags for combobox options
   const activeTags = tags.filter((t) => t.archivedAt === null);
@@ -98,6 +107,9 @@ export const TransactionTagPicker = ({
     }
   };
 
+  const emptyPlaceholder = status === 'pending' ? 'Loading tags…' : 'Add tags…';
+  const placeholder = selectedNames.length === 0 ? emptyPlaceholder : '';
+
   const allTagNames = activeTags.map((t) => t.name);
   const filteredTagNames = filteredTags.map((t) => t.name);
 
@@ -105,7 +117,7 @@ export const TransactionTagPicker = ({
     <Combobox
       multiple
       autoHighlight
-      disabled={disabled}
+      disabled={disabled || status === 'pending'}
       value={selectedNames}
       onValueChange={handleValueChange}
       onInputValueChange={setTagInputValue}
@@ -123,7 +135,7 @@ export const TransactionTagPicker = ({
               ))}
               <ComboboxChipsInput
                 id={inputId}
-                placeholder={selectedNames.length === 0 ? 'Add tags…' : ''}
+                placeholder={placeholder}
                 autoComplete="off"
                 aria-label={inputAriaLabel}
               />

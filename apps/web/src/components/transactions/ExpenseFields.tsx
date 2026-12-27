@@ -1,21 +1,22 @@
 import { Field, FieldError, FieldLabel } from '@ploutizo/ui/components/field';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@ploutizo/ui/components/select';
 import type { Category } from '@ploutizo/validators';
+import type { ListStatus } from '@/lib/data-access/listStatus';
+import { CategorySelect } from '@/components/categories/CategorySelect';
 import type { TransactionFormInstance } from './hooks/useTransactionForm';
 
 export interface ExpenseFieldsProps {
   form: TransactionFormInstance;
   categories: Category[];
+  categoriesStatus: ListStatus;
+  refetchCategories: () => void;
 }
 
-export const ExpenseFields = ({ form, categories }: ExpenseFieldsProps) => (
+export const ExpenseFields = ({
+  form,
+  categories,
+  categoriesStatus,
+  refetchCategories,
+}: ExpenseFieldsProps) => (
   <form.AppField
     name="categoryId"
     validators={{
@@ -26,34 +27,14 @@ export const ExpenseFields = ({ form, categories }: ExpenseFieldsProps) => (
     {(field) => (
       <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
         <FieldLabel htmlFor="tx-categoryId">Category</FieldLabel>
-        <Select
-          items={categories.map((category) => ({
-            label: category.name,
-            value: category.id,
-          }))}
+        <CategorySelect
+          id="tx-categoryId"
+          categories={categories}
+          status={categoriesStatus}
+          onRetry={refetchCategories}
           value={field.state.value}
-          onValueChange={(v) => {
-            if (v !== null) field.handleChange(v);
-          }}
-        >
-          <SelectTrigger id="tx-categoryId">
-            <SelectValue>
-              {(selected: string) =>
-                categories.find((category) => category.id === selected)?.name ??
-                'Select category'
-              }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {categories.map((category) => (
-                <SelectItem key={category.id} value={category.id}>
-                  {category.name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
+          onValueChange={field.handleChange}
+        />
         {field.state.meta.errors.length > 0 ? (
           <FieldError errors={field.state.meta.errors} />
         ) : null}
