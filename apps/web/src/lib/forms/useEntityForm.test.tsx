@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { FormSubmitError } from '@/components/FormSubmitError';
 import { DEFAULT_SUBMIT_ERROR_MESSAGE, useEntityForm } from './useEntityForm';
 
 const deferred = <T,>() => {
@@ -75,9 +76,73 @@ describe('useEntityForm submit', () => {
 
     expect(onClose).not.toHaveBeenCalled();
     expect(result.current.form.state.isSubmitting).toBe(false);
-    expect(result.current.form.state.errorMap.onSubmit).toBe(
+    expect(result.current.submitError).toBe(DEFAULT_SUBMIT_ERROR_MESSAGE);
+  });
+
+  it('keeps the submit error while the form is edited, until the next save starts', async () => {
+    const user = userEvent.setup();
+    const retry = deferred<{ ok: true }>();
+    const mutateAsync = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockReturnValueOnce(retry.promise);
+
+    const Editor = () => {
+      const { form, submitError } = useEntityForm({
+        defaultValues: { name: 'Ada' },
+        toPayload: (value) => value,
+        create: { mutateAsync },
+      });
+      return (
+        <form action={() => void form.handleSubmit()}>
+          <form.AppField name="name">
+            {(field) => (
+              <input
+                aria-label="Name"
+                value={field.state.value}
+                onChange={(event) => field.handleChange(event.target.value)}
+                onBlur={field.handleBlur}
+              />
+            )}
+          </form.AppField>
+          <FormSubmitError message={submitError} />
+          <button type="submit">Save</button>
+        </form>
+      );
+    };
+    render(<Editor />);
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
       DEFAULT_SUBMIT_ERROR_MESSAGE
     );
+
+    await user.type(screen.getByLabelText('Name'), ' Lovelace');
+    await user.tab();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Ada Lovelace');
+  });
+
+  it('replaces a failed request with what is wrong when the next save is invalid', async () => {
+    const mutateAsync = vi.fn(() => Promise.reject(new Error('offline')));
+    const { result } = renderHook(() =>
+      useEntityForm({
+        defaultValues: { name: 'Ada' },
+        validate: ({ name }) => (name ? undefined : 'Enter a name.'),
+        toPayload: (value) => value,
+        create: { mutateAsync },
+      })
+    );
+    await act(() => result.current.form.handleSubmit());
+    expect(result.current.submitError).toBe(DEFAULT_SUBMIT_ERROR_MESSAGE);
+
+    act(() => result.current.form.setFieldValue('name', ''));
+    await act(() => result.current.form.handleSubmit());
+    expect(result.current.submitError).toBe('Enter a name.');
   });
 
   it('maps a mutation error onto a field when mapMutationError returns one', async () => {

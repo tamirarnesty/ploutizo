@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useStore } from '@tanstack/react-form';
 import { useAppForm } from '@ploutizo/ui/components/form';
 import type { DeepKeys } from '@tanstack/react-form';
 
@@ -40,7 +41,7 @@ interface UseEntityFormOptions<TValues, TPayload> {
   onClose?: () => void;
   /**
    * Map a mutation error to a field-level error. Return undefined for the
-   * default submit error (`submitErrorMessage`).
+   * default request error (`submitErrorMessage`).
    */
   mapMutationError?: (
     error: unknown
@@ -52,6 +53,9 @@ interface UseEntityFormOptions<TValues, TPayload> {
  * Shared create/edit entity form scaffold: schema validation on submit,
  * create-vs-update mutation dispatch, close-on-success, and a consistent
  * submit error. Each form only declares values, payload mapping, and fields.
+ *
+ * `submitError` is the one message to show with `FormSubmitError`. A form with
+ * another request, like a delete, reports its failure with `setRequestError`.
  */
 export const useEntityForm = <TValues, TPayload>({
   defaultValues,
@@ -75,12 +79,18 @@ export const useEntityForm = <TValues, TPayload>({
     };
   }, []);
 
+  // Kept out of the form's `errorMap`, which drops a submit error as soon as
+  // any field changes or loses focus. This one stays until the next save.
+  const [requestError, setRequestError] = useState<string>();
+
   const form = useAppForm({
     defaultValues,
     validators: {
       onSubmit: ({ value }) => validate?.(value),
     },
+    onSubmitInvalid: () => setRequestError(undefined),
     onSubmit: async ({ value }) => {
+      setRequestError(undefined);
       const payload = toPayload(value);
       if (payload === undefined) return;
       const mutation = (isEditing ? update : create) ?? update ?? create;
@@ -109,11 +119,18 @@ export const useEntityForm = <TValues, TPayload>({
             },
           }));
         } else {
-          form.setErrorMap({ onSubmit: submitErrorMessage });
+          setRequestError(submitErrorMessage);
         }
       }
     },
   });
 
-  return { form, isEditing };
+  const invalidError = useStore(form.store, (s) => s.errorMap.onSubmit);
+
+  return {
+    form,
+    isEditing,
+    submitError: requestError ?? invalidError,
+    setRequestError,
+  };
 };

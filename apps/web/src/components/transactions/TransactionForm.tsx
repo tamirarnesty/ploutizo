@@ -144,7 +144,7 @@ const TransactionFormInner = ({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const flushPendingInputs = useFlushPendingInputs();
 
-  const { form } = useTransactionForm({
+  const { form, submitError, setRequestError } = useTransactionForm({
     transaction,
     accounts,
     orgMembers,
@@ -219,56 +219,59 @@ const TransactionFormInner = ({
             refetchMembers={refetchMembers}
             transaction={transaction}
           />
-
-          {/* Form-level mutation error */}
-          <FormSubmitError form={form} />
         </FieldGroup>
       </div>
 
-      <SheetFooter className="flex-row items-center justify-between gap-2 border-t border-border px-6">
-        {transaction ? (
-          <>
-            <Button
-              variant="ghost"
-              size="icon"
-              type="button"
-              aria-label="Delete transaction"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={() => setDeleteOpen(true)}
-            >
-              <Trash2 size={16} aria-hidden="true" />
-            </Button>
-            <ConfirmDestructiveDialog
-              open={deleteOpen}
-              onOpenChange={setDeleteOpen}
-              title="Delete transaction?"
-              description="This will permanently remove this transaction. This action cannot be undone."
-              confirmLabel="Delete transaction"
-              isPending={deleteMutation.isPending}
-              onConfirm={() => {
-                deleteMutation.mutate(transaction.id, {
-                  onSuccess: () => {
-                    onClose();
-                    toast.success('Transaction deleted.');
-                  },
-                  onError: () => {
-                    toast.error('Failed to delete transaction.');
-                  },
-                });
-              }}
-            />
-          </>
-        ) : (
-          <div />
-        )}
-        <div className="flex gap-2">
-          <form.Subscribe selector={(s) => s.isSubmitting}>
-            {(isSubmitting) => (
-              <LoadingButton type="submit" loading={isSubmitting}>
-                {transaction ? 'Save changes' : 'Add transaction'}
-              </LoadingButton>
-            )}
-          </form.Subscribe>
+      <SheetFooter className="border-t border-border px-6">
+        <FormSubmitError message={submitError} />
+        <div className="flex items-center justify-between gap-2">
+          {transaction ? (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                type="button"
+                aria-label="Delete transaction"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2 size={16} aria-hidden="true" />
+              </Button>
+              <ConfirmDestructiveDialog
+                open={deleteOpen}
+                onOpenChange={setDeleteOpen}
+                title="Delete transaction?"
+                description="This will permanently remove this transaction. This action cannot be undone."
+                confirmLabel="Delete transaction"
+                isPending={deleteMutation.isPending}
+                onConfirm={() => {
+                  setRequestError(undefined);
+                  deleteMutation.mutate(transaction.id, {
+                    onSuccess: () => {
+                      onClose();
+                      toast.success('Transaction deleted.');
+                    },
+                    onError: () => {
+                      setRequestError(
+                        "Couldn't delete this transaction. Try again."
+                      );
+                    },
+                  });
+                }}
+              />
+            </>
+          ) : (
+            <div />
+          )}
+          <div className="flex gap-2">
+            <form.Subscribe selector={(s) => s.isSubmitting}>
+              {(isSubmitting) => (
+                <LoadingButton type="submit" loading={isSubmitting}>
+                  {transaction ? 'Save changes' : 'Add transaction'}
+                </LoadingButton>
+              )}
+            </form.Subscribe>
+          </div>
         </div>
       </SheetFooter>
     </form>

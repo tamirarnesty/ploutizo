@@ -42,7 +42,7 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
   const createRule = useCreateMerchantRule();
   const updateRule = useUpdateMerchantRule(rule?.id ?? '');
 
-  const { form } = useEntityForm({
+  const { form, submitError } = useEntityForm({
     defaultValues: {
       pattern: rule?.pattern ?? '',
       matchType: rule?.matchType ?? 'contains',
@@ -197,7 +197,7 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
         </form.AppField>
       </FieldGroup>
 
-      <FormSubmitError form={form} />
+      <FormSubmitError message={submitError} />
 
       <DialogFooter className="mt-4">
         <Button variant="outline" type="button" onClick={onClose}>

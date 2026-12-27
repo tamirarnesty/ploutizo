@@ -41,7 +41,7 @@ export const useAccountForm = ({
   const currentMemberId =
     orgMembers.find((m) => m.externalId === user?.id)?.id ?? null;
 
-  const { form } = useEntityForm<AccountFormValues, AccountForm>({
+  const { form, submitError } = useEntityForm<AccountFormValues, AccountForm>({
     defaultValues: {
       name: account?.name ?? '',
       type: account?.type ?? defaultType ?? 'chequing',
@@ -74,7 +74,7 @@ export const useAccountForm = ({
     if (ownersLoaded) form.resetField('memberIds');
   }, [form, ownersLoaded]);
 
-  return { form, isEditing };
+  return { form, isEditing, submitError };
 };
 
 export type AccountFormInstance = ReturnType<typeof useAccountForm>['form'];
