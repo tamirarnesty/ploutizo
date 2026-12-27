@@ -1,3 +1,4 @@
+import { clerk } from '@clerk/testing/playwright';
 import { HOUSEHOLD, PASSWORD } from './seed';
 import type { Page } from '@playwright/test';
 
@@ -44,3 +45,19 @@ export const openSeededHousehold = (page: Page) =>
     await window.Clerk.setActive({ organization: seeded.organization.id });
     return seeded.organization.id;
   }, HOUSEHOLD);
+
+/** Opens the dashboard of the seeded household and returns its id. */
+export const signInToApp = async (page: Page, email: string) => {
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  // Clerk asks which household when the member's last one is gone.
+  await page.waitForURL(
+    ({ pathname }) =>
+      pathname === '/dashboard' || pathname.startsWith('/sign-in/tasks/')
+  );
+  await clerk.loaded({ page });
+  const household = await openSeededHousehold(page);
+  await page.goto('/dashboard');
+  await clerk.loaded({ page });
+  return household;
+};

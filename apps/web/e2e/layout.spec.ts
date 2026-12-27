@@ -1,52 +1,17 @@
 import { expect, test } from '@playwright/test';
+import { MAX_SHIFT, readLayoutShift, recordLayoutShifts } from './layout-shift';
 import { openPage, readErrors, testEveryPage } from './pages';
+import { HOUSEHOLD } from './seed';
 import type { Locator, Page, Route } from '@playwright/test';
-
-// A late font can still move the wordmark by 0.0001. More is a page moving.
-const MAX_SHIFT = 0.0005;
-
-type LayoutShift = PerformanceEntry & {
-  value: number;
-  sources: { node: Node | null }[];
-};
-
-declare global {
-  interface Window {
-    layoutShifts: { value: number; moved: string[] }[];
-  }
-}
-
-const recordLayoutShifts = (page: Page) =>
-  page.addInitScript(() => {
-    const describe = (node: Node | null) => {
-      const tag = node instanceof Element ? node.tagName.toLowerCase() : 'text';
-      return `${tag} "${node?.textContent?.trim().slice(0, 40) ?? ''}"`;
-    };
-    window.layoutShifts = [];
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as LayoutShift[]) {
-        window.layoutShifts.push({
-          value: entry.value,
-          moved: entry.sources.map(({ node }) => describe(node)),
-        });
-      }
-    }).observe({ type: 'layout-shift', buffered: true });
-  });
-
-const readLayoutShift = (page: Page) =>
-  page.evaluate(() => ({
-    total: window.layoutShifts.reduce((sum, { value }) => sum + value, 0),
-    moved: window.layoutShifts.flatMap(({ moved }) => moved).join(', '),
-  }));
 
 testEveryPage(async (page, pageCase) => {
   await recordLayoutShifts(page);
 
   const response = await openPage(page, pageCase);
   const html = await response?.text();
-  expect
-    .soft(html?.includes(pageCase.serverHtml), 'the server sent the content')
-    .toBe(true);
+  for (const part of pageCase.serverHtml) {
+    expect.soft(html?.includes(part), `the server sent ${part}`).toBe(true);
+  }
   expect.soft(await readErrors(page), 'errors').toEqual([]);
   const { total, moved } = await readLayoutShift(page);
   expect
@@ -148,6 +113,32 @@ test('a dashboard card that fails keeps every card in its column', async ({
   );
   expect(await readCards(failing)).toEqual(healthy);
   await failing.close();
+});
+
+test('the top bar is drawn in full before JavaScript runs', async ({
+  browser,
+  viewport,
+  storageState,
+}) => {
+  const page = await browser.newPage({
+    javaScriptEnabled: false,
+    viewport,
+    storageState,
+  });
+  await page.goto('/accounts');
+
+  for (const name of [`Household: ${HOUSEHOLD}`, 'Account menu']) {
+    const button = page.getByRole('button', { name });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() =>
+        button
+          .locator('img')
+          .evaluate((image: HTMLImageElement) => image.naturalWidth)
+      )
+      .toBeGreaterThan(0);
+  }
+  await page.close();
 });
 
 test('the shift recorder sees an element that moves', async ({ page }) => {

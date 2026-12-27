@@ -1,16 +1,9 @@
 import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
+import { DESKTOP, VIEWPORTS } from './e2e/viewports';
 
 // A live session, so it stays out of the report and result folders.
 const SESSION_FILE = join(import.meta.dirname, 'e2e/.auth/session.json');
-
-const DESKTOP = { width: 1440, height: 900 };
-const VIEWPORTS = [
-  { width: 390, height: 844 },
-  { width: 820, height: 1180 },
-  DESKTOP,
-  { width: 2560, height: 1440 },
-];
 
 const dateIn = (timeZone?: string) =>
   new Date().toLocaleDateString('en-CA', { timeZone });
@@ -48,7 +41,10 @@ export default defineConfig({
       use: { timezoneId: otherDayZone },
     },
     { name: 'sign-in', testMatch: 'sign-in.spec.ts' },
-    { name: 'session', testMatch: 'session.spec.ts' },
+    {
+      name: 'session',
+      testMatch: ['session.spec.ts', 'top-bar.spec.ts'],
+    },
     {
       name: 'hydration',
       testMatch: 'hydration.spec.ts',
