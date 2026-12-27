@@ -16,6 +16,7 @@ const institutionIdSchema = z.preprocess(
 );
 
 export const OWNERS_REQUIRED_MESSAGE = 'Choose at least one owner.';
+const INSTITUTION_REQUIRED_MESSAGE = 'Choose a financial institution.';
 export const STATEMENT_DUE_DAY_MESSAGE = 'Enter a day from 1 to 31.';
 
 const ownerIdsSchema = z
@@ -49,7 +50,7 @@ export const accountInstitutionViolation = (
   institutionId: string | null | undefined
 ): string | null => {
   if (!accountRequiresFinancialInstitution(type)) return null;
-  return institutionId ? null : 'Choose a financial institution.';
+  return institutionId ? null : INSTITUTION_REQUIRED_MESSAGE;
 };
 
 /** Validates institution rules after merging a partial PATCH with the stored account. */
@@ -102,7 +103,7 @@ const refineAccountInstitution = (
     ctx.addIssue({
       code: 'custom',
       path: ['institutionId'],
-      message: 'Choose a financial institution.',
+      message: INSTITUTION_REQUIRED_MESSAGE,
     });
   }
 };

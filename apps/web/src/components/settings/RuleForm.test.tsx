@@ -73,5 +73,10 @@ describe('RuleForm', () => {
       expect(pattern).toHaveAccessibleDescription(INVALID)
     );
     expect(pattern).toHaveFocus();
+
+    await user.tab();
+    expect(pattern).toHaveAccessibleDescription(INVALID);
+    await user.type(pattern, 'B');
+    expect(pattern).toHaveAccessibleDescription('');
   });
 });

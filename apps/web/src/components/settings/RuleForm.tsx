@@ -154,7 +154,11 @@ export const RuleForm = ({ rule, onClose }: RuleFormProps) => {
                   field.handleChange(e.target.value);
                   recheckPattern();
                 }}
-                onBlur={field.handleBlur}
+                // Leaving the field clears what the last save found, such as a
+                // pattern the server rejects, so only a change does that.
+                onBlur={() => {
+                  if (!field.state.meta.errorMap.onSubmit) field.handleBlur();
+                }}
                 placeholder={
                   form.getFieldValue('matchType') === 'regex'
                     ? '^AMAZON.*'

@@ -19,7 +19,10 @@ import { SheetFooter } from '@ploutizo/ui/components/sheet';
 import { Button } from '@ploutizo/ui/components/button';
 import { LoadingButton } from '@ploutizo/ui/components/loading-button';
 import { Archive } from 'lucide-react';
-import { accountFormFieldsSchema } from '@ploutizo/validators';
+import {
+  accountFormFieldsSchema,
+  accountInstitutionViolation,
+} from '@ploutizo/validators';
 import type { AccountType } from '@ploutizo/types';
 import type { Account, AccountMember, OrgMember } from '@ploutizo/validators';
 import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
@@ -172,7 +175,18 @@ const AccountFormInner = ({
                 <Select
                   value={field.state.value}
                   onValueChange={(v) => {
-                    if (v) field.handleChange(v);
+                    if (!v) return;
+                    field.handleChange(v);
+                    // The message goes once the new type needs no institution.
+                    if (
+                      !accountInstitutionViolation(
+                        v,
+                        form.getFieldValue('institutionId') as
+                          string | null | undefined
+                      )
+                    ) {
+                      void form.validateField('institutionId', 'change');
+                    }
                   }}
                 >
                   <SelectTrigger id="account-type">

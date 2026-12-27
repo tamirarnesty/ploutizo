@@ -50,11 +50,9 @@ export const AccountLastFourFields = ({ form }: AccountLastFourFieldsProps) => (
             <form.AppField
               name="statementDueDay"
               validators={{
-                onSubmit: ({ value, fieldApi }) =>
-                  fieldApi.form.getFieldValue('type') === 'credit_card'
-                    ? statementDueDaySchema.safeParse(value ?? null).error
-                        ?.issues[0]
-                    : undefined,
+                onSubmit: ({ value }) =>
+                  statementDueDaySchema.safeParse(value ?? null).error
+                    ?.issues[0],
               }}
             >
               {(field) => (

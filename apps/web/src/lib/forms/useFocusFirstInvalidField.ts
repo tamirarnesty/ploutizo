@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useRef } from 'react';
 import { flushSync } from 'react-dom';
 
 const INVALID_FIELD = '[data-slot="field"][data-invalid="true"]';
@@ -9,7 +9,7 @@ const FOCUSABLE = 'button:enabled, a[href]';
 export const useFocusFirstInvalidField = () => {
   const formRef = useRef<HTMLFormElement>(null);
 
-  const focusFirstInvalidField = useCallback(() => {
+  const focusFirstInvalidField = () => {
     // Draws the messages, which mark the fields that have them.
     flushSync(() => undefined);
     const fields =
@@ -24,7 +24,7 @@ export const useFocusFirstInvalidField = () => {
       field.scrollIntoView({ block: 'nearest' });
       return;
     }
-  }, []);
+  };
 
   return { formRef, focusFirstInvalidField };
 };
