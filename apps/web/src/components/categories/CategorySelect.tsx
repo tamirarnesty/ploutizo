@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   Select,
   SelectContent,
@@ -8,6 +9,7 @@ import {
 } from '@ploutizo/ui/components/select';
 import type { Category } from '@ploutizo/validators';
 import { ListLoadError } from '@/components/ListLoadError';
+import { isFailedList } from '@/lib/data-access/listStatus';
 import type { ListStatus } from '@/lib/data-access/listStatus';
 import type { ReactNode } from 'react';
 
@@ -36,8 +38,17 @@ export const CategorySelect = ({
   triggerClassName,
   ariaLabel,
 }: CategorySelectProps) => {
-  if (status === 'error') {
-    return <ListLoadError label="categories" onRetry={onRetry} />;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  if (isFailedList(status)) {
+    return (
+      <ListLoadError
+        label="categories"
+        status={status}
+        onRetry={onRetry}
+        controlRef={triggerRef}
+      />
+    );
   }
 
   const isPending = status === 'pending';
@@ -56,6 +67,7 @@ export const CategorySelect = ({
       }}
     >
       <SelectTrigger
+        ref={triggerRef}
         id={id}
         className={triggerClassName}
         aria-label={ariaLabel}

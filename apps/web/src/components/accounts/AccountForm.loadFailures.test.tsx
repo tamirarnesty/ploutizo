@@ -97,7 +97,7 @@ describe("AccountForm when the account's owners fail to load", () => {
 
     fakeListApi.failing.clear();
     await user.click(
-      screen.getByRole('button', { name: 'Retry loading owners' })
+      screen.getByRole('button', { name: 'Try again to load owners' })
     );
 
     expect(await screen.findByRole('button', { name: 'Alan' })).toHaveAttribute(
@@ -134,7 +134,7 @@ describe("AccountForm when the account's owners fail to load", () => {
 
     fakeListApi.failing.clear();
     await user.click(
-      screen.getByRole('button', { name: 'Retry loading owners' })
+      screen.getByRole('button', { name: 'Try again to load owners' })
     );
     await screen.findByRole('button', { name: 'Alan' });
     expect(screen.queryByText(/owner is required/)).not.toBeInTheDocument();
@@ -152,13 +152,13 @@ describe("AccountForm when the account's owners fail to load", () => {
     renderForm();
 
     await user.click(
-      await screen.findByRole('button', { name: 'Retry loading owners' })
+      await screen.findByRole('button', { name: 'Try again to load owners' })
     );
-    await screen.findByRole('button', { name: 'Retry loading owners' });
+    await screen.findByRole('button', { name: 'Try again to load owners' });
 
     fakeListApi.failing.clear();
     await user.click(
-      screen.getByRole('button', { name: 'Retry loading owners' })
+      screen.getByRole('button', { name: 'Try again to load owners' })
     );
 
     expect(await screen.findByRole('button', { name: 'Alan' })).toHaveAttribute(

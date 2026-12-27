@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef } from 'react';
+import { Fragment, useRef } from 'react';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -9,7 +9,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@ploutizo/ui/components/dropdown-menu';
-import { Text } from '@ploutizo/ui/components/text';
+import { Spinner } from '@ploutizo/ui/components/spinner';
+import { ListLoadErrorText } from '@/components/ListLoadError';
+import { useRetryInPlace } from '@/components/useRetryInPlace';
+import type { ControlRef } from '@/components/useRetryInPlace';
+import { isFailedList } from '@/lib/data-access/listStatus';
 import { TransactionFilterTrigger } from './TransactionFilterTrigger';
 import { summarizeSelection } from './transactionFilterSummary';
 import { useOptimisticSelection } from './useOptimisticSelection';
@@ -31,36 +35,38 @@ const UnloadedListItem = ({
   label,
   status,
   onRetry,
-}: UnloadedTransactionFilterList) => {
-  const itemRef = useRef<HTMLDivElement>(null);
-
-  // The item goes once the list loads. Focus would go with it, and leave the
-  // open menu deaf to the keyboard, so the menu takes it back.
-  useLayoutEffect(() => {
-    const item = itemRef.current;
-    const menu = item?.closest<HTMLElement>('[role=menu]');
-    return () => {
-      if (item === document.activeElement) menu?.focus();
-    };
-  }, []);
+  controlRef,
+}: UnloadedTransactionFilterList & { controlRef: ControlRef }) => {
+  const { messageRef, retry } = useRetryInPlace<HTMLDivElement>({
+    onRetry,
+    controlRef,
+  });
 
   return (
     <DropdownMenuItem
-      ref={itemRef}
+      ref={messageRef}
+      // An alert's words don't count towards the name of the item around it.
+      aria-label={
+        isFailedList(status) ? `Couldn't load ${label}. Try again` : undefined
+      }
       closeOnClick={false}
       disabled={status === 'pending'}
-      onClick={onRetry}
+      // Disabling it would drop the focus of a member who uses a mouse.
+      aria-disabled={status !== 'error'}
+      onClick={status === 'error' ? retry : undefined}
       className="min-h-7 justify-between"
     >
-      {status === 'pending' ? (
-        `Loading ${label}…`
-      ) : (
+      {isFailedList(status) ? (
         <>
-          <Text as="span" variant="error">
-            Couldn't load {label}
-          </Text>{' '}
-          <span className="text-xs font-medium">Retry</span>
+          <ListLoadErrorText label={label} />
+          {status === 'retrying' ? (
+            <Spinner className="size-3" />
+          ) : (
+            <span className="text-xs font-medium">Try again</span>
+          )}
         </>
+      ) : (
+        `Loading ${label}…`
       )}
     </DropdownMenuItem>
   );
@@ -78,6 +84,7 @@ export const TransactionMultiSelectFilter = ({
     onChange
   );
   const selectedSet = new Set(selected);
+  const afterRetryRef = useRef<HTMLDivElement>(null);
 
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
@@ -100,6 +107,11 @@ export const TransactionMultiSelectFilter = ({
               {group.options.map((option) => (
                 <DropdownMenuCheckboxItem
                   key={option.value}
+                  ref={
+                    option.value === state.focusAfterRetry
+                      ? afterRetryRef
+                      : undefined
+                  }
                   checked={selectedSet.has(option.value)}
                   // Keep the menu open while toggling multiple values.
                   onSelect={(event) => event.preventDefault()}
@@ -111,7 +123,12 @@ export const TransactionMultiSelectFilter = ({
                   </span>
                 </DropdownMenuCheckboxItem>
               ))}
-              {group.unloaded ? <UnloadedListItem {...group.unloaded} /> : null}
+              {group.unloaded ? (
+                <UnloadedListItem
+                  {...group.unloaded}
+                  controlRef={afterRetryRef}
+                />
+              ) : null}
             </DropdownMenuGroup>
           </Fragment>
         ))}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Combobox,
   ComboboxChip,
@@ -14,7 +14,7 @@ import {
 } from '@ploutizo/ui/components/combobox';
 import { ListLoadError } from '@/components/ListLoadError';
 import { useCreateTag, useGetTags } from '@/lib/data-access/tags';
-import { getListStatus } from '@/lib/data-access/listStatus';
+import { getListStatus, isFailedList } from '@/lib/data-access/listStatus';
 
 interface TransactionTagPickerProps {
   value: string[]; // current tagIds array from form field state
@@ -49,10 +49,18 @@ export const TransactionTagPicker = ({
   const createTagMutation = useCreateTag();
   const [tagInputValue, setTagInputValue] = useState('');
   const anchor = useComboboxAnchor();
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // Without the list, the selected tags can't be shown or kept through a change.
-  if (status === 'error') {
-    return <ListLoadError label="tags" onRetry={() => void refetch()} />;
+  if (isFailedList(status)) {
+    return (
+      <ListLoadError
+        label="tags"
+        status={status}
+        onRetry={() => void refetch()}
+        controlRef={inputRef}
+      />
+    );
   }
 
   // Filter out archived tags for combobox options
@@ -138,6 +146,7 @@ export const TransactionTagPicker = ({
                 <ComboboxChip key={name}>{name}</ComboboxChip>
               ))}
               <ComboboxChipsInput
+                ref={inputRef}
                 id={inputId}
                 placeholder={placeholder}
                 autoComplete="off"

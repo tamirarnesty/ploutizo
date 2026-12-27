@@ -190,7 +190,7 @@ describe('ImportDraftReview', () => {
     ).not.toBeInTheDocument();
 
     await user.click(
-      screen.getByRole('button', { name: 'Retry loading accounts' })
+      screen.getByRole('button', { name: 'Try again to load accounts' })
     );
     expect(accountsQueryMocks.refetch).toHaveBeenCalledTimes(1);
   });

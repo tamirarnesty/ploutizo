@@ -70,6 +70,8 @@ export type SelectionFilterState = {
   values: string[];
   groups: TransactionFilterOptionGroup[];
   labels: ReadonlyMap<string, string>;
+  /** The option to focus once a retry loads the list: its first or, when it's empty, one that is always there. */
+  focusAfterRetry?: string;
 };
 
 export type TransactionFilterOptions = {

@@ -80,7 +80,9 @@ const failThenRecover = ({
     retry: async () => {
       fakeListApi.failing.delete(path);
       await user.click(
-        await screen.findByRole('button', { name: `Retry loading ${label}` })
+        await screen.findByRole('button', {
+          name: `Try again to load ${label}`,
+        })
       );
     },
   };

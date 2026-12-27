@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CheckIcon, ChevronDownIcon } from 'lucide-react';
 import { Button } from '@ploutizo/ui/components/button';
 import {
@@ -16,6 +16,8 @@ import {
 import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { useVisitorToday } from '@/lib/time-zone/useVisitorToday';
 import { ListLoadError } from '@/components/ListLoadError';
+import type { ControlRef } from '@/components/useRetryInPlace';
+import { isFailedList } from '@/lib/data-access/listStatus';
 import { TransactionDateEditor } from './TransactionDateFilterControl';
 import {
   dateFilterFromSearch,
@@ -24,7 +26,7 @@ import {
 import { TRANSACTION_FILTERS } from './transactionFilterConfig';
 import { summarizeSelection } from './transactionFilterSummary';
 import { useOptimisticSelection } from './useOptimisticSelection';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { TransactionFilterField } from './transactionFilterConfig';
 import type { TransactionSearch } from './transactionSearch';
 import type {
@@ -47,17 +49,20 @@ type TransactionFiltersSheetProps = {
 };
 
 const OptionRow = ({
+  ref,
   label,
   icon,
   checked,
   onClick,
 }: {
+  ref?: Ref<HTMLButtonElement>;
   label: string;
   icon?: ReactNode;
   checked: boolean;
   onClick: () => void;
 }) => (
   <Button
+    ref={ref}
     type="button"
     variant="ghost"
     aria-pressed={checked}
@@ -80,9 +85,16 @@ const UnloadedList = ({
   label,
   status,
   onRetry,
-}: UnloadedTransactionFilterList) =>
-  status === 'error' ? (
-    <ListLoadError label={label} onRetry={onRetry} className="h-10 px-4" />
+  controlRef,
+}: UnloadedTransactionFilterList & { controlRef: ControlRef }) =>
+  isFailedList(status) ? (
+    <ListLoadError
+      label={label}
+      status={status}
+      onRetry={onRetry}
+      controlRef={controlRef}
+      className="h-10 px-4"
+    />
   ) : (
     <div className="flex h-10 items-center px-4 text-sm text-muted-foreground">
       Loading {label}…
@@ -98,6 +110,7 @@ const OptionChecklist = ({
 }) => {
   const { selected, toggle } = useOptimisticSelection(state.values, onChange);
   const selectedSet = new Set(selected);
+  const afterRetryRef = useRef<HTMLButtonElement>(null);
 
   return (
     <div className="py-1">
@@ -111,13 +124,20 @@ const OptionChecklist = ({
           {group.options.map((option) => (
             <OptionRow
               key={option.value}
+              ref={
+                option.value === state.focusAfterRetry
+                  ? afterRetryRef
+                  : undefined
+              }
               label={option.label}
               icon={option.icon}
               checked={selectedSet.has(option.value)}
               onClick={() => toggle(option.value)}
             />
           ))}
-          {group.unloaded ? <UnloadedList {...group.unloaded} /> : null}
+          {group.unloaded ? (
+            <UnloadedList {...group.unloaded} controlRef={afterRetryRef} />
+          ) : null}
         </div>
       ))}
     </div>

@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@ploutizo/ui/components/button';
 import { DatePicker } from '@ploutizo/ui/components/date-picker';
@@ -23,6 +23,7 @@ import type { ImportReviewRow, ImportTransactionType } from '@ploutizo/types';
 import { useImportReviewRow } from '@/lib/data-access/imports/useImportReviewRow';
 import { isImportRowSelectedForImport } from '@/lib/data-access/imports/importReviewSelection';
 import { ListLoadError } from '@/components/ListLoadError';
+import { isFailedList } from '@/lib/data-access/listStatus';
 import { CategorySelect } from '@/components/categories/CategorySelect';
 import { CurrencyInput } from '@/components/currency/CurrencyInput';
 import { getSettlementSourceAccounts } from '@/lib/settlements/settlementSourceAccounts';
@@ -330,6 +331,7 @@ export const ImportReviewPaidFromCell = memo(() => {
   const { accounts, accountsStatus, cardAccountId, refetchAccounts } =
     useImportDraftReviewContext();
   const { saveField, disabled } = useImportDraftReviewRowSave();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const rowLabel = getImportRowLabel(row);
   const selectedAccountId = row.reviewCounterpartAccountId ?? '';
   const sourceAccounts = useMemo(
@@ -371,8 +373,15 @@ export const ImportReviewPaidFromCell = memo(() => {
     );
   }
 
-  if (accountsStatus === 'error') {
-    return <ListLoadError label="accounts" onRetry={refetchAccounts} />;
+  if (isFailedList(accountsStatus)) {
+    return (
+      <ListLoadError
+        label="accounts"
+        status={accountsStatus}
+        onRetry={refetchAccounts}
+        controlRef={triggerRef}
+      />
+    );
   }
 
   if (paidFromItems.length === 0) {
@@ -395,6 +404,7 @@ export const ImportReviewPaidFromCell = memo(() => {
         }}
       >
         <SelectTrigger
+          ref={triggerRef}
           id={`import-row-paid-from-${row.id}`}
           className="w-full"
           aria-label={`Paid from for ${rowLabel}`}
