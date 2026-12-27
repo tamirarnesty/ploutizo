@@ -1,3 +1,4 @@
+import { hasLoadFailed } from '@/lib/data-access/hasLoadFailed';
 import type { UseQueryResult } from '@tanstack/react-query';
 
 /** Query slice shared by dashboard cards that show loading, error, or cached data. */
@@ -22,22 +23,14 @@ export type DashboardQueryLiveStateOptions = {
 
 /**
  * Failed refetches keep cached data on screen; only a failed first load shows the
- * error. It stays, busy, while a refresh runs, so its Refresh keeps focus. The
- * query is pending again then, or shows the previous period as placeholder data.
+ * error. It stays, busy, while a refresh runs, so its Refresh keeps focus.
  */
 export const getDashboardQueryLiveState = (
-  {
-    data,
-    isFetchedAfterMount,
-    isFetching,
-    isLoadingError,
-    isPending,
-    isPlaceholderData,
-  }: DashboardQueryLiveStateInput,
+  query: DashboardQueryLiveStateInput,
   { busyWhileRefetching = true }: DashboardQueryLiveStateOptions = {}
 ) => {
-  const showError =
-    isLoadingError || (isFetchedAfterMount && (isPending || isPlaceholderData));
+  const { data, isFetching } = query;
+  const showError = hasLoadFailed(query);
   const isBusy = showError
     ? isFetching
     : data === undefined || (busyWhileRefetching && isFetching);

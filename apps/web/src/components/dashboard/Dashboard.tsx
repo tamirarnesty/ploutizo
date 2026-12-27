@@ -9,6 +9,7 @@ import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { useGetHouseholdMembers } from '@/lib/data-access/household';
 import { useGetDashboardOverview } from '@/lib/data-access/dashboard';
 import { useGetSettlements } from '@/lib/data-access/settlements';
+import { showFailureToast } from '@/lib/showFailureToast';
 import { CardBalancesGrid } from '@/components/dashboard/card-balances/CardBalancesGrid';
 import { SpendTrendCard } from '@/components/dashboard/spend-trend/SpendTrendCard';
 import { SpendByCategoryCard } from '@/components/dashboard/spend-by-category/SpendByCategoryCard';
@@ -103,12 +104,10 @@ export const Dashboard = () => {
     ]).then((results) => {
       // A failed refetch keeps cached data on screen, so flag it as out of date.
       if (isOpen.current && results.some((r) => r.isRefetchError)) {
-        toast.error('Refresh failed.', {
-          id: OUT_OF_DATE_TOAST_ID,
-          description: 'The dashboard may be out of date.',
-          duration: Infinity,
-          closeButton: true,
-        });
+        showFailureToast(
+          "Couldn't refresh. The dashboard may be out of date.",
+          { id: OUT_OF_DATE_TOAST_ID }
+        );
       }
     });
   }, [

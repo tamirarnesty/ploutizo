@@ -338,7 +338,7 @@ const refreshSettled = () =>
     expect(refreshButton()).toHaveAttribute('aria-disabled', 'false')
   );
 
-const OUT_OF_DATE = 'The dashboard may be out of date.';
+const OUT_OF_DATE = "Couldn't refresh. The dashboard may be out of date.";
 
 const cardFor = (title: string) => {
   const card = screen.getByText(title).closest('[data-slot="card"]');
