@@ -1,5 +1,6 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Toaster } from '@ploutizo/ui/components/sonner';
 import { getQueryClient } from '@/lib/queryClient';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 import { useOptimisticListMutation } from './optimisticListMutation';
@@ -96,5 +97,34 @@ describe('useOptimisticListMutation', () => {
     expect(invalidateSpy).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: ['items'] })
     );
+  });
+
+  it('says what failed once, however often it fails', async () => {
+    const { result } = renderHook(
+      () =>
+        useOptimisticListMutation<Item, string, string>({
+          queryKey: ['items'],
+          mutationFn: () => Promise.reject(new Error('boom')),
+          failureMessage: "Couldn't archive the item. Try again.",
+        }),
+      {
+        wrapper: ({ children }) => (
+          <HouseholdHookWrapper>
+            {children}
+            <Toaster />
+          </HouseholdHookWrapper>
+        ),
+      }
+    );
+
+    for (const id of ['1', '1']) {
+      await act(async () => {
+        await expect(result.current.mutateAsync(id)).rejects.toThrow('boom');
+      });
+    }
+
+    expect(
+      await screen.findAllByText("Couldn't archive the item. Try again.")
+    ).toHaveLength(1);
   });
 });

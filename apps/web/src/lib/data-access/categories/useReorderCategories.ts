@@ -13,6 +13,7 @@ export const useReorderCategories = () => {
   return useOptimisticListMutation<Category, string[], void>({
     queryKey: ['categories'],
     mutationFn: reorderCategories,
+    failureMessage: "Couldn't reorder the categories. Try again.",
     updateCache: (items, orderedIds) => reorderByIds(items, orderedIds),
   });
 };

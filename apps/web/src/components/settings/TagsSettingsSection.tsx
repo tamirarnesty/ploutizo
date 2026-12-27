@@ -81,9 +81,18 @@ export const TagsSettingsSection = () => {
                       if (tag) archiveTag.mutate(tag.id);
                     }
                   }}
-                  onInputValueChange={(value) =>
-                    form.setFieldValue('inputValue', value)
-                  }
+                  inputValue={inputValue}
+                  onInputValueChange={(value, { reason }) => {
+                    // Closing the list clears the field. Keep a name that isn't
+                    // created yet.
+                    if (
+                      reason === 'input-clear' &&
+                      (createTag.isPending || createTag.isError)
+                    ) {
+                      return;
+                    }
+                    form.setFieldValue('inputValue', value);
+                  }}
                 >
                   <ComboboxChips ref={anchor}>
                     <ComboboxValue>

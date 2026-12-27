@@ -23,6 +23,7 @@ export const useCreateTag = () => {
   return useOptimisticListMutation<Tag, CreateTagBody, Tag>({
     queryKey: tagsQueryKey,
     mutationFn: createTag,
+    failureMessage: "Couldn't create the tag. Try again.",
     onSuccess: (created) => {
       qc.setQueryData<Tag[]>(tagsQueryKey, (items) =>
         items === undefined || items.some((t) => t.id === created.id)

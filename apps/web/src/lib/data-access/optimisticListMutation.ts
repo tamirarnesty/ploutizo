@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { showFailureToast } from '@/lib/showFailureToast';
 import type { QueryKey, UseMutationOptions } from '@tanstack/react-query';
 
 type OptimisticListContext<TItem> = {
@@ -9,6 +10,8 @@ type OptimisticListMutationConfig<TItem, TVariables, TData, TError> = {
   queryKey: QueryKey;
   mutationFn: (variables: TVariables) => Promise<TData>;
   updateCache?: (items: TItem[], variables: TVariables) => TItem[];
+  /** Shown when the change fails. Leave out only when a form shows the error. */
+  failureMessage?: string;
 } & Omit<
   UseMutationOptions<TData, TError, TVariables, OptimisticListContext<TItem>>,
   'mutationFn' | 'onMutate'
@@ -37,6 +40,7 @@ export const useOptimisticListMutation = <
     queryKey,
     mutationFn,
     updateCache,
+    failureMessage,
     onSettled: userOnSettled,
     onError: userOnError,
     ...rest
@@ -67,6 +71,7 @@ export const useOptimisticListMutation = <
           qc.setQueryData(snapshotKey, previous);
         }
       }
+      if (failureMessage) showFailureToast(failureMessage);
       userOnError?.(...args);
     },
     onSettled: (...args) => {

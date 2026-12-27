@@ -102,6 +102,8 @@ export const TransactionTagPicker = ({
             onChange([...realIds, newTag.id]);
             setTagInputValue('');
           },
+          // Picking "Create" cleared the field.
+          onError: () => setTagInputValue((current) => current || name),
         }
       );
     }
@@ -120,6 +122,7 @@ export const TransactionTagPicker = ({
       disabled={disabled || status === 'pending'}
       value={selectedNames}
       onValueChange={handleValueChange}
+      inputValue={tagInputValue}
       onInputValueChange={setTagInputValue}
       items={allTagNames}
       filteredItems={
