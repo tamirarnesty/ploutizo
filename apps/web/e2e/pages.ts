@@ -1,5 +1,6 @@
 import { clerk } from '@clerk/testing/playwright';
 import { expect, test } from '@playwright/test';
+import { HOUSEHOLD } from './seed';
 import type { Locator, Page } from '@playwright/test';
 
 type PageCase = {
@@ -7,8 +8,11 @@ type PageCase = {
   /** Something only the loaded page shows, so an error or empty page fails. */
   content: Locator;
   /** What the response must already hold, so a blank server page fails. */
-  serverHtml: string;
+  serverHtml: string[];
 };
+
+// The top bar draws the name in a span. Clerk's state in a script has it too.
+const APP_HTML = ['<main', `>${HOUSEHOLD}</span>`];
 
 // The rows and names come from the cloud-environments seed.
 const APP_PAGES: Record<string, (main: Locator) => Locator> = {
@@ -76,7 +80,7 @@ export const testEveryPage = (
       check(page, {
         path,
         content: content(page.locator('main').first()),
-        serverHtml: '<main',
+        serverHtml: APP_HTML,
       })
     );
   }
@@ -85,13 +89,13 @@ export const testEveryPage = (
     check(page, {
       path: process.env.E2E_DRAFT_PATH!,
       content: page.getByRole('columnheader', { name: 'Category / Paid from' }),
-      serverHtml: '<main',
+      serverHtml: APP_HTML,
     }));
   test('/onboarding', ({ page }) =>
     check(page, {
       path: '/onboarding',
       content: page.getByRole('textbox', { name: 'Name' }),
-      serverHtml: '<h1',
+      serverHtml: ['<h1'],
     }));
 
   test.describe('signed out', () => {
@@ -101,7 +105,7 @@ export const testEveryPage = (
         check(page, {
           path,
           content: page.locator('.cl-formButtonPrimary'),
-          serverHtml: '<h1',
+          serverHtml: ['<h1'],
         })
       );
     }

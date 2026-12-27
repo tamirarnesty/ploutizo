@@ -1,19 +1,12 @@
-import {
-  OrganizationSwitcher,
-  UserButton,
-  useAuth,
-} from '@clerk/tanstack-react-start';
-import { ClientOnly } from '@tanstack/react-router';
+import { useAuth } from '@clerk/tanstack-react-start';
 import { SidebarTrigger } from '@ploutizo/ui/components/sidebar';
 import { Separator } from '@ploutizo/ui/components/separator';
-import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { AppLogo } from './AppLogo';
-
-const userButtonFallback = <Skeleton className="size-7 rounded-full" />;
+import { AccountMenu } from './top-bar/AccountMenu';
+import { HouseholdMenu } from './top-bar/HouseholdMenu';
 
 export const TopBar = () => {
-  const { isLoaded, isSignedIn } = useAuth();
-  const showClerkChrome = isLoaded && isSignedIn;
+  const { orgId, sessionClaims } = useAuth();
 
   return (
     <header className="z-20 flex min-h-12 shrink-0 items-center gap-2 bg-sidebar px-3 pt-2 md:gap-3 md:px-4">
@@ -21,27 +14,20 @@ export const TopBar = () => {
       <SidebarTrigger className="size-11 md:hidden" />
       <AppLogo />
       <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-        {/* Clerk can load mid-hydration, and its components would then differ from the server's. */}
-        {showClerkChrome ? (
+        {orgId ? (
           <>
-            <ClientOnly>
-              <OrganizationSwitcher
-                hidePersonal={true}
-                afterCreateOrganizationUrl="/dashboard"
-                afterSelectOrganizationUrl="/dashboard"
-                appearance={{
-                  elements: {
-                    rootBox: 'min-w-0',
-                    organizationSwitcherTrigger:
-                      'max-w-[9rem] px-2 sm:max-w-none',
-                  },
-                }}
-              />
-            </ClientOnly>
+            <HouseholdMenu
+              household={{
+                id: orgId,
+                name: sessionClaims.householdName,
+                imageUrl: sessionClaims.householdImageUrl,
+              }}
+            />
             <Separator orientation="vertical" className="hidden sm:flex" />
-            <ClientOnly fallback={userButtonFallback}>
-              <UserButton fallback={userButtonFallback} />
-            </ClientOnly>
+            <AccountMenu
+              name={sessionClaims.memberName}
+              imageUrl={sessionClaims.memberImageUrl}
+            />
           </>
         ) : null}
       </div>

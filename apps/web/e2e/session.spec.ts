@@ -1,32 +1,16 @@
 import { clerk } from '@clerk/testing/playwright';
 import { expect, test } from '@playwright/test';
 import { EMAIL, SECOND_EMAIL } from './seed';
-import { openSeededHousehold, signIn } from './sign-in';
+import { signInToApp } from './sign-in';
 import type { Page, Request } from '@playwright/test';
 
 // Each test signs in for itself. Signing out or switching household would
 // otherwise change the session the other tests share.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-/** Opens the dashboard of the seeded household and returns its id. */
-const signInToApp = async (page: Page, email: string) => {
-  await page.goto('/sign-in');
-  await signIn(page, email);
-  // Clerk asks which household when the member's last one is gone.
-  await page.waitForURL(
-    ({ pathname }) =>
-      pathname === '/dashboard' || pathname.startsWith('/sign-in/tasks/')
-  );
-  await clerk.loaded({ page });
-  const household = await openSeededHousehold(page);
-  await page.goto('/dashboard');
-  await clerk.loaded({ page });
-  return household;
-};
-
 const openUserMenuAndSignOut = async (page: Page) => {
-  await page.getByRole('button', { name: 'Open user menu' }).click();
-  await page.locator('.cl-userButtonPopoverActionButton__signOut').click();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
 };
 
 /** Leaves an edit in the browser, as an earlier load of a draft would have. */

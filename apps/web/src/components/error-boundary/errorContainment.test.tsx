@@ -36,13 +36,18 @@ vi.mock('@/lib/access/resolve.server', () => ({
 
 vi.mock('@clerk/tanstack-react-start', () => ({
   ClerkProvider: ({ children }: { children: ReactNode }) => children,
-  OrganizationSwitcher: () => null,
-  UserButton: () => null,
+  useClerk: () => ({}),
   useAuth: () => ({
     isLoaded: true,
     isSignedIn: true,
     userId: 'user_1',
     orgId: 'org_1',
+    sessionClaims: {
+      memberName: 'Ada Lovelace',
+      memberImageUrl: '/ada.png',
+      householdName: 'Lovelace home',
+      householdImageUrl: '/home.png',
+    },
   }),
 }));
 
