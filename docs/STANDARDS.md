@@ -96,7 +96,8 @@ General workflow:
   `black` colour classes, undeclared colour tokens, and arbitrary colours,
   gradients, shadows or blurs. Use the tokens in `packages/ui/src/styles/globals.css`.
 - `ploutizo/no-inline-colours`: hex or colour-function values in JSX `style`,
-  `color`, `fill`, `stroke` and `stopColor`.
+  `color`, `fill`, `stroke` and `stopColor`; palette, `white` and `black`
+  colours in Tailwind's variable shorthand, such as `bg-(--color-red-500)`.
 
 Test files are exempt from the rules above.
 

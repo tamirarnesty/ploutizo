@@ -114,6 +114,11 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
     'bg-[oklch(0.5_0.1_200)]',
     'fill-[var(--color-sky-400)]',
     'bg-[var(--color-black)]',
+    'text-(--color-white)',
+    'bg-(--color-black)',
+    'dark:hover:bg-(--color-red-500)/20',
+    'text-(color:--color-olive-500)',
+    'border-t-(--color-sky-50,red)',
     'shadow-[0_1px_2px_rgb(0_0_0/0.1)]',
     'shadow-[0_0_var(--blur)_#fff]',
     'bg-[linear-gradient(var(--a),#fff)]',
@@ -123,7 +128,9 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
       `export const TONES = { a: 'flex ${className}' };`,
     ]) {
       expect(ruleIds(code)).toContainEqual(
-        expect.stringMatching(/^shadcn\/no-(raw-colors|arbitrary-values)$/)
+        expect.stringMatching(
+          /^(shadcn\/no-(raw-colors|arbitrary-values)|ploutizo\/no-inline-colours)$/
+        )
       );
     }
   });
@@ -142,6 +149,7 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
     for (const code of [
       "export const a = 'text-success-foreground bg-chart-1/40 border-border';",
       "export const a = 'text-transparent bg-current w-[calc(100%-1rem)]';",
+      "export const a = 'border-(--color-border) bg-(--color-chart-1)/40';",
       "export const a = { 'red-500': 'var(--color-red-500)' };",
       'export const A = () => <rect fill="url(#fade)" />;',
       `export const A = () => <rect fill="url('#fade')" />;`,
