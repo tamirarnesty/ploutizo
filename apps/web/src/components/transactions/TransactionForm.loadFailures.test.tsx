@@ -1,6 +1,6 @@
 import '@/test/mockTanstackRouter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockAccount } from '@/test/overlayFixtures';
@@ -70,7 +70,7 @@ describe('TransactionForm when a list fails to load', () => {
         screen.getByRole('button', { name: `Retry loading ${label}` })
       );
 
-      expect(await control()).toBeEnabled();
+      await waitFor(async () => expect(await control()).toBeEnabled());
       expect(screen.getByLabelText('Description')).toHaveValue('Lunch');
     }
   );
