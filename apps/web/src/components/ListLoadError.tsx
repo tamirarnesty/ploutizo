@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { RotateCwIcon } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { LoadingButton } from '@ploutizo/ui/components/loading-button';
 import { Text } from '@ploutizo/ui/components/text';
 import { cn } from '@ploutizo/ui/lib/utils';
@@ -73,7 +73,7 @@ export const ListLoadError = ({
         aria-label={`Try again to load ${label}`}
         // The spinner takes the icon's place at its size, so nothing moves.
         className="[&_svg]:size-3"
-        icon={<RotateCwIcon aria-hidden="true" />}
+        icon={<RotateCcw aria-hidden="true" />}
         loading={status === 'retrying'}
         focusableWhenDisabled
         onClick={retry}
