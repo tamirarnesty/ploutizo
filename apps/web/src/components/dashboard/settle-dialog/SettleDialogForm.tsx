@@ -14,15 +14,13 @@ import { SettleNotesField } from '@/components/dashboard/settle-dialog/SettleNot
 import { SettlePaidFromField } from '@/components/dashboard/settle-dialog/SettlePaidFromField';
 import { SettlePayerField } from '@/components/dashboard/settle-dialog/SettlePayerField';
 import { SettleDialogSummary } from '@/components/dashboard/settle-dialog/SettleDialogSummary';
-import type {
-  PayToward,
-  SettleFormValues,
-} from '@/components/dashboard/settleFormSchema';
+import type { PayToward } from '@/components/dashboard/settleFormSchema';
 import {
   settleAmountDollarsFieldSchema,
   settleFormSchema,
 } from '@/components/dashboard/settleFormSchema';
 import { useGetAccounts } from '@/lib/data-access/accounts';
+import { getListStatus } from '@/lib/data-access/listStatus';
 import { useCreateSettlement } from '@/lib/data-access/settlements';
 import {
   getSettlementSourceAccounts,
@@ -32,9 +30,6 @@ import {
   PendingInputFlushProvider,
   useFlushPendingInputs,
 } from '@/lib/money/pending-input-flush';
-import { schemaSubmitValidator } from '@/lib/forms/useEntityForm';
-
-const settleSubmitValidator = schemaSubmitValidator(settleFormSchema);
 
 export type SettleDialogFormProps = {
   account: SettlementAccountRow;
@@ -54,7 +49,8 @@ const SettleDialogFormContent = ({
   onClose,
 }: SettleDialogFormProps) => {
   const createSettlement = useCreateSettlement();
-  const { data: accounts = [] } = useGetAccounts();
+  const accountsQuery = useGetAccounts();
+  const { data: accounts = [] } = accountsQuery;
   const todayIso = format(new Date(), 'yyyy-MM-dd');
 
   const sourceAccountOptions = useMemo(
@@ -69,10 +65,8 @@ const SettleDialogFormContent = ({
       todayIso,
       initialPayToward
     ),
-    validators: {
-      onSubmit: ({ value }: { value: SettleFormValues }) =>
-        settleSubmitValidator(value),
-    },
+    validators: { onSubmit: settleFormSchema },
+    onSubmitInvalid: () => createSettlement.reset(),
     onSubmit: async ({ value }) => {
       try {
         await createSettlement.mutateAsync(
@@ -80,10 +74,8 @@ const SettleDialogFormContent = ({
         );
         onClose();
       } catch {
-        form.setErrorMap({
-          onSubmit:
-            'Could not record settlement. Check your connection and try again.',
-        });
+        // The footer reads the failure from the mutation. The form's own submit
+        // error would go as soon as any field changes.
       }
     },
   });
@@ -147,6 +139,8 @@ const SettleDialogFormContent = ({
             {(field) => (
               <SettlePaidFromField
                 sourceAccountOptions={sourceAccountOptions}
+                accountsStatus={getListStatus(accountsQuery)}
+                refetchAccounts={() => void accountsQuery.refetch()}
                 value={field.state.value}
                 errors={field.state.meta.errors}
                 onValueChange={field.handleChange}
@@ -180,15 +174,14 @@ const SettleDialogFormContent = ({
 
       <form.Subscribe
         selector={(s) => ({
-          submitError: s.errorMap.onSubmit,
           isSubmitting: s.isSubmitting,
           amountDollars: s.values.amountDollars,
         })}
       >
-        {({ submitError, isSubmitting, amountDollars }) => (
+        {({ isSubmitting, amountDollars }) => (
           <SettleDialogFormFooter
             onClose={onClose}
-            submitError={submitError}
+            hasFailed={createSettlement.isError}
             isSubmitting={isSubmitting}
             amountDollars={amountDollars}
           />

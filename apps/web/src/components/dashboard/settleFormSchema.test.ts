@@ -68,18 +68,19 @@ describe('settleFormSchema', () => {
     expect(result.success).toBe(false);
   });
 
-  // date
-  it('rejects missing date', () => {
-    const result = settleFormSchema.safeParse({ ...VALID_BASE, date: '' });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects invalid date strings', () => {
+  it.each([
+    ['amountDollars', 0, 'Enter an amount of at least $0.01.'],
+    ['sourceAccountId', '', 'Choose the account you paid from.'],
+    ['date', '', 'Choose a date.'],
+    ['date', 'not-a-date', 'Choose a date.'],
+    ['date', '2026-02-30', 'Choose a date.'],
+  ])('says one thing about %s when it is %j', (field, value, message) => {
+    const result = settleFormSchema.safeParse({
+      ...VALID_BASE,
+      [field]: value,
+    });
     expect(
-      settleFormSchema.safeParse({ ...VALID_BASE, date: 'not-a-date' }).success
-    ).toBe(false);
-    expect(
-      settleFormSchema.safeParse({ ...VALID_BASE, date: '2026-02-30' }).success
-    ).toBe(false);
+      result.error?.issues.map((issue) => [issue.path, issue.message])
+    ).toEqual([[[field], message]]);
   });
 });
