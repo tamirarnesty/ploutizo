@@ -62,6 +62,11 @@ if (typeof ResizeObserver === 'undefined') {
   } as unknown as typeof ResizeObserver;
 }
 
+/** Sonner captures the pointer when a toast is pressed. */
+if (typeof Element.prototype.setPointerCapture === 'undefined') {
+  Element.prototype.setPointerCapture = () => {};
+}
+
 /** Base UI ScrollArea reads animation state from the viewport in jsdom. */
 if (typeof Element.prototype.getAnimations === 'undefined') {
   Element.prototype.getAnimations = () => [];

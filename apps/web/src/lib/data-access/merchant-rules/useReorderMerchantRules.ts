@@ -13,6 +13,7 @@ export const useReorderMerchantRules = () => {
   return useOptimisticListMutation<MerchantRule, string[], void>({
     queryKey: ['merchant-rules'],
     mutationFn: reorderMerchantRules,
+    failureMessage: "Couldn't reorder the merchant rules. Try again.",
     updateCache: (items, orderedIds) => reorderByIds(items, orderedIds),
   });
 };

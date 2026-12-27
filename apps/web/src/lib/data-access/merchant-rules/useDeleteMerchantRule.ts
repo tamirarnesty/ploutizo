@@ -9,6 +9,7 @@ export const useDeleteMerchantRule = () => {
   return useOptimisticListMutation<MerchantRule, string, void>({
     queryKey: ['merchant-rules'],
     mutationFn: deleteMerchantRule,
+    failureMessage: "Couldn't delete the merchant rule. Try again.",
     updateCache: (items, id) => items.filter((r) => r.id !== id),
   });
 };

@@ -10,5 +10,6 @@ export const useRemoveMember = () =>
       apiSend(`/api/households/members/${memberId}`, {
         method: 'DELETE',
       }),
+    failureMessage: "Couldn't remove the member. Try again.",
     updateCache: (items, memberId) => items.filter((m) => m.id !== memberId),
   });
