@@ -100,8 +100,11 @@ export const TransactionTagPicker = ({
           onSuccess: (newTag) => {
             // Push the newly created tag's real UUID into the form field
             onChange([...realIds, newTag.id]);
-            setTagInputValue('');
+            // Another name may have been typed meanwhile.
+            setTagInputValue((current) => (current === name ? '' : current));
           },
+          // Picking "Create" cleared the field.
+          onError: () => setTagInputValue((current) => current || name),
         }
       );
     }
@@ -120,6 +123,7 @@ export const TransactionTagPicker = ({
       disabled={disabled || status === 'pending'}
       value={selectedNames}
       onValueChange={handleValueChange}
+      inputValue={tagInputValue}
       onInputValueChange={setTagInputValue}
       items={allTagNames}
       filteredItems={

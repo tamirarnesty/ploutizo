@@ -15,6 +15,7 @@ export const useArchiveTag = () => {
   return useOptimisticListMutation<Tag, string, Tag>({
     queryKey: tagsQueryKey,
     mutationFn: archiveTag,
+    failureMessage: "Couldn't archive the tag. Try again.",
     updateCache: (items, id) => items.filter((t) => t.id !== id),
   });
 };

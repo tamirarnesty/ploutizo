@@ -10,6 +10,7 @@ export const useRevokeInvitation = () =>
       apiSend(`/api/households/invitations/${invitationId}`, {
         method: 'DELETE',
       }),
+    failureMessage: "Couldn't revoke the invitation. Try again.",
     updateCache: (items, invitationId) =>
       items.filter((i) => i.id !== invitationId),
   });

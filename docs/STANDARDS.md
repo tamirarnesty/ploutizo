@@ -26,6 +26,27 @@ Write text the way it reads on screen, in JSX and in strings alike:
 A boundary only catches what its children throw while drawing, so work out an
 area's data in the component inside it, not in the page around it.
 
+## Error messages
+
+1. Never fail silently, and don't say "saved" or "deleted" until the server
+   agrees.
+2. Say what failed, then what to do. Mention the connection only when the
+   request may not have got through.
+3. Never show raw error text, codes or field ids.
+4. Put the message where the person is looking: a field's error under the
+   field, a form's error beside its Save button, a list's error where the list
+   would be.
+5. Use a toast only when there is no such place, through `showFailureToast`. An
+   error toast stays until it's dismissed. A list change passes its words to
+   `useOptimisticListMutation` as `failureMessage`.
+6. One failure, one message.
+7. Offer "Try again" as a button wherever trying again can work, and keep the
+   button in place while it tries.
+8. Keep what is already there: typed values, and data that loaded earlier.
+9. A failed load or search never looks like an empty one.
+10. Errors are announced to screen readers, and colour is never the only sign.
+    Use "Couldn't" and "Try again", with no "please", "sorry" or jokes.
+
 ## UI library composition and customization
 
 `@ploutizo/ui` (shadcn, ReUI, and thin wrappers over libraries)

@@ -30,6 +30,7 @@ import {
 import { FormSubmitError } from '@/components/FormSubmitError';
 import { LoadError } from '@/components/LoadError';
 import { CurrencyInput } from '@/components/currency/CurrencyInput';
+import { hasLoadFailed } from '@/lib/data-access/hasLoadFailed';
 import {
   useGetHouseholdSettings,
   useUpdateHouseholdSettings,
@@ -251,11 +252,18 @@ const HouseholdSettingsFormFields = ({
 };
 
 export const HouseholdSettingsForm = () => {
-  const { data, isLoading, isLoadingError } = useGetHouseholdSettings();
+  const settingsQuery = useGetHouseholdSettings();
+  const { data, isLoading } = settingsQuery;
 
   // Saving a form drawn from defaults would overwrite the stored settings.
-  if (isLoadingError) {
-    return <LoadError label="household settings" />;
+  if (hasLoadFailed(settingsQuery)) {
+    return (
+      <LoadError
+        label="household settings"
+        isRetrying={settingsQuery.isFetching}
+        onRetry={() => void settingsQuery.refetch()}
+      />
+    );
   }
 
   if (isLoading) {

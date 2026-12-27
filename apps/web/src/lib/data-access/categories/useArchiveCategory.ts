@@ -16,6 +16,7 @@ export const useArchiveCategory = () => {
   return useOptimisticListMutation<Category, string, Category>({
     queryKey: ['categories'],
     mutationFn: archiveCategory,
+    failureMessage: "Couldn't archive the category. Try again.",
     updateCache: (items, id) => items.filter((c) => c.id !== id),
   });
 };

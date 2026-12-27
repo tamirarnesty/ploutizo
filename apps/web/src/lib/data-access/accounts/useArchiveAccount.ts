@@ -22,6 +22,7 @@ export const useArchiveAccount = () => {
   return useOptimisticListMutation<Account, string, Account>({
     queryKey: accountsQueryRootKey,
     mutationFn: archiveAccount,
+    failureMessage: "Couldn't archive the account. Try again.",
     updateCache: (items, id) => items.filter((a) => a.id !== id),
     onSettled: () => {
       invalidateImportTargetsQuery(qc);

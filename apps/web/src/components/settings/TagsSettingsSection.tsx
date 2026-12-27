@@ -16,6 +16,7 @@ import {
   useComboboxAnchor,
 } from '@ploutizo/ui/components/combobox';
 import { LoadError } from '@/components/LoadError';
+import { hasLoadFailed } from '@/lib/data-access/hasLoadFailed';
 import {
   useArchiveTag,
   useCreateTag,
@@ -23,7 +24,8 @@ import {
 } from '@/lib/data-access/tags';
 
 export const TagsSettingsSection = () => {
-  const { data: tags = [], isLoading, isLoadingError } = useGetTags();
+  const tagsQuery = useGetTags();
+  const { data: tags = [], isLoading } = tagsQuery;
   const archiveTag = useArchiveTag();
   const createTag = useCreateTag();
   const anchor = useComboboxAnchor();
@@ -40,8 +42,12 @@ export const TagsSettingsSection = () => {
         Tags
       </Text>
 
-      {isLoadingError ? (
-        <LoadError label="tags" />
+      {hasLoadFailed(tagsQuery) ? (
+        <LoadError
+          label="tags"
+          isRetrying={tagsQuery.isFetching}
+          onRetry={() => void tagsQuery.refetch()}
+        />
       ) : isLoading ? (
         <Skeleton className="h-9" />
       ) : (
@@ -59,7 +65,11 @@ export const TagsSettingsSection = () => {
               createTag.mutate(
                 { name: trimmedInput },
                 {
-                  onSuccess: () => form.setFieldValue('inputValue', ''),
+                  // Another name may have been typed meanwhile.
+                  onSuccess: () =>
+                    form.setFieldValue('inputValue', (current) =>
+                      current.trim() === trimmedInput ? '' : current
+                    ),
                 }
               );
             };
@@ -81,9 +91,18 @@ export const TagsSettingsSection = () => {
                       if (tag) archiveTag.mutate(tag.id);
                     }
                   }}
-                  onInputValueChange={(value) =>
-                    form.setFieldValue('inputValue', value)
-                  }
+                  inputValue={inputValue}
+                  onInputValueChange={(value, { reason }) => {
+                    // Closing the list clears the field. Keep a name that isn't
+                    // created yet.
+                    if (
+                      reason === 'input-clear' &&
+                      (createTag.isPending || createTag.isError)
+                    ) {
+                      return;
+                    }
+                    form.setFieldValue('inputValue', value);
+                  }}
                 >
                   <ComboboxChips ref={anchor}>
                     <ComboboxValue>

@@ -9,12 +9,7 @@ import { DataGridTableDnd } from '@ploutizo/ui/components/reui/data-grid/data-gr
 import { DataGridScrollArea } from '@ploutizo/ui/components/reui/data-grid/data-grid-scroll-area';
 import { DataGridPagination } from '@ploutizo/ui/components/reui/data-grid/data-grid-pagination';
 import { ContextMenuItem } from '@ploutizo/ui/components/context-menu';
-import { toast } from '@ploutizo/ui/components/sonner-api';
 import type { TransactionRow } from '@ploutizo/validators';
-import {
-  useDeleteTransaction,
-  useRestoreTransaction,
-} from '@/lib/data-access/transactions';
 import { DataGridRowContextMenu } from '@/components/data-grid/DataGridRowContextMenu';
 import {
   DATA_GRID_PAGINATION_ROW_CLASSNAME,
@@ -22,6 +17,7 @@ import {
 } from '@/components/data-grid/dataGridSharedLayout';
 import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
 import { TRANSACTION_COLUMN_PINNING } from '@/lib/prefs/transactionColumnLayout';
+import { useDeleteWithUndo } from './useDeleteWithUndo';
 import { useTransactionColumnLayout } from './useTransactionColumnLayout';
 import { buildColumns } from './TransactionColumns';
 import { TransactionRowActionMenuItems } from './TransactionRowActionMenus';
@@ -68,22 +64,13 @@ export const TransactionsTable = ({
   onOpenOriginal,
 }: TransactionsTableProps) => {
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const deleteMutation = useDeleteTransaction();
-  const restoreMutation = useRestoreTransaction();
+  const { deleteWithUndo, isPending: isDeleting } = useDeleteWithUndo();
 
   const handleConfirmDelete = () => {
     if (!deleteId) return;
-    const id = deleteId;
     // AlertDialogAction fires onClick BEFORE closing the dialog, so deleteId is still
     // valid here. The dialog closes via onOpenChange(false) after this returns.
-    deleteMutation.mutate(id);
-    toast('Transaction deleted', {
-      duration: 5000,
-      action: {
-        label: 'Undo',
-        onClick: () => restoreMutation.mutate(id),
-      },
-    });
+    deleteWithUndo(deleteId);
   };
 
   const columns = useMemo(
@@ -179,10 +166,10 @@ export const TransactionsTable = ({
           if (!open) setDeleteId(null);
         }}
         title="Delete transaction?"
-        description="This will permanently remove this transaction. This action cannot be undone."
+        description="This removes the transaction. You can undo it for a few seconds afterwards."
         confirmLabel="Delete transaction"
         onConfirm={handleConfirmDelete}
-        isPending={deleteMutation.isPending}
+        isPending={isDeleting}
       />
 
       <DataGrid

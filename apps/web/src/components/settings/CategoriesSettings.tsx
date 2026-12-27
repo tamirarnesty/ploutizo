@@ -4,6 +4,7 @@ import { Text } from '@ploutizo/ui/components/text';
 import type { Category } from '@ploutizo/validators';
 import { LoadError } from '@/components/LoadError';
 import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
+import { hasLoadFailed } from '@/lib/data-access/hasLoadFailed';
 import {
   useArchiveCategory,
   useGetCategories,
@@ -15,11 +16,8 @@ import { CategoryDialog } from './CategoryDialog';
 import { TagsSettingsSection } from './TagsSettingsSection';
 
 export const CategoriesSettings = () => {
-  const {
-    data: categories = [],
-    isLoading: catLoading,
-    isLoadingError: catLoadingError,
-  } = useGetCategories();
+  const categoriesQuery = useGetCategories();
+  const { data: categories = [], isLoading: catLoading } = categoriesQuery;
   const archiveCategory = useArchiveCategory();
   const reorderCategories = useReorderCategories();
   const dialog = useSettingsEntityDialog<Category>();
@@ -46,8 +44,12 @@ export const CategoriesSettings = () => {
             </Button>
           </div>
 
-          {catLoadingError ? (
-            <LoadError label="categories" />
+          {hasLoadFailed(categoriesQuery) ? (
+            <LoadError
+              label="categories"
+              isRetrying={categoriesQuery.isFetching}
+              onRetry={() => void categoriesQuery.refetch()}
+            />
           ) : (
             <AreaBoundary label="categories">
               <CategoriesList
