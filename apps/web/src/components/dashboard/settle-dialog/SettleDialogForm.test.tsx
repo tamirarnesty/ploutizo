@@ -6,18 +6,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Dialog, DialogContent } from '@ploutizo/ui/components/dialog';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import type { DatePickerProps } from '@ploutizo/ui/components/date-picker';
-import { fakeListApi } from '@/test/fakeListApi';
+import { fakeListApi, fetchFakeList } from '@/test/fakeListApi';
 import { mockAccount, mockSettlementAccount } from '@/test/overlayFixtures';
 import type * as QueryClientModule from '@/lib/queryClient';
 import { SettleDialogForm } from './SettleDialogForm';
 
 const api = vi.hoisted(() => ({
   send: vi.fn<(path: string, init: { body: string }) => Promise<void>>(),
+  /** Lists answer once this settles, so a test can keep them loading. */
+  hold: Promise.resolve(),
 }));
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
   ...(await importOriginal<typeof QueryClientModule>()),
-  apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
+  apiFetch: async (path: string) => {
+    await api.hold;
+    return fetchFakeList(path);
+  },
   apiSend: api.send,
 }));
 
@@ -84,6 +89,7 @@ describe('SettleDialogForm', () => {
     fakeListApi.failing.clear();
     fakeListApi.lists = { '/api/accounts': [mockAccount()] };
     api.send.mockReset().mockResolvedValue();
+    api.hold = Promise.resolve();
     vi.spyOn(toast, 'error');
   });
 
@@ -132,12 +138,19 @@ describe('SettleDialogForm', () => {
   });
 
   it('refuses to settle while accounts load, without asking for one', async () => {
+    let answer = () => {};
+    api.hold = new Promise((resolve) => {
+      answer = resolve;
+    });
     const { user } = renderForm();
     await user.click(settleButton());
 
-    expect(api.send).not.toHaveBeenCalled();
+    expect(paidFrom()).toHaveTextContent('Loading accounts…');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    answer();
     await waitForAccount();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(api.send).not.toHaveBeenCalled();
   });
 
   it('says so when the household has no account to pay from', async () => {
