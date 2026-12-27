@@ -6,10 +6,20 @@ import config from '../eslint.config';
 // actual web config and assert which rules fire (not message text or config shape).
 const linter = new Linter();
 
+const linted = new Set<string>();
+
 const lint = (
   code: string,
   filename = 'src/components/settings/TagsSettingsSection.tsx'
-) => linter.verify(code, config as never, filename);
+) => {
+  const run = () => linter.verify(code, config as never, filename);
+  // In CI, typescript-eslint parses the first lint of each file from disk, not from `code`.
+  if (!linted.has(filename)) {
+    linted.add(filename);
+    run();
+  }
+  return run();
+};
 
 const ruleIds = (code: string, filename?: string) =>
   lint(code, filename).map((problem) => problem.ruleId);
@@ -140,6 +150,44 @@ export const PlantedPanel = ({ onClose }: { onClose: () => void }) => (
       expect(ruleIds(code)).not.toContainEqual(
         expect.stringMatching(/^shadcn\/|no-inline-colours$/)
       );
+    }
+  });
+
+  it.each([
+    ['named', '&apos;'],
+    ['decimal', '&#39;'],
+    ['hexadecimal', '&#x27;'],
+  ])('bans %s HTML entities in JSX, tests included', (_kind, entity) => {
+    for (const jsx of [
+      `<p>Couldn${entity}t load</p>`,
+      `<p title="Couldn${entity}t load" />`,
+    ]) {
+      const code = `export const A = () => ${jsx};`;
+      for (const filename of [
+        'src/components/LoadError.tsx',
+        'src/components/theme-toggle.test.tsx',
+      ]) {
+        expect(ruleIds(code, filename)).toContain('ploutizo/no-html-entities');
+      }
+    }
+  });
+
+  it('reports only the real entity next to a plain ampersand', () => {
+    const found = ruleIds(
+      'export const A = () => <p>AT&T; can&apos;t load</p>;'
+    ).filter((ruleId) => ruleId === 'ploutizo/no-html-entities');
+    expect(found).toHaveLength(1);
+  });
+
+  it('allows plain ampersands, escapes and entities in ordinary strings', () => {
+    for (const code of [
+      "export const A = () => <p>Couldn't load “fees & charges”, AT&T; retry</p>;",
+      "export const A = () => <p>{'\\u00A0'}</p>;",
+      'export const A = () => <a href="/import?from=a&to=b">Import</a>;',
+      "export const url = '/import?from=a&to=b';",
+      "export const escape = (s: string) => s.replaceAll('<', '&lt;');",
+    ]) {
+      expect(ruleIds(code)).not.toContain('ploutizo/no-html-entities');
     }
   });
 

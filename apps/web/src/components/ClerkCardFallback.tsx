@@ -59,7 +59,7 @@ export const ClerkCardFallback = ({
       <CardContent className={cn('px-0', height, hasDevNotice && 'mb-7')}>
         {status === 'error' ? (
           <Text variant="body-sm" role="alert">
-            This form couldn’t load. Check your connection, then reload the
+            This form couldn't load. Check your connection, then reload the
             page.
           </Text>
         ) : (

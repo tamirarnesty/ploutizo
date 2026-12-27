@@ -860,7 +860,7 @@ describe('Dashboard', () => {
       await renderDashboard();
       expect(
         await within(cardFor('Spend by category')).findByRole('alert')
-      ).toHaveTextContent(/Couldn’t load spend by category/);
+      ).toHaveTextContent(/Couldn't load spend by category/);
     });
 
     it('marks the card busy while the overview loads', async () => {
@@ -978,10 +978,10 @@ describe('Dashboard', () => {
 
       expect(
         await within(cardFor('Card Balances')).findByRole('alert')
-      ).toHaveTextContent(/Couldn’t load card balances/);
+      ).toHaveTextContent(/Couldn't load card balances/);
       expect(
         within(cardFor('Settlement')).getByRole('alert')
-      ).toHaveTextContent(/Couldn’t load settlement summary/);
+      ).toHaveTextContent(/Couldn't load settlement summary/);
     }
   );
 
@@ -990,7 +990,7 @@ describe('Dashboard', () => {
     failingPaths.add(SETTLEMENTS_PATH);
     await renderDashboard();
 
-    await screen.findByText(/Couldn’t load card balances/);
+    await screen.findByText(/Couldn't load card balances/);
     failingPaths.clear();
     const release = holdRequests();
     await user.click(refreshButton());
@@ -1064,7 +1064,7 @@ describe('Dashboard', () => {
 
       expect(
         await within(cardFor('Recent transactions')).findByRole('alert')
-      ).toHaveTextContent(/Couldn’t load recent transactions/);
+      ).toHaveTextContent(/Couldn't load recent transactions/);
     });
 
     it('still renders the dashboard when transactions fail on first load from the route loader', async () => {
@@ -1075,7 +1075,7 @@ describe('Dashboard', () => {
       expect(await screen.findByText('Spend trend')).toBeInTheDocument();
       expect(
         await within(cardFor('Recent transactions')).findByRole('alert')
-      ).toHaveTextContent(/Couldn’t load recent transactions/);
+      ).toHaveTextContent(/Couldn't load recent transactions/);
     });
 
     it('marks the card busy while recent transactions load', async () => {

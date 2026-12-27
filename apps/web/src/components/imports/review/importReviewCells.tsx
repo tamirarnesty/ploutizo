@@ -370,7 +370,7 @@ export const ImportReviewPaidFromCell = memo(() => {
   if (accountsStatus === 'error') {
     return (
       <div className="flex items-center gap-1">
-        <Text variant="error">Couldn&apos;t load accounts</Text>
+        <Text variant="error">Couldn't load accounts</Text>
         <Button
           type="button"
           variant="ghost"
