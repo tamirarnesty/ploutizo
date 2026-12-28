@@ -151,8 +151,8 @@ export const createImportDraft = async (
 
   try {
     const draftId = await db.transaction(async (tx) => {
-      const txo = legacyOrgDb(orgId, tx);
-      const batch = await insertImportBatch(txo, {
+      const orgTx = legacyOrgDb(orgId, tx);
+      const batch = await insertImportBatch(orgTx, {
         accountId: input.accountId,
         contentProfileId: parsed.contentProfileId,
         status: 'draft',
@@ -162,7 +162,7 @@ export const createImportDraft = async (
       });
 
       await insertImportBatchRows(
-        txo,
+        orgTx,
         parsed.rows.map((row) => {
           const {
             csvCategoryName: _csvCategoryName,

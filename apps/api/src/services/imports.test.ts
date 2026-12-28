@@ -94,7 +94,7 @@ vi.mock('@/data/tags', () => ({
 }));
 
 vi.mock('@ploutizo/db/org', () => ({
-  legacyOrgDb: vi.fn((orgId: string) => ({ orgId })),
+  legacyOrgDb: (orgId: string, exec?: unknown) => ({ orgId, exec }),
 }));
 
 vi.mock('@/lib/assertOrgWriteReferences', () => ({
@@ -235,6 +235,8 @@ describe('import service', () => {
   });
 
   it('persists a normalized draft and every parsed row in one transaction', async () => {
+    const tx = { id: 'tx' };
+    vi.mocked(db.transaction).mockImplementation(async (fn) => fn(tx as never));
     const result = await createImportDraft('org_1', {
       accountId: summaryRow.accountId,
       fileName: 'statement.csv',
@@ -251,7 +253,7 @@ describe('import service', () => {
     expect(result.meta.reusedExisting).toBe(false);
     expect(db.transaction).toHaveBeenCalledTimes(1);
     expect(insertImportBatch).toHaveBeenCalledWith(
-      { orgId: 'org_1' },
+      { orgId: 'org_1', exec: tx },
       expect.objectContaining({
         accountId: summaryRow.accountId,
         contentProfileId: 'internal',
@@ -268,7 +270,7 @@ describe('import service', () => {
       })
     );
     expect(insertImportBatchRows).toHaveBeenCalledWith(
-      { orgId: 'org_1' },
+      { orgId: 'org_1', exec: tx },
       expect.arrayContaining([
         expect.objectContaining({
           batchId: summaryRow.id,
