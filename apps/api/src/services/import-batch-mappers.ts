@@ -12,7 +12,7 @@ import type {
   ImportHistoryItem,
   ImportTargetAccount,
 } from '@ploutizo/validators';
-import type { ImportDraftSummaryRow } from '@/lib/queries/imports';
+import type { ImportDraftSummaryRow } from '@/data/imports';
 import { DomainError } from '@/lib/errors';
 
 const toContentProfileId = (

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { openOrgDb } from '@ploutizo/db/org';
 import type { ImportRowSnapshot, ReviewedImportValues } from '@ploutizo/types';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { verifyImportSetForDraft } from '@/services/import-set';
@@ -7,9 +8,9 @@ import { createTransactionsInTx } from '@/services/transaction-create';
 import {
   completeImportBatch,
   fetchImportBatchSummaryById,
-} from '@/lib/queries/imports';
+} from '@/data/imports';
 import { lockImportDraftBatch } from '@/data/import-draft-rows';
-import { insertImportTransactionLinks } from '@/lib/queries/import-transaction-links';
+import { insertImportTransactionLinks } from '@/data/import-transaction-links';
 
 const mockTx = {
   insert: vi.fn(),
@@ -27,10 +28,10 @@ vi.mock('@ploutizo/db', () => ({
   },
 }));
 
-vi.mock('@/lib/queries/imports', async (importOriginal) => {
+vi.mock('@/data/imports', async (importOriginal) => {
   const actual = await importOriginal();
   if (typeof actual !== 'object' || actual === null) {
-    throw new Error('Unexpected @/lib/queries/imports module shape.');
+    throw new Error('Unexpected @/data/imports module shape.');
   }
   return {
     ...actual,
@@ -43,7 +44,7 @@ vi.mock('@/data/import-draft-rows', () => ({
   lockImportDraftBatch: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/import-transaction-links', () => ({
+vi.mock('@/data/import-transaction-links', () => ({
   insertImportTransactionLinks: vi.fn(),
 }));
 
@@ -235,24 +236,25 @@ describe('finalizeImportDraft', () => {
         },
       },
     ]);
-    expect(insertImportTransactionLinks).toHaveBeenCalledWith(mockTx, [
-      {
-        orgId: ORG,
-        batchId: BATCH,
-        batchRowId: ROW_CREATED,
-        transactionId: item.id,
-        outcome: 'created',
-      },
-      {
-        orgId: ORG,
-        batchId: BATCH,
-        batchRowId: ROW_MATCHED,
-        transactionId: EXISTING_TX,
-        outcome: 'matched',
-      },
-    ]);
+    expect(insertImportTransactionLinks).toHaveBeenCalledWith(
+      expect.anything(),
+      [
+        {
+          batchId: BATCH,
+          batchRowId: ROW_CREATED,
+          transactionId: item.id,
+          outcome: 'created',
+        },
+        {
+          batchId: BATCH,
+          batchRowId: ROW_MATCHED,
+          transactionId: EXISTING_TX,
+          outcome: 'matched',
+        },
+      ]
+    );
     expect(completeImportBatch).toHaveBeenCalledWith(
-      mockTx,
+      expect.anything(),
       expect.objectContaining({
         createdCount: 1,
         matchedCount: 1,
@@ -260,6 +262,14 @@ describe('finalizeImportDraft', () => {
         invalidCount: 1,
       })
     );
+    for (const [o] of [
+      ...vi.mocked(insertImportTransactionLinks).mock.calls,
+      ...vi.mocked(completeImportBatch).mock.calls,
+      ...vi.mocked(fetchImportBatchSummaryById).mock.calls,
+    ]) {
+      expect(openOrgDb(o).orgId).toBe(ORG);
+      expect(openOrgDb(o).exec).toBe(mockTx);
+    }
     expect(result).toMatchObject({
       status: 'completed',
       rowCount: 4,

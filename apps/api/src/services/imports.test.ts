@@ -21,9 +21,9 @@ import {
   listDraftRows,
   listDraftRowsForBatches,
   listImportTargetAccounts,
-} from '@/lib/queries/imports';
-import { listRefundTargetExpensesByIds } from '@/lib/queries/import-refund-targets';
-import { listImportMatchTargets } from '@/lib/queries/import-match-targets';
+} from '@/data/imports';
+import { listRefundTargetExpensesByIds } from '@/data/import-refund-targets';
+import { listImportMatchTargets } from '@/data/import-match-targets';
 import { assertOrgWriteReferences } from '@/lib/assertOrgWriteReferences';
 
 import {
@@ -45,7 +45,7 @@ vi.mock('@ploutizo/db', () => ({
   },
 }));
 
-vi.mock('@/lib/queries/imports', () => ({
+vi.mock('@/data/imports', () => ({
   fetchActiveCreditCardAccount: vi.fn(),
   fetchActiveDraftByAccount: vi.fn(),
   fetchDraftSummaryById: vi.fn(),
@@ -53,12 +53,11 @@ vi.mock('@/lib/queries/imports', () => ({
   insertImportBatchRows: vi.fn(),
   listActiveImportDraftSummaries: vi.fn(),
   listDraftRows: vi.fn(),
-  listDraftRowIdsForDraft: vi.fn(),
   listDraftRowsForBatches: vi.fn(),
   listImportTargetAccounts: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/import-refund-targets', async (importOriginal) => {
+vi.mock('@/data/import-refund-targets', async (importOriginal) => {
   const actual = await importOriginal();
   if (typeof actual !== 'object' || actual === null) {
     throw new Error('Unexpected refund-targets module shape.');
@@ -69,7 +68,7 @@ vi.mock('@/lib/queries/import-refund-targets', async (importOriginal) => {
   };
 });
 
-vi.mock('@/lib/queries/import-match-targets', () => ({
+vi.mock('@/data/import-match-targets', () => ({
   listImportMatchTargets: vi.fn(),
 }));
 
@@ -95,7 +94,7 @@ vi.mock('@/data/tags', () => ({
 }));
 
 vi.mock('@ploutizo/db/org', () => ({
-  legacyOrgDb: vi.fn((orgId: string) => ({ orgId })),
+  legacyOrgDb: (orgId: string, exec?: unknown) => ({ orgId, exec }),
 }));
 
 vi.mock('@/lib/assertOrgWriteReferences', () => ({
@@ -236,6 +235,8 @@ describe('import service', () => {
   });
 
   it('persists a normalized draft and every parsed row in one transaction', async () => {
+    const tx = { id: 'tx' };
+    vi.mocked(db.transaction).mockImplementation(async (fn) => fn(tx as never));
     const result = await createImportDraft('org_1', {
       accountId: summaryRow.accountId,
       fileName: 'statement.csv',
@@ -252,9 +253,8 @@ describe('import service', () => {
     expect(result.meta.reusedExisting).toBe(false);
     expect(db.transaction).toHaveBeenCalledTimes(1);
     expect(insertImportBatch).toHaveBeenCalledWith(
-      expect.anything(),
+      { orgId: 'org_1', exec: tx },
       expect.objectContaining({
-        orgId: 'org_1',
         accountId: summaryRow.accountId,
         contentProfileId: 'internal',
         status: 'draft',
@@ -270,18 +270,16 @@ describe('import service', () => {
       })
     );
     expect(insertImportBatchRows).toHaveBeenCalledWith(
-      expect.anything(),
+      { orgId: 'org_1', exec: tx },
       expect.arrayContaining([
         expect.objectContaining({
           batchId: summaryRow.id,
-          orgId: 'org_1',
           reviewDescription: 'Coffee',
           reviewCategoryId: '55555555-5555-4555-8555-555555555555',
           reviewAssigneeMemberIds: ['44444444-4444-4444-8444-444444444444'],
         }),
         expect.objectContaining({
           batchId: summaryRow.id,
-          orgId: 'org_1',
           parsedDate: null,
           parsedAmount: null,
           reviewDescription: null,
@@ -363,7 +361,10 @@ describe('import service', () => {
     expect(draft.invalidRowCount).toBe(0);
     expect(draft.refundTargetFacts).toEqual({});
     expect(draft.contentProfileId).toBeNull();
-    expect(listRefundTargetExpensesByIds).toHaveBeenCalledWith('org_1', [], db);
+    expect(listRefundTargetExpensesByIds).toHaveBeenCalledWith(
+      { orgId: 'org_1' },
+      []
+    );
   });
 
   it('surfaces the content profile id when the batch was parsed with a known profile', async () => {

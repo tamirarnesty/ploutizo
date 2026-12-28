@@ -7,9 +7,9 @@ import { loadImportSetFacts } from '@/services/import-set-facts';
 import {
   fetchDraftSummaryById,
   listDraftRowsForVerification,
-} from '@/lib/queries/imports';
+} from '@/data/imports';
 
-vi.mock('@/lib/queries/imports', () => ({
+vi.mock('@/data/imports', () => ({
   fetchDraftSummaryById: vi.fn(),
   listDraftRowsForVerification: vi.fn(),
 }));

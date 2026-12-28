@@ -134,7 +134,6 @@ describe('toImportCreateTransactionInput', () => {
 });
 
 describe('prepareImportTransactionCreates', () => {
-  const ORG = 'org_a';
   const draft = { id: BATCH, accountId: ACCOUNT };
   const created = (batchRowId: string, values = {}): ImportRowProjection => ({
     batchRowId,
@@ -145,7 +144,6 @@ describe('prepareImportTransactionCreates', () => {
 
   it('assigns app ids, resolves same-batch refunds, and links created and matched rows', () => {
     const prepared = prepareImportTransactionCreates({
-      orgId: ORG,
       draft,
       projection: [
         created('row-refund', {
@@ -188,28 +186,24 @@ describe('prepareImportTransactionCreates', () => {
     });
     expect(prepared.links).toEqual([
       {
-        orgId: ORG,
         batchId: BATCH,
         batchRowId: 'row-refund',
         transactionId: refund.id,
         outcome: 'created',
       },
       {
-        orgId: ORG,
         batchId: BATCH,
         batchRowId: 'row-expense',
         transactionId: expense.id,
         outcome: 'created',
       },
       {
-        orgId: ORG,
         batchId: BATCH,
         batchRowId: 'row-matched',
         transactionId: EXPENSE,
         outcome: 'matched',
       },
       {
-        orgId: ORG,
         batchId: BATCH,
         batchRowId: 'row-matched-refund',
         transactionId: matchedRefund.id,
@@ -221,7 +215,6 @@ describe('prepareImportTransactionCreates', () => {
   it('throws when a same-batch refund target is not finalized', () => {
     const prepare = () =>
       prepareImportTransactionCreates({
-        orgId: ORG,
         draft,
         projection: [
           created('row-refund', {

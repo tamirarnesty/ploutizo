@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@ploutizo/db';
+import { openOrgDb } from '@ploutizo/db/org';
 import type { PatchRowContext } from '@/data/import-draft-rows';
 import {
   applyImportDraftRowPatches,
@@ -7,7 +8,7 @@ import {
 } from '@/data/import-draft-rows';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { updateImportDraftRows } from '@/services/imports';
-import { listRefundTargetExpensesByIds } from '@/lib/queries/import-refund-targets';
+import { listRefundTargetExpensesByIds } from '@/data/import-refund-targets';
 
 vi.mock('@ploutizo/db', () => ({
   db: { transaction: vi.fn() },
@@ -18,7 +19,7 @@ vi.mock('@/data/import-draft-rows', () => ({
   lockImportDraftBatch: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/import-refund-targets', async (importOriginal) => {
+vi.mock('@/data/import-refund-targets', async (importOriginal) => {
   const actual = await importOriginal();
   if (typeof actual !== 'object' || actual === null) {
     throw new Error('Unexpected refund-targets module shape.');
@@ -345,10 +346,12 @@ describe('updateImportDraftRows', () => {
     });
 
     expect(listRefundTargetExpensesByIds).toHaveBeenCalledWith(
-      ORG,
-      [refundTargetId],
-      tx
+      expect.anything(),
+      [refundTargetId]
     );
+    const [o] = vi.mocked(listRefundTargetExpensesByIds).mock.calls[0];
+    expect(openOrgDb(o).orgId).toBe(ORG);
+    expect(openOrgDb(o).exec).toBe(tx);
   });
 
   it('aborts when persistence fails inside the transaction', async () => {

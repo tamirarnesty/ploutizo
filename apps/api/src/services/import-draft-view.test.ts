@@ -3,10 +3,10 @@ import { buildImportDraftView } from '@/services/import-draft-view';
 import {
   listRefundTargetExpensesByIds,
   sumPriorRefundTotalsByTransactionTarget,
-} from '@/lib/queries/import-refund-targets';
-import { listImportMatchTargets } from '@/lib/queries/import-match-targets';
+} from '@/data/import-refund-targets';
+import { listImportMatchTargets } from '@/data/import-match-targets';
 
-vi.mock('@/lib/queries/import-refund-targets', async (importOriginal) => {
+vi.mock('@/data/import-refund-targets', async (importOriginal) => {
   const actual = await importOriginal();
   if (typeof actual !== 'object' || actual === null) {
     throw new Error('Unexpected refund-targets module shape.');
@@ -18,7 +18,7 @@ vi.mock('@/lib/queries/import-refund-targets', async (importOriginal) => {
   };
 });
 
-vi.mock('@/lib/queries/import-match-targets', () => ({
+vi.mock('@/data/import-match-targets', () => ({
   listImportMatchTargets: vi.fn(),
 }));
 

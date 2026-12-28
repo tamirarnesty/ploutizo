@@ -9,7 +9,7 @@ import type { Transaction } from '@ploutizo/db';
 import type { CreateTransactionInput } from '@ploutizo/validators';
 import type { AccountWriteReference } from '@/data/accounts';
 import { NotFoundError } from '@/lib/errors';
-import { fetchImportBatchInOrg } from '@/lib/queries/imports';
+import { fetchImportBatchInOrg } from '@/data/imports';
 import { listTransactionIdsInOrg } from '@/data/transactions';
 import { lockAccountWriteReferences } from '@/data/accounts';
 import { listCategoryIdsInOrg } from '@/data/categories';
@@ -137,7 +137,7 @@ const loadCreateFacts = async (
   for (const importBatchId of distinctIds(
     refs.map((ref) => ref.importBatchId)
   )) {
-    if (await fetchImportBatchInOrg(orgId, importBatchId, tx)) {
+    if (await fetchImportBatchInOrg(o, importBatchId)) {
       importBatchIds.add(importBatchId);
     }
   }

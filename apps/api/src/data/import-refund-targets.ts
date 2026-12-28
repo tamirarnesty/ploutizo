@@ -1,8 +1,9 @@
-import { db } from '@ploutizo/db';
+import { openOrgDb } from '@ploutizo/db/org';
 import { transactionAssignees, transactions } from '@ploutizo/db/schema';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { DbClient } from '@ploutizo/db';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import type { OrgDb } from '@ploutizo/db/org';
 import type { ExistingRefundTargetExpense } from '@ploutizo/utils';
+import { activeTransactions, transactionsForOrg } from '@/data/scope';
 
 /**
  * Transaction ids whose expense facts and prior-refund totals gate refund
@@ -37,15 +38,15 @@ export const collectRefundTargetTransactionIds = (
  * Includes soft-deleted and non-expense rows so invalid saved links stay visible.
  */
 export const listRefundTargetExpensesByIds = async (
-  orgId: string,
-  transactionIds: string[],
-  client: DbClient = db
+  o: OrgDb,
+  transactionIds: string[]
 ): Promise<Map<string, ExistingRefundTargetExpense>> => {
+  const { exec, orgId } = openOrgDb(o);
   const result = new Map<string, ExistingRefundTargetExpense>();
   if (transactionIds.length === 0) return result;
 
   const uniqueIds = [...new Set(transactionIds)];
-  const rows = await client
+  const rows = await exec
     .select({
       id: transactions.id,
       accountId: transactions.accountId,
@@ -56,14 +57,14 @@ export const listRefundTargetExpensesByIds = async (
     })
     .from(transactions)
     .where(
-      and(eq(transactions.orgId, orgId), inArray(transactions.id, uniqueIds))
+      and(...transactionsForOrg(orgId), inArray(transactions.id, uniqueIds))
     );
 
   const ids = rows.map((row) => row.id);
   const assigneeRows =
     ids.length === 0
       ? []
-      : await client
+      : await exec
           .select({
             transactionId: transactionAssignees.transactionId,
             memberId: transactionAssignees.memberId,
@@ -98,15 +99,15 @@ export const listRefundTargetExpensesByIds = async (
  * Used at Continue to enforce cross-import cumulative refund caps.
  */
 export const sumPriorRefundTotalsByTransactionTarget = async (
-  orgId: string,
-  transactionIds: string[],
-  client: DbClient = db
+  o: OrgDb,
+  transactionIds: string[]
 ): Promise<Map<string, number>> => {
+  const { exec, orgId } = openOrgDb(o);
   const totals = new Map<string, number>();
   if (transactionIds.length === 0) return totals;
 
   const uniqueIds = [...new Set(transactionIds)];
-  const rows = await client
+  const rows = await exec
     .select({
       refundOf: transactions.refundOf,
       total: sql<number>`sum(abs(${transactions.amount}))`.mapWith(Number),
@@ -114,10 +115,9 @@ export const sumPriorRefundTotalsByTransactionTarget = async (
     .from(transactions)
     .where(
       and(
-        eq(transactions.orgId, orgId),
+        ...activeTransactions(orgId),
         eq(transactions.type, 'refund'),
-        inArray(transactions.refundOf, uniqueIds),
-        isNull(transactions.deletedAt)
+        inArray(transactions.refundOf, uniqueIds)
       )
     )
     .groupBy(transactions.refundOf);

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { verifyImportSet } from '@ploutizo/utils/import-set-verification';
 import type { ImportDraftDurableRow } from '@ploutizo/types';
 import type { ImportSetFacts } from '@ploutizo/utils/import-set-verification';
-import type { ImportDraftRowRecord } from '@/lib/queries/imports';
+import type { ImportDraftRowRecord } from '@/data/imports';
 import {
   fetchAccountWriteReference,
   listAccountWriteReferences,
@@ -32,12 +32,12 @@ vi.mock('@/data/tags', () => ({
   listTagIdsInOrg: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/import-match-targets', () => ({
+vi.mock('@/data/import-match-targets', () => ({
   listActiveExternalIdOwners: vi.fn().mockResolvedValue(new Map()),
   listImportMatchTargets: vi.fn().mockResolvedValue(new Map()),
 }));
 
-vi.mock('@/lib/queries/import-refund-targets', async (importOriginal) => {
+vi.mock('@/data/import-refund-targets', async (importOriginal) => {
   const actual = await importOriginal();
   if (typeof actual !== 'object' || actual === null) {
     throw new Error('Unexpected refund-targets module shape.');

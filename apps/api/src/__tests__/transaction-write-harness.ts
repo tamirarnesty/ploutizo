@@ -14,7 +14,7 @@ import { categoryExistsInOrg, listCategoryIdsInOrg } from '@/data/categories';
 import { allOrgMembersInOrg, listOrgMemberIdsInOrg } from '@/data/org-members';
 import { allTagsInOrg, listTagIdsInOrg } from '@/data/tags';
 
-import { fetchImportBatchInOrg } from '@/lib/queries/imports';
+import { fetchImportBatchInOrg } from '@/data/imports';
 
 import {
   listTransactionIdsInOrg,
@@ -125,10 +125,10 @@ vi.mock('@/data/tags', () => ({
   listTagIdsInOrg: vi.fn(),
 }));
 
-vi.mock('@/lib/queries/imports', async (importOriginal) => {
+vi.mock('@/data/imports', async (importOriginal) => {
   const actual = await importOriginal();
   if (typeof actual !== 'object' || actual === null) {
-    throw new Error('Unexpected @/lib/queries/imports module shape.');
+    throw new Error('Unexpected @/data/imports module shape.');
   }
   return { ...actual, fetchImportBatchInOrg: vi.fn() };
 });

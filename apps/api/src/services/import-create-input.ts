@@ -7,7 +7,7 @@ import type {
   ReviewedImportValues,
 } from '@ploutizo/types';
 import type { CreateTransactionInput } from '@ploutizo/validators';
-import type { ImportTransactionLinkInsert } from '@/lib/queries/import-transaction-links';
+import type { ImportTransactionLinkInsert } from '@/data/import-transaction-links';
 import type { TransactionCreate } from '@/services/transaction-create';
 import { DomainError } from '@/lib/errors';
 
@@ -94,11 +94,10 @@ export type PreparedImportCreates = {
  * every same-batch refund target is finalizable.
  */
 export const prepareImportTransactionCreates = (input: {
-  orgId: string;
   draft: { id: string; accountId: string };
   projection: readonly ImportRowProjection[];
 }): PreparedImportCreates => {
-  const { orgId, draft, projection } = input;
+  const { draft, projection } = input;
   const transactionIdByRowId = new Map<string, string>();
   for (const row of projection) {
     if (row.outcome === 'matched' && row.transactionId) {
@@ -138,7 +137,6 @@ export const prepareImportTransactionCreates = (input: {
       });
     }
     links.push({
-      orgId,
       batchId: draft.id,
       batchRowId: row.batchRowId,
       transactionId,

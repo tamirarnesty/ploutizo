@@ -1,16 +1,17 @@
 import { verifyImportSet } from '@ploutizo/utils/import-set-verification';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type {
   ImportRowProjection,
   ImportSetFacts,
 } from '@ploutizo/utils/import-set-verification';
 import type { DbClient } from '@ploutizo/db';
 import type { ImportRequirementFailure } from '@ploutizo/types';
-import type { ImportDraftSummaryRow } from '@/lib/queries/imports';
+import type { ImportDraftSummaryRow } from '@/data/imports';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import {
   fetchDraftSummaryById,
   listDraftRowsForVerification,
-} from '@/lib/queries/imports';
+} from '@/data/imports';
 import { loadImportSetFacts } from '@/services/import-set-facts';
 
 /** Continue / Finalize request: the session import set on one import draft. */
@@ -41,8 +42,8 @@ export const verifyImportSetForDraft = async (
   { orgId, batchId, rowIds }: ImportSetRequest,
   options?: { summary?: ImportDraftSummaryRow | null }
 ): Promise<VerifyImportSetForDraftResult> => {
-  const summary =
-    options?.summary ?? (await fetchDraftSummaryById(orgId, batchId, exec));
+  const o = legacyOrgDb(orgId, exec);
+  const summary = options?.summary ?? (await fetchDraftSummaryById(o, batchId));
   if (!summary) throw new NotFoundError('Import draft not found.');
   const { accountId } = summary;
   if (!accountId) {
@@ -51,7 +52,7 @@ export const verifyImportSetForDraft = async (
   const draft = { ...summary, accountId };
 
   const selectedRowIds = new Set(rowIds);
-  const draftRows = await listDraftRowsForVerification(orgId, batchId, exec);
+  const draftRows = await listDraftRowsForVerification(o, batchId);
   const draftRowIds = new Set(draftRows.map((row) => row.id));
   if ([...selectedRowIds].some((rowId) => !draftRowIds.has(rowId))) {
     throw new NotFoundError('Import draft row not found.');

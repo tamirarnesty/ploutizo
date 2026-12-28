@@ -173,6 +173,9 @@ export default [
       'src/services/categories.ts',
       'src/services/merchant-rules.ts',
       'src/services/households.ts',
+      'src/services/import-draft-view.ts',
+      'src/services/import-history.ts',
+      'src/services/import-set.ts',
       'src/services/import-set-facts.ts',
       'src/services/import-finalize.ts',
       'src/services/transactions.ts',
@@ -214,17 +217,6 @@ export default [
   },
   {
     files: ['src/**/*.test.ts', 'src/__tests__/**', 'src/data/scope.ts'],
-    rules: {
-      'ploutizo/no-inline-org-filter': 'off',
-    },
-  },
-  {
-    // Grandfathered inline org-filter sites; each follow-up migration removes its file.
-    files: [
-      'src/lib/queries/import-match-targets.ts',
-      'src/lib/queries/import-refund-targets.ts',
-      'src/lib/queries/imports.ts',
-    ],
     rules: {
       'ploutizo/no-inline-org-filter': 'off',
     },
