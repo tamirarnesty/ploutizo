@@ -1,3 +1,4 @@
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type {
   ImportHistoryItem,
   ImportHistoryPage,
@@ -7,7 +8,7 @@ import {
   decodeImportHistoryCursor,
   encodeImportHistoryCursor,
 } from '@/lib/import-history-cursor';
-import { listImportHistoryPage } from '@/lib/queries/imports';
+import { listImportHistoryPage } from '@/data/imports';
 import { toImportHistoryItem } from '@/services/import-batch-mappers';
 
 export {
@@ -32,7 +33,10 @@ export const listImportHistory = async (
     cursor = decoded;
   }
 
-  const rows = await listImportHistoryPage(orgId, { limit, cursor });
+  const rows = await listImportHistoryPage(legacyOrgDb(orgId), {
+    limit,
+    cursor,
+  });
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
   const data = pageRows.map(toImportHistoryItem);

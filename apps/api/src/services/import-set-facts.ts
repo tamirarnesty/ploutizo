@@ -7,7 +7,7 @@ import type { OrgDb } from '@ploutizo/db/org';
 import type { ImportDraftDurableRow, MatchTargetFact } from '@ploutizo/types';
 import type { ImportSetFacts } from '@ploutizo/utils/import-set-verification';
 import type { DbClient } from '@ploutizo/db';
-import type { ImportDraftVerificationRow } from '@/lib/queries/imports';
+import type { ImportDraftVerificationRow } from '@/data/imports';
 import type { AccountWriteReference } from '@/data/accounts';
 import { DomainError } from '@/lib/errors';
 import {
@@ -20,12 +20,12 @@ import { listTagIdsInOrg } from '@/data/tags';
 import {
   listActiveExternalIdOwners,
   listImportMatchTargets,
-} from '@/lib/queries/import-match-targets';
+} from '@/data/import-match-targets';
 import {
   collectRefundTargetTransactionIds,
   listRefundTargetExpensesByIds,
   sumPriorRefundTotalsByTransactionTarget,
-} from '@/lib/queries/import-refund-targets';
+} from '@/data/import-refund-targets';
 import { toImportDraftDurableRowFromRecord } from '@/services/import-draft-view';
 
 export interface ImportSetFactsInput {
@@ -99,10 +99,9 @@ export const loadImportSetFacts = async (
   // a refund target row, and the refund-target union must include the
   // resulting matched transaction ids.
   const existingTransactions = await listImportMatchTargets(
-    orgId,
+    o,
     accountId,
-    importMatchTargetQueryInput(draftRows),
-    exec
+    importMatchTargetQueryInput(draftRows)
   );
   const matchTargets = [...existingTransactions.values()];
   const decidedRows = applySelectionMatchDecisionsForImportSet(
@@ -123,17 +122,12 @@ export const loadImportSetFacts = async (
     validCategoryIds,
     validTagIds,
   ] = await Promise.all([
-    listRefundTargetExpensesByIds(orgId, refundTargetIds, exec),
-    sumPriorRefundTotalsByTransactionTarget(orgId, refundTargetIds, exec),
+    listRefundTargetExpensesByIds(o, refundTargetIds),
+    sumPriorRefundTotalsByTransactionTarget(o, refundTargetIds),
     listOrgMembers(o),
     fetchAccountWriteReference(o, accountId),
     loadCounterpartAccounts(o, counterpartIds),
-    listActiveExternalIdOwners(
-      orgId,
-      accountId,
-      selectedExternalIds(decidedRows),
-      exec
-    ),
+    listActiveExternalIdOwners(o, accountId, selectedExternalIds(decidedRows)),
     listCategoryIdsInOrg(o, categoryIds),
     listTagIdsInOrg(o, tagIds),
   ]);

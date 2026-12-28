@@ -1,9 +1,10 @@
-import { db } from '@ploutizo/db';
+import { openOrgDb } from '@ploutizo/db/org';
 import { transactions } from '@ploutizo/db/schema';
 import { and, eq, gte, inArray, isNull, lte, or } from 'drizzle-orm';
-import type { DbClient } from '@ploutizo/db';
+import type { OrgDb } from '@ploutizo/db/org';
 import type { MatchTargetFact } from '@ploutizo/types';
 import type { SQL } from 'drizzle-orm';
+import { activeTransactions, transactionsForOrg } from '@/data/scope';
 
 export interface ImportMatchTargetQueryInput {
   /** Saved decision IDs — loaded even when soft-deleted. */
@@ -49,11 +50,11 @@ const activeAccountCandidateFilter = (
  * when soft-deleted so invalidated matches stay explainable.
  */
 export const listImportMatchTargets = async (
-  orgId: string,
+  o: OrgDb,
   accountId: string,
-  input: ImportMatchTargetQueryInput = {},
-  client: DbClient = db
+  input: ImportMatchTargetQueryInput = {}
 ): Promise<Map<string, MatchTargetFact>> => {
+  const { exec, orgId } = openOrgDb(o);
   const result = new Map<string, MatchTargetFact>();
   const uniqueExtraIds = [...new Set((input.extraIds ?? []).filter(Boolean))];
   const activeAccountFilter = activeAccountCandidateFilter(accountId, input);
@@ -68,7 +69,7 @@ export const listImportMatchTargets = async (
 
   if (!scopeFilter) return result;
 
-  const rows = await client
+  const rows = await exec
     .select({
       id: transactions.id,
       accountId: transactions.accountId,
@@ -81,7 +82,7 @@ export const listImportMatchTargets = async (
       deletedAt: transactions.deletedAt,
     })
     .from(transactions)
-    .where(and(eq(transactions.orgId, orgId), scopeFilter));
+    .where(and(...transactionsForOrg(orgId), scopeFilter));
 
   for (const row of rows) {
     result.set(row.id, {
@@ -102,15 +103,15 @@ export const listImportMatchTargets = async (
 
 /** Active (non-deleted) external-id owners on one account. */
 export const listActiveExternalIdOwners = async (
-  orgId: string,
+  o: OrgDb,
   accountId: string,
-  externalIds: readonly string[],
-  client: DbClient = db
+  externalIds: readonly string[]
 ): Promise<Map<string, string>> => {
+  const { exec, orgId } = openOrgDb(o);
   const ids = [...new Set(externalIds.filter(Boolean))];
   if (ids.length === 0) return new Map();
 
-  const rows = await client
+  const rows = await exec
     .select({
       id: transactions.id,
       externalId: transactions.externalId,
@@ -118,9 +119,8 @@ export const listActiveExternalIdOwners = async (
     .from(transactions)
     .where(
       and(
-        eq(transactions.orgId, orgId),
+        ...activeTransactions(orgId),
         eq(transactions.accountId, accountId),
-        isNull(transactions.deletedAt),
         inArray(transactions.externalId, ids)
       )
     );

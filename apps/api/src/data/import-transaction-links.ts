@@ -1,9 +1,9 @@
+import { openOrgDb } from '@ploutizo/db/org';
 import { importTransactionLinks } from '@ploutizo/db/schema';
-import type { Transaction } from '@ploutizo/db';
+import type { OrgDb } from '@ploutizo/db/org';
 import type { ImportTransactionLinkOutcome } from '@ploutizo/types';
 
 export type ImportTransactionLinkInsert = {
-  orgId: string;
   batchId: string;
   batchRowId: string;
   transactionId: string;
@@ -11,12 +11,13 @@ export type ImportTransactionLinkInsert = {
 };
 
 export const insertImportTransactionLinks = async (
-  tx: Transaction,
+  o: OrgDb,
   values: readonly ImportTransactionLinkInsert[]
 ) => {
+  const { exec, orgId } = openOrgDb(o);
   if (values.length === 0) return [];
-  return tx
+  return exec
     .insert(importTransactionLinks)
-    .values([...values])
+    .values(values.map((link) => ({ ...link, orgId })))
     .returning();
 };

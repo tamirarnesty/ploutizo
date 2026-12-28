@@ -29,7 +29,7 @@ import {
   listDraftRows,
   listDraftRowsForBatches,
   listImportTargetAccounts,
-} from '@/lib/queries/imports';
+} from '@/data/imports';
 import { listAccountMemberDetails } from '@/data/accounts';
 import { listOrgCategories } from '@/data/categories';
 import {
@@ -43,7 +43,7 @@ import { getForeignKeyViolationConstraint } from '@/lib/fkViolation';
 import { parseImportUpload } from '@/lib/imports/parse';
 import { toImportTargetAccount } from '@/lib/accounts/accountResponse';
 import { toImportDraftSummary } from '@/services/import-batch-mappers';
-import { listRefundTargetExpensesByIds } from '@/lib/queries/import-refund-targets';
+import { listRefundTargetExpensesByIds } from '@/data/import-refund-targets';
 import {
   buildImportDraftView,
   collectReviewRefundOfIds,
@@ -55,18 +55,19 @@ import {
 export const listImportTargets = async (
   orgId: string
 ): Promise<ImportTargetAccount[]> => {
-  const rows = await listImportTargetAccounts(orgId);
+  const rows = await listImportTargetAccounts(legacyOrgDb(orgId));
   return rows.map(toImportTargetAccount);
 };
 
 export const listActiveImportDrafts = async (
   orgId: string
 ): Promise<ImportDraftSummary[]> => {
-  const summaries = await listActiveImportDraftSummaries(orgId);
+  const o = legacyOrgDb(orgId);
+  const summaries = await listActiveImportDraftSummaries(o);
   if (summaries.length === 0) return [];
 
   const rows = await listDraftRowsForBatches(
-    orgId,
+    o,
     summaries.map((summary) => summary.id)
   );
   const rowsByBatch = new Map<string, typeof rows>();
@@ -99,9 +100,10 @@ export const getImportDraft = async (
   orgId: string,
   draftId: string
 ): Promise<ImportDraft> => {
-  const summary = await fetchDraftSummaryById(orgId, draftId);
+  const o = legacyOrgDb(orgId);
+  const summary = await fetchDraftSummaryById(o, draftId);
   if (!summary) throw new NotFoundError('Import draft not found.');
-  const rows = await listDraftRows(orgId, draftId);
+  const rows = await listDraftRows(o, draftId);
   return buildImportDraftView(orgId, summary, rows, toImportDraftSummary);
 };
 
@@ -109,12 +111,13 @@ export const createImportDraft = async (
   orgId: string,
   input: CreateImportDraftInput
 ): Promise<CreateImportDraftResponse> => {
-  const account = await fetchActiveCreditCardAccount(orgId, input.accountId);
+  const o = legacyOrgDb(orgId);
+  const account = await fetchActiveCreditCardAccount(o, input.accountId);
   if (!account) {
     throw new NotFoundError('Import target account not found.');
   }
 
-  const existingDraft = await fetchActiveDraftByAccount(orgId, input.accountId);
+  const existingDraft = await fetchActiveDraftByAccount(o, input.accountId);
   if (existingDraft) {
     return {
       kind: 'draft',
@@ -127,7 +130,6 @@ export const createImportDraft = async (
   if (parsed.kind === 'mapping_required') {
     return parsed;
   }
-  const o = legacyOrgDb(orgId);
   const [members, orgCategories, orgTags, rulesWithTags, accountOwners] =
     await Promise.all([
       listOrgMembers(o),
@@ -149,8 +151,8 @@ export const createImportDraft = async (
 
   try {
     const draftId = await db.transaction(async (tx) => {
-      const batch = await insertImportBatch(tx, {
-        orgId,
+      const txo = legacyOrgDb(orgId, tx);
+      const batch = await insertImportBatch(txo, {
         accountId: input.accountId,
         contentProfileId: parsed.contentProfileId,
         status: 'draft',
@@ -160,7 +162,7 @@ export const createImportDraft = async (
       });
 
       await insertImportBatchRows(
-        tx,
+        txo,
         parsed.rows.map((row) => {
           const {
             csvCategoryName: _csvCategoryName,
@@ -173,7 +175,6 @@ export const createImportDraft = async (
           return {
             ...rowFields,
             ...classifyRow(row),
-            orgId,
             batchId: batch.id,
           };
         })
@@ -190,7 +191,7 @@ export const createImportDraft = async (
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
 
-    const racedDraft = await fetchActiveDraftByAccount(orgId, input.accountId);
+    const racedDraft = await fetchActiveDraftByAccount(o, input.accountId);
     if (!racedDraft) throw error;
 
     return {
@@ -202,7 +203,7 @@ export const createImportDraft = async (
 };
 
 export const discardImportDraft = async (orgId: string, draftId: string) => {
-  const row = await discardImportDraftQuery(orgId, draftId);
+  const row = await discardImportDraftQuery(legacyOrgDb(orgId), draftId);
   if (!row) throw new NotFoundError('Import draft not found.');
   return row;
 };
@@ -395,11 +396,7 @@ export const updateImportDraftRows = async (
     const refundOfIds = collectReviewRefundOfIds(input.rows);
     if (refundOfIds.length === 0) return { rows };
 
-    const expenses = await listRefundTargetExpensesByIds(
-      orgId,
-      refundOfIds,
-      tx
-    );
+    const expenses = await listRefundTargetExpensesByIds(o, refundOfIds);
     return {
       rows,
       refundTargetFacts: refundTargetFactsRecordFromMap(expenses),

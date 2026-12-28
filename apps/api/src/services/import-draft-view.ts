@@ -7,7 +7,7 @@ import {
   toImportDraftDurableRow,
 } from '@ploutizo/utils';
 import { toImportTransactionType } from '@ploutizo/utils/import-coercion';
-import { db } from '@ploutizo/db';
+import { legacyOrgDb } from '@ploutizo/db/org';
 import type { DbClient } from '@ploutizo/db';
 import type {
   ExistingRefundTargetExpense,
@@ -23,13 +23,13 @@ import type {
   ImportDraftRowRecord,
   ImportDraftSummaryRow,
   ImportDraftVerificationRow,
-} from '@/lib/queries/imports';
+} from '@/data/imports';
 import {
   collectRefundTargetTransactionIds,
   listRefundTargetExpensesByIds,
   sumPriorRefundTotalsByTransactionTarget,
-} from '@/lib/queries/import-refund-targets';
-import { listImportMatchTargets } from '@/lib/queries/import-match-targets';
+} from '@/data/import-refund-targets';
+import { listImportMatchTargets } from '@/data/import-match-targets';
 
 export const collectReviewRefundOfIds = (
   rows: readonly { reviewRefundOf?: string | null }[]
@@ -121,21 +121,20 @@ export const loadDraftEvaluationContext = async (
     includeMatchTargets?: boolean;
   }
 ) => {
-  const client = options?.client ?? db;
+  const o = legacyOrgDb(orgId, options?.client);
   const refundOfIds = collectRefundTargetTransactionIds(rows);
   const loadMatchTargets = options?.includeMatchTargets !== false;
   const [existingExpenses, priorRefundsByTarget, existingTransactions] =
     await Promise.all([
-      listRefundTargetExpensesByIds(orgId, refundOfIds, client),
+      listRefundTargetExpensesByIds(o, refundOfIds),
       refundOfIds.length > 0
-        ? sumPriorRefundTotalsByTransactionTarget(orgId, refundOfIds, client)
+        ? sumPriorRefundTotalsByTransactionTarget(o, refundOfIds)
         : Promise.resolve(undefined),
       loadMatchTargets
         ? listImportMatchTargets(
-            orgId,
+            o,
             targetAccountId,
-            importMatchTargetQueryInput(rows),
-            client
+            importMatchTargetQueryInput(rows)
           )
         : Promise.resolve(new Map()),
     ]);

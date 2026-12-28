@@ -1,17 +1,14 @@
-import { db } from '@ploutizo/db';
+import { openOrgDb } from '@ploutizo/db/org';
 import { accounts, importBatchRows, importBatches } from '@ploutizo/db/schema';
+import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import type { OrgDb } from '@ploutizo/db/org';
 import {
-  and,
-  desc,
-  eq,
-  exists,
-  inArray,
-  isNull,
-  lt,
-  or,
-  sql,
-} from 'drizzle-orm';
-import type { DbClient, Transaction } from '@ploutizo/db';
+  accountInOrg,
+  activeAccounts,
+  importBatchInOrg,
+  importBatchRowsForOrg,
+  importBatchesForOrg,
+} from '@/data/scope';
 
 const IMPORT_SUMMARY_COLUMNS = {
   id: importBatches.id,
@@ -34,8 +31,9 @@ const IMPORT_SUMMARY_COLUMNS = {
   updatedAt: importBatches.updatedAt,
 } as const;
 
-export const listImportTargetAccounts = async (orgId: string) =>
-  db
+export const listImportTargetAccounts = async (o: OrgDb) => {
+  const { exec, orgId } = openOrgDb(o);
+  return exec
     .select({
       id: accounts.id,
       name: accounts.name,
@@ -43,55 +41,47 @@ export const listImportTargetAccounts = async (orgId: string) =>
       lastFour: accounts.lastFour,
     })
     .from(accounts)
-    .where(
-      and(
-        eq(accounts.orgId, orgId),
-        eq(accounts.type, 'credit_card'),
-        isNull(accounts.archivedAt)
-      )
-    )
+    .where(and(...activeAccounts(orgId), eq(accounts.type, 'credit_card')))
     .orderBy(accounts.name);
+};
 
 export const fetchActiveCreditCardAccount = async (
-  orgId: string,
+  o: OrgDb,
   accountId: string
 ) => {
-  const rows = await db
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .select({ id: accounts.id })
     .from(accounts)
-    .where(
-      and(
-        eq(accounts.id, accountId),
-        eq(accounts.orgId, orgId),
-        eq(accounts.type, 'credit_card'),
-        isNull(accounts.archivedAt)
-      )
-    )
+    .where(accountInOrg(orgId, accountId, { type: 'credit_card' }))
     .limit(1);
   return rows.at(0) ?? null;
 };
 
-export const listActiveImportDraftSummaries = async (orgId: string) =>
-  db
+export const listActiveImportDraftSummaries = async (o: OrgDb) => {
+  const { exec, orgId } = openOrgDb(o);
+  return exec
     .select(IMPORT_SUMMARY_COLUMNS)
     .from(importBatches)
     .innerJoin(accounts, eq(accounts.id, importBatches.accountId))
     .where(
-      and(eq(importBatches.orgId, orgId), eq(importBatches.status, 'draft'))
+      and(...importBatchesForOrg(orgId), eq(importBatches.status, 'draft'))
     )
     .orderBy(desc(importBatches.updatedAt));
+};
 
 const HISTORY_CLOSED_AT = sql`COALESCE(${importBatches.completedAt}, ${importBatches.discardedAt})`;
 
 export const listImportHistoryPage = async (
-  orgId: string,
+  o: OrgDb,
   options: {
     limit: number;
     cursor?: { closedAt: string; id: string };
   }
 ) => {
+  const { exec, orgId } = openOrgDb(o);
   const conditions = [
-    eq(importBatches.orgId, orgId),
+    ...importBatchesForOrg(orgId),
     inArray(importBatches.status, ['completed', 'discarded']),
   ];
 
@@ -107,7 +97,7 @@ export const listImportHistoryPage = async (
     if (cursorFilter) conditions.push(cursorFilter);
   }
 
-  return db
+  return exec
     .select(IMPORT_SUMMARY_COLUMNS)
     .from(importBatches)
     .innerJoin(accounts, eq(accounts.id, importBatches.accountId))
@@ -117,16 +107,16 @@ export const listImportHistoryPage = async (
 };
 
 export const fetchImportBatchSummaryById = async (
-  orgId: string,
+  o: OrgDb,
   batchId: string,
-  client: DbClient = db,
   options?: { forUpdate?: boolean }
 ) => {
-  const query = client
+  const { exec, orgId } = openOrgDb(o);
+  const query = exec
     .select(IMPORT_SUMMARY_COLUMNS)
     .from(importBatches)
     .innerJoin(accounts, eq(accounts.id, importBatches.accountId))
-    .where(and(eq(importBatches.orgId, orgId), eq(importBatches.id, batchId)))
+    .where(importBatchInOrg(orgId, batchId))
     .limit(1);
 
   const rows = options?.forUpdate
@@ -136,9 +126,8 @@ export const fetchImportBatchSummaryById = async (
 };
 
 export const completeImportBatch = async (
-  tx: Transaction,
+  o: OrgDb,
   input: {
-    orgId: string;
     batchId: string;
     completedAt: Date;
     createdCount: number;
@@ -147,7 +136,8 @@ export const completeImportBatch = async (
     invalidCount: number;
   }
 ) => {
-  const rows = await tx
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .update(importBatches)
     .set({
       status: 'completed',
@@ -160,8 +150,7 @@ export const completeImportBatch = async (
     })
     .where(
       and(
-        eq(importBatches.orgId, input.orgId),
-        eq(importBatches.id, input.batchId),
+        importBatchInOrg(orgId, input.batchId),
         eq(importBatches.status, 'draft')
       )
     )
@@ -170,16 +159,17 @@ export const completeImportBatch = async (
 };
 
 export const fetchActiveDraftByAccount = async (
-  orgId: string,
+  o: OrgDb,
   accountId: string
 ) => {
-  const rows = await db
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .select(IMPORT_SUMMARY_COLUMNS)
     .from(importBatches)
     .innerJoin(accounts, eq(accounts.id, importBatches.accountId))
     .where(
       and(
-        eq(importBatches.orgId, orgId),
+        ...importBatchesForOrg(orgId),
         eq(importBatches.accountId, accountId),
         eq(importBatches.status, 'draft')
       )
@@ -188,41 +178,29 @@ export const fetchActiveDraftByAccount = async (
   return rows.at(0) ?? null;
 };
 
-export const fetchDraftSummaryById = async (
-  orgId: string,
-  draftId: string,
-  client: DbClient = db
-) => {
-  const rows = await client
+export const fetchDraftSummaryById = async (o: OrgDb, draftId: string) => {
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .select(IMPORT_SUMMARY_COLUMNS)
     .from(importBatches)
     .innerJoin(accounts, eq(accounts.id, importBatches.accountId))
     .where(
-      and(
-        eq(importBatches.orgId, orgId),
-        eq(importBatches.id, draftId),
-        eq(importBatches.status, 'draft')
-      )
+      and(importBatchInOrg(orgId, draftId), eq(importBatches.status, 'draft'))
     )
     .limit(1);
   return rows.at(0) ?? null;
 };
 
-export const listDraftRows = async (
-  orgId: string,
-  draftId: string,
-  client: DbClient = db
-) =>
-  client
+export const listDraftRows = async (o: OrgDb, draftId: string) => {
+  const { exec, orgId } = openOrgDb(o);
+  return exec
     .select()
     .from(importBatchRows)
     .where(
-      and(
-        eq(importBatchRows.orgId, orgId),
-        eq(importBatchRows.batchId, draftId)
-      )
+      and(...importBatchRowsForOrg(orgId), eq(importBatchRows.batchId, draftId))
     )
     .orderBy(importBatchRows.rowNumber);
+};
 
 /**
  * Narrow projection for import-set verification: every field verification
@@ -230,11 +208,11 @@ export const listDraftRows = async (
  * columns the durable-row mapping does not read.
  */
 export const listDraftRowsForVerification = async (
-  orgId: string,
-  draftId: string,
-  client: DbClient = db
-) =>
-  client
+  o: OrgDb,
+  draftId: string
+) => {
+  const { exec, orgId } = openOrgDb(o);
+  return exec
     .select({
       id: importBatchRows.id,
       reviewDate: importBatchRows.reviewDate,
@@ -259,29 +237,27 @@ export const listDraftRowsForVerification = async (
     })
     .from(importBatchRows)
     .where(
-      and(
-        eq(importBatchRows.orgId, orgId),
-        eq(importBatchRows.batchId, draftId)
-      )
+      and(...importBatchRowsForOrg(orgId), eq(importBatchRows.batchId, draftId))
     )
     .orderBy(importBatchRows.rowNumber);
+};
 
 export type ImportDraftVerificationRow = Awaited<
   ReturnType<typeof listDraftRowsForVerification>
 >[number];
 
 export const listDraftRowsForBatches = async (
-  orgId: string,
-  batchIds: readonly string[],
-  client: DbClient = db
+  o: OrgDb,
+  batchIds: readonly string[]
 ) => {
+  const { exec, orgId } = openOrgDb(o);
   if (batchIds.length === 0) return [];
-  return client
+  return exec
     .select()
     .from(importBatchRows)
     .where(
       and(
-        eq(importBatchRows.orgId, orgId),
+        ...importBatchRowsForOrg(orgId),
         inArray(importBatchRows.batchId, [...batchIds])
       )
     )
@@ -289,39 +265,42 @@ export const listDraftRowsForBatches = async (
 };
 
 export const insertImportBatch = async (
-  tx: Transaction,
-  values: typeof importBatches.$inferInsert
+  o: OrgDb,
+  values: Omit<typeof importBatches.$inferInsert, 'orgId'>
 ) => {
-  const [row] = await tx.insert(importBatches).values(values).returning();
+  const { exec, orgId } = openOrgDb(o);
+  const [row] = await exec
+    .insert(importBatches)
+    .values({ ...values, orgId })
+    .returning();
   return row;
 };
 
 export const insertImportBatchRows = async (
-  tx: Transaction,
-  values: (typeof importBatchRows.$inferInsert)[]
+  o: OrgDb,
+  values: Omit<typeof importBatchRows.$inferInsert, 'orgId'>[]
 ) => {
+  const { exec, orgId } = openOrgDb(o);
   if (values.length === 0) return [];
-  return tx.insert(importBatchRows).values(values).returning();
+  return exec
+    .insert(importBatchRows)
+    .values(values.map((row) => ({ ...row, orgId })))
+    .returning();
 };
 
-export const fetchImportBatchInOrg = async (
-  orgId: string,
-  batchId: string,
-  client: DbClient = db
-) => {
-  const rows = await client
+export const fetchImportBatchInOrg = async (o: OrgDb, batchId: string) => {
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .select({ id: importBatches.id })
     .from(importBatches)
-    .where(and(eq(importBatches.id, batchId), eq(importBatches.orgId, orgId)))
+    .where(importBatchInOrg(orgId, batchId))
     .limit(1);
   return rows.at(0) ?? null;
 };
 
-export const discardImportDraftQuery = async (
-  orgId: string,
-  draftId: string
-) => {
-  const rows = await db
+export const discardImportDraftQuery = async (o: OrgDb, draftId: string) => {
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
     .update(importBatches)
     .set({
       status: 'discarded',
@@ -329,47 +308,10 @@ export const discardImportDraftQuery = async (
       updatedAt: new Date(),
     })
     .where(
-      and(
-        eq(importBatches.orgId, orgId),
-        eq(importBatches.id, draftId),
-        eq(importBatches.status, 'draft')
-      )
+      and(importBatchInOrg(orgId, draftId), eq(importBatches.status, 'draft'))
     )
     .returning({ id: importBatches.id });
   return rows.at(0) ?? null;
-};
-
-const draftRowInActiveDraftCondition = (orgId: string) =>
-  exists(
-    db
-      .select({ one: sql`1` })
-      .from(importBatches)
-      .where(
-        and(
-          eq(importBatches.id, importBatchRows.batchId),
-          eq(importBatches.orgId, orgId),
-          eq(importBatches.status, 'draft')
-        )
-      )
-  );
-
-export const listDraftRowIdsForDraft = async (
-  orgId: string,
-  draftId: string,
-  rowIds: string[]
-) => {
-  if (rowIds.length === 0) return [];
-  return db
-    .select({ id: importBatchRows.id })
-    .from(importBatchRows)
-    .where(
-      and(
-        eq(importBatchRows.orgId, orgId),
-        eq(importBatchRows.batchId, draftId),
-        inArray(importBatchRows.id, rowIds),
-        draftRowInActiveDraftCondition(orgId)
-      )
-    );
 };
 
 export type ImportDraftSummaryRow = Awaited<

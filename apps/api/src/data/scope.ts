@@ -5,6 +5,8 @@
 import {
   accounts,
   categories,
+  importBatchRows,
+  importBatches,
   importTransactionLinks,
   merchantRules,
   orgMembers,
@@ -24,6 +26,20 @@ export const transactionsForOrg = (orgId: string): SQL[] => [
 export const activeTransactions = (orgId: string): SQL[] => [
   ...transactionsForOrg(orgId),
   isNull(transactions.deletedAt),
+];
+
+/** Import batches for an org (any status). */
+export const importBatchesForOrg = (orgId: string): SQL[] => [
+  eq(importBatches.orgId, orgId),
+];
+
+/** Predicate: import batch id belongs to org (any status). */
+export const importBatchInOrg = (orgId: string, batchId: string): SQL =>
+  and(eq(importBatches.id, batchId), eq(importBatches.orgId, orgId))!;
+
+/** Import batch rows for an org. */
+export const importBatchRowsForOrg = (orgId: string): SQL[] => [
+  eq(importBatchRows.orgId, orgId),
 ];
 
 /** Import transaction links for an org. */

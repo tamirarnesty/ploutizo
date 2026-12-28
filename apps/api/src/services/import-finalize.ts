@@ -17,10 +17,10 @@ import { DomainError, NotFoundError } from '@/lib/errors';
 import {
   completeImportBatch,
   fetchImportBatchSummaryById,
-} from '@/lib/queries/imports';
+} from '@/data/imports';
 import { lockImportDraftBatch } from '@/data/import-draft-rows';
 import { verifyImportSetForDraft } from '@/services/import-set';
-import { insertImportTransactionLinks } from '@/lib/queries/import-transaction-links';
+import { insertImportTransactionLinks } from '@/data/import-transaction-links';
 import { prepareImportTransactionCreates } from '@/services/import-create-input';
 import { toImportCompletedResult } from '@/services/import-history';
 import { createTransactionsInTx } from '@/services/transaction-create';
@@ -39,8 +39,8 @@ const applyImportSetProjection = async (
   projection: readonly ImportRowProjection[],
   facts: ImportSetFacts
 ): Promise<ImportCompletedResult> => {
+  const o = legacyOrgDb(orgId, tx);
   const prepared = prepareImportTransactionCreates({
-    orgId,
     draft,
     projection,
   });
@@ -62,11 +62,10 @@ const applyImportSetProjection = async (
     ]),
   };
   await createTransactionsInTx(tx, orgId, prepared.items, preloaded);
-  await insertImportTransactionLinks(tx, prepared.links);
+  await insertImportTransactionLinks(o, prepared.links);
 
   const counts = countImportOutcomes(projection);
-  const completed = await completeImportBatch(tx, {
-    orgId,
+  const completed = await completeImportBatch(o, {
     batchId: draft.id,
     completedAt: new Date(),
     createdCount: counts.created,
@@ -78,7 +77,7 @@ const applyImportSetProjection = async (
     throw conflictError();
   }
 
-  const summary = await fetchImportBatchSummaryById(orgId, draft.id, tx);
+  const summary = await fetchImportBatchSummaryById(o, draft.id);
   if (!summary) {
     throw new DomainError(500, 'Completed import is missing after finalize.');
   }
@@ -91,9 +90,10 @@ export const finalizeImportDraft = async (
 ): Promise<ImportCompletedResult> =>
   db.transaction(async (tx) => {
     const { orgId, batchId } = request;
-    await lockImportDraftBatch(legacyOrgDb(orgId, tx), batchId);
+    const o = legacyOrgDb(orgId, tx);
+    await lockImportDraftBatch(o, batchId);
 
-    const batch = await fetchImportBatchSummaryById(orgId, batchId, tx, {
+    const batch = await fetchImportBatchSummaryById(o, batchId, {
       forUpdate: true,
     });
     if (!batch) throw new NotFoundError('Import draft not found.');

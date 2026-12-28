@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { openOrgDb } from '@ploutizo/db/org';
 import { DomainError } from '@/lib/errors';
 import { listImportHistory } from '@/services/import-history';
-import { listImportHistoryPage } from '@/lib/queries/imports';
+import { listImportHistoryPage } from '@/data/imports';
 import { encodeImportHistoryCursor } from '@/lib/import-history-cursor';
 
 vi.mock('@ploutizo/db', () => ({
@@ -10,10 +11,10 @@ vi.mock('@ploutizo/db', () => ({
   },
 }));
 
-vi.mock('@/lib/queries/imports', async (importOriginal) => {
+vi.mock('@/data/imports', async (importOriginal) => {
   const actual = await importOriginal();
   if (typeof actual !== 'object' || actual === null) {
-    throw new Error('Unexpected @/lib/queries/imports module shape.');
+    throw new Error('Unexpected @/data/imports module shape.');
   }
   return {
     ...actual,
@@ -119,10 +120,12 @@ describe('listImportHistory', () => {
     expect(page.nextCursor).toBe(
       encodeImportHistoryCursor(completedRow.completedAt, COMPLETED)
     );
-    expect(listImportHistoryPage).toHaveBeenCalledWith('org_1', {
+    expect(listImportHistoryPage).toHaveBeenCalledWith(expect.anything(), {
       limit: 1,
       cursor: undefined,
     });
+    const [o] = vi.mocked(listImportHistoryPage).mock.calls[0];
+    expect(openOrgDb(o).orgId).toBe('org_1');
   });
 
   it('rejects a malformed history cursor', async () => {
