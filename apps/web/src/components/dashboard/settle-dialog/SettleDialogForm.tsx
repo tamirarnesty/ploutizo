@@ -21,6 +21,7 @@ import {
 } from '@/components/dashboard/settleFormSchema';
 import { useGetAccounts } from '@/lib/data-access/accounts';
 import { getListStatus } from '@/lib/data-access/listStatus';
+import { useFocusFirstInvalidField } from '@/lib/forms/useFocusFirstInvalidField';
 import { useCreateSettlement } from '@/lib/data-access/settlements';
 import {
   getSettlementSourceAccounts,
@@ -58,6 +59,8 @@ const SettleDialogFormContent = ({
     [accounts, account.account.id]
   );
 
+  const { formRef, focusFirstInvalidField } = useFocusFirstInvalidField();
+
   const form = useAppForm({
     defaultValues: getSettleInitialValues(
       account,
@@ -66,7 +69,10 @@ const SettleDialogFormContent = ({
       initialPayToward
     ),
     validators: { onSubmit: settleFormSchema },
-    onSubmitInvalid: () => createSettlement.reset(),
+    onSubmitInvalid: () => {
+      createSettlement.reset();
+      focusFirstInvalidField();
+    },
     onSubmit: async ({ value }) => {
       try {
         await createSettlement.mutateAsync(
@@ -94,6 +100,7 @@ const SettleDialogFormContent = ({
 
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault();
         flushPendingInputs();
@@ -129,7 +136,6 @@ const SettleDialogFormContent = ({
               value={field.state.value}
               errors={field.state.meta.errors}
               onChange={field.handleChange}
-              onBlur={field.handleBlur}
             />
           )}
         </form.AppField>
@@ -154,7 +160,6 @@ const SettleDialogFormContent = ({
                 value={field.state.value}
                 errors={field.state.meta.errors}
                 onChange={field.handleChange}
-                onBlur={field.handleBlur}
               />
             )}
           </form.AppField>

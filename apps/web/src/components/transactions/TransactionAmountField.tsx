@@ -18,7 +18,7 @@ export const TransactionAmountField = ({
         value === undefined ||
         !Number.isFinite(value) ||
         dollarsToCents(value) < 1
-          ? 'Amount must be a finite number greater than zero and at least 1 cent.'
+          ? 'Enter an amount of at least $0.01.'
           : undefined,
     }}
   >
@@ -27,6 +27,7 @@ export const TransactionAmountField = ({
         <FieldLabel htmlFor="tx-amount">Amount</FieldLabel>
         <CurrencyInput
           id="tx-amount"
+          // No `handleBlur`: it would clear a message that is still true.
           aria-invalid={field.state.meta.errors.length > 0}
           value={field.state.value}
           onChange={(amount) => {
@@ -38,7 +39,6 @@ export const TransactionAmountField = ({
             );
             if (next !== current) form.setFieldValue('assignees', next);
           }}
-          onBlur={field.handleBlur}
         />
         {field.state.meta.errors.length > 0 ? (
           <FieldError errors={field.state.meta.errors} />

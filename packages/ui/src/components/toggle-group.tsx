@@ -4,6 +4,7 @@ import { ToggleGroup as ToggleGroupPrimitive } from '@base-ui/react/toggle-group
 import { type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@ploutizo/ui/lib/utils';
+import { useFieldDescribedBy } from '@ploutizo/ui/hooks/use-field-control';
 import { toggleVariants } from '@/components/toggle-variants';
 
 const ToggleGroupContext = React.createContext<
@@ -31,6 +32,8 @@ function ToggleGroup({
     spacing?: number;
     orientation?: 'horizontal' | 'vertical';
   }) {
+  // A group can't be `aria-invalid`, so only its message ties it to the field.
+  const describedBy = useFieldDescribedBy(props['aria-describedby']);
   const contextValue = React.useMemo(
     () => ({ variant, size, spacing, orientation }),
     [orientation, size, spacing, variant]
@@ -49,6 +52,7 @@ function ToggleGroup({
         className
       )}
       {...props}
+      aria-describedby={describedBy}
     >
       <ToggleGroupContext.Provider
         value={React.useMemo(

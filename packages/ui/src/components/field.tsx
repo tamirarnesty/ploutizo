@@ -1,6 +1,11 @@
 import { useMemo } from 'react';
 import { type VariantProps, cva } from 'class-variance-authority';
 
+import {
+  FieldContext,
+  useFieldContextValue,
+  useFieldMessageId,
+} from '@ploutizo/ui/hooks/use-field-control';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/label';
 import { Separator } from '@/components/separator';
@@ -70,16 +75,23 @@ const fieldVariants = cva(
 function Field({
   className,
   orientation = 'vertical',
+  'data-invalid': dataInvalid,
   ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof fieldVariants>) {
+}: React.ComponentProps<'div'> &
+  VariantProps<typeof fieldVariants> & { 'data-invalid'?: boolean }) {
+  const context = useFieldContextValue(dataInvalid === true);
+
   return (
-    <div
-      role="group"
-      data-slot="field"
-      data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
-      {...props}
-    />
+    <FieldContext.Provider value={context}>
+      <div
+        role="group"
+        data-slot="field"
+        data-orientation={orientation}
+        data-invalid={dataInvalid}
+        className={cn(fieldVariants({ orientation }), className)}
+        {...props}
+      />
+    </FieldContext.Provider>
   );
 }
 
@@ -126,9 +138,16 @@ function FieldTitle({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-function FieldDescription({ className, ...props }: React.ComponentProps<'p'>) {
+function FieldDescription({
+  className,
+  id: idProp,
+  ...props
+}: React.ComponentProps<'p'>) {
+  const id = useFieldMessageId(idProp);
+
   return (
     <p
+      id={id}
       data-slot="field-description"
       className={cn(
         'text-left text-sm leading-normal font-normal text-muted-foreground group-has-data-horizontal/field:text-balance [[data-variant=legend]+&]:-mt-1.5',
@@ -188,6 +207,7 @@ function FieldError({
   className,
   children,
   errors,
+  id: idProp,
   ...props
 }: React.ComponentProps<'div'> & {
   errors?: readonly unknown[];
@@ -225,6 +245,7 @@ function FieldError({
       </ul>
     );
   }, [children, errors]);
+  const id = useFieldMessageId(idProp, Boolean(content));
 
   if (!content) {
     return null;
@@ -232,6 +253,7 @@ function FieldError({
 
   return (
     <div
+      id={id}
       role="alert"
       data-slot="field-error"
       className={cn('text-sm font-normal text-destructive', className)}

@@ -167,7 +167,7 @@ describe('AccountForm', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('Financial institution is required.')
+        screen.getByText('Choose a financial institution.')
       ).toBeInTheDocument();
     });
     expect(mocks.createMutate).not.toHaveBeenCalled();
@@ -229,6 +229,26 @@ describe('AccountForm', () => {
     });
   });
 
+  it('shows a statement due day outside the month under its field, not beside Save', async () => {
+    const user = userEvent.setup();
+    mocks.accountMembers = [
+      { id: 'am_1', accountId: 'acct_1', memberId: ADA_ID },
+    ];
+    render(
+      <AccountForm
+        account={accountFixture({ type: 'credit_card', statementDueDay: 45 })}
+        onClose={vi.fn()}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    const dueDay = screen.getByLabelText('Statement due day');
+    await waitFor(() => expect(dueDay).toHaveFocus());
+    expect(dueDay).toHaveAccessibleDescription('Enter a day from 1 to 31.');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(mocks.updateMutate).not.toHaveBeenCalled();
+  });
+
   it('blocks save when an account has zero owners', async () => {
     const user = userEvent.setup();
     render(<AccountForm account={accountFixture()} onClose={vi.fn()} />);
@@ -237,7 +257,7 @@ describe('AccountForm', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('At least one owner is required.')
+        screen.getByText('Choose at least one owner.')
       ).toBeInTheDocument();
     });
     expect(mocks.updateMutate).not.toHaveBeenCalled();

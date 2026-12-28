@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { isoTimestampSchema } from './shared';
 
 export const createMerchantRuleSchema = z.object({
-  pattern: z.string().min(1, 'Pattern is required.'),
+  pattern: z.string().min(1, 'Enter the text to match.'),
   matchType: z.enum(MERCHANT_MATCH_TYPE_VALUES),
   renameTo: z.string().optional(),
   categoryId: z.string().uuid().nullable().optional(),
@@ -20,7 +20,7 @@ export type UpdateMerchantRuleInput = z.infer<typeof updateMerchantRuleSchema>;
 export const RuleFormSchema = createMerchantRuleSchema
   .omit({ assigneeId: true, priority: true })
   .extend({
-    pattern: z.string().min(1, 'Pattern is required.'),
+    pattern: z.string().min(1, 'Enter the text to match.'),
   });
 export type RuleForm = z.infer<typeof RuleFormSchema>;
 

@@ -28,9 +28,7 @@ export const TransactionAssigneesField = ({
         name="assignees"
         validators={{
           onSubmit: ({ value }: { value: AssigneeFormRow[] }) =>
-            value.length === 0
-              ? 'At least one assignee is required.'
-              : undefined,
+            value.length === 0 ? 'Choose at least one person.' : undefined,
         }}
       >
         {(field) => (

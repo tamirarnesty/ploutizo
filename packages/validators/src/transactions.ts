@@ -22,7 +22,7 @@ export const assigneeSchema = z.object({
 
 const requiredAssigneesSchema = z
   .array(assigneeSchema)
-  .min(1, 'At least one assignee is required.');
+  .min(1, 'Choose at least one person.');
 
 /**
  * Import provenance accepted by the create transaction write path.
@@ -47,7 +47,7 @@ const baseTransactionFieldsSchema = z.object({
   accountId: z.string().uuid(),
   amount: z.number().int().positive(),
   date: z.string().date(),
-  description: z.string().min(1, 'Description is required.'),
+  description: z.string().min(1, 'Enter a description.'),
   notes: z.string().optional(),
   assignees: requiredAssigneesSchema,
   tagIds: z.array(z.string().uuid()).optional(),

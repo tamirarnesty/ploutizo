@@ -12,14 +12,19 @@ interface AccountSlotEmptyStateProps {
   label: string;
   createAccountType: AccountType;
   linkRef?: Ref<HTMLAnchorElement>;
+  isInvalid?: boolean;
 }
 
 export const AccountSlotEmptyState = ({
   label,
   createAccountType,
   linkRef,
+  isInvalid,
 }: AccountSlotEmptyStateProps) => (
-  <Field data-testid="account-slot-empty-state">
+  <Field
+    data-testid="account-slot-empty-state"
+    data-invalid={isInvalid || undefined}
+  >
     <FieldLabel>{label}</FieldLabel>
     <FieldDescription>
       No eligible account is available.{' '}

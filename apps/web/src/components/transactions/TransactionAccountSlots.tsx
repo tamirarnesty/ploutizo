@@ -32,8 +32,8 @@ export interface TransactionAccountSlotsProps {
 
 const requiredMessage = (label: TransactionFormAccountSlot['label']): string =>
   label === 'Account'
-    ? 'Account is required.'
-    : `${label} account is required.`;
+    ? 'Choose an account.'
+    : `Choose a ${label.toLowerCase()} account.`;
 
 const otherSlotField = (
   field: TransactionFormAccountSlot['field']
@@ -95,6 +95,7 @@ const AccountSlotSelect = ({
             label={slot.label}
             createAccountType={slot.createAccountType}
             linkRef={setControl}
+            isInvalid={field.state.meta.errors.length > 0}
           />
         ) : (
           <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>

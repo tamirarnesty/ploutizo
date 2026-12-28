@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@tanstack/react-form';
 import { useAppForm } from '@ploutizo/ui/components/form';
+import { useFocusFirstInvalidField } from './useFocusFirstInvalidField';
 import type { DeepKeys } from '@tanstack/react-form';
 
 export const DEFAULT_SUBMIT_ERROR_MESSAGE =
@@ -56,6 +57,9 @@ interface UseEntityFormOptions<TValues, TPayload> {
  *
  * `submitError` is the one message to show with `FormSubmitError`. A form with
  * another request, like a delete, reports its failure with `setRequestError`.
+ *
+ * Put `formRef` on the `<form>`, so a save that finds problems moves focus to
+ * the first field that has one.
  */
 export const useEntityForm = <TValues, TPayload>({
   defaultValues,
@@ -83,12 +87,17 @@ export const useEntityForm = <TValues, TPayload>({
   // any field changes or loses focus. This one stays until the next save.
   const [requestError, setRequestError] = useState<string>();
 
+  const { formRef, focusFirstInvalidField } = useFocusFirstInvalidField();
+
   const form = useAppForm({
     defaultValues,
     validators: {
       onSubmit: ({ value }) => validate?.(value),
     },
-    onSubmitInvalid: () => setRequestError(undefined),
+    onSubmitInvalid: () => {
+      setRequestError(undefined);
+      focusFirstInvalidField();
+    },
     onSubmit: async ({ value }) => {
       setRequestError(undefined);
       const payload = toPayload(value);
@@ -118,6 +127,7 @@ export const useEntityForm = <TValues, TPayload>({
               onSubmit: fieldError.message,
             },
           }));
+          focusFirstInvalidField();
         } else {
           setRequestError(submitErrorMessage);
         }
@@ -129,6 +139,7 @@ export const useEntityForm = <TValues, TPayload>({
 
   return {
     form,
+    formRef,
     isEditing,
     submitError: requestError ?? invalidError,
     setRequestError,

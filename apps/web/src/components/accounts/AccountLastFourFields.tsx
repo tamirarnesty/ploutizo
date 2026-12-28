@@ -1,5 +1,6 @@
 import { Field, FieldError, FieldLabel } from '@ploutizo/ui/components/field';
 import { Input } from '@ploutizo/ui/components/input';
+import { statementDueDaySchema } from '@ploutizo/validators';
 import type { AccountFormValues } from '@ploutizo/validators';
 import type { AccountFormInstance } from './useAccountForm';
 
@@ -46,7 +47,14 @@ export const AccountLastFourFields = ({ form }: AccountLastFourFieldsProps) => (
             )}
           </form.AppField>
           {isCreditCard ? (
-            <form.AppField name="statementDueDay">
+            <form.AppField
+              name="statementDueDay"
+              validators={{
+                onSubmit: ({ value }) =>
+                  statementDueDaySchema.safeParse(value ?? null).error
+                    ?.issues[0],
+              }}
+            >
               {(field) => (
                 <Field
                   data-testid="account-statement-due-day-wrap"
@@ -66,7 +74,7 @@ export const AccountLastFourFields = ({ form }: AccountLastFourFieldsProps) => (
                         e.target.value.replace(/\D/g, '').slice(0, 2)
                       )
                     }
-                    onBlur={field.handleBlur}
+                    // No `handleBlur`: it would clear a message that is still true.
                     placeholder="15"
                     maxLength={2}
                     className="font-mono"

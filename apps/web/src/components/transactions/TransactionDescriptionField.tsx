@@ -33,7 +33,7 @@ export const TransactionDescriptionField = ({
     name="description"
     validators={{
       onSubmit: ({ value }: { value: string }) =>
-        !isLocked && !value.trim() ? 'Description is required.' : undefined,
+        !isLocked && !value.trim() ? 'Enter a description.' : undefined,
     }}
   >
     {(field) => (
@@ -76,10 +76,10 @@ export const TransactionDescriptionField = ({
         ) : (
           <Input
             id="tx-description"
+            // No `handleBlur`: it would clear a message that is still true.
             autoComplete="off"
             value={field.state.value}
             onChange={(e) => field.handleChange(e.target.value)}
-            onBlur={field.handleBlur}
           />
         )}
         {field.state.meta.errors.length > 0 ? (
