@@ -9,6 +9,28 @@ const workspaceRoot = path.resolve(__dirname, '../..');
 const uiSrc = path.resolve(workspaceRoot, 'packages/ui/src');
 const webSrc = path.resolve(__dirname, 'src');
 
+/** `.test.ts` files that read the document, window, or render a hook. */
+const jsdomTestTs = [
+  'src/components/imports/review/useImportReviewAutosaveFailureToast.test.ts',
+  'src/components/transactions/hooks/useDebouncedTransactionSearch.test.ts',
+  'src/components/transactions/useOptimisticSelection.test.ts',
+  'src/hooks/useSettingsEntityDialog.test.ts',
+  'src/lib/access/enforce-access-policy.test.ts',
+  'src/lib/cookies/persistent-cookie.test.ts',
+  'src/lib/data-access/imports/getImportDraftRowsCollection.test.ts',
+  'src/lib/data-access/imports/releaseImportDraftSession.test.ts',
+  'src/lib/data-access/imports/reviewPersistence.test.ts',
+  'src/lib/navigation/useCollapsibleNavItem.test.ts',
+  'src/lib/prefs/pageSize.test.ts',
+  'src/pwa/register-service-worker-update.test.ts',
+];
+
+/** These stub `window.location`, which `vmForks` cannot redefine. */
+const jsdomForksTests = [
+  'src/lib/access/SessionGuard.test.tsx',
+  'src/pwa/OfflineReturnNavigation.test.tsx',
+];
+
 // Resolve a path stem to an existing file: direct .tsx/.ts, bare file, or index barrel.
 const resolveWithTsExtensions = (resolvedBase: string): string | undefined => {
   const candidates = [
@@ -77,10 +99,10 @@ export default defineConfig({
     'import.meta.env.SSR': 'false',
   },
   test: {
-    environment: 'jsdom',
     globals: false,
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
-    setupFiles: ['./src/test/vitest-setup.ts'],
+    // VM isolation is faster than a process per file; setup copies Web Streams
+    // globals the VM does not inherit (see vitest-web-streams.ts).
+    pool: 'vmForks',
     server: {
       deps: {
         inline: [
@@ -91,5 +113,40 @@ export default defineConfig({
         ],
       },
     },
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'node',
+          environment: 'node',
+          include: ['src/**/*.test.ts'],
+          exclude: jsdomTestTs,
+          setupFiles: ['./src/test/vitest-web-streams.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'jsdom',
+          environment: 'jsdom',
+          include: ['src/**/*.test.tsx', ...jsdomTestTs],
+          exclude: jsdomForksTests,
+          setupFiles: [
+            './src/test/vitest-web-streams.ts',
+            './src/test/vitest-setup.ts',
+          ],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'jsdom-forks',
+          pool: 'forks',
+          environment: 'jsdom',
+          include: jsdomForksTests,
+          setupFiles: ['./src/test/vitest-setup.ts'],
+        },
+      },
+    ],
   },
 });

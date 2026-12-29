@@ -37,7 +37,7 @@ describe('appValidator()', () => {
       error: { code: string; errors: { message: string }[] };
     };
     expect(body.error.code).toBe('VALIDATION_ERROR');
-    expect(body.error.errors).toBeInstanceOf(Array);
+    expect(Array.isArray(body.error.errors)).toBe(true);
     expect(body.error.errors.length).toBeGreaterThan(0);
     expect(body.error.errors[0]).toHaveProperty('message');
   });
