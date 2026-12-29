@@ -17,6 +17,12 @@ Issues are tracked in Linear. Dev servers, secrets, and test credentials: see `p
 
 In a cloud session, run the app with `scripts/cloud/start.sh dev` (or `prod` for the production build).
 
+Integration tests: `pnpm --filter api test:integration`, locally and in CI. Each run builds its own Postgres database from the migrations and drops it afterwards. It never uses `apps/api/.env`. Cloud sessions have Postgres installed: start it with `service postgresql start`. Elsewhere, install `psql` and start the same image as CI:
+
+```bash
+docker run --rm -d -p 5432:5432 -e POSTGRES_USER=ploutizo -e POSTGRES_PASSWORD=ploutizo -e POSTGRES_HOST_AUTH_METHOD=password postgres:16
+```
+
 Browser checks run against the app already up on :3000, seeded: `pnpm --filter web test:e2e` on the production build (nothing moves while a page loads) and `pnpm --filter web test:e2e:hydration` on the development build.
 
 ## Before commit/push
