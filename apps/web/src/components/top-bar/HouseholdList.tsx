@@ -6,10 +6,10 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from '@ploutizo/ui/components/dropdown-menu';
-import { toast } from '@ploutizo/ui/components/sonner-api';
 import { Spinner } from '@ploutizo/ui/components/spinner';
 import { Text } from '@ploutizo/ui/components/text';
 import { useId, useState } from 'react';
+import { showFailureToast } from '@/lib/showFailureToast';
 import { NameAvatar } from './NameAvatar';
 
 export type Household = { id: string; name: string; imageUrl: string };
@@ -17,9 +17,6 @@ export type Household = { id: string; name: string; imageUrl: string };
 type Invitation = NonNullable<
   ReturnType<typeof useOrganizationList>['userInvitations']['data']
 >[number];
-
-const showFailure = (message: string) =>
-  toast.error(message, { duration: Infinity, closeButton: true });
 
 /** Mounted with the open menu, so a page asks Clerk for nothing until then. */
 export const HouseholdList = ({ active }: { active: Household }) => {
@@ -53,7 +50,7 @@ export const HouseholdList = ({ active }: { active: Household }) => {
     }
     clerk
       .setActive({ organization: id, redirectUrl: '/dashboard' })
-      .catch(() => showFailure("Couldn't switch household. Try again."));
+      .catch(() => showFailureToast("Couldn't switch household. Try again."));
   };
 
   const join = async (invitation: Invitation) => {
@@ -65,7 +62,7 @@ export const HouseholdList = ({ active }: { active: Household }) => {
         userInvitations.revalidate?.(),
       ]);
     } catch {
-      showFailure("Couldn't join the household. Try again.");
+      showFailureToast("Couldn't join the household. Try again.");
     } finally {
       setJoiningId(null);
     }

@@ -17,3 +17,15 @@ export const importFinalizePendingMessage = (
   }
   return 'Finalizing import…';
 };
+
+/**
+ * Sonner merges an update into the toast that already has the id, so options
+ * the failure set stay unless the next state sets them again. Loading and
+ * success pass these to drop what `showFailureToast` added.
+ */
+export const clearedFailureToastOptions = {
+  duration: undefined,
+  description: undefined,
+  closeButton: undefined,
+  action: undefined,
+};

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { toast } from '@ploutizo/ui/components/sonner-api';
+import { showFailureToast } from '@/lib/showFailureToast';
 import { getReviewPersistence } from '@/lib/data-access/imports/reviewPersistence';
 import { useImportReviewAutosaveStatus } from '@/lib/data-access/imports/useImportReviewAutosave';
 
@@ -23,17 +24,11 @@ export const useImportReviewAutosaveFailureToast = ({
     const unsubscribe = persistence.subscribe(() => {
       const { status: nextStatus } = persistence.getSnapshot();
       if (nextStatus === 'failed' && lastStatus !== 'failed') {
-        toast.error(
-          'Could not save changes. Check your connection and retry.',
+        showFailureToast(
+          "Couldn't save changes. Check your connection and try again.",
           {
             id: IMPORT_REVIEW_AUTOSAVE_FAILED_TOAST_ID,
-            duration: Infinity,
-            action: {
-              label: 'Retry',
-              onClick: () => {
-                retryAutosave();
-              },
-            },
+            onRetry: retryAutosave,
           }
         );
       }

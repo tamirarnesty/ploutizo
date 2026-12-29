@@ -99,7 +99,7 @@ describe('getImportContinueGateMessage', () => {
           errors: [{ message: 'Too small: expected array to have >=1 items' }],
         },
       })
-    ).toBe('Unable to prepare this import. Reload the page and try again.');
+    ).toBe("Couldn't prepare this import. Reload the page and try again.");
   });
 });
 

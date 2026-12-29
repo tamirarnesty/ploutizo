@@ -147,7 +147,7 @@ export const isImportStaleFinalizeError = (error: unknown): boolean => {
 export const getImportContinueGateMessage = (error: unknown): string => {
   const code = getApiErrorCode(error);
   if (code === 'VALIDATION_ERROR') {
-    return 'Unable to prepare this import. Reload the page and try again.';
+    return "Couldn't prepare this import. Reload the page and try again.";
   }
   if (code && DOMAIN_ISSUE_CODES.has(code)) {
     const summary = summarizeImportRequirementIssues(
@@ -160,6 +160,6 @@ export const getImportContinueGateMessage = (error: unknown): string => {
     error,
     code === IMPORT_CONTINUE_NONE_SELECTED
       ? 'Select at least one row to continue.'
-      : 'Could not prepare this import for finalize.'
+      : "Couldn't prepare this import for finalize. Try again."
   );
 };

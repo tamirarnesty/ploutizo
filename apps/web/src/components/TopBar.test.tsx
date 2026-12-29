@@ -122,7 +122,12 @@ describe('TopBar', () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         "Couldn't switch household. Try again.",
-        { duration: Infinity, closeButton: true }
+        {
+          id: "Couldn't switch household. Try again.",
+          action: undefined,
+          duration: Infinity,
+          closeButton: true,
+        }
       )
     );
   });
@@ -159,7 +164,12 @@ describe('TopBar', () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         "Couldn't join the household. Try again.",
-        { duration: Infinity, closeButton: true }
+        {
+          id: "Couldn't join the household. Try again.",
+          action: undefined,
+          duration: Infinity,
+          closeButton: true,
+        }
       )
     );
   });

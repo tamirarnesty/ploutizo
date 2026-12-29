@@ -38,11 +38,13 @@ describe('useHouseholdSettingsFailureToast', () => {
       data: { settlementThreshold: null, autoCheckImportRowWhenReady: true },
     });
     act(() => {
-      options.action.onClick();
+      options.action.onClick({ preventDefault() {} });
     });
 
     await waitFor(() =>
-      expect(toastMocks.dismiss).toHaveBeenCalledWith('toast_1')
+      expect(toastMocks.dismiss).toHaveBeenCalledWith(
+        'import-review-household-settings-failed'
+      )
     );
     await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(2));
     expect(toastMocks.error).toHaveBeenCalledTimes(1);

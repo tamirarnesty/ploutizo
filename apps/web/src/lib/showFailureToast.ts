@@ -5,6 +5,8 @@ interface FailureToastOptions {
   id?: string;
   /** Adds a "Try again" button, for when the control that failed is gone. */
   onRetry?: () => void;
+  /** A second line under the message. */
+  description?: string;
 }
 
 /**
@@ -13,10 +15,11 @@ interface FailureToastOptions {
  */
 export const showFailureToast = (
   message: string,
-  { id = message, onRetry }: FailureToastOptions = {}
+  { id = message, onRetry, description }: FailureToastOptions = {}
 ) => {
   toast.error(message, {
     id,
+    ...(description ? { description } : {}),
     duration: Infinity,
     closeButton: true,
     action: onRetry && {
