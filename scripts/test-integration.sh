@@ -7,9 +7,9 @@ cd "$(dirname "$0")/.."
 server=postgresql://ploutizo:ploutizo@localhost:5432
 name=ploutizo_test_$$
 export DATABASE_URL="$server/$name"
-export NODE_OPTIONS="--import $PWD/scripts/cloud/neon-local.mjs"
+export NODE_OPTIONS="--import \"$PWD/scripts/cloud/neon-local.mjs\""
 
-psql "$server/postgres" -v ON_ERROR_STOP=1 -qc "create database $name"
+psql "$server/postgres" -qc "create database $name"
 trap 'psql "$server/postgres" -qc "drop database $name with (force)"' EXIT
 
 pnpm db:migrate
