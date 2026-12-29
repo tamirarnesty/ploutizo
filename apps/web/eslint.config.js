@@ -72,6 +72,9 @@ export default [
         'never',
         { ignorePackages: true, pattern: { gen: 'always', server: 'always' } },
       ],
+      // Namespace imports hide which names a file uses. Import the names, or
+      // type a module with `typeof import('./module')`.
+      'import/no-namespace': 'error',
       // Enforce T[] over Array<T>
       '@typescript-eslint/array-type': ['error', { default: 'array' }],
       // Enforce import order: 1) third-party 2) @ploutizo/* workspace 3) @/ absolute 4) relative

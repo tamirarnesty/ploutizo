@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { InviteMemberForm } from './InviteMemberForm';
 import { MembersInviteFocusProvider } from './members-invite-focus';
 
@@ -12,7 +11,7 @@ const { apiSend, toast } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiSend,
 }));
 vi.mock('@ploutizo/ui/components/sonner-api', () => ({ toast }));

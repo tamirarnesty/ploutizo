@@ -8,7 +8,6 @@ import { toast } from '@ploutizo/ui/components/sonner-api';
 import type { DatePickerProps } from '@ploutizo/ui/components/date-picker';
 import { fakeListApi, fetchFakeList } from '@/test/fakeListApi';
 import { mockAccount, mockSettlementAccount } from '@/test/overlayFixtures';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { SettleDialogForm } from './SettleDialogForm';
 
 const api = vi.hoisted(() => ({
@@ -18,7 +17,7 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiFetch: async (path: string) => {
     await api.hold;
     return fetchFakeList(path);

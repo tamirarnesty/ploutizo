@@ -6,11 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionRow } from '@ploutizo/validators';
 import { mockAccount, mockTransactionRow } from '@/test/overlayFixtures';
 import { fakeListApi } from '@/test/fakeListApi';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { TransactionForm } from './TransactionForm';
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
 }));
 

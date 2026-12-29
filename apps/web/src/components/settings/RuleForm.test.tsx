@@ -3,13 +3,12 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { MerchantRule } from '@ploutizo/validators';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { RuleForm } from './RuleForm';
 
 const { sendRule } = vi.hoisted(() => ({ sendRule: vi.fn() }));
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiFetch: (path: string, _schema: unknown, options?: RequestInit) =>
     options?.method ? sendRule(path) : Promise.resolve({ data: [] }),
 }));

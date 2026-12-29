@@ -7,7 +7,6 @@ import type { TransactionRow } from '@ploutizo/validators';
 import { DEFAULT_SUBMIT_ERROR_MESSAGE } from '@/lib/forms/useEntityForm';
 import { mockAccount, mockTransactionRow } from '@/test/overlayFixtures';
 import { fakeListApi } from '@/test/fakeListApi';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { TransactionForm } from './TransactionForm';
 
 const ACCOUNT_ID = '123e4567-e89b-12d3-a456-426614174000';
@@ -20,7 +19,7 @@ const { apiSend, toast } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
   apiSend,
 }));

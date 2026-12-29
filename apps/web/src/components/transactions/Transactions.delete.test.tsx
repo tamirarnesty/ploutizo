@@ -8,7 +8,6 @@ import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
 import { resetRouterMocks } from '@/test/mockTanstackRouter';
 import { mockTransactionRow } from '@/test/overlayFixtures';
 import { getQueryClient } from '@/lib/queryClient';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { Transactions } from './Transactions';
 
 const server = vi.hoisted(() => ({
@@ -19,7 +18,7 @@ const server = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiFetch: (path: string) => {
     if (!path.startsWith('/api/transactions')) {
       return Promise.resolve({ data: [] });

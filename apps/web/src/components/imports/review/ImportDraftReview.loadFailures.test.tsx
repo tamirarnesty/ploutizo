@@ -10,7 +10,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
 import type { ImportReviewRow } from '@ploutizo/types';
 import { fakeListApi } from '@/test/fakeListApi';
-import type * as QueryClientModule from '@/lib/queryClient';
 import {
   makeImportDraft,
   makeImportDraftRow,
@@ -21,7 +20,7 @@ type ListPath =
   '/api/accounts' | '/api/categories' | '/api/households/members' | '/api/tags';
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
 }));
 

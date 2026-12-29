@@ -10,11 +10,10 @@ import { TransactionTagPicker } from '@/components/transactions/TransactionTagPi
 import { useGetCategories } from '@/lib/data-access/categories';
 import { useGetHouseholdMembers } from '@/lib/data-access/household';
 import { getListStatus } from '@/lib/data-access/listStatus';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { ListLoadError } from './ListLoadError';
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
 }));
 

@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockAccount } from '@/test/overlayFixtures';
 import { fakeListApi } from '@/test/fakeListApi';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { AccountForm } from './AccountForm';
 
 const OWNERS_PATH = '/api/accounts/acct-checking/members';
@@ -19,7 +18,7 @@ const { requests } = vi.hoisted(() => ({
 vi.mock('@/lib/queryClient', async (importOriginal) => {
   const { fetchFakeList } = await import('@/test/fakeListApi');
   return {
-    ...(await importOriginal<typeof QueryClientModule>()),
+    ...(await importOriginal<Record<string, unknown>>()),
     apiFetch: (path: string, _schema: unknown, init?: RequestInit) => {
       requests.push({ path, init });
       return fetchFakeList(path);

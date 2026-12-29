@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Toaster } from '@ploutizo/ui/components/sonner';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import { getQueryClient } from '@/lib/queryClient';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { TagsSettingsSection } from './settings/TagsSettingsSection';
 import { TransactionTagPicker } from './transactions/TransactionTagPicker';
 
@@ -15,7 +14,7 @@ const server = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiFetch: async (_path: string, _schema: unknown, options?: RequestInit) => {
     if (options?.method !== 'POST') return { data: [] };
     await server.answer;

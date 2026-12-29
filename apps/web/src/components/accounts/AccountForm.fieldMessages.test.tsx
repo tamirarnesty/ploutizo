@@ -3,7 +3,6 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { mockAccount } from '@/test/overlayFixtures';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { AccountForm } from './AccountForm';
 
 const MEMBER_ID = '123e4567-e89b-12d3-a456-426614174000';
@@ -14,7 +13,7 @@ vi.mock('@clerk/tanstack-react-start', () => ({
   useUser: () => ({ user: { id: 'user_1' } }),
 }));
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiFetch: (path: string, _schema: unknown, options?: RequestInit) => {
     if (options?.method) return sendAccount(options.body);
     return Promise.resolve({

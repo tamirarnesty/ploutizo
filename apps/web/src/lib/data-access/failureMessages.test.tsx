@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Toaster } from '@ploutizo/ui/components/sonner';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import { getQueryClient } from '@/lib/queryClient';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 import { useArchiveAccount } from './accounts';
 import { useArchiveCategory, useReorderCategories } from './categories';
@@ -18,7 +17,7 @@ import type { ReactNode } from 'react';
 vi.mock('@/lib/queryClient', async (importOriginal) => {
   const fail = () => Promise.reject(new Error('made-up failure'));
   return {
-    ...(await importOriginal<typeof QueryClientModule>()),
+    ...(await importOriginal<Record<string, unknown>>()),
     apiFetch: fail,
     apiSend: fail,
   };

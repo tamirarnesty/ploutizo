@@ -6,7 +6,6 @@ import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
 import { fakeListApi } from '@/test/fakeListApi';
 import { mockAccount } from '@/test/overlayFixtures';
 import { apiFetch } from '@/lib/queryClient';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { Accounts } from './accounts/Accounts';
 import { CategoriesSettings } from './settings/CategoriesSettings';
 import { HouseholdOverviewSection } from './settings/HouseholdOverviewSection';
@@ -19,7 +18,7 @@ import { Transactions } from './transactions/Transactions';
 import type { ReactNode } from 'react';
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiFetch: vi.fn((await import('@/test/fakeListApi')).fetchFakeList),
 }));
 

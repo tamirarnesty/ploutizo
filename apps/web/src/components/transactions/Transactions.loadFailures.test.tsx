@@ -11,11 +11,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
 import { mockAccount } from '@/test/overlayFixtures';
 import { fakeListApi } from '@/test/fakeListApi';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { Transactions } from './Transactions';
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
 }));
 

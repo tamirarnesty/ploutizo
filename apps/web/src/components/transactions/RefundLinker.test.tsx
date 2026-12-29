@@ -4,7 +4,6 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockTransactionRow } from '@/test/overlayFixtures';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { TransactionForm } from './TransactionForm';
 
 const api = vi.hoisted(() => ({
@@ -16,7 +15,7 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiFetch: async (path: string) => {
     const url = new URL(path, 'http://localhost');
     await new Promise((resolve) => setTimeout(resolve, 20));

@@ -2,7 +2,6 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getQueryClient } from '@/lib/queryClient';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { useHouseholdSettingsFailureToast } from './useHouseholdSettingsFailureToast';
 
 const toastMocks = vi.hoisted(() => ({ error: vi.fn(), dismiss: vi.fn() }));
@@ -11,7 +10,7 @@ const apiFetch = vi.hoisted(() => vi.fn());
 vi.mock('@ploutizo/ui/components/sonner-api', () => ({ toast: toastMocks }));
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   apiFetch,
 }));
 
