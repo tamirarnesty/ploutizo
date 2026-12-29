@@ -50,14 +50,18 @@ const resolveWithTsExtensions = (resolvedBase: string): string | undefined => {
   return undefined;
 };
 
+const aliasCache = new Map<string, string | undefined>();
+
 /** Dual-home `@/` aliases: UI package vs web app (`packages/ui/tsconfig` paths). */
 const resolveAliasesFromAtSlash = (id: string): string | undefined => {
   if (!id.startsWith('@/')) return undefined;
+  if (aliasCache.has(id)) return aliasCache.get(id);
   const tail = id.slice(2); // '@/lib/utils' -> 'lib/utils'
-  return (
+  const resolved =
     resolveWithTsExtensions(path.resolve(uiSrc, tail)) ??
-    resolveWithTsExtensions(path.resolve(webSrc, tail))
-  );
+    resolveWithTsExtensions(path.resolve(webSrc, tail));
+  aliasCache.set(id, resolved);
+  return resolved;
 };
 
 export default defineConfig({
