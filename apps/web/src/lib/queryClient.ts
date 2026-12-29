@@ -129,6 +129,8 @@ const createQueryClient = () =>
         staleTime: 1000 * 60,
         // A retry on the server would only hold the page; the browser tries again.
         retry: import.meta.env.SSR ? false : shouldRetryApiRequest,
+        // Tests keep the retry policy; they must not wait the production backoff.
+        ...(import.meta.env.VITEST ? { retryDelay: 0 } : {}),
       },
     },
   });

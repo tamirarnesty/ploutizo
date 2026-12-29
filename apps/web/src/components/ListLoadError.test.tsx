@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeApi } from '@/test/fakeApi';
+import { fakeApi, holdApi } from '@/test/fakeApi';
 import { mockCategory, mockMember, mockTag } from '@/test/overlayFixtures';
 import { CategorySelect } from '@/components/categories/CategorySelect';
 import { MemberToggleGroup } from '@/components/members/MemberToggleGroup';
@@ -117,12 +117,14 @@ describe('ListLoadError', () => {
 
       const button = await retryButton(label);
       const message = screen.getByText(`Couldn't load ${label}`);
+      const release = holdApi();
       await user.click(button);
       await waitFor(() =>
         expect(button).toHaveAttribute('aria-disabled', 'true')
       );
       expect(message).toBeInTheDocument();
       expect(button).toHaveFocus();
+      release();
 
       await waitFor(() =>
         expect(button).not.toHaveAttribute('aria-disabled', 'true')

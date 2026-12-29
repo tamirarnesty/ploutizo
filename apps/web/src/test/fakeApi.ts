@@ -25,9 +25,7 @@ export class ApiReply {
  */
 export type ApiAnswer = (request: ApiRequest) => unknown;
 
-const answerFromLists: ApiAnswer = async ({ url }) => {
-  // Long enough for the loading state to render, as it does for a member.
-  await new Promise((resolve) => setTimeout(resolve, 20));
+const answerFromLists: ApiAnswer = ({ url }) => {
   if (fakeApi.failing.has(url.pathname)) {
     throw new TypeError(`${url.pathname} failed`);
   }
@@ -52,8 +50,25 @@ export const fakeApi = {
   failing: new Set<string>(),
   answer: answerFromLists,
   answerFromLists,
+  /**
+   * When set, every answer waits here first so a test can see loading
+   * (retrying, busy) without a wall-clock delay on every other request.
+   */
+  gate: null as Promise<void> | null,
   /** Every request since the test began, oldest first. */
   requests: [] as ApiRequest[],
+};
+
+/** Holds every API answer until the returned function is called. */
+export const holdApi = () => {
+  let release = () => {};
+  fakeApi.gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return () => {
+    fakeApi.gate = null;
+    release();
+  };
 };
 
 const serve = async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -67,6 +82,7 @@ const serve = async (input: RequestInfo | URL, init?: RequestInit) => {
     body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
   };
   fakeApi.requests.push(request);
+  if (fakeApi.gate) await fakeApi.gate;
   const answer = await fakeApi.answer(request);
   if (answer instanceof ApiReply) {
     return new Response(
@@ -81,5 +97,6 @@ const serve = async (input: RequestInfo | URL, init?: RequestInit) => {
 beforeEach(() => {
   fakeApi.answer = answerFromLists;
   fakeApi.requests = [];
+  fakeApi.gate = null;
   vi.stubGlobal('fetch', serve);
 });

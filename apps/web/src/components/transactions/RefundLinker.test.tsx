@@ -17,8 +17,7 @@ const api = {
   searches: [] as (string | null)[],
 };
 
-const respond: ApiAnswer = async ({ url }) => {
-  await new Promise((resolve) => setTimeout(resolve, 20));
+const respond: ApiAnswer = ({ url }) => {
   if (url.pathname === '/api/transactions/tx-refund') {
     return { data: api.refund };
   }

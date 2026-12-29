@@ -19,6 +19,15 @@ import type { ReactNode } from 'react';
 import type { RenderOptions } from '@testing-library/react';
 import type { AnyRoute } from '@tanstack/react-router';
 
+/** Query cache for tests: no production retry backoff, no extra retries. */
+export const createTestQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, retryDelay: 0 },
+      mutations: { retry: false, retryDelay: 0 },
+    },
+  });
+
 export interface TestRouterOptions {
   /** The address the app opens on, search included, e.g. `/transactions?page=2`. */
   at?: string;
@@ -58,7 +67,7 @@ export const createTestRouter = (
     previous = [],
     browserHistory = false,
     routes = () => [],
-    queryClient = new QueryClient(),
+    queryClient = createTestQueryClient(),
   }: TestRouterOptions = {}
 ) => {
   const rootRoute = createRootRouteWithContext<RouterContext>()({

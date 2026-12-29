@@ -9,7 +9,7 @@ import {
   mockMember,
   mockTag,
 } from '@/test/overlayFixtures';
-import { fakeApi } from '@/test/fakeApi';
+import { fakeApi, holdApi } from '@/test/fakeApi';
 import { Transactions } from './Transactions';
 
 vi.mock('./TransactionsTable', () => ({ TransactionsTable: () => null }));
@@ -182,10 +182,12 @@ describe('Transactions filters when a list fails to load', () => {
     const retry = await screen.findByRole('menuitem', {
       name: "Couldn't load categories. Try again",
     });
+    const release = holdApi();
     await user.keyboard('{End}{Enter}');
     await waitFor(() => expect(retry).toHaveAttribute('aria-disabled', 'true'));
     expect(retry).toHaveTextContent("Couldn't load categories");
     expect(retry).toHaveFocus();
+    release();
 
     await waitFor(() =>
       expect(retry).not.toHaveAttribute('aria-disabled', 'true')
