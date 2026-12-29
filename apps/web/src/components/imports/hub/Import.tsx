@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { CreditCard } from 'lucide-react';
-import { Button } from '@ploutizo/ui/components/button';
+import { buttonVariants } from '@ploutizo/ui/components/button-variants';
 import {
   Empty,
   EmptyContent,
@@ -36,9 +36,9 @@ const NoImportTargetsEmptyState = () => (
       </EmptyDescription>
     </EmptyHeader>
     <EmptyContent>
-      <Button nativeButton={false} render={<Link to="/accounts" />}>
+      <Link to="/accounts" className={buttonVariants()}>
         Add credit card
-      </Button>
+      </Link>
     </EmptyContent>
   </Empty>
 );
@@ -127,14 +127,12 @@ export const Import = () => {
           <Text as="h2" variant="h3">
             Recent history
           </Text>
-          <Button
-            nativeButton={false}
-            variant="link"
-            size="sm"
-            render={<Link to="/import/history" />}
+          <Link
+            to="/import/history"
+            className={buttonVariants({ variant: 'link', size: 'sm' })}
           >
             View all history
-          </Button>
+          </Link>
         </div>
         {historyError ? (
           <LoadError label="import history" />

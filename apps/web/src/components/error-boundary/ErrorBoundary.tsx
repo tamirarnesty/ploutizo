@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useRouter } from '@tanstack/react-router';
 import { Button } from '@ploutizo/ui/components/button';
+import { buttonVariants } from '@ploutizo/ui/components/button-variants';
 import { Text } from '@ploutizo/ui/components/text';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 
@@ -42,13 +43,12 @@ export const ErrorBoundary = ({ error }: ErrorComponentProps) => {
         {/* Action buttons */}
         <div className="flex justify-center gap-2">
           <Button onClick={() => void router.invalidate()}>Try again</Button>
-          <Button
-            nativeButton={false}
-            render={<Link to="/dashboard" />}
-            variant="outline"
+          <Link
+            to="/dashboard"
+            className={buttonVariants({ variant: 'outline' })}
           >
             Go to Dashboard
-          </Button>
+          </Link>
         </div>
 
         {/* Dev-mode error detail — not rendered in production */}

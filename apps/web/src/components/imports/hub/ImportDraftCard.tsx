@@ -3,6 +3,7 @@ import { useIsMutating } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react';
 import { Badge } from '@ploutizo/ui/components/badge';
 import { Button } from '@ploutizo/ui/components/button';
+import { buttonVariants } from '@ploutizo/ui/components/button-variants';
 import { Text } from '@ploutizo/ui/components/text';
 import { formatAccountLabel } from '@ploutizo/utils';
 import type { ImportDraftSummary } from '@ploutizo/validators';
@@ -63,14 +64,13 @@ export const ImportDraftCard = ({
             Continue
           </Button>
         ) : (
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link {...importDraftReviewRoute(draft.id)} />}
+          <Link
+            {...importDraftReviewRoute(draft.id)}
+            className={buttonVariants({ variant: 'outline' })}
           >
             <RotateCcw />
             Continue
-          </Button>
+          </Link>
         )}
         <ImportDiscardDraftAction
           discardingThisDraft={discardingThisDraft}

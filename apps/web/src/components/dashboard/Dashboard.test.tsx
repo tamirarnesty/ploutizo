@@ -1193,7 +1193,7 @@ describe('Dashboard', () => {
       const card = await waitFor(() => cardFor('Recent transactions'));
 
       expect(
-        within(card).getByRole('button', { name: 'View all' })
+        within(card).getByRole('link', { name: 'View all' })
       ).toHaveAttribute('href', '/transactions');
       expect(within(card).getByText('No transactions yet')).toBeInTheDocument();
     });

@@ -46,6 +46,7 @@ export default [
       'ploutizo/no-direct-error-toast': 'error',
       'ploutizo/no-raw-controls': 'error',
       'ploutizo/no-inline-colours': 'error',
+      'ploutizo/no-link-as-button': 'error',
       'no-restricted-globals': [
         'error',
         {

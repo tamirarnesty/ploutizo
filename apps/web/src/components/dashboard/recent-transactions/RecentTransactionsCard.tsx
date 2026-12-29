@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useTable } from '@tanstack/react-table';
-import { Button } from '@ploutizo/ui/components/button';
+import { buttonVariants } from '@ploutizo/ui/components/button-variants';
 import { CardAction } from '@ploutizo/ui/components/card';
 import {
   Empty,
@@ -57,14 +57,12 @@ export const RecentTransactionsCard = ({
       isError={showError}
       action={
         <CardAction className="row-span-1 self-center">
-          <Button
-            nativeButton={false}
-            variant="link"
-            size="sm"
-            render={<Link to="/transactions" />}
+          <Link
+            to="/transactions"
+            className={buttonVariants({ variant: 'link', size: 'sm' })}
           >
             View all
-          </Button>
+          </Link>
         </CardAction>
       }
     >

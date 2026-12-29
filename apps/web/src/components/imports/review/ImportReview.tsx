@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { FileQuestion } from 'lucide-react';
 import { toast } from '@ploutizo/ui/components/sonner-api';
-import { Button } from '@ploutizo/ui/components/button';
+import { buttonVariants } from '@ploutizo/ui/components/button-variants';
 import {
   Empty,
   EmptyContent,
@@ -113,9 +113,9 @@ export const ImportReview = ({ draftId }: ImportReviewProps) => {
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button nativeButton={false} render={<Link to="/import" />}>
+            <Link to="/import" className={buttonVariants()}>
               Back to import
-            </Button>
+            </Link>
           </EmptyContent>
         </Empty>
       );
