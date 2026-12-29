@@ -15,6 +15,19 @@ type PageCase = {
 // The top bar draws the name in a span. Clerk's state in a script has it too.
 const APP_HTML = ['<main', `>${HOUSEHOLD}</span>`];
 
+/** Main app paths the page checks open, for Vite warmup on the hydration job. */
+export const APP_PAGE_PATHS = [
+  '/dashboard',
+  '/transactions',
+  '/accounts',
+  '/import',
+  '/import/history',
+  '/settings/categories',
+  '/settings/household',
+  '/settings/merchant-rules',
+  '/onboarding',
+] as const;
+
 // The rows and names come from the cloud-environments seed.
 const APP_PAGES: Record<string, (main: Locator) => Locator> = {
   '/dashboard': (main) => main.getByRole('cell', { name: 'Pizzeria refund' }),
