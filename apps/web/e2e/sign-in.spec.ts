@@ -1,14 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { EMAIL } from './seed';
-import { signIn } from './sign-in';
-import type { Page } from '@playwright/test';
+import { signIn, waitForSignedInPage } from './sign-in';
 
 test.use({ storageState: { cookies: [], origins: [] } });
-
-// The address changes first, and then the page loads in full for the new
-// session. That load can cancel a visit made before it.
-const waitForSignedInPage = (page: Page) =>
-  expect(page.getByRole('main').first()).toBeVisible();
 
 test('returns to the page that asked for sign-in', async ({ page }) => {
   // The router quotes a number, which a careless return quotes again.

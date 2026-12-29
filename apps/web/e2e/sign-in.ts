@@ -1,4 +1,5 @@
 import { clerk } from '@clerk/testing/playwright';
+import { expect } from '@playwright/test';
 import { HOUSEHOLD, PASSWORD } from './seed';
 import type { Page } from '@playwright/test';
 
@@ -32,9 +33,35 @@ export const signIn = async (page: Page, email: string) => {
   }
 };
 
+// The address changes first, and then the page loads in full for the new
+// session. That load can cancel a visit made before it.
+export const waitForSignedInPage = (page: Page) =>
+  expect(page.getByRole('main').first()).toBeVisible();
+
+export const householdButton = (page: Page, name: string) =>
+  page.getByRole('button', { name: `Household: ${name}`, exact: true });
+
+/**
+ * Makes a household active. A page drawn for another household then loads
+ * again, so the caller waits for something only the new page shows.
+ */
+export const switchHousehold = async (page: Page, id: string) => {
+  // That load can start before Clerk's promise settles, and would cut off an
+  // evaluate that waited for it.
+  await page.evaluate((organization) => {
+    void window.Clerk.setActive({ organization });
+  }, id);
+  await page.waitForFunction(
+    // Clerk is missing while the page loads again.
+    (organization) =>
+      'Clerk' in window && window.Clerk.organization?.id === organization,
+    id
+  );
+};
+
 /** Makes the seeded household active on a signed-in page and returns its id. */
-export const openSeededHousehold = (page: Page) =>
-  page.evaluate(async (name) => {
+export const openSeededHousehold = async (page: Page) => {
+  const id = await page.evaluate(async (name) => {
     const memberships = await window.Clerk.user?.getOrganizationMemberships();
     const seeded = memberships?.data.find(
       ({ organization }) => organization.name === name
@@ -42,9 +69,11 @@ export const openSeededHousehold = (page: Page) =>
     if (!seeded) {
       throw new Error(`Not a member of "${name}". Run the seed first.`);
     }
-    await window.Clerk.setActive({ organization: seeded.organization.id });
     return seeded.organization.id;
   }, HOUSEHOLD);
+  await switchHousehold(page, id);
+  return id;
+};
 
 /** Opens the dashboard of the seeded household and returns its id. */
 export const signInToApp = async (page: Page, email: string) => {
@@ -55,9 +84,16 @@ export const signInToApp = async (page: Page, email: string) => {
     ({ pathname }) =>
       pathname === '/dashboard' || pathname.startsWith('/sign-in/tasks/')
   );
+  const asksForHousehold = new URL(page.url()).pathname !== '/dashboard';
+  if (!asksForHousehold) {
+    await waitForSignedInPage(page);
+  }
   await clerk.loaded({ page });
   const household = await openSeededHousehold(page);
-  await page.goto('/dashboard');
+  if (asksForHousehold) {
+    await page.goto('/dashboard');
+  }
+  await expect(householdButton(page, HOUSEHOLD)).toBeVisible();
   await clerk.loaded({ page });
   return household;
 };
