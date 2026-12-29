@@ -1,5 +1,6 @@
 import { clerk } from '@clerk/testing/playwright';
 import { expect, test } from '@playwright/test';
+import { settlePaint } from './layout-shift';
 import { HOUSEHOLD } from './seed';
 import type { Locator, Page } from '@playwright/test';
 
@@ -43,8 +44,7 @@ export const openPage = async (
   await expect(page, 'the page redirected').toHaveURL(
     (url) => url.pathname === path
   );
-  // Late data, fonts and lazy chunks can still arrive once the page looks ready.
-  await page.waitForTimeout(1000);
+  await settlePaint(page);
   // Data that fails after its retries replaces the page with an error screen.
   await expect(content.first()).toBeVisible();
   return response;
