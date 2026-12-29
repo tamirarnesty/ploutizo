@@ -2,7 +2,12 @@ import { clerk } from '@clerk/testing/playwright';
 import { expect, test } from '@playwright/test';
 import { MAX_SHIFT, readLayoutShift, recordLayoutShifts } from './layout-shift';
 import { EMAIL, HOUSEHOLD, SECOND_EMAIL } from './seed';
-import { openSeededHousehold, signInToApp } from './sign-in';
+import {
+  householdButton,
+  openSeededHousehold,
+  signInToApp,
+  switchHousehold,
+} from './sign-in';
 import { PHONE, VIEWPORTS } from './viewports';
 import type { Locator, Page } from '@playwright/test';
 
@@ -19,9 +24,6 @@ const createHousehold = (page: Page, name: string) =>
       (await window.Clerk.createOrganization({ name: value })).id,
     name
   );
-
-const householdButton = (page: Page, name: string) =>
-  page.getByRole('button', { name: `Household: ${name}`, exact: true });
 
 /** Leaves the household a test made and waits for the page to load again. */
 const returnToSeededHousehold = async (page: Page) => {
@@ -132,10 +134,8 @@ test('a very long household name fits every width', async ({ page }) => {
   const created = await createHousehold(page, LONGEST_NAME);
 
   try {
-    await page.evaluate(
-      (organization) => window.Clerk.setActive({ organization }),
-      created
-    );
+    await switchHousehold(page, created);
+    await expect(householdButton(page, LONGEST_NAME)).toBeVisible();
     await recordLayoutShifts(page);
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize(viewport);

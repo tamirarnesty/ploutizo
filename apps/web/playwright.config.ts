@@ -29,6 +29,19 @@ export default defineConfig({
     video: 'off',
   },
   projects: [
+    {
+      name: 'session',
+      testMatch: [
+        'sign-in.spec.ts',
+        'session.spec.ts',
+        'top-bar.spec.ts',
+        'failed-save.spec.ts',
+      ],
+      // Most of these sign in as the same two members, and some make and delete
+      // a household. Clerk can open that household on another test's sign-in,
+      // which fails if it is deleted at that moment.
+      workers: 1,
+    },
     ...VIEWPORTS.map((viewport) => ({
       name: `layout-${viewport.width}`,
       testMatch: 'layout.spec.ts',
@@ -39,11 +52,6 @@ export default defineConfig({
       testMatch: ['layout.spec.ts', 'other-day.spec.ts'],
       grep: /\/dashboard/,
       use: { timezoneId: otherDayZone },
-    },
-    { name: 'sign-in', testMatch: 'sign-in.spec.ts' },
-    {
-      name: 'session',
-      testMatch: ['session.spec.ts', 'top-bar.spec.ts', 'failed-save.spec.ts'],
     },
     {
       name: 'hydration',
