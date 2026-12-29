@@ -1,15 +1,18 @@
 {
   "$schema": "https://v2-10-11.turborepo.dev/schema.json",
   "ui": "tui",
-  "globalDependencies": ["eslint/**"],
+  "globalDependencies": ["eslint/**", ".prettierrc", ".prettierignore"],
   "tasks": {
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": [".output/**"]
     },
     "lint": {
-      "dependsOn": ["^lint"]
+      "dependsOn": ["transit"]
     },
     "lint:fix": {
       "cache": false,
@@ -19,11 +22,9 @@
       "cache": false,
       "dependsOn": ["^format"]
     },
-    "format:check": {
-      "dependsOn": ["^format:check"]
-    },
+    "format:check": {},
     "typecheck": {
-      "dependsOn": ["^typecheck"]
+      "dependsOn": ["transit"]
     },
     "dev": {
       "cache": false,
