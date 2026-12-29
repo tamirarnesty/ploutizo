@@ -87,7 +87,13 @@ describe('useFinalizeImportDraft', () => {
 
     expect(toastMocks.loading).toHaveBeenCalledWith(
       'Importing 2 transactions…',
-      { id: 'import-finalize:draft_1' }
+      {
+        duration: undefined,
+        description: undefined,
+        closeButton: undefined,
+        action: undefined,
+        id: 'import-finalize:draft_1',
+      }
     );
   });
 
@@ -102,8 +108,11 @@ describe('useFinalizeImportDraft', () => {
     });
 
     expect(toastMocks.success).toHaveBeenCalledWith('Import completed.', {
-      id: 'import-finalize:draft_1',
+      duration: undefined,
+      description: undefined,
+      closeButton: undefined,
       action: expect.objectContaining({ label: 'View transactions' }),
+      id: 'import-finalize:draft_1',
     });
 
     const action = toastMocks.success.mock.calls[0]?.[1]?.action as {
@@ -182,6 +191,50 @@ describe('useFinalizeImportDraft', () => {
       );
     });
     expect(fetchFinalizeImportDraft).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears the failure options when a retried finalize succeeds', async () => {
+    vi.mocked(fetchFinalizeImportDraft).mockRejectedValueOnce({
+      error: { code: 'UNKNOWN', message: 'The connection dropped.' },
+    });
+    const { result } = renderHook(() => useFinalizeImportDraft('draft_1'), {
+      wrapper: HouseholdHookWrapper,
+    });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ rowIds, counts })
+      ).rejects.toBeDefined();
+    });
+
+    const retryAction = toastMocks.error.mock.calls[0]?.[1]?.action as {
+      onClick?: (event: { preventDefault: () => void }) => void;
+    };
+    vi.mocked(fetchFinalizeImportDraft).mockResolvedValue(completedResult);
+
+    act(() => {
+      retryAction.onClick?.({ preventDefault() {} });
+    });
+
+    await waitFor(() => {
+      expect(toastMocks.success).toHaveBeenCalledWith(
+        'Import completed.',
+        expect.objectContaining({
+          id: 'import-finalize:draft_1',
+          duration: undefined,
+          description: undefined,
+          closeButton: undefined,
+        })
+      );
+    });
+    expect(toastMocks.loading).toHaveBeenLastCalledWith(
+      'Importing 2 transactions…',
+      expect.objectContaining({
+        id: 'import-finalize:draft_1',
+        duration: undefined,
+        action: undefined,
+      })
+    );
   });
 
   it('prefers onUncertainFailureRetry over mutating again when the Finalize page is mounted', async () => {

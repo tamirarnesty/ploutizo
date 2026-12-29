@@ -11,6 +11,7 @@ import { cancelImportDraftQueryFetches } from './cancelImportDraftQueryFetches';
 import { fetchFinalizeImportDraft } from './fetchFinalizeImportDraft';
 import { classifyImportFinalizeError } from './importFinalizeOutcome';
 import {
+  clearedFailureToastOptions,
   importFinalizePendingMessage,
   importFinalizeToastId,
 } from './importFinalizeToast';
@@ -63,6 +64,7 @@ export const useFinalizeImportDraft = (
     onMutate: async (variables) => {
       await cancelImportDraftQueryFetches(draftId);
       toast.loading(importFinalizePendingMessage(variables.counts), {
+        ...clearedFailureToastOptions,
         id: toastId,
       });
     },
@@ -78,6 +80,7 @@ export const useFinalizeImportDraft = (
 
       const viewOutcome = importCompletedViewOutcome(result);
       toast.success('Import completed.', {
+        ...clearedFailureToastOptions,
         id: toastId,
         action: viewOutcome
           ? {
