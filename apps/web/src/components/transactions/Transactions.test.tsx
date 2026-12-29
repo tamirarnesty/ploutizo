@@ -1,7 +1,7 @@
-import '@/test/mockTanstackRouter';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { renderWithRouter } from '@/test/testRouter';
 import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
 import { Transactions } from './Transactions';
 
@@ -57,7 +57,7 @@ vi.mock('./TransactionForm', () => ({
 describe('Transactions page overlay composition', () => {
   it('keeps the table delete dialog backdrop while the sheet is closed', async () => {
     const user = userEvent.setup();
-    render(<Transactions />);
+    await renderWithRouter(<Transactions />, { at: '/transactions' });
 
     await user.click(
       screen.getByRole('button', { name: 'Delete transaction' })

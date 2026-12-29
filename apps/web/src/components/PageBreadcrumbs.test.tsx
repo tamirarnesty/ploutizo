@@ -1,49 +1,62 @@
-import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import { createRoute } from '@tanstack/react-router';
+import { FileUp, Settings, Tags, Wallet } from 'lucide-react';
+import { describe, expect, it } from 'vitest';
+import { renderWithRouter } from '@/test/testRouter';
 import { PageBreadcrumbs } from './PageBreadcrumbs';
-import type * as TanstackRouterModule from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import type { AnyRoute } from '@tanstack/react-router';
 
-const matchesMock = vi.hoisted(() => ({
-  current: [] as Record<string, unknown>[],
-}));
+/** Pages shaped like the app's: Import with history and a draft, Accounts, and a settings section. */
+const pages = (layout: AnyRoute) => {
+  const importRoute = createRoute({
+    getParentRoute: () => layout,
+    path: 'import',
+    staticData: { nav: { label: 'Import', icon: FileUp } },
+  });
+  const draftRoute = createRoute({
+    getParentRoute: () => importRoute,
+    path: '$draftId',
+  });
+  const settingsRoute = createRoute({
+    getParentRoute: () => layout,
+    path: 'settings',
+    staticData: {
+      nav: { label: 'Settings', icon: Settings, group: 'settings' },
+    },
+  });
+  return [
+    importRoute.addChildren([
+      createRoute({ getParentRoute: () => importRoute, path: '/' }),
+      createRoute({
+        getParentRoute: () => importRoute,
+        path: 'history',
+        staticData: { nav: { label: 'Import History', icon: FileUp } },
+      }),
+      draftRoute.addChildren([
+        createRoute({ getParentRoute: () => draftRoute, path: 'finalize' }),
+      ]),
+    ]),
+    createRoute({
+      getParentRoute: () => layout,
+      path: 'accounts',
+      staticData: { nav: { label: 'Accounts', icon: Wallet } },
+    }),
+    settingsRoute.addChildren([
+      createRoute({
+        getParentRoute: () => settingsRoute,
+        path: 'categories',
+        staticData: { nav: { label: 'Categories & Tags', icon: Tags } },
+      }),
+    ]),
+  ];
+};
 
-vi.mock('@tanstack/react-router', async (importOriginal) => {
-  const actual = await importOriginal<typeof TanstackRouterModule>();
-  return {
-    ...actual,
-    useMatches: () => matchesMock.current,
-    Link: ({ to, children }: { to: string; children?: ReactNode }) => (
-      <a href={to}>{children}</a>
-    ),
-  };
-});
-
-const match = (
-  routeId: string,
-  pathname: string,
-  nav?: { label: string; group?: 'navigation' | 'settings' }
-) => ({
-  routeId,
-  pathname,
-  staticData: nav ? { nav } : {},
-});
+const renderAt = (at: string) =>
+  renderWithRouter(<PageBreadcrumbs />, { at, routes: pages });
 
 describe('PageBreadcrumbs', () => {
-  beforeEach(() => {
-    matchesMock.current = [];
-  });
-
-  it('renders ancestors as links and omits the labeled leaf', () => {
-    matchesMock.current = [
-      match('/_layout', '/'),
-      match('/_layout/import', '/import', { label: 'Import' }),
-      match('/_layout/import/history', '/import/history', {
-        label: 'Import History',
-      }),
-    ];
-
-    render(<PageBreadcrumbs />);
+  it('links the labeled ancestors and leaves the page itself to the title', async () => {
+    await renderAt('/import/history');
 
     expect(screen.getByRole('link', { name: 'Import' })).toHaveAttribute(
       'href',
@@ -53,74 +66,28 @@ describe('PageBreadcrumbs', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
-  it('renders nothing on a top-level page with no labeled ancestor', () => {
-    matchesMock.current = [
-      match('/_layout', '/'),
-      match('/_layout/transactions', '/transactions', {
-        label: 'Transactions',
-      }),
-    ];
-
-    const { container } = render(<PageBreadcrumbs />);
-
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('renders nothing when the only labeled ancestor is the page itself', () => {
-    matchesMock.current = [
-      match('/_layout', '/'),
-      match('/_layout/import', '/import', { label: 'Import' }),
-      match('/_layout/import/', '/import'),
-    ];
-
-    const { container } = render(<PageBreadcrumbs />);
-
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('renders nothing when the index leaf reports a trailing-slash pathname', () => {
-    matchesMock.current = [
-      match('/_layout', '/'),
-      match('/_layout/import', '/import', { label: 'Import' }),
-      match('/_layout/import/', '/import/'),
-    ];
-
-    const { container } = render(<PageBreadcrumbs />);
-
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('skips settings-group ancestors', () => {
-    matchesMock.current = [
-      match('/_layout', '/'),
-      match('/_layout/settings', '/settings', {
-        label: 'Settings',
-        group: 'settings',
-      }),
-      match('/_layout/settings/categories', '/settings/categories', {
-        label: 'Categories & Tags',
-      }),
-    ];
-
-    const { container } = render(<PageBreadcrumbs />);
-
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('chains multiple ancestors in route order', () => {
-    matchesMock.current = [
-      match('/_layout', '/'),
-      match('/_layout/import', '/import', { label: 'Import' }),
-      match('/_layout/import/$draftId', '/import/draft_1'),
-      match('/_layout/import/$draftId/finalize', '/import/draft_1/finalize'),
-    ];
-
-    render(<PageBreadcrumbs />);
+  it('chains through unlabeled pages to the labeled ancestor', async () => {
+    await renderAt('/import/draft_1/finalize');
 
     expect(screen.getByRole('link', { name: 'Import' })).toHaveAttribute(
       'href',
       '/import'
     );
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it.each([
+    ['a top-level page', '/accounts'],
+    ['the index page of a labeled section', '/import'],
+    ['the index page reached with a trailing slash', '/import/'],
+    [
+      'a settings page, which shows the settings tabs instead',
+      '/settings/categories',
+    ],
+  ])('shows no trail on %s', async (_, at) => {
+    await renderAt(at);
+
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });

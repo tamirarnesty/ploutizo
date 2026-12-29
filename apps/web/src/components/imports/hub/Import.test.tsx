@@ -1,15 +1,14 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
-import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
+import { currentLocation, renderWithRouter } from '@/test/testRouter';
 import {
   useDiscardImportDraft,
   useGetImportDrafts,
   useGetImportHistory,
   useGetImportTargets,
 } from '@/lib/data-access/imports';
-import { importDraftReviewRoute } from '@/lib/navigation';
 import { Import } from './Import';
 
 const importMocks = vi.hoisted(() => ({
@@ -149,10 +148,11 @@ const setImportPageData = ({
 };
 
 const renderImport = () =>
-  render(
+  renderWithRouter(
     <HouseholdHookWrapper>
       <Import />
-    </HouseholdHookWrapper>
+    </HouseholdHookWrapper>,
+    { at: '/import' }
   );
 
 describe('Import', () => {
@@ -163,7 +163,6 @@ describe('Import', () => {
   };
 
   beforeEach(() => {
-    resetRouterMocks();
     importMocks.createImportDraftMutate.mockReset();
     importMocks.toastInfo.mockReset();
     importMocks.toastSuccess.mockReset();
@@ -185,7 +184,7 @@ describe('Import', () => {
     });
   });
 
-  it('shows the no-credit-card empty state', () => {
+  it('shows the no-credit-card empty state', async () => {
     vi.mocked(useGetImportTargets).mockReturnValue({
       data: [],
       isLoading: false,
@@ -203,7 +202,7 @@ describe('Import', () => {
       isPending: false,
     } as never);
 
-    renderImport();
+    await renderImport();
 
     expect(screen.getByText('No credit cards')).toBeInTheDocument();
     expect(
@@ -231,7 +230,7 @@ describe('Import', () => {
       isPending: false,
     } as never);
 
-    renderImport();
+    await renderImport();
 
     expect(screen.getByRole('heading', { name: 'Import' })).toBeInTheDocument();
     expect(screen.getByText('Credit card')).toBeInTheDocument();
@@ -243,7 +242,7 @@ describe('Import', () => {
     expect(screen.getByText('Required columns')).toBeInTheDocument();
   });
 
-  it('blocks upload only while active draft status is loading', () => {
+  it('blocks upload only while active draft status is loading', async () => {
     vi.mocked(useGetImportTargets).mockReturnValue({
       data: [
         {
@@ -268,7 +267,7 @@ describe('Import', () => {
       isPending: false,
     } as never);
 
-    renderImport();
+    await renderImport();
 
     expect(screen.getByLabelText('CSV file')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Upload' })).toBeDisabled();
@@ -279,7 +278,7 @@ describe('Import', () => {
     const user = userEvent.setup();
     setImportPageData();
 
-    renderImport();
+    await renderImport();
 
     expect(screen.queryByText('CSV import guide')).not.toBeInTheDocument();
 
@@ -294,7 +293,7 @@ describe('Import', () => {
     const user = userEvent.setup();
     setImportPageData();
 
-    renderImport();
+    await renderImport();
 
     const content =
       'date,amount,description,type\n2026-05-02,42.18,Coffee,expense';
@@ -333,7 +332,7 @@ describe('Import', () => {
       }
     );
 
-    renderImport();
+    const { router } = await await renderImport();
 
     const content =
       'date,amount,description,type\n2026-05-02,42.18,Coffee,expense';
@@ -343,16 +342,14 @@ describe('Import', () => {
     await user.click(screen.getByRole('button', { name: 'Upload' }));
 
     await waitFor(() =>
-      expect(routerMocks.navigate).toHaveBeenCalledWith(
-        importDraftReviewRoute('draft_1')
-      )
+      expect(currentLocation(router).pathname).toBe('/import/draft_1')
     );
   });
 
-  it('links active draft cards to the review route', () => {
+  it('links active draft cards to the review route', async () => {
     setImportPageData({ activeDrafts: [draftSummary] });
 
-    renderImport();
+    await renderImport();
 
     expect(screen.getByRole('link', { name: /continue/i })).toHaveAttribute(
       'href',
@@ -363,7 +360,7 @@ describe('Import', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows loading only on the draft being discarded', () => {
+  it('shows loading only on the draft being discarded', async () => {
     setImportPageData({
       activeDrafts: [
         draftSummary,
@@ -373,7 +370,7 @@ describe('Import', () => {
       discardingDraftId: 'draft_1',
     });
 
-    renderImport();
+    await renderImport();
 
     expect(
       screen.getByRole('button', { name: /Loading Discard/i })
@@ -381,10 +378,10 @@ describe('Import', () => {
     expect(screen.getByRole('button', { name: /^Discard$/ })).toBeEnabled();
   });
 
-  it('links the compact recent-history list to View all history', () => {
+  it('links the compact recent-history list to View all history', async () => {
     setImportPageData();
 
-    renderImport();
+    await renderImport();
 
     expect(
       screen.getByRole('link', { name: 'View all history' })

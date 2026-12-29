@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { importDraftFinalizeRoute } from '@/lib/navigation';
-import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
+import { currentLocation, renderWithRouter } from '@/test/testRouter';
 import {
   makeImportDraft,
   makeImportDraftRow,
@@ -25,12 +24,11 @@ const {
 
 describe('ImportDraftReview autosave and continue', () => {
   beforeEach(() => {
-    resetRouterMocks();
     setupImportDraftReviewTests();
   });
 
-  it('keeps Continue enabled when selected rows still need review', () => {
-    renderReview(
+  it('keeps Continue enabled when selected rows still need review', async () => {
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -49,7 +47,7 @@ describe('ImportDraftReview autosave and continue', () => {
 
   it('continues when selected rows are ready', async () => {
     const user = userEvent.setup();
-    renderReview(
+    const { router } = await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -71,9 +69,7 @@ describe('ImportDraftReview autosave and continue', () => {
     );
     expect(continueMocks.continueImport).toHaveBeenCalledTimes(1);
     await waitFor(() =>
-      expect(routerMocks.navigate).toHaveBeenCalledWith(
-        importDraftFinalizeRoute('draft_1')
-      )
+      expect(currentLocation(router).pathname).toBe('/import/draft_1/finalize')
     );
   });
 
@@ -90,7 +86,7 @@ describe('ImportDraftReview autosave and continue', () => {
       ],
     });
     const { rows: unselectedRows, ...meta } = unselectedDraft;
-    const { rerender } = render(
+    const { rerender } = await renderWithRouter(
       <ReviewTestProviders>
         <ImportDraftReview
           meta={meta}
@@ -111,7 +107,7 @@ describe('ImportDraftReview autosave and continue', () => {
       ],
     });
     const { rows: selectedRows } = selectedDraft;
-    rerender(
+    await rerender(
       <ReviewTestProviders>
         <ImportDraftReview
           meta={meta}
@@ -129,7 +125,7 @@ describe('ImportDraftReview autosave and continue', () => {
   it('does not continue when persistence flush fails', async () => {
     const user = userEvent.setup();
     flush.mockResolvedValueOnce(false);
-    renderReview(
+    const { router } = await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -145,10 +141,10 @@ describe('ImportDraftReview autosave and continue', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
     expect(continueMocks.continueImport).not.toHaveBeenCalled();
-    expect(routerMocks.navigate).not.toHaveBeenCalled();
+    expect(currentLocation(router).pathname).toBe('/import/draft_1');
   });
 
-  it('keeps Continue available and shows the failure when persistence has failed', () => {
+  it('keeps Continue available and shows the failure when persistence has failed', async () => {
     importDraftReviewTestControls.autosaveStatus.current = 'failed';
     const draft = makeImportDraft({
       rows: [
@@ -161,7 +157,7 @@ describe('ImportDraftReview autosave and continue', () => {
       ],
     });
     const { rows, ...meta } = draft;
-    render(
+    await renderWithRouter(
       <ReviewTestProviders>
         <ImportDraftReview meta={meta} rows={rows} {...reviewSessionProps} />
       </ReviewTestProviders>
@@ -171,7 +167,7 @@ describe('ImportDraftReview autosave and continue', () => {
     expect(screen.getByText('Save failed')).toBeInTheDocument();
   });
 
-  it('keeps Continue available while review persistence is in flight', () => {
+  it('keeps Continue available while review persistence is in flight', async () => {
     importDraftReviewTestControls.autosaveStatus.current = 'saving';
     const draft = makeImportDraft({
       rows: [
@@ -184,7 +180,7 @@ describe('ImportDraftReview autosave and continue', () => {
       ],
     });
     const { rows, ...meta } = draft;
-    render(
+    await renderWithRouter(
       <ReviewTestProviders>
         <ImportDraftReview meta={meta} rows={rows} {...reviewSessionProps} />
       </ReviewTestProviders>
@@ -210,7 +206,7 @@ describe('ImportDraftReview autosave and continue', () => {
         },
       },
     });
-    renderReview(
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -251,7 +247,7 @@ describe('ImportDraftReview autosave and continue', () => {
   it('does not navigate when continue is cancelled by a later review edit', async () => {
     const user = userEvent.setup();
     continueMocks.continueImport.mockResolvedValueOnce(null);
-    renderReview(
+    const { router } = await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -267,7 +263,7 @@ describe('ImportDraftReview autosave and continue', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
     expect(continueMocks.continueImport).toHaveBeenCalledTimes(1);
-    expect(routerMocks.navigate).not.toHaveBeenCalled();
+    expect(currentLocation(router).pathname).toBe('/import/draft_1');
     expect(reviewToast.error).not.toHaveBeenCalled();
     expect(reviewToast.info).toHaveBeenCalledWith(
       'Review changed before continue finished. Try again.'

@@ -15,7 +15,6 @@ import {
   toPersistedImportDraftRow,
 } from '@/components/imports/test-fixtures/importDraft';
 import { getQueryClient } from '@/lib/queryClient';
-import '@/test/mockTanstackRouter';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 
 import {

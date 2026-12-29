@@ -1,6 +1,6 @@
-import { renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
+import { renderHook, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { currentLocation, renderHookWithRouter } from '@/test/testRouter';
 import { useImportReviewLeaveGuard } from './useImportReviewLeaveGuard';
 
 const setVisibility = (state: string) => {
@@ -12,20 +12,23 @@ const setVisibility = (state: string) => {
 };
 
 describe('useImportReviewLeaveGuard', () => {
-  beforeEach(() => {
-    resetRouterMocks();
-    routerMocks.useBlocker.mockImplementation(() => undefined);
-  });
+  it.each([true, false])(
+    'never holds back in-app navigation (durable: %s)',
+    async (durable) => {
+      const flush = vi.fn(() => Promise.resolve(true));
+      const { router } = await renderHookWithRouter(
+        () =>
+          useImportReviewLeaveGuard({ hasUnsavedWork: true, durable, flush }),
+        { at: '/import/draft_1' }
+      );
 
-  it('never blocks in-app navigation because pending edits are durable', () => {
-    const flush = vi.fn(() => Promise.resolve(true));
+      await router.navigate({ to: '/import' });
 
-    renderHook(() =>
-      useImportReviewLeaveGuard({ hasUnsavedWork: true, durable: true, flush })
-    );
-
-    expect(routerMocks.useBlocker).not.toHaveBeenCalled();
-  });
+      await waitFor(() =>
+        expect(currentLocation(router).pathname).toBe('/import')
+      );
+    }
+  );
 
   it('best-effort flushes on tab hide when unsaved work remains', () => {
     const flush = vi.fn(() => Promise.resolve(true));

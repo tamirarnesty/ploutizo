@@ -1,7 +1,7 @@
-import '@/test/mockTanstackRouter';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { renderWithRouter } from '@/test/testRouter';
 import { toImportDraftMeta } from '@/lib/data-access/imports';
 import { makeImportDraft } from '../test-fixtures/importDraft';
 import { ImportDraftReviewHeader } from './ImportDraftReviewHeader';
@@ -12,7 +12,7 @@ vi.mock('@/lib/data-access/imports/useImportReviewAutosave', () => ({
 }));
 
 const renderHeader = (props: ComponentProps<typeof ImportDraftReviewHeader>) =>
-  render(<ImportDraftReviewHeader {...props} />);
+  renderWithRouter(<ImportDraftReviewHeader {...props} />);
 
 const idleDiscard = {
   onDiscard: vi.fn(),
@@ -20,8 +20,8 @@ const idleDiscard = {
 };
 
 describe('ImportDraftReviewHeader', () => {
-  it('shows the same actions while the draft loads, disabled', () => {
-    renderHeader({
+  it('shows the same actions while the draft loads, disabled', async () => {
+    await renderHeader({
       isContinuing: false,
       onContinue: vi.fn(),
       discard: idleDiscard,
@@ -31,7 +31,7 @@ describe('ImportDraftReviewHeader', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
   });
 
-  it('keeps long account names and filenames readable by wrapping', () => {
+  it('keeps long account names and filenames readable by wrapping', async () => {
     const meta = toImportDraftMeta(
       makeImportDraft({
         account: {
@@ -46,7 +46,7 @@ describe('ImportDraftReviewHeader', () => {
       })
     );
 
-    renderHeader({
+    await renderHeader({
       meta,
       rows: [],
       isContinuing: false,
@@ -72,7 +72,7 @@ describe('ImportDraftReviewHeader', () => {
     const onDiscard = vi.fn();
     const meta = toImportDraftMeta(makeImportDraft({ rows: [] }));
 
-    renderHeader({
+    await renderHeader({
       meta,
       rows: [],
       isContinuing: false,

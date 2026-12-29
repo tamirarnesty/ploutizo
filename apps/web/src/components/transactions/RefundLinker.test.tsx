@@ -1,9 +1,9 @@
-import '@/test/mockTanstackRouter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionRow } from '@ploutizo/validators';
+import { renderWithRouter } from '@/test/testRouter';
 import { fakeApi } from '@/test/fakeApi';
 import type { ApiAnswer } from '@/test/fakeApi';
 import { mockTransactionRow } from '@/test/overlayFixtures';
@@ -36,7 +36,7 @@ const openRefundOf = async () => {
     type: 'refund' as const,
   };
   api.refund = refund;
-  render(
+  await renderWithRouter(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })

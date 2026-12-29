@@ -1,8 +1,8 @@
-import '@/test/mockTanstackRouter';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImportHistoryItem } from '@ploutizo/validators';
+import { renderWithRouter } from '@/test/testRouter';
 import { useGetImportHistoryInfinite } from '@/lib/data-access/imports';
 import { ImportHistoryPage } from './ImportHistoryPage';
 
@@ -89,7 +89,7 @@ describe('ImportHistoryPage', () => {
       fetchNextPage,
     } as never);
 
-    render(<ImportHistoryPage />);
+    await renderWithRouter(<ImportHistoryPage />);
 
     expect(
       screen.getByRole('heading', { name: 'Import history' })
@@ -104,7 +104,7 @@ describe('ImportHistoryPage', () => {
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });
 
-  it('hides Load more when there is no next page and includes discarded entries', () => {
+  it('hides Load more when there is no next page and includes discarded entries', async () => {
     vi.mocked(useGetImportHistoryInfinite).mockReturnValue({
       data: {
         pages: [
@@ -119,7 +119,7 @@ describe('ImportHistoryPage', () => {
       fetchNextPage: vi.fn(),
     } as never);
 
-    render(<ImportHistoryPage />);
+    await renderWithRouter(<ImportHistoryPage />);
 
     expect(screen.getByText('statement.csv')).toBeInTheDocument();
     expect(screen.getByText('old.csv')).toBeInTheDocument();

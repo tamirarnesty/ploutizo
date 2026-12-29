@@ -1,11 +1,11 @@
-import '@/test/mockTanstackRouter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Dialog, DialogContent } from '@ploutizo/ui/components/dialog';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import type { DatePickerProps } from '@ploutizo/ui/components/date-picker';
+import { renderWithRouter } from '@/test/testRouter';
 import { fakeApi } from '@/test/fakeApi';
 import type { ApiAnswer } from '@/test/fakeApi';
 import { mockAccount, mockSettlementAccount } from '@/test/overlayFixtures';
@@ -43,9 +43,9 @@ const settlementAccount = () => {
   return account;
 };
 
-const renderForm = () => {
+const renderForm = async () => {
   const onClose = vi.fn();
-  render(
+  await renderWithRouter(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -65,7 +65,7 @@ const renderForm = () => {
   return { user: userEvent.setup(), onClose };
 };
 
-type User = ReturnType<typeof renderForm>['user'];
+type User = Awaited<ReturnType<typeof renderForm>>['user'];
 
 const paidFrom = () => screen.getByRole('combobox', { name: 'Paid from' });
 const settleButton = () => screen.getByRole('button', { name: /^Settle/ });
@@ -93,7 +93,7 @@ describe('SettleDialogForm', () => {
   });
 
   it('says accounts are loading, then chooses the first one', async () => {
-    renderForm();
+    await renderForm();
 
     expect(paidFrom()).toHaveTextContent('Loading accounts…');
     expect(paidFrom()).toBeDisabled();
@@ -104,7 +104,7 @@ describe('SettleDialogForm', () => {
 
   it('refuses to settle when accounts failed, and settles once a retry loads them', async () => {
     fakeApi.failing.add('/api/accounts');
-    const { user, onClose } = renderForm();
+    const { user, onClose } = await renderForm();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Couldn't load accounts"
@@ -141,7 +141,7 @@ describe('SettleDialogForm', () => {
     api.hold = new Promise((resolve) => {
       answer = resolve;
     });
-    const { user } = renderForm();
+    const { user } = await renderForm();
     await user.click(settleButton());
 
     expect(paidFrom()).toHaveTextContent('Loading accounts…');
@@ -157,7 +157,7 @@ describe('SettleDialogForm', () => {
     fakeApi.lists['/api/accounts'] = [
       { ...mockAccount(), id: 'acct-1', type: 'credit_card' },
     ];
-    const { user } = renderForm();
+    const { user } = await renderForm();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'No eligible account is available.'
@@ -174,7 +174,7 @@ describe('SettleDialogForm', () => {
 
   it('says once that a settlement failed, until the next try', async () => {
     api.send.mockRejectedValueOnce(new Error('offline'));
-    const { user, onClose } = renderForm();
+    const { user, onClose } = await renderForm();
     await waitForAccount();
     await enterAmount(user, '12.50');
     await user.click(settleButton());
@@ -196,7 +196,7 @@ describe('SettleDialogForm', () => {
 
   it('asks for an amount under its own field', async () => {
     api.send.mockRejectedValueOnce(new Error('offline'));
-    const { user } = renderForm();
+    const { user } = await renderForm();
     await waitForAccount();
     await user.click(settleButton());
     await screen.findByText(SAVE_FAILED);
@@ -218,7 +218,7 @@ describe('SettleDialogForm', () => {
   });
 
   it('asks for a date under its own field', async () => {
-    const { user } = renderForm();
+    const { user } = await renderForm();
     await waitForAccount();
     await user.click(screen.getByLabelText('Date'));
     await user.click(settleButton());

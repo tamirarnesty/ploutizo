@@ -1,14 +1,8 @@
-import '@/test/mockTanstackRouter';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImportDraftSummary } from '@ploutizo/validators';
+import { renderWithRouter } from '@/test/testRouter';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 import { useFinalizeImportDraft } from '@/lib/data-access/imports/useFinalizeImportDraft';
 import { fetchFinalizeImportDraft } from '@/lib/data-access/imports/fetchFinalizeImportDraft';
@@ -81,7 +75,7 @@ const draft: ImportDraftSummary = {
 const renderCard = (
   overrides: Partial<ComponentProps<typeof ImportDraftCard>> = {}
 ) =>
-  render(
+  renderWithRouter(
     <HouseholdHookWrapper>
       <ImportDraftCard
         draft={draft}
@@ -97,8 +91,8 @@ describe('ImportDraftCard', () => {
   beforeEach(() => {
     vi.mocked(fetchFinalizeImportDraft).mockReset();
   });
-  it('does not render the discard confirmation when closed', () => {
-    renderCard();
+  it('does not render the discard confirmation when closed', async () => {
+    await renderCard();
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
@@ -106,7 +100,7 @@ describe('ImportDraftCard', () => {
   it('does not discard until the confirmation is accepted', async () => {
     const user = userEvent.setup();
     const onDiscard = vi.fn();
-    renderCard({ onDiscard });
+    await renderCard({ onDiscard });
 
     await user.click(screen.getByRole('button', { name: 'Discard' }));
 
@@ -124,7 +118,7 @@ describe('ImportDraftCard', () => {
   it('leaves the draft in place when discard is canceled', async () => {
     const user = userEvent.setup();
     const onDiscard = vi.fn();
-    renderCard({ onDiscard });
+    await renderCard({ onDiscard });
 
     await user.click(screen.getByRole('button', { name: 'Discard' }));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -138,7 +132,7 @@ describe('ImportDraftCard', () => {
   it('discards the draft when confirmation is accepted', async () => {
     const user = userEvent.setup();
     const onDiscard = vi.fn();
-    renderCard({ onDiscard });
+    await renderCard({ onDiscard });
 
     await user.click(screen.getByRole('button', { name: 'Discard' }));
     await user.click(screen.getByRole('button', { name: 'Discard draft' }));
@@ -177,7 +171,7 @@ describe('ImportDraftCard', () => {
         })
     );
 
-    render(
+    await renderWithRouter(
       <HouseholdHookWrapper>
         <PendingFinalize draftId="draft_1" />
         <ImportDraftCard
@@ -229,7 +223,7 @@ describe('ImportDraftCard', () => {
         })
     );
 
-    render(
+    await renderWithRouter(
       <HouseholdHookWrapper>
         <PendingFinalize draftId="draft_1" />
         <ImportDraftCard
@@ -260,8 +254,8 @@ describe('ImportDraftCard', () => {
     });
   });
 
-  it('keeps long account names and filenames readable by wrapping', () => {
-    renderCard({
+  it('keeps long account names and filenames readable by wrapping', async () => {
+    await renderCard({
       draft: {
         ...draft,
         account: {

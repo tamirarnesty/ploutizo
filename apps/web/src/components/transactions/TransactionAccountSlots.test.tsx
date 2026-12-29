@@ -1,10 +1,10 @@
-import '@/test/mockTanstackRouter';
-import { render, screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { useAppForm } from '@ploutizo/ui/components/form';
 import type { TransactionType } from '@ploutizo/types';
 import type { Account } from '@ploutizo/validators';
-import { accountCreateRoute } from '@/lib/navigation';
+import { currentLocation, renderWithRouter } from '@/test/testRouter';
 import { buildDefaultValues } from './hooks/useTransactionForm';
 import { TransactionAccountSlots } from './TransactionAccountSlots';
 import type { TransactionFormInstance } from './hooks/useTransactionForm';
@@ -45,44 +45,58 @@ const SlotsHarness = ({
   );
 };
 
+/** Follows a "Create one in Accounts" link; returns the account type Accounts is asked to create. */
+const followCreateLink = async (
+  link: HTMLElement,
+  router: Awaited<ReturnType<typeof renderWithRouter>>['router']
+) => {
+  await userEvent.setup().click(link);
+  await waitFor(() =>
+    expect(currentLocation(router).pathname).toBe('/accounts')
+  );
+  return currentLocation(router).state.createAccount?.type;
+};
+
 describe('TransactionAccountSlots empty state', () => {
-  it('shows a recoverable empty state for a required expense account slot', () => {
-    render(<SlotsHarness type="expense" accounts={[]} />);
+  it('shows a recoverable empty state for a required expense account slot', async () => {
+    const { router } = await renderWithRouter(
+      <SlotsHarness type="expense" accounts={[]} />
+    );
 
     expect(screen.getByTestId('account-slot-empty-state')).toBeInTheDocument();
     expect(screen.getByText('Account')).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: /create one in accounts/i })
-    ).toHaveAttribute(
-      'data-router-state',
-      JSON.stringify(accountCreateRoute('credit_card').state)
-    );
+      await followCreateLink(
+        screen.getByRole('link', { name: /create one in accounts/i }),
+        router
+      )
+    ).toBe('credit_card');
   });
 
-  it('shows empty states for both required settlement slots with role-derived types', () => {
-    render(<SlotsHarness type="settlement" accounts={[]} />);
+  it.each([
+    { slot: 0, type: 'chequing' },
+    { slot: 1, type: 'credit_card' },
+  ])(
+    'settlement slot $slot asks Accounts for a $type account',
+    async ({ slot, type }) => {
+      const { router } = await renderWithRouter(
+        <SlotsHarness type="settlement" accounts={[]} />
+      );
 
-    expect(screen.getAllByTestId('account-slot-empty-state')).toHaveLength(2);
-    expect(screen.getByText('Source')).toBeInTheDocument();
-    expect(screen.getByText('Destination')).toBeInTheDocument();
+      expect(screen.getAllByTestId('account-slot-empty-state')).toHaveLength(2);
+      expect(screen.getByText('Source')).toBeInTheDocument();
+      expect(screen.getByText('Destination')).toBeInTheDocument();
 
-    const links = screen.getAllByRole('link', {
-      name: /create one in accounts/i,
-    });
-    expect(links[0]).toHaveAttribute(
-      'data-router-state',
-      JSON.stringify(accountCreateRoute('chequing').state)
-    );
-    expect(links[1]).toHaveAttribute(
-      'data-router-state',
-      JSON.stringify(accountCreateRoute('credit_card').state)
-    );
-    expect(links[0]?.getAttribute('href')).toBe('/accounts');
-    expect(links[0]?.getAttribute('href')).not.toContain('?');
-  });
+      const link = screen.getAllByRole('link', {
+        name: /create one in accounts/i,
+      })[slot];
+      expect(link).toHaveAttribute('href', '/accounts');
+      expect(await followCreateLink(link, router)).toBe(type);
+    }
+  );
 
-  it('shows an empty destination when contribution has no investment account', () => {
-    render(
+  it('shows an empty destination when contribution has no investment account', async () => {
+    const { router } = await renderWithRouter(
       <SlotsHarness
         type="contribution"
         accounts={[
@@ -97,10 +111,10 @@ describe('TransactionAccountSlots empty state', () => {
     expect(document.getElementById('tx-accountId')).toBeInTheDocument();
     expect(document.getElementById('tx-counterpartAccountId')).toBeNull();
     expect(
-      screen.getByRole('link', { name: /create one in accounts/i })
-    ).toHaveAttribute(
-      'data-router-state',
-      JSON.stringify(accountCreateRoute('investment').state)
-    );
+      await followCreateLink(
+        screen.getByRole('link', { name: /create one in accounts/i }),
+        router
+      )
+    ).toBe('investment');
   });
 });

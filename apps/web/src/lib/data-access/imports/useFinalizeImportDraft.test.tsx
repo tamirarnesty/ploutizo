@@ -1,11 +1,11 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImportCompletedResult } from '@ploutizo/validators';
 import { getQueryClient } from '@/lib/queryClient';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
+import { currentLocation, renderHookWithRouter } from '@/test/testRouter';
 import { fetchFinalizeImportDraft } from './fetchFinalizeImportDraft';
 import { useFinalizeImportDraft } from './useFinalizeImportDraft';
-import type * as TanstackRouterModule from '@tanstack/react-router';
 
 const toastMocks = vi.hoisted(() => ({
   loading: vi.fn(),
@@ -16,13 +16,6 @@ const toastMocks = vi.hoisted(() => ({
 
 vi.mock('@ploutizo/ui/components/sonner-api', () => ({
   toast: toastMocks,
-}));
-
-const routerNavigate = vi.hoisted(() => vi.fn());
-
-vi.mock('@tanstack/react-router', async (importOriginal) => ({
-  ...(await importOriginal<typeof TanstackRouterModule>()),
-  useRouter: () => ({ navigate: routerNavigate }),
 }));
 
 vi.mock('./fetchFinalizeImportDraft', () => ({
@@ -36,6 +29,14 @@ vi.mock('./releaseImportDraftSession', () => ({
 vi.mock('./cancelImportDraftQueryFetches', () => ({
   cancelImportDraftQueryFetches: vi.fn().mockResolvedValue(undefined),
 }));
+
+const renderFinalize = (
+  options?: Parameters<typeof useFinalizeImportDraft>[1]
+) =>
+  renderHookWithRouter(() => useFinalizeImportDraft('draft_1', options), {
+    at: '/import/draft_1/finalize',
+    wrapper: HouseholdHookWrapper,
+  });
 
 const counts = {
   created: 2,
@@ -78,9 +79,7 @@ describe('useFinalizeImportDraft', () => {
 
   it('shows a loading toast keyed by draft id on mutate', async () => {
     vi.mocked(fetchFinalizeImportDraft).mockResolvedValue(completedResult);
-    const { result } = renderHook(() => useFinalizeImportDraft('draft_1'), {
-      wrapper: HouseholdHookWrapper,
-    });
+    const { result } = await renderFinalize();
 
     await act(async () => {
       await result.current.mutateAsync({ rowIds, counts });
@@ -100,9 +99,7 @@ describe('useFinalizeImportDraft', () => {
 
   it('resolves the same toast id to success with View transactions', async () => {
     vi.mocked(fetchFinalizeImportDraft).mockResolvedValue(completedResult);
-    const { result } = renderHook(() => useFinalizeImportDraft('draft_1'), {
-      wrapper: HouseholdHookWrapper,
-    });
+    const { result, router } = await renderFinalize();
 
     await act(async () => {
       await result.current.mutateAsync({ rowIds, counts });
@@ -119,11 +116,13 @@ describe('useFinalizeImportDraft', () => {
     const action = toastMocks.success.mock.calls[0]?.[1]?.action as {
       onClick?: () => void;
     };
-    action.onClick?.();
-    expect(routerNavigate).toHaveBeenCalledWith({
-      to: '/transactions',
-      search: { importBatchId: 'batch_1', importOutcome: 'created' },
-    });
+    act(() => action.onClick?.());
+    await waitFor(() =>
+      expect(currentLocation(router)).toMatchObject({
+        pathname: '/transactions',
+        search: { importBatchId: 'batch_1', importOutcome: 'created' },
+      })
+    );
   });
 
   it('dismisses the loading toast on NOT_READY finalize errors', async () => {
@@ -133,9 +132,7 @@ describe('useFinalizeImportDraft', () => {
         message: 'Not ready.',
       },
     });
-    const { result } = renderHook(() => useFinalizeImportDraft('draft_1'), {
-      wrapper: HouseholdHookWrapper,
-    });
+    const { result } = await renderFinalize();
 
     await act(async () => {
       await expect(
@@ -151,10 +148,7 @@ describe('useFinalizeImportDraft', () => {
     vi.mocked(fetchFinalizeImportDraft).mockRejectedValueOnce({
       error: { code: 'UNKNOWN', message: 'The connection dropped.' },
     });
-    const { result, unmount } = renderHook(
-      () => useFinalizeImportDraft('draft_1'),
-      { wrapper: HouseholdHookWrapper }
-    );
+    const { result, unmount } = await renderFinalize();
 
     await act(async () => {
       await expect(
@@ -198,9 +192,7 @@ describe('useFinalizeImportDraft', () => {
     vi.mocked(fetchFinalizeImportDraft).mockRejectedValueOnce({
       error: { code: 'UNKNOWN', message: 'The connection dropped.' },
     });
-    const { result } = renderHook(() => useFinalizeImportDraft('draft_1'), {
-      wrapper: HouseholdHookWrapper,
-    });
+    const { result } = await renderFinalize();
 
     await act(async () => {
       await expect(
@@ -243,13 +235,7 @@ describe('useFinalizeImportDraft', () => {
     vi.mocked(fetchFinalizeImportDraft).mockRejectedValueOnce({
       error: { code: 'UNKNOWN', message: 'The connection dropped.' },
     });
-    const { result } = renderHook(
-      () =>
-        useFinalizeImportDraft('draft_1', {
-          onUncertainFailureRetry,
-        }),
-      { wrapper: HouseholdHookWrapper }
-    );
+    const { result } = await renderFinalize({ onUncertainFailureRetry });
 
     await act(async () => {
       await expect(

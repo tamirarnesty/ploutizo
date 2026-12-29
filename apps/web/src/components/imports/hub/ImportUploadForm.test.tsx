@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +6,7 @@ import type {
   ImportDraftSummary,
   ImportTargetAccount,
 } from '@ploutizo/validators';
-import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
+import { currentLocation, renderWithRouter } from '@/test/testRouter';
 import { ImportUploadForm } from './ImportUploadForm';
 
 const uploadMocks = vi.hoisted(() => ({
@@ -188,10 +188,11 @@ const activeDraft: ImportDraftSummary = {
 const renderUploadForm = (
   props: Partial<React.ComponentProps<typeof ImportUploadForm>> = {}
 ) =>
-  render(
+  renderWithRouter(
     <TooltipProvider delay={0}>
       <ImportUploadForm targets={targets} activeDrafts={[]} {...props} />
-    </TooltipProvider>
+    </TooltipProvider>,
+    { at: '/import' }
   );
 
 describe('ImportUploadForm', () => {
@@ -202,7 +203,6 @@ describe('ImportUploadForm', () => {
   };
 
   beforeEach(() => {
-    resetRouterMocks();
     uploadMocks.createImportDraftMutate.mockReset();
     uploadMocks.readCsvFile.mockReset();
     uploadMocks.isPending = false;
@@ -221,7 +221,7 @@ describe('ImportUploadForm', () => {
 
   it('shows a validation error when submitting without a file', async () => {
     const user = userEvent.setup();
-    renderUploadForm();
+    await renderUploadForm();
 
     await user.click(screen.getByRole('button', { name: 'Upload' }));
 
@@ -232,7 +232,7 @@ describe('ImportUploadForm', () => {
   it('shows a read error when the CSV file cannot be read', async () => {
     const user = userEvent.setup();
     uploadMocks.readCsvFile.mockRejectedValue({});
-    renderUploadForm();
+    await renderUploadForm();
 
     const file = new File(['bad'], 'statement.csv', { type: 'text/csv' });
     await user.upload(screen.getByLabelText('CSV file'), file);
@@ -253,7 +253,7 @@ describe('ImportUploadForm', () => {
         (options?.onError as ((e: unknown) => void) | undefined)?.({});
       }
     );
-    renderUploadForm();
+    await renderUploadForm();
 
     const file = new File(['csv'], 'statement.csv', { type: 'text/csv' });
     await user.upload(screen.getByLabelText('CSV file'), file);
@@ -266,7 +266,7 @@ describe('ImportUploadForm', () => {
 
   it('disables upload and shows Continue when the account already has an active draft', async () => {
     const user = userEvent.setup();
-    renderUploadForm({ activeDrafts: [activeDraft] });
+    await renderUploadForm({ activeDrafts: [activeDraft] });
 
     expect(screen.getByLabelText('CSV file')).toBeDisabled();
     expect(
@@ -289,7 +289,7 @@ describe('ImportUploadForm', () => {
 
   it('opens and closes the CSV guide dialog', async () => {
     const user = userEvent.setup();
-    renderUploadForm();
+    await renderUploadForm();
 
     expect(screen.queryByText('CSV import guide')).not.toBeInTheDocument();
 
@@ -311,7 +311,7 @@ describe('ImportUploadForm', () => {
         });
       }
     );
-    renderUploadForm();
+    const { router } = await renderUploadForm();
 
     const file = new File(['csv'], 'statement.csv', { type: 'text/csv' });
     await user.upload(screen.getByLabelText('CSV file'), file);
@@ -366,6 +366,9 @@ describe('ImportUploadForm', () => {
         expect.any(Object)
       )
     );
+    await waitFor(() =>
+      expect(currentLocation(router).pathname).toBe('/import/draft_1')
+    );
   });
 
   it('keeps the format chooser open when confirmation fails', async () => {
@@ -380,7 +383,7 @@ describe('ImportUploadForm', () => {
         });
       }
     );
-    renderUploadForm();
+    await renderUploadForm();
 
     const file = new File(['csv'], 'statement.csv', { type: 'text/csv' });
     await user.upload(screen.getByLabelText('CSV file'), file);
@@ -416,7 +419,7 @@ describe('ImportUploadForm', () => {
         });
       }
     );
-    renderUploadForm();
+    const { router } = await renderUploadForm();
 
     const file = new File(['csv'], 'unknown.csv', { type: 'text/csv' });
     await user.upload(screen.getByLabelText('CSV file'), file);
@@ -456,6 +459,9 @@ describe('ImportUploadForm', () => {
         }),
         expect.any(Object)
       )
+    );
+    await waitFor(() =>
+      expect(currentLocation(router).pathname).toBe('/import/draft_1')
     );
   });
 });

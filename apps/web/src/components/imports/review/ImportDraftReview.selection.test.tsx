@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { resetRouterMocks } from '@/test/mockTanstackRouter';
 import {
   makeImportDraft,
   makeImportDraftRow,
@@ -16,13 +15,12 @@ import {
 
 describe('ImportDraftReview selection', () => {
   beforeEach(() => {
-    resetRouterMocks();
     setupImportDraftReviewTests();
   });
 
   it('selects a row via the row checkbox', async () => {
     const user = userEvent.setup();
-    renderReview(makeImportDraft({ rows: [makeImportDraftRow()] }));
+    await renderReview(makeImportDraft({ rows: [makeImportDraftRow()] }));
 
     await user.click(screen.getByRole('checkbox', { name: 'Select Coffee' }));
 
@@ -33,7 +31,7 @@ describe('ImportDraftReview selection', () => {
 
   it('explains the header checkbox in a tooltip', async () => {
     const user = userEvent.setup();
-    renderReview(makeImportDraft({ rows: [makeImportDraftRow()] }));
+    await renderReview(makeImportDraft({ rows: [makeImportDraftRow()] }));
 
     const checkbox = screen.getByRole('checkbox', {
       name: 'Select ready rows',
@@ -49,7 +47,7 @@ describe('ImportDraftReview selection', () => {
 
   it('selects every ready row in the draft from the header checkbox', async () => {
     const user = userEvent.setup();
-    renderReview(
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -82,7 +80,7 @@ describe('ImportDraftReview selection', () => {
       pageSize: 1,
     };
     const user = userEvent.setup();
-    renderReview(
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -119,8 +117,8 @@ describe('ImportDraftReview selection', () => {
     expect(setSelection).toHaveBeenCalledWith(['row_a', 'row_b'], true);
   });
 
-  it('shows an indeterminate header checkbox when some rows are selected', () => {
-    renderReview(
+  it('shows an indeterminate header checkbox when some rows are selected', async () => {
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -146,7 +144,7 @@ describe('ImportDraftReview selection', () => {
 
   it('flushes description edits before batch select-all', async () => {
     const user = userEvent.setup();
-    renderReview(
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({

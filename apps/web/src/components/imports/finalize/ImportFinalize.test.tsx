@@ -1,17 +1,14 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImportFinalizePreview } from '@ploutizo/validators';
-import {
-  importDraftReviewPathname,
-  importDraftReviewRoute,
-} from '@/lib/navigation';
 import {
   clearImportFinalizePreviewSession,
   getImportFinalizePreviewSession,
   setImportFinalizePreviewSession,
 } from '@/lib/data-access/imports/importFinalizePreviewSession';
-import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
+import { currentLocation, renderWithRouter } from '@/test/testRouter';
+import type { TestRouterOptions } from '@/test/testRouter';
 import {
   makeImportDraft,
   makeImportDraftRow,
@@ -132,9 +129,17 @@ const completedResult = {
   updatedAt: '2026-05-21T12:00:00.000Z',
 };
 
+const REVIEW = '/import/draft_1';
+const FINALIZE = '/import/draft_1/finalize';
+
+const openFinalize = (options: TestRouterOptions = {}) =>
+  renderWithRouter(<ImportFinalize draftId="draft_1" />, {
+    at: FINALIZE,
+    ...options,
+  });
+
 describe('ImportFinalize', () => {
   beforeEach(() => {
-    resetRouterMocks();
     vi.clearAllMocks();
     clearImportFinalizePreviewSession('draft_1');
     setImportFinalizePreviewSession('draft_1', { rowIds, preview });
@@ -150,7 +155,7 @@ describe('ImportFinalize', () => {
 
   it('offers discard with the same confirmation as the import hub', async () => {
     const user = userEvent.setup();
-    render(<ImportFinalize draftId="draft_1" />);
+    await openFinalize();
 
     await user.click(screen.getByRole('button', { name: 'Discard' }));
     expect(discardMocks.discard).not.toHaveBeenCalled();
@@ -158,8 +163,8 @@ describe('ImportFinalize', () => {
     expect(discardMocks.discard).toHaveBeenCalledTimes(1);
   });
 
-  it('renders a read-only confirmation with reconciling counts', () => {
-    render(<ImportFinalize draftId="draft_1" />);
+  it('renders a read-only confirmation with reconciling counts', async () => {
+    await openFinalize();
 
     expect(
       screen.getByText(
@@ -180,7 +185,7 @@ describe('ImportFinalize', () => {
     ).toBeEnabled();
   });
 
-  it('keeps a long account name readable by wrapping', () => {
+  it('keeps a long account name readable by wrapping', async () => {
     finalizeMocks.draft = {
       data: makeImportDraft({
         account: {
@@ -193,7 +198,7 @@ describe('ImportFinalize', () => {
       }),
     };
 
-    render(<ImportFinalize draftId="draft_1" />);
+    await openFinalize();
 
     const heading = screen.getByRole('heading', {
       name: 'Joint Everyday Rewards Visa Infinite Privilege · TD · ••1234',
@@ -212,7 +217,7 @@ describe('ImportFinalize', () => {
         })
     );
 
-    const { rerender } = render(<ImportFinalize draftId="draft_1" />);
+    const { rerender } = await openFinalize();
     await user.click(screen.getByRole('button', { name: 'Finalize import' }));
 
     expect(finalizeMocks.finalize.mutateAsync).toHaveBeenCalledWith({
@@ -221,7 +226,7 @@ describe('ImportFinalize', () => {
     });
 
     finalizeMocks.finalize.isPending = true;
-    rerender(<ImportFinalize draftId="draft_1" />);
+    await rerender(<ImportFinalize draftId="draft_1" />);
 
     expect(screen.getByRole('button', { name: /Finalizing/ })).toBeDisabled();
     expect(
@@ -232,29 +237,27 @@ describe('ImportFinalize', () => {
 
   it('returns to Review import when Back to review is clicked', async () => {
     const user = userEvent.setup();
-    render(<ImportFinalize draftId="draft_1" />);
+    const { router } = await openFinalize();
 
     await user.click(screen.getByRole('button', { name: 'Back to review' }));
 
     await waitFor(() =>
-      expect(routerMocks.navigate).toHaveBeenCalledWith({
-        ...importDraftReviewRoute('draft_1'),
-        ignoreBlocker: true,
+      expect(currentLocation(router)).toMatchObject({
+        pathname: REVIEW,
         state: { importReview: { prepareAgain: true } },
       })
     );
   });
 
-  it('clears preview when browser Back returns to Review import', () => {
-    render(<ImportFinalize draftId="draft_1" />);
+  it('clears preview when browser Back returns to Review import', async () => {
+    const { router } = await openFinalize({
+      previous: [REVIEW],
+      browserHistory: true,
+    });
 
-    expect(
-      routerMocks.shouldBlockFn?.({
-        current: { pathname: '/import/draft_1/finalize' },
-        next: { pathname: importDraftReviewPathname('draft_1') },
-      })
-    ).toBe(false);
+    await act(() => router.history.back());
 
+    await waitFor(() => expect(currentLocation(router).pathname).toBe(REVIEW));
     expect(getImportFinalizePreviewSession('draft_1')).toBeUndefined();
   });
 
@@ -275,12 +278,12 @@ describe('ImportFinalize', () => {
       },
     });
 
-    render(<ImportFinalize draftId="draft_1" />);
+    const { router } = await openFinalize();
     await user.click(screen.getByRole('button', { name: 'Finalize import' }));
 
     await waitFor(() =>
-      expect(routerMocks.navigate).toHaveBeenCalledWith({
-        ...importDraftReviewRoute('draft_1'),
+      expect(currentLocation(router)).toMatchObject({
+        pathname: REVIEW,
         state: {
           importReview: {
             issues: [
@@ -301,7 +304,7 @@ describe('ImportFinalize', () => {
       error: { code: 'UNKNOWN', message: 'The connection dropped.' },
     });
 
-    render(<ImportFinalize draftId="draft_1" />);
+    const { router } = await openFinalize();
     await user.click(screen.getByRole('button', { name: 'Finalize import' }));
 
     await waitFor(() =>
@@ -310,7 +313,7 @@ describe('ImportFinalize', () => {
       ).toBeEnabled()
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(routerMocks.navigate).not.toHaveBeenCalled();
+    expect(currentLocation(router).pathname).toBe(FINALIZE);
   });
 
   it('redirects a successful finalize to the Import hub', async () => {
@@ -319,19 +322,15 @@ describe('ImportFinalize', () => {
       clearImportFinalizePreviewSession('draft_1');
       return Promise.resolve(completedResult);
     });
-    render(<ImportFinalize draftId="draft_1" />);
+    const { router } = await openFinalize();
 
     await user.click(screen.getByRole('button', { name: 'Finalize import' }));
 
     await waitFor(() =>
-      expect(routerMocks.navigate).toHaveBeenCalledWith({
-        to: '/import',
-        ignoreBlocker: true,
-      })
+      expect(currentLocation(router).pathname).toBe('/import')
     );
-    expect(routerMocks.navigate).not.toHaveBeenCalledWith(
-      expect.objectContaining(importDraftReviewRoute('draft_1'))
-    );
+    // Straight to the hub: Review import never came in between.
+    expect(router.history.length).toBe(2);
   });
 
   it('redirects a completed batch to the Import hub on finalize not-found', async () => {
@@ -343,14 +342,11 @@ describe('ImportFinalize', () => {
       },
     });
 
-    render(<ImportFinalize draftId="draft_1" />);
+    const { router } = await openFinalize();
     await user.click(screen.getByRole('button', { name: 'Finalize import' }));
 
     await waitFor(() =>
-      expect(routerMocks.navigate).toHaveBeenCalledWith({
-        to: '/import',
-        ignoreBlocker: true,
-      })
+      expect(currentLocation(router).pathname).toBe('/import')
     );
   });
 });

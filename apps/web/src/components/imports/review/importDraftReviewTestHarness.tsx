@@ -1,8 +1,8 @@
-import '@/test/mockTanstackRouter';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { vi } from 'vitest';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type { Account } from '@ploutizo/validators';
+import { renderWithRouter } from '@/test/testRouter';
 import { makeImportDraft } from '../test-fixtures/importDraft';
 import { ImportDraftReview } from './ImportDraftReview';
 import { ReviewTestProviders } from './ReviewTestProviders';
@@ -176,18 +176,20 @@ export const renderReview = (draft = makeImportDraft()) => {
   for (const row of rows) {
     reviewRowsById.set(row.id, row);
   }
-  return render(
+  return renderWithRouter(
     <ReviewTestProviders>
       <ImportDraftReview meta={meta} rows={rows} {...reviewSessionProps} />
-    </ReviewTestProviders>
+    </ReviewTestProviders>,
+    { at: `/import/${meta.id}` }
   );
 };
 
 export const renderLoadingReview = () =>
-  render(
+  renderWithRouter(
     <ReviewTestProviders>
       <ImportDraftReview isLoading {...reviewSessionProps} />
-    </ReviewTestProviders>
+    </ReviewTestProviders>,
+    { at: '/import/draft_1' }
   );
 
 export const getRowExpandButtons = () =>

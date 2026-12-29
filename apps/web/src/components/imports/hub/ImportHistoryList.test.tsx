@@ -1,7 +1,7 @@
-import '@/test/mockTanstackRouter';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ImportHistoryItem } from '@ploutizo/validators';
+import { renderWithRouter } from '@/test/testRouter';
 import { ImportHistoryList } from './ImportHistoryList';
 
 const completedItem: ImportHistoryItem = {
@@ -47,14 +47,14 @@ const discardedItem: ImportHistoryItem = {
 };
 
 describe('ImportHistoryList', () => {
-  it('shows the empty state when there is no import history', () => {
-    render(<ImportHistoryList history={[]} />);
+  it('shows the empty state when there is no import history', async () => {
+    await renderWithRouter(<ImportHistoryList history={[]} />);
 
     expect(screen.getByText('No recent import history.')).toBeInTheDocument();
   });
 
-  it('renders compact history items without provenance links', () => {
-    render(<ImportHistoryList history={[completedItem]} />);
+  it('renders compact history items without provenance links', async () => {
+    await renderWithRouter(<ImportHistoryList history={[completedItem]} />);
 
     expect(
       screen.queryByText('No recent import history.')
@@ -65,8 +65,8 @@ describe('ImportHistoryList', () => {
     expect(screen.queryByRole('link', { name: 'View matched' })).toBeNull();
   });
 
-  it('keeps long account names and filenames readable by wrapping', () => {
-    render(
+  it('keeps long account names and filenames readable by wrapping', async () => {
+    await renderWithRouter(
       <ImportHistoryList
         history={[
           {
@@ -95,8 +95,10 @@ describe('ImportHistoryList', () => {
     expect(fileName).not.toHaveClass('truncate');
   });
 
-  it('shows detailed completed counts and provenance links when counts are non-zero', () => {
-    render(<ImportHistoryList history={[completedItem]} variant="detailed" />);
+  it('shows detailed completed counts and provenance links when counts are non-zero', async () => {
+    await renderWithRouter(
+      <ImportHistoryList history={[completedItem]} variant="detailed" />
+    );
 
     expect(
       screen.getByText('Created 6 · Matched 2 · Skipped 1 · Invalid 1')
@@ -111,8 +113,8 @@ describe('ImportHistoryList', () => {
     );
   });
 
-  it('omits provenance links when created or matched counts are zero', () => {
-    render(
+  it('omits provenance links when created or matched counts are zero', async () => {
+    await renderWithRouter(
       <ImportHistoryList
         history={[{ ...completedItem, createdCount: 0, matchedCount: 0 }]}
         variant="detailed"
@@ -123,8 +125,10 @@ describe('ImportHistoryList', () => {
     expect(screen.queryByRole('link', { name: 'View matched' })).toBeNull();
   });
 
-  it('shows discarded lifecycle facts without finalized outcome counts', () => {
-    render(<ImportHistoryList history={[discardedItem]} variant="detailed" />);
+  it('shows discarded lifecycle facts without finalized outcome counts', async () => {
+    await renderWithRouter(
+      <ImportHistoryList history={[discardedItem]} variant="detailed" />
+    );
 
     expect(screen.getByText('Discarded')).toBeInTheDocument();
     expect(screen.getByText('old.csv')).toBeInTheDocument();

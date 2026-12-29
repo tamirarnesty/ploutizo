@@ -1,9 +1,9 @@
-import '@/test/mockTanstackRouter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionRow } from '@ploutizo/validators';
+import { renderWithRouter } from '@/test/testRouter';
 import {
   mockAccount,
   mockCategory,
@@ -14,7 +14,7 @@ import { fakeApi } from '@/test/fakeApi';
 import { TransactionForm } from './TransactionForm';
 
 const renderForm = (transaction: TransactionRow | null = null) =>
-  render(
+  renderWithRouter(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -64,7 +64,7 @@ describe('TransactionForm when a list fails to load', () => {
     async ({ path, label, control }) => {
       const user = userEvent.setup();
       fakeApi.failing.add(path);
-      renderForm();
+      await renderForm();
 
       expect(
         await screen.findByText(`Couldn't load ${label}`)
@@ -83,7 +83,7 @@ describe('TransactionForm when a list fails to load', () => {
 
   it('does not say the household has no account when the accounts failed', async () => {
     fakeApi.failing.add('/api/accounts');
-    renderForm();
+    await renderForm();
 
     await screen.findByLabelText('Description');
     expect(screen.queryByText(/No eligible account/)).not.toBeInTheDocument();
@@ -91,7 +91,7 @@ describe('TransactionForm when a list fails to load', () => {
 
   it('keeps the empty state for a household with no accounts', async () => {
     fakeApi.lists['/api/accounts'] = [];
-    renderForm();
+    await renderForm();
 
     expect(await screen.findByText(/No eligible account/)).toBeInTheDocument();
     expect(screen.queryByText(/Couldn't load/)).not.toBeInTheDocument();
@@ -105,7 +105,7 @@ describe('TransactionForm when a list fails to load', () => {
     };
     fakeApi.lists['/api/transactions/tx-1'] = transaction;
     fakeApi.failing.add('/api/accounts');
-    renderForm(transaction);
+    await renderForm(transaction);
 
     const description = await screen.findByLabelText('Description');
     await user.clear(description);

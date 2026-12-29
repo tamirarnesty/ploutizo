@@ -1,13 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
+import { currentLocation, renderWithRouter } from '@/test/testRouter';
 import {
   IMPORT_REVIEW_PREPARE_AGAIN_MESSAGE,
   importDraftQueryKey,
   useImportReviewSession,
 } from '@/lib/data-access/imports';
-import { importDraftReviewRoute } from '@/lib/navigation';
 import {
   makeImportDraft,
   makeImportDraftRow,
@@ -141,17 +140,20 @@ const toSession = (value = draft) => {
 const newQueryClient = () =>
   new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-const renderReview = (draftId = 'draft_1', queryClient = newQueryClient()) => {
-  return render(
+const renderReview = (
+  draftId = 'draft_1',
+  queryClient = newQueryClient(),
+  state?: Record<string, unknown>
+) =>
+  renderWithRouter(
     <QueryClientProvider client={queryClient}>
       <ImportReview draftId={draftId} />
-    </QueryClientProvider>
+    </QueryClientProvider>,
+    { at: `/import/${draftId}`, state }
   );
-};
 
 describe('ImportReview', () => {
   beforeEach(() => {
-    resetRouterMocks();
     vi.clearAllMocks();
     continueMocks.error = null;
     continueMocks.isPending = false;
@@ -180,7 +182,7 @@ describe('ImportReview', () => {
         queryFn: () => Promise.reject(failure),
       })
       .catch(() => undefined);
-    renderReview('draft_1', queryClient);
+    await renderReview('draft_1', queryClient);
   };
 
   it('shows a missing draft empty state', async () => {
@@ -199,10 +201,10 @@ describe('ImportReview', () => {
     expect(screen.queryByText('Draft not available')).not.toBeInTheDocument();
   });
 
-  it('renders the review grid for an active draft from the working-copy session', () => {
+  it('renders the review grid for an active draft from the working-copy session', async () => {
     vi.mocked(useImportReviewSession).mockReturnValue(toSession());
 
-    renderReview();
+    await renderReview();
 
     expect(useImportReviewSession).toHaveBeenCalledWith('draft_1');
     expect(
@@ -215,11 +217,11 @@ describe('ImportReview', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
   });
 
-  it('shows the header while the household members load', () => {
+  it('shows the header while the household members load', async () => {
     membersMocks.isPending = true;
     vi.mocked(useImportReviewSession).mockReturnValue(toSession());
 
-    renderReview();
+    await renderReview();
 
     expect(
       screen.getByRole('heading', { name: 'Visa · TD · ••1234' })
@@ -227,7 +229,7 @@ describe('ImportReview', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
   });
 
-  it('shows an empty state when no rows are reviewable', () => {
+  it('shows an empty state when no rows are reviewable', async () => {
     const emptyDraft = makeImportDraft({
       validRowCount: 0,
       invalidRowCount: 1,
@@ -241,7 +243,7 @@ describe('ImportReview', () => {
     });
     vi.mocked(useImportReviewSession).mockReturnValue(toSession(emptyDraft));
 
-    renderReview();
+    await renderReview();
 
     expect(screen.getByText('No transactions to review')).toBeInTheDocument();
     expect(
@@ -250,22 +252,22 @@ describe('ImportReview', () => {
   });
 
   it('toasts a prepare-again message and refetches the draft from inbound router state', async () => {
-    routerMocks.locationState.importReview = { prepareAgain: true };
     vi.mocked(useImportReviewSession).mockReturnValue(toSession());
 
-    renderReview();
+    const { router } = await renderReview('draft_1', newQueryClient(), {
+      importReview: { prepareAgain: true },
+    });
 
     await waitFor(() =>
       expect(reviewToastMocks.info).toHaveBeenCalledWith(
         IMPORT_REVIEW_PREPARE_AGAIN_MESSAGE
       )
     );
+    // Back or a reload must not say it again.
     await waitFor(() =>
-      expect(routerMocks.navigate).toHaveBeenCalledWith({
-        ...importDraftReviewRoute('draft_1'),
-        replace: true,
-        state: { importReview: undefined },
-      })
+      expect(currentLocation(router).state.importReview).toBeUndefined()
     );
+    expect(currentLocation(router).pathname).toBe('/import/draft_1');
+    expect(router.history.length).toBe(1);
   });
 });

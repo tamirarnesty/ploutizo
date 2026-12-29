@@ -1,14 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
+import { currentLocation, renderWithRouter } from '@/test/testRouter';
 import {
   mockAccount,
   mockCategory,
@@ -54,20 +48,20 @@ const LISTS = [
   },
 ];
 
-const renderPage = () =>
-  render(
+const renderPage = (at = '/transactions') =>
+  renderWithRouter(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
       <Transactions />
-    </QueryClientProvider>
+    </QueryClientProvider>,
+    { at }
   );
 
 describe('Transactions filters when a list fails to load', () => {
   beforeEach(() => {
-    resetRouterMocks();
     fakeApi.failing.clear();
     fakeApi.lists = {
       '/api/accounts': [mockAccount()],
@@ -91,7 +85,7 @@ describe('Transactions filters when a list fails to load', () => {
     async ({ path, label, all, option, fixed }) => {
       const user = userEvent.setup();
       fakeApi.failing.add(path);
-      renderPage();
+      await renderPage();
 
       await user.click(screen.getByRole('button', { name: all }));
       const menu = await screen.findByRole('menu');
@@ -125,7 +119,7 @@ describe('Transactions filters when a list fails to load', () => {
     async ({ path, label, title, option }) => {
       const user = userEvent.setup();
       fakeApi.failing.add(path);
-      renderPage();
+      await renderPage();
 
       await user.click(screen.getByRole('button', { name: 'Filters' }));
       const sheet = await screen.findByRole('dialog');
@@ -157,7 +151,7 @@ describe('Transactions filters when a list fails to load', () => {
   it('keeps the arrow keys working after a retry from the keyboard', async () => {
     const user = userEvent.setup();
     fakeApi.failing.add('/api/categories');
-    renderPage();
+    await renderPage();
 
     await user.click(screen.getByRole('button', { name: 'All categories' }));
     const retry = await screen.findByRole('menuitem', {
@@ -182,7 +176,7 @@ describe('Transactions filters when a list fails to load', () => {
   it("keeps the menu's message and focus through a failed retry", async () => {
     const user = userEvent.setup();
     fakeApi.failing.add('/api/categories');
-    renderPage();
+    await renderPage();
 
     await user.click(screen.getByRole('button', { name: 'All categories' }));
     const retry = await screen.findByRole('menuitem', {
@@ -204,7 +198,8 @@ describe('Transactions filters when a list fails to load', () => {
     async ({ path, label, title, option }) => {
       const user = userEvent.setup();
       fakeApi.failing.add(path);
-      renderPage();
+      const { router } = await await renderPage();
+      const searchBefore = currentLocation(router).search;
 
       await user.click(screen.getByRole('button', { name: 'Filters' }));
       const sheet = await screen.findByRole('dialog');
@@ -227,7 +222,7 @@ describe('Transactions filters when a list fails to load', () => {
 
       fireEvent.click(first, { clientX: 150, clientY: 120, detail: 1 });
       expect(first).toHaveAttribute('aria-pressed', 'false');
-      expect(routerMocks.navigate).not.toHaveBeenCalled();
+      expect(currentLocation(router).search).toEqual(searchBefore);
     }
   );
 
@@ -240,7 +235,7 @@ describe('Transactions filters when a list fails to load', () => {
       const user = userEvent.setup();
       fakeApi.lists[path] = [];
       fakeApi.failing.add(path);
-      renderPage();
+      await renderPage();
 
       await user.click(screen.getByRole('button', { name: 'Filters' }));
       const sheet = await screen.findByRole('dialog');
@@ -259,9 +254,8 @@ describe('Transactions filters when a list fails to load', () => {
   );
 
   it('names a set filter as failed, and leaves the other filters alone', async () => {
-    routerMocks.search = { categoryId: 'cat_1', accountId: 'acct-checking' };
     fakeApi.failing.add('/api/categories');
-    renderPage();
+    await renderPage('/transactions?categoryId=cat_1&accountId=acct-checking');
 
     expect(
       await screen.findByRole('button', { name: "Couldn't load" })
@@ -277,7 +271,7 @@ describe('Transactions filters when a list fails to load', () => {
   it('keeps an empty list looking empty', async () => {
     const user = userEvent.setup();
     fakeApi.lists = {};
-    renderPage();
+    await renderPage();
 
     await user.click(screen.getByRole('button', { name: 'All categories' }));
     const menu = await screen.findByRole('menu');

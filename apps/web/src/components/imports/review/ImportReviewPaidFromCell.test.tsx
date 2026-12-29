@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImportReviewRow } from '@ploutizo/types';
 import type { Account } from '@ploutizo/validators';
 import { makeImportDraftRow } from '../test-fixtures/importDraft';
-import '@/test/mockTanstackRouter';
 import { loadedLists } from '../test-fixtures/loadedLists';
 import { ImportDraftReviewProvider } from './ImportDraftReviewContext';
 import { ImportReviewPaidFromCell } from './importReviewCells';
