@@ -1,17 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MerchantRule } from '@ploutizo/validators';
+import { ApiReply, fakeApi } from '@/test/fakeApi';
+import type { ApiAnswer } from '@/test/fakeApi';
 import { RuleForm } from './RuleForm';
 
-const { sendRule } = vi.hoisted(() => ({ sendRule: vi.fn() }));
+/** Answers each save of the rule; reads find empty lists. */
+const sendRule = vi.fn<ApiAnswer>();
 
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  apiFetch: (path: string, _schema: unknown, options?: RequestInit) =>
-    options?.method ? sendRule(path) : Promise.resolve({ data: [] }),
-}));
+beforeEach(() => {
+  sendRule.mockReset();
+  fakeApi.answer = (request) =>
+    request.method === 'GET' ? { data: [] } : sendRule(request);
+});
 
 const INVALID = "This pattern isn't valid. Check the brackets and slashes.";
 
@@ -64,7 +67,9 @@ describe('RuleForm', () => {
   });
 
   it('moves focus to a pattern that the server rejects', async () => {
-    sendRule.mockRejectedValue({ error: { code: 'INVALID_REGEX' } });
+    sendRule.mockReturnValue(
+      new ApiReply(400, { error: { code: 'INVALID_REGEX' } })
+    );
     const { user, pattern, save } = renderForm(regexRule);
     await user.click(save);
 
@@ -80,7 +85,9 @@ describe('RuleForm', () => {
   });
 
   it('lets a rejected pattern be saved once the match type makes it right', async () => {
-    sendRule.mockRejectedValueOnce({ error: { code: 'INVALID_REGEX' } });
+    sendRule.mockReturnValueOnce(
+      new ApiReply(400, { error: { code: 'INVALID_REGEX' } })
+    );
     const { user, pattern, save } = renderForm(regexRule);
     await user.click(save);
     await vi.waitFor(() =>

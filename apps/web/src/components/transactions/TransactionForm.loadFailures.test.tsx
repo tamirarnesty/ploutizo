@@ -4,14 +4,14 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionRow } from '@ploutizo/validators';
-import { mockAccount, mockTransactionRow } from '@/test/overlayFixtures';
-import { fakeListApi } from '@/test/fakeListApi';
+import {
+  mockAccount,
+  mockCategory,
+  mockMember,
+  mockTransactionRow,
+} from '@/test/overlayFixtures';
+import { fakeApi } from '@/test/fakeApi';
 import { TransactionForm } from './TransactionForm';
-
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
-}));
 
 const renderForm = (transaction: TransactionRow | null = null) =>
   render(
@@ -26,12 +26,13 @@ const renderForm = (transaction: TransactionRow | null = null) =>
 
 describe('TransactionForm when a list fails to load', () => {
   beforeEach(() => {
-    fakeListApi.failing.clear();
-    fakeListApi.lists = {
+    fakeApi.failing.clear();
+    fakeApi.lists = {
       '/api/accounts': [mockAccount()],
-      '/api/categories': [{ id: 'cat_1', name: 'Dining' }],
+      '/api/categories': [mockCategory()],
       '/api/households/members': [
         {
+          ...mockMember(),
           id: 'member_1',
           email: 'tamir@example.com',
           firstName: 'Tamir',
@@ -62,7 +63,7 @@ describe('TransactionForm when a list fails to load', () => {
     'says the $label failed, and a retry loads them and keeps what was typed',
     async ({ path, label, control }) => {
       const user = userEvent.setup();
-      fakeListApi.failing.add(path);
+      fakeApi.failing.add(path);
       renderForm();
 
       expect(
@@ -70,7 +71,7 @@ describe('TransactionForm when a list fails to load', () => {
       ).toBeInTheDocument();
       await user.type(screen.getByLabelText('Description'), 'Lunch');
 
-      fakeListApi.failing.delete(path);
+      fakeApi.failing.delete(path);
       await user.click(
         screen.getByRole('button', { name: `Try again to load ${label}` })
       );
@@ -81,7 +82,7 @@ describe('TransactionForm when a list fails to load', () => {
   );
 
   it('does not say the household has no account when the accounts failed', async () => {
-    fakeListApi.failing.add('/api/accounts');
+    fakeApi.failing.add('/api/accounts');
     renderForm();
 
     await screen.findByLabelText('Description');
@@ -89,7 +90,7 @@ describe('TransactionForm when a list fails to load', () => {
   });
 
   it('keeps the empty state for a household with no accounts', async () => {
-    fakeListApi.lists['/api/accounts'] = [];
+    fakeApi.lists['/api/accounts'] = [];
     renderForm();
 
     expect(await screen.findByText(/No eligible account/)).toBeInTheDocument();
@@ -102,8 +103,8 @@ describe('TransactionForm when a list fails to load', () => {
       ...mockTransactionRow(),
       accountId: 'acct-checking',
     };
-    fakeListApi.lists['/api/transactions/tx-1'] = transaction;
-    fakeListApi.failing.add('/api/accounts');
+    fakeApi.lists['/api/transactions/tx-1'] = transaction;
+    fakeApi.failing.add('/api/accounts');
     renderForm(transaction);
 
     const description = await screen.findByLabelText('Description');
@@ -113,7 +114,7 @@ describe('TransactionForm when a list fails to load', () => {
     // the accounts load that would be every account.
     expect(screen.getByRole('combobox', { name: 'Type' })).toBeDisabled();
 
-    fakeListApi.failing.clear();
+    fakeApi.failing.clear();
     await user.click(
       screen.getByRole('button', { name: 'Try again to load accounts' })
     );

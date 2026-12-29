@@ -3,31 +3,30 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TransactionRow } from '@ploutizo/validators';
+import { fakeApi } from '@/test/fakeApi';
+import type { ApiAnswer } from '@/test/fakeApi';
 import { mockTransactionRow } from '@/test/overlayFixtures';
 import { TransactionForm } from './TransactionForm';
 
-const api = vi.hoisted(() => ({
+const api = {
   failing: false,
-  found: [] as unknown[],
-  refund: {} as unknown,
+  found: [] as TransactionRow[],
+  refund: mockTransactionRow(),
   /** The `search` of each request for purchases; null asks for recent ones. */
   searches: [] as (string | null)[],
-}));
+};
 
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  apiFetch: async (path: string) => {
-    const url = new URL(path, 'http://localhost');
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    if (url.pathname === '/api/transactions/tx-refund') {
-      return { data: api.refund };
-    }
-    if (url.pathname !== '/api/transactions') return { data: [] };
-    api.searches.push(url.searchParams.get('search'));
-    if (api.failing) throw new Error('failed');
-    return { data: api.found, total: api.found.length, page: 1, limit: 10 };
-  },
-}));
+const respond: ApiAnswer = async ({ url }) => {
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  if (url.pathname === '/api/transactions/tx-refund') {
+    return { data: api.refund };
+  }
+  if (url.pathname !== '/api/transactions') return { data: [] };
+  api.searches.push(url.searchParams.get('search'));
+  if (api.failing) throw new Error('failed');
+  return { data: api.found, total: api.found.length, page: 1, limit: 10 };
+};
 
 const openRefundOf = async () => {
   const user = userEvent.setup();
@@ -58,6 +57,7 @@ describe('RefundLinker', () => {
     api.failing = false;
     api.found = [{ ...mockTransactionRow(), description: 'Blender' }];
     api.searches = [];
+    fakeApi.answer = respond;
   });
 
   it('says a search failed, and runs the same search again', async () => {

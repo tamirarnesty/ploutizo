@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Toaster } from '@ploutizo/ui/components/sonner';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import { getQueryClient } from '@/lib/queryClient';
+import { fakeApi } from '@/test/fakeApi';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 import { useArchiveAccount } from './accounts';
 import { useArchiveCategory, useReorderCategories } from './categories';
@@ -14,13 +15,8 @@ import { useRemoveMember, useRevokeInvitation } from './org';
 import { useArchiveTag, useCreateTag } from './tags';
 import type { ReactNode } from 'react';
 
-vi.mock('@/lib/queryClient', async (importOriginal) => {
-  const fail = () => Promise.reject(new Error('made-up failure'));
-  return {
-    ...(await importOriginal<Record<string, unknown>>()),
-    apiFetch: fail,
-    apiSend: fail,
-  };
+beforeEach(() => {
+  fakeApi.answer = () => Promise.reject(new Error('made-up failure'));
 });
 
 const wrapper = ({ children }: { children: ReactNode }) => (

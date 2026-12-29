@@ -5,23 +5,22 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionRow } from '@ploutizo/validators';
 import { DEFAULT_SUBMIT_ERROR_MESSAGE } from '@/lib/forms/useEntityForm';
-import { mockAccount, mockTransactionRow } from '@/test/overlayFixtures';
-import { fakeListApi } from '@/test/fakeListApi';
+import {
+  mockAccount,
+  mockCategory,
+  mockMember,
+  mockTransactionRow,
+} from '@/test/overlayFixtures';
+import { fakeApi } from '@/test/fakeApi';
+import type { ApiAnswer } from '@/test/fakeApi';
 import { TransactionForm } from './TransactionForm';
 
 const ACCOUNT_ID = '123e4567-e89b-12d3-a456-426614174000';
 const CATEGORY_ID = '123e4567-e89b-12d3-a456-426614174001';
 const MEMBER_ID = '123e4567-e89b-12d3-a456-426614174002';
 
-const { apiSend, toast } = vi.hoisted(() => ({
-  apiSend: vi.fn<(path: string, options: RequestInit) => Promise<void>>(),
+const { toast } = vi.hoisted(() => ({
   toast: { success: vi.fn(), error: vi.fn() },
-}));
-
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
-  apiSend,
 }));
 vi.mock('@ploutizo/ui/components/sonner-api', () => ({ toast }));
 
@@ -73,16 +72,24 @@ const confirmDelete = async (user: ReturnType<typeof userEvent.setup>) => {
   );
 };
 
+/** Answers each save or delete; reads come from the lists. */
+const send = vi.fn<ApiAnswer>();
+
 describe('TransactionForm when a request fails', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    apiSend.mockReset();
-    fakeListApi.failing.clear();
-    fakeListApi.lists = {
+    send.mockReset();
+    fakeApi.answer = (request) =>
+      request.method === 'GET'
+        ? fakeApi.answerFromLists(request)
+        : send(request);
+    fakeApi.failing.clear();
+    fakeApi.lists = {
       '/api/accounts': [{ ...mockAccount(), id: ACCOUNT_ID }],
-      '/api/categories': [{ id: CATEGORY_ID, name: 'Dining' }],
+      '/api/categories': [{ ...mockCategory(), id: CATEGORY_ID }],
       '/api/households/members': [
         {
+          ...mockMember(),
           id: MEMBER_ID,
           email: 'ada@example.com',
           firstName: 'Ada',
@@ -96,7 +103,7 @@ describe('TransactionForm when a request fails', () => {
 
   it('says once that a new transaction was not saved, and keeps it', async () => {
     const user = userEvent.setup();
-    apiSend.mockRejectedValue(new Error('offline'));
+    send.mockRejectedValue(new TypeError('offline'));
     const { onClose } = renderForm(null);
 
     await user.type(await screen.findByLabelText('Description'), 'Lunch');
@@ -109,9 +116,8 @@ describe('TransactionForm when a request fails', () => {
     await user.click(save);
 
     await expectOneMessageBesideSave(save, DEFAULT_SUBMIT_ERROR_MESSAGE);
-    expect(apiSend).toHaveBeenCalledExactlyOnceWith(
-      '/api/transactions',
-      expect.objectContaining({ method: 'POST' })
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ method: 'POST', path: '/api/transactions' })
     );
     expect(screen.getByLabelText('Description')).toHaveValue('Lunch');
     expect(onClose).not.toHaveBeenCalled();
@@ -119,7 +125,7 @@ describe('TransactionForm when a request fails', () => {
 
   it('says a change was not saved, and clears it when the next save starts', async () => {
     const user = userEvent.setup();
-    apiSend.mockRejectedValueOnce(new Error('offline'));
+    send.mockRejectedValueOnce(new TypeError('offline'));
     const { onClose } = renderForm(transaction);
 
     await user.type(await screen.findByLabelText('Description'), ' beans');
@@ -130,13 +136,13 @@ describe('TransactionForm when a request fails', () => {
     expect(screen.getByLabelText('Description')).toHaveValue('Coffee beans');
 
     let finishSave = () => {};
-    apiSend.mockReturnValueOnce(
+    send.mockReturnValueOnce(
       new Promise<void>((resolve) => {
         finishSave = resolve;
       })
     );
     await user.click(save);
-    await waitFor(() => expect(apiSend).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     finishSave();
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -144,7 +150,7 @@ describe('TransactionForm when a request fails', () => {
 
   it('says a delete failed, and clears it when the next delete starts', async () => {
     const user = userEvent.setup();
-    apiSend.mockRejectedValueOnce(new Error('offline'));
+    send.mockRejectedValueOnce(new TypeError('offline'));
     const { onClose } = renderForm(transaction);
 
     await screen.findByLabelText('Description');
@@ -156,7 +162,7 @@ describe('TransactionForm when a request fails', () => {
     );
     expect(onClose).not.toHaveBeenCalled();
 
-    apiSend.mockResolvedValueOnce();
+    send.mockResolvedValueOnce(undefined);
     await confirmDelete(user);
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

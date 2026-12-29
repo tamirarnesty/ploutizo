@@ -56,13 +56,6 @@ import {
 // Off stands for a page whose queries the browser still has to load.
 const routeLoader = { runs: false };
 
-vi.mock('@clerk/tanstack-react-start/server', () => ({
-  auth: () =>
-    Promise.resolve({
-      getToken: () => Promise.resolve('test-household-bearer'),
-    }),
-}));
-
 const SETTLEMENTS_PATH = '/api/settlements';
 const MEMBERS_PATH = '/api/households/members';
 const OVERVIEW_PATH = '/api/dashboard/overview';

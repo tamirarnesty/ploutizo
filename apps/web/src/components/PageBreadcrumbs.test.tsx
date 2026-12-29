@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PageBreadcrumbs } from './PageBreadcrumbs';
+import type * as TanstackRouterModule from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 const matchesMock = vi.hoisted(() => ({
@@ -8,7 +9,7 @@ const matchesMock = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
+  const actual = await importOriginal<typeof TanstackRouterModule>();
   return {
     ...actual,
     useMatches: () => matchesMock.current,

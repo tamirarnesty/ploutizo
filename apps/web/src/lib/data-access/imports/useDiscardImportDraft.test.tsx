@@ -1,13 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import '@/test/fakeApi';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 import { releaseImportDraftSession } from './releaseImportDraftSession';
 import { useDiscardImportDraft } from './useDiscardImportDraft';
-
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  apiSend: vi.fn().mockResolvedValue(undefined),
-}));
 
 vi.mock('./releaseImportDraftSession', () => ({
   releaseImportDraftSession: vi.fn(),

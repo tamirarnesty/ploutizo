@@ -9,14 +9,14 @@ import {
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
-import { mockAccount } from '@/test/overlayFixtures';
-import { fakeListApi } from '@/test/fakeListApi';
+import {
+  mockAccount,
+  mockCategory,
+  mockMember,
+  mockTag,
+} from '@/test/overlayFixtures';
+import { fakeApi } from '@/test/fakeApi';
 import { Transactions } from './Transactions';
-
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
-}));
 
 vi.mock('./TransactionsTable', () => ({ TransactionsTable: () => null }));
 
@@ -68,12 +68,13 @@ const renderPage = () =>
 describe('Transactions filters when a list fails to load', () => {
   beforeEach(() => {
     resetRouterMocks();
-    fakeListApi.failing.clear();
-    fakeListApi.lists = {
+    fakeApi.failing.clear();
+    fakeApi.lists = {
       '/api/accounts': [mockAccount()],
-      '/api/categories': [{ id: 'cat_1', name: 'Dining' }],
+      '/api/categories': [mockCategory()],
       '/api/households/members': [
         {
+          ...mockMember(),
           id: 'member_1',
           email: 'tamir@example.com',
           firstName: 'Tamir',
@@ -81,7 +82,7 @@ describe('Transactions filters when a list fails to load', () => {
           imageUrl: null,
         },
       ],
-      '/api/tags': [{ id: 'tag_1', name: 'Holiday' }],
+      '/api/tags': [mockTag()],
     };
   });
 
@@ -89,7 +90,7 @@ describe('Transactions filters when a list fails to load', () => {
     'says the $label failed in their menu, and a retry loads them there',
     async ({ path, label, all, option, fixed }) => {
       const user = userEvent.setup();
-      fakeListApi.failing.add(path);
+      fakeApi.failing.add(path);
       renderPage();
 
       await user.click(screen.getByRole('button', { name: all }));
@@ -103,7 +104,7 @@ describe('Transactions filters when a list fails to load', () => {
         ).toBeInTheDocument();
       }
 
-      fakeListApi.failing.clear();
+      fakeApi.failing.clear();
       await user.click(
         within(menu).getByRole('menuitem', {
           name: `Couldn't load ${label}. Try again`,
@@ -123,7 +124,7 @@ describe('Transactions filters when a list fails to load', () => {
     'says the $label failed in the filter sheet, and a retry loads them there',
     async ({ path, label, title, option }) => {
       const user = userEvent.setup();
-      fakeListApi.failing.add(path);
+      fakeApi.failing.add(path);
       renderPage();
 
       await user.click(screen.getByRole('button', { name: 'Filters' }));
@@ -135,7 +136,7 @@ describe('Transactions filters when a list fails to load', () => {
         await within(sheet).findByText(`Couldn't load ${label}`)
       ).toBeInTheDocument();
 
-      fakeListApi.failing.clear();
+      fakeApi.failing.clear();
       await user.click(
         within(sheet).getByRole('button', {
           name: `Try again to load ${label}`,
@@ -155,7 +156,7 @@ describe('Transactions filters when a list fails to load', () => {
 
   it('keeps the arrow keys working after a retry from the keyboard', async () => {
     const user = userEvent.setup();
-    fakeListApi.failing.add('/api/categories');
+    fakeApi.failing.add('/api/categories');
     renderPage();
 
     await user.click(screen.getByRole('button', { name: 'All categories' }));
@@ -165,7 +166,7 @@ describe('Transactions filters when a list fails to load', () => {
     await user.keyboard('{End}');
     expect(retry).toHaveFocus();
 
-    fakeListApi.failing.clear();
+    fakeApi.failing.clear();
     await user.keyboard('{Enter}');
     const dining = await screen.findByRole('menuitemcheckbox', {
       name: 'Dining',
@@ -180,7 +181,7 @@ describe('Transactions filters when a list fails to load', () => {
 
   it("keeps the menu's message and focus through a failed retry", async () => {
     const user = userEvent.setup();
-    fakeListApi.failing.add('/api/categories');
+    fakeApi.failing.add('/api/categories');
     renderPage();
 
     await user.click(screen.getByRole('button', { name: 'All categories' }));
@@ -202,7 +203,7 @@ describe('Transactions filters when a list fails to load', () => {
     'focuses the first of the $label in the filter sheet, and drops a double tap',
     async ({ path, label, title, option }) => {
       const user = userEvent.setup();
-      fakeListApi.failing.add(path);
+      fakeApi.failing.add(path);
       renderPage();
 
       await user.click(screen.getByRole('button', { name: 'Filters' }));
@@ -217,7 +218,7 @@ describe('Transactions filters when a list fails to load', () => {
         new DOMRect(0, 100, 300, 40)
       );
 
-      fakeListApi.failing.clear();
+      fakeApi.failing.clear();
       await user.click(retry);
       const first = await within(sheet).findByRole('button', {
         name: new RegExp(`${option}$`),
@@ -237,8 +238,8 @@ describe('Transactions filters when a list fails to load', () => {
     'focuses $fixed in the filter sheet when a retry finds an empty list',
     async ({ path, title, fixed }) => {
       const user = userEvent.setup();
-      fakeListApi.lists[path] = [];
-      fakeListApi.failing.add(path);
+      fakeApi.lists[path] = [];
+      fakeApi.failing.add(path);
       renderPage();
 
       await user.click(screen.getByRole('button', { name: 'Filters' }));
@@ -246,7 +247,7 @@ describe('Transactions filters when a list fails to load', () => {
       await user.click(
         within(sheet).getByRole('button', { name: new RegExp(`^${title}`) })
       );
-      fakeListApi.failing.clear();
+      fakeApi.failing.clear();
       await user.click(
         await within(sheet).findByRole('button', { name: /^Try again/ })
       );
@@ -259,7 +260,7 @@ describe('Transactions filters when a list fails to load', () => {
 
   it('names a set filter as failed, and leaves the other filters alone', async () => {
     routerMocks.search = { categoryId: 'cat_1', accountId: 'acct-checking' };
-    fakeListApi.failing.add('/api/categories');
+    fakeApi.failing.add('/api/categories');
     renderPage();
 
     expect(
@@ -275,7 +276,7 @@ describe('Transactions filters when a list fails to load', () => {
 
   it('keeps an empty list looking empty', async () => {
     const user = userEvent.setup();
-    fakeListApi.lists = {};
+    fakeApi.lists = {};
     renderPage();
 
     await user.click(screen.getByRole('button', { name: 'All categories' }));

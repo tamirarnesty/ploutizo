@@ -3,25 +3,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeListApi } from '@/test/fakeListApi';
-import { mockAccount } from '@/test/overlayFixtures';
+import { fakeApi } from '@/test/fakeApi';
+import { mockAccount, mockMember } from '@/test/overlayFixtures';
 import { TransactionForm } from './TransactionForm';
 
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
-}));
-
 const member = (id: string, firstName: string) => ({
+  ...mockMember(),
   id,
   firstName,
   lastName: null,
   email: `${firstName}@example.com`,
-  imageUrl: null,
   externalId: `user_${id}`,
-  orgId: 'org-1',
-  role: 'member',
-  joinedAt: '2026-01-01T00:00:00.000Z',
 });
 
 const submitEmpty = async () => {
@@ -43,8 +35,8 @@ const submitEmpty = async () => {
 
 describe('TransactionForm submitted empty', () => {
   beforeEach(() => {
-    fakeListApi.failing.clear();
-    Object.assign(fakeListApi.lists, {
+    fakeApi.failing.clear();
+    Object.assign(fakeApi.lists, {
       '/api/accounts': [mockAccount()],
       '/api/categories': [],
       '/api/households/members': [member('m-1', 'Ada'), member('m-2', 'Alan')],

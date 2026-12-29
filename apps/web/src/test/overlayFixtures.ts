@@ -1,7 +1,11 @@
 import type {
   Account,
+  Category,
+  MerchantRule,
+  OrgMember,
   SettlementAccountRow,
   SettlementStatus,
+  Tag,
   TransactionRow,
 } from '@ploutizo/validators';
 
@@ -87,4 +91,48 @@ export const mockTransactionRow = (): TransactionRow => ({
   updatedAt: '2026-06-01T00:00:00.000Z',
   assignees: [],
   tags: [],
+});
+
+export const mockCategory = (): Category => ({
+  id: 'cat_1',
+  orgId: 'org-1',
+  name: 'Dining',
+  icon: null,
+  colour: 'red-500',
+  sortOrder: 0,
+  archivedAt: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+});
+
+export const mockTag = (): Tag => ({
+  id: 'tag_1',
+  orgId: 'org-1',
+  name: 'Holiday',
+  colour: null,
+  archivedAt: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+});
+
+export const mockMember = (): OrgMember => ({
+  id: 'member_1',
+  orgId: 'org-1',
+  role: 'admin',
+  joinedAt: '2026-01-01T00:00:00.000Z',
+  externalId: 'user_1',
+  email: 'ada@example.com',
+  firstName: 'Ada',
+  lastName: 'Lovelace',
+  imageUrl: null,
+});
+
+export const mockMerchantRule = (): MerchantRule => ({
+  id: 'rule_1',
+  orgId: 'org-1',
+  pattern: 'LOBLAWS',
+  matchType: 'contains',
+  renameTo: null,
+  categoryId: null,
+  assigneeId: null,
+  priority: 0,
+  createdAt: '2026-01-01T00:00:00.000Z',
 });

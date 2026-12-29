@@ -6,23 +6,22 @@ import { Toaster } from '@ploutizo/ui/components/sonner';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
 import { resetRouterMocks } from '@/test/mockTanstackRouter';
+import { fakeApi } from '@/test/fakeApi';
+import type { ApiAnswer } from '@/test/fakeApi';
 import { mockTransactionRow } from '@/test/overlayFixtures';
 import { getQueryClient } from '@/lib/queryClient';
 import { Transactions } from './Transactions';
 
-const server = vi.hoisted(() => ({
+const server = {
   deleted: new Set<string>(),
   failing: new Set<string>(),
   calls: [] as string[],
   answer: () => Promise.resolve(),
-}));
+};
 
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  apiFetch: (path: string) => {
-    if (!path.startsWith('/api/transactions')) {
-      return Promise.resolve({ data: [] });
-    }
+const respond: ApiAnswer = async ({ method, path }) => {
+  if (method === 'GET') {
+    if (!path.startsWith('/api/transactions')) return { data: [] };
     const data = ['Coffee', 'Lunch']
       .map((description) => ({
         ...mockTransactionRow(),
@@ -30,17 +29,15 @@ vi.mock('@/lib/queryClient', async (importOriginal) => ({
         description,
       }))
       .filter((row) => !server.deleted.has(row.id));
-    return Promise.resolve({ data, total: data.length, page: 1, limit: 25 });
-  },
-  apiSend: async (path: string, options: { method: string }) => {
-    server.calls.push(`${options.method} ${path}`);
-    await server.answer();
-    if (server.failing.has(options.method)) throw new Error('made-up failure');
-    const id = path.split('/')[3];
-    if (options.method === 'DELETE') server.deleted.add(id);
-    else server.deleted.delete(id);
-  },
-}));
+    return { data, total: data.length, page: 1, limit: 25 };
+  }
+  server.calls.push(`${method} ${path}`);
+  await server.answer();
+  if (server.failing.has(method)) throw new Error('made-up failure');
+  const id = path.split('/')[3];
+  if (method === 'DELETE') server.deleted.add(id);
+  else server.deleted.delete(id);
+};
 
 const renderPage = () =>
   render(
@@ -81,6 +78,7 @@ describe('Deleting from the transactions table', () => {
     server.failing.clear();
     server.calls = [];
     server.answer = () => Promise.resolve();
+    fakeApi.answer = respond;
   });
   afterEach(() => {
     toast.dismiss();

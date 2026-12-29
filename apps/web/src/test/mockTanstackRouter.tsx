@@ -1,7 +1,8 @@
 import { vi } from 'vitest';
+import type * as TanstackRouterModule from '@tanstack/react-router';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
+  const actual = await importOriginal<typeof TanstackRouterModule>();
   const { tanstackRouterMock, useRouterMock } =
     await import('./tanstackRouterMocks');
   return {

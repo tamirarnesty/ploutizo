@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeListApi } from '@/test/fakeListApi';
+import { fakeApi } from '@/test/fakeApi';
+import { mockCategory, mockMember, mockTag } from '@/test/overlayFixtures';
 import { CategorySelect } from '@/components/categories/CategorySelect';
 import { MemberToggleGroup } from '@/components/members/MemberToggleGroup';
 import { TransactionTagPicker } from '@/components/transactions/TransactionTagPicker';
@@ -11,11 +12,6 @@ import { useGetCategories } from '@/lib/data-access/categories';
 import { useGetHouseholdMembers } from '@/lib/data-access/household';
 import { getListStatus } from '@/lib/data-access/listStatus';
 import { ListLoadError } from './ListLoadError';
-
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
-}));
 
 const onMembersChange = vi.fn();
 
@@ -95,11 +91,12 @@ const placeMessage = (button: HTMLElement) => {
 describe('ListLoadError', () => {
   beforeEach(() => {
     onMembersChange.mockClear();
-    fakeListApi.failing.clear();
-    fakeListApi.lists = {
-      '/api/categories': [{ id: 'cat_1', name: 'Dining' }],
+    fakeApi.failing.clear();
+    fakeApi.lists = {
+      '/api/categories': [mockCategory()],
       '/api/households/members': [
         {
+          ...mockMember(),
           id: 'member_1',
           email: 'ada@example.com',
           firstName: 'Ada',
@@ -107,7 +104,7 @@ describe('ListLoadError', () => {
           imageUrl: null,
         },
       ],
-      '/api/tags': [{ id: 'tag_1', name: 'Holiday', archivedAt: null }],
+      '/api/tags': [mockTag()],
     };
   });
 
@@ -115,7 +112,7 @@ describe('ListLoadError', () => {
     'keeps the $label message, button and focus through a failed retry, then focuses the control',
     async ({ path, label, Control, control }) => {
       const user = userEvent.setup();
-      fakeListApi.failing.add(path);
+      fakeApi.failing.add(path);
       renderWithQueries(<Control />);
 
       const button = await retryButton(label);
@@ -133,7 +130,7 @@ describe('ListLoadError', () => {
       expect(message).toBeInTheDocument();
       expect(button).toHaveFocus();
 
-      fakeListApi.failing.clear();
+      fakeApi.failing.clear();
       await user.click(button);
       const loaded = await control();
       expect(message).not.toBeInTheDocument();
@@ -143,7 +140,7 @@ describe('ListLoadError', () => {
 
   it('leaves the focus alone when the member has moved on', async () => {
     const user = userEvent.setup();
-    fakeListApi.failing.add('/api/categories');
+    fakeApi.failing.add('/api/categories');
     renderWithQueries(
       <>
         <Categories />
@@ -152,7 +149,7 @@ describe('ListLoadError', () => {
     );
 
     const button = await retryButton('categories');
-    fakeListApi.failing.clear();
+    fakeApi.failing.clear();
     await user.click(button);
     await user.click(screen.getByLabelText('Description'));
     await screen.findByRole('combobox', { name: 'Category' });
@@ -182,12 +179,12 @@ describe('ListLoadError', () => {
 
   it('drops a second tap where the message was, and takes a later one', async () => {
     const user = userEvent.setup();
-    fakeListApi.failing.add('/api/households/members');
+    fakeApi.failing.add('/api/households/members');
     renderWithQueries(<Members />);
 
     const button = await retryButton('members');
     placeMessage(button);
-    fakeListApi.failing.clear();
+    fakeApi.failing.clear();
     await user.click(button);
     const member = await screen.findByRole('button', { name: 'Ada Lovelace' });
     await waitFor(() => expect(member).toHaveFocus());
@@ -203,7 +200,7 @@ describe('ListLoadError', () => {
   });
 
   it('announces each failed list once, however often it shows', async () => {
-    fakeListApi.failing.add('/api/categories').add('/api/tags');
+    fakeApi.failing.add('/api/categories').add('/api/tags');
     renderWithQueries(
       <>
         <Categories />

@@ -6,24 +6,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Dialog, DialogContent } from '@ploutizo/ui/components/dialog';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import type { DatePickerProps } from '@ploutizo/ui/components/date-picker';
-import { fakeListApi, fetchFakeList } from '@/test/fakeListApi';
+import { fakeApi } from '@/test/fakeApi';
+import type { ApiAnswer } from '@/test/fakeApi';
 import { mockAccount, mockSettlementAccount } from '@/test/overlayFixtures';
 import { SettleDialogForm } from './SettleDialogForm';
 
-const api = vi.hoisted(() => ({
-  send: vi.fn<(path: string, init: { body: string }) => Promise<void>>(),
+const api = {
+  /** Answers each settlement the form records. */
+  send: vi.fn<ApiAnswer>(),
   /** Lists answer once this settles, so a test can keep them loading. */
   hold: Promise.resolve(),
-}));
+};
 
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  apiFetch: async (path: string) => {
-    await api.hold;
-    return fetchFakeList(path);
-  },
-  apiSend: api.send,
-}));
+const respond: ApiAnswer = async (request) => {
+  if (request.method !== 'GET') return api.send(request);
+  await api.hold;
+  return fakeApi.answerFromLists(request);
+};
 
 // The calendar won't stay open over a dialog in jsdom. Choosing the chosen day
 // again clears the date, which is all this needs.
@@ -85,9 +84,10 @@ const waitForAccount = () =>
 
 describe('SettleDialogForm', () => {
   beforeEach(() => {
-    fakeListApi.failing.clear();
-    fakeListApi.lists = { '/api/accounts': [mockAccount()] };
-    api.send.mockReset().mockResolvedValue();
+    fakeApi.failing.clear();
+    fakeApi.lists = { '/api/accounts': [mockAccount()] };
+    api.send.mockReset().mockResolvedValue(undefined);
+    fakeApi.answer = respond;
     api.hold = Promise.resolve();
     vi.spyOn(toast, 'error');
   });
@@ -103,7 +103,7 @@ describe('SettleDialogForm', () => {
   });
 
   it('refuses to settle when accounts failed, and settles once a retry loads them', async () => {
-    fakeListApi.failing.add('/api/accounts');
+    fakeApi.failing.add('/api/accounts');
     const { user, onClose } = renderForm();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -117,7 +117,7 @@ describe('SettleDialogForm', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(screen.queryByText(/Choose the account/)).not.toBeInTheDocument();
 
-    fakeListApi.failing.clear();
+    fakeApi.failing.clear();
     await user.click(
       screen.getByRole('button', { name: 'Try again to load accounts' })
     );
@@ -130,7 +130,7 @@ describe('SettleDialogForm', () => {
 
     await user.click(settleButton());
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(JSON.parse(api.send.mock.calls[0][1].body)).toMatchObject({
+    expect(api.send.mock.calls[0][0].body).toMatchObject({
       counterpartAccountId: 'acct-checking',
       notes: 'Groceries',
     });
@@ -154,7 +154,7 @@ describe('SettleDialogForm', () => {
 
   it('says so when the household has no account to pay from', async () => {
     // The card being settled can't pay for itself.
-    fakeListApi.lists['/api/accounts'] = [
+    fakeApi.lists['/api/accounts'] = [
       { ...mockAccount(), id: 'acct-1', type: 'credit_card' },
     ];
     const { user } = renderForm();

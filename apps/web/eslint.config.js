@@ -72,9 +72,12 @@ export default [
         'never',
         { ignorePackages: true, pattern: { gen: 'always', server: 'always' } },
       ],
-      // Namespace imports hide which names a file uses. Import the names, or
-      // type a module with `typeof import('./module')`.
-      'import/no-namespace': 'error',
+      // Namespace imports hide which names a file uses: import the names. To
+      // fake the API in a test, import `@/test/fakeApi`; to replace part of
+      // another module, `vi.mock(import('./module'), …)` types `importOriginal`.
+      // The router is exempt until its tests render under a memory router
+      // rather than mocking the module, whose generic hooks no fake satisfies.
+      'import/no-namespace': ['error', { ignore: ['@tanstack/react-router'] }],
       // Enforce T[] over Array<T>
       '@typescript-eslint/array-type': ['error', { default: 'array' }],
       // Enforce import order: 1) third-party 2) @ploutizo/* workspace 3) @/ absolute 4) relative
