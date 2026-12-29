@@ -56,7 +56,7 @@ export const ImportRowStatusIcon = memo(() => {
   const persistFailed = useImportReviewAutosaveRowFailed(draftId, rowId);
   const evaluation = useImportDraftRowEvaluation(rowId);
   const tooltip = persistFailed
-    ? 'Could not save this row. Select Retry in the save error notification.'
+    ? "Couldn't save this row. Select Try again in the save error notification."
     : getImportRowStatusTooltip(row, evaluation?.blockers, evaluation?.match);
 
   return (

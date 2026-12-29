@@ -62,18 +62,21 @@ describe('useImportReviewAutosaveFailureToast', () => {
 
     expect(toastError).toHaveBeenCalledTimes(1);
     expect(toastError).toHaveBeenCalledWith(
-      'Could not save changes. Check your connection and retry.',
+      "Couldn't save changes. Check your connection and try again.",
       {
         id: IMPORT_REVIEW_AUTOSAVE_FAILED_TOAST_ID,
         duration: Infinity,
+        closeButton: true,
         action: {
-          label: 'Retry',
+          label: 'Try again',
           onClick: expect.any(Function) as () => void,
         },
       }
     );
 
-    toastError.mock.calls[0]?.[1]?.action?.onClick();
+    toastError.mock.calls[0]?.[1]?.action?.onClick({
+      preventDefault() {},
+    });
     expect(retryAutosave).toHaveBeenCalledTimes(1);
 
     act(() => setStatus('failed'));

@@ -156,20 +156,23 @@ describe('useFinalizeImportDraft', () => {
       "Couldn't confirm the import finished.",
       {
         id: 'import-finalize:draft_1',
-        description: "Retry is safe — a finished import won't be duplicated.",
-        action: expect.objectContaining({ label: 'Retry' }),
+        description:
+          "Trying again is safe. A finished import won't be duplicated.",
+        duration: Infinity,
+        closeButton: true,
+        action: expect.objectContaining({ label: 'Try again' }),
       }
     );
 
     const retryAction = toastMocks.error.mock.calls[0]?.[1]?.action as {
-      onClick?: () => void;
+      onClick?: (event: { preventDefault: () => void }) => void;
     };
 
     unmount();
     vi.mocked(fetchFinalizeImportDraft).mockResolvedValue(completedResult);
 
     act(() => {
-      retryAction.onClick?.();
+      retryAction.onClick?.({ preventDefault() {} });
     });
 
     await waitFor(() => {
@@ -201,11 +204,11 @@ describe('useFinalizeImportDraft', () => {
     });
 
     const retryAction = toastMocks.error.mock.calls[0]?.[1]?.action as {
-      onClick?: () => void;
+      onClick?: (event: { preventDefault: () => void }) => void;
     };
 
     act(() => {
-      retryAction.onClick?.();
+      retryAction.onClick?.({ preventDefault() {} });
     });
 
     expect(onUncertainFailureRetry).toHaveBeenCalledTimes(1);

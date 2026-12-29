@@ -6,6 +6,7 @@ import type { ImportCompletedResult } from '@ploutizo/validators';
 import type { ImportOutcomeCounts } from '@ploutizo/types';
 import { invalidateSpendQueries } from '@/lib/data-access/invalidateSpendQueries';
 import type { ApiErrorBody, ApiResponseContractError } from '@/lib/queryClient';
+import { showFailureToast } from '@/lib/showFailureToast';
 import { cancelImportDraftQueryFetches } from './cancelImportDraftQueryFetches';
 import { fetchFinalizeImportDraft } from './fetchFinalizeImportDraft';
 import { classifyImportFinalizeError } from './importFinalizeOutcome';
@@ -101,19 +102,17 @@ export const useFinalizeImportDraft = (
         return;
       }
 
-      toast.error("Couldn't confirm the import finished.", {
+      showFailureToast("Couldn't confirm the import finished.", {
         id: toastId,
-        description: "Retry is safe — a finished import won't be duplicated.",
-        action: {
-          label: 'Retry',
-          onClick: () => {
-            const retry = uncertainFailureRetryRef.current;
-            if (retry) {
-              retry();
-              return;
-            }
-            mutation.mutate(variables);
-          },
+        description:
+          "Trying again is safe. A finished import won't be duplicated.",
+        onRetry: () => {
+          const retry = uncertainFailureRetryRef.current;
+          if (retry) {
+            retry();
+            return;
+          }
+          mutation.mutate(variables);
         },
       });
     },

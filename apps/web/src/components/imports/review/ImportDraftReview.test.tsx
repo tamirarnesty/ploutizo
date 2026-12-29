@@ -43,7 +43,13 @@ describe('ImportDraftReview', () => {
 
     await waitFor(() => {
       expect(reviewToast.error).toHaveBeenCalledWith(
-        'Select at least one row to continue.'
+        'Select at least one row to continue.',
+        {
+          id: 'Select at least one row to continue.',
+          action: undefined,
+          duration: Infinity,
+          closeButton: true,
+        }
       );
     });
   });
@@ -291,7 +297,12 @@ describe('ImportDraftReview', () => {
       </ReviewTestProviders>
     );
 
-    expect(reviewToast.error).toHaveBeenCalledWith('Choose a category.');
+    expect(reviewToast.error).toHaveBeenCalledWith('Choose a category.', {
+      id: 'Choose a category.',
+      action: undefined,
+      duration: Infinity,
+      closeButton: true,
+    });
     expect(screen.getByText('Fix these import issues')).toBeInTheDocument();
     const grid = screen.getByRole('table');
     const bodyRows = within(grid).getAllByRole('row').slice(1);

@@ -37,6 +37,7 @@ import {
   useImportDiscardInProgressDraft,
 } from '@/lib/data-access/imports';
 import { setImportFinalizePreviewSession } from '@/lib/data-access/imports/importFinalizePreviewSession';
+import { showFailureToast } from '@/lib/showFailureToast';
 import { importFinalizeMutationKey } from '@/lib/data-access/imports/queryKeys';
 import { useContinueImportDraft } from '@/lib/data-access/imports/useContinueImportDraft';
 import { useGetAccounts } from '@/lib/data-access/accounts';
@@ -169,7 +170,7 @@ const ImportDraftReviewContent = ({
     const rowIds = resolveImportContinueRowIds(draftId, rows);
     const noneSelected = getImportReviewContinueBlockerReason(continueRows);
     if (noneSelected) {
-      toast.error(formatImportReviewContinueBlocker(noneSelected));
+      showFailureToast(formatImportReviewContinueBlocker(noneSelected));
       return;
     }
     try {
@@ -187,7 +188,7 @@ const ImportDraftReviewContent = ({
       if (failures.length > 0) {
         presentImportRequirementIssues(failures);
       } else {
-        toast.error(getImportContinueGateMessage(error));
+        showFailureToast(getImportContinueGateMessage(error));
       }
     }
   }, [

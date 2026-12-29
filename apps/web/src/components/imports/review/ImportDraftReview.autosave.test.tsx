@@ -226,7 +226,13 @@ describe('ImportDraftReview autosave and continue', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
     expect(reviewToast.error).toHaveBeenCalledWith(
-      "Lower the refund amount so linked refunds don't exceed the expense."
+      "Lower the refund amount so linked refunds don't exceed the expense.",
+      {
+        id: "Lower the refund amount so linked refunds don't exceed the expense.",
+        action: undefined,
+        duration: Infinity,
+        closeButton: true,
+      }
     );
     expect(screen.getByText('Fix these import issues')).toBeInTheDocument();
     expect(

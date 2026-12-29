@@ -39,6 +39,7 @@ export default [
       'ploutizo/require-disable-reason': 'error',
       'ploutizo/no-import-then-export': 'error',
       'ploutizo/no-html-entities': 'error',
+      'ploutizo/no-direct-error-toast': 'error',
       'ploutizo/no-raw-controls': 'error',
       'ploutizo/no-inline-colours': 'error',
       'no-restricted-globals': [
@@ -239,6 +240,13 @@ export default [
       parserOptions: {
         project: './tsconfig.sw.json',
       },
+    },
+  },
+  {
+    // The one place that shows a failure toast.
+    files: ['src/lib/showFailureToast.ts'],
+    rules: {
+      'ploutizo/no-direct-error-toast': 'off',
     },
   },
   {
