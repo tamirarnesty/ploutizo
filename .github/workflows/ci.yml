@@ -36,6 +36,7 @@ jobs:
           require-lockfile: true
 
       - name: Restore task cache
+        if: false
         uses: actions/cache@v5
         with:
           path: .turbo/cache
@@ -57,6 +58,7 @@ jobs:
         with: *setup
 
       - name: Restore task cache
+        if: false
         uses: actions/cache@v5
         with:
           path: .turbo/cache
@@ -92,6 +94,7 @@ jobs:
         with: *setup
 
       - name: Restore task cache
+        if: false
         uses: actions/cache@v5
         with:
           path: .turbo/cache
@@ -138,7 +141,7 @@ jobs:
         with: *setup
 
       - name: Restore task cache
-        if: matrix.app == 'prod'
+        if: false
         uses: actions/cache@v5
         with:
           path: .turbo/cache
