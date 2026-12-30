@@ -10,9 +10,12 @@ runs:
       shell: bash
       run: |
         # The Neon driver only supports cleartext password login.
+        date +%T.%N
         sudo sed -i -E 's/(scram-sha-256|md5)$/password/' /etc/postgresql/*/main/pg_hba.conf
         sudo systemctl start postgresql.service
+        date +%T.%N
         until pg_isready -qh 127.0.0.1; do sleep .2; done
+        date +%T.%N
         sudo -u postgres psql -q \
           -c "CREATE ROLE ploutizo LOGIN SUPERUSER PASSWORD 'ploutizo'" \
           -c "CREATE DATABASE ploutizo OWNER ploutizo"

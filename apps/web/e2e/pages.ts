@@ -48,18 +48,32 @@ export const openPage = async (
   page: Page,
   { path, content }: Pick<PageCase, 'path' | 'content'>
 ) => {
+  // PROFILE (temporary)
+  let last = Date.now();
+  const steps: string[] = [];
+  const mark = (name: string) => {
+    steps.push(`${name}=${Date.now() - last}`);
+    last = Date.now();
+  };
   const response = await page.goto(path);
+  mark('goto');
   await expect(content.first()).toBeVisible();
+  mark('visible');
   await expect(
     page.locator('main [data-slot=skeleton], main [aria-busy=true]')
   ).toHaveCount(0);
+  mark('skeletons');
   await clerk.loaded({ page });
+  mark('clerk');
   await expect(page, 'the page redirected').toHaveURL(
     (url) => url.pathname === path
   );
   await settlePaint(page);
+  mark('paint');
   // Data that fails after its retries replaces the page with an error screen.
   await expect(content.first()).toBeVisible();
+  mark('again');
+  console.log(`PROFILE open ${path} ${steps.join(' ')}`);
   return response;
 };
 
