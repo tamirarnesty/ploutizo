@@ -1,6 +1,5 @@
 import { clerk, clerkSetup } from '@clerk/testing/playwright';
 import { chromium, expect } from '@playwright/test';
-import { APP_PAGE_PATHS } from './pages';
 import { EMAIL } from './seed';
 import { openSeededHousehold } from './sign-in';
 import type { FullConfig } from '@playwright/test';
@@ -25,7 +24,6 @@ const signInAndDraft = async (config: FullConfig) => {
       (name) =>
         name.includes('layout') || name === 'hydration' || name === 'session'
     );
-  const warmPages = selected.includes('hydration');
 
   const t0 = Date.now();
   const browser = await chromium.launch();
@@ -62,33 +60,6 @@ const signInAndDraft = async (config: FullConfig) => {
 
   console.log(`PROFILE signed in and drafted ${Date.now() - t0}ms`);
   await page.context().storageState({ path: storageState as string });
-
-  if (warmPages && baseURL) {
-    const paths = [
-      ...APP_PAGE_PATHS,
-      '/sign-in',
-      '/sign-up',
-      ...(process.env.E2E_DRAFT_PATH ? [process.env.E2E_DRAFT_PATH] : []),
-    ];
-    // The development server compiles each route on first request. Four at a
-    // time matches Playwright's workers so compile is not serial in the tests.
-    const limit = 4;
-    for (let i = 0; i < paths.length; i += limit) {
-      await Promise.all(
-        paths.slice(i, i + limit).map(async (path) => {
-          const warmed = await browser.newPage({
-            baseURL,
-            serviceWorkers: 'block',
-            storageState: storageState as string,
-          });
-          const t = Date.now();
-          await warmed.goto(path);
-          console.log(`PROFILE warm ${path} ${Date.now() - t}ms`);
-          await warmed.close();
-        })
-      );
-    }
-  }
 
   console.log(`PROFILE global setup ${Date.now() - t0}ms`);
   await browser.close();
