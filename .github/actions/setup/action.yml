@@ -11,8 +11,6 @@ runs:
     - name: Setup pnpm, Node and dependencies
       uses: pnpm/setup@v3
       with:
-        cache: true
-        # Pull requests read main's store. Saving it from every job costs each
-        # one about 5 s after the job, so only main saves it.
-        save-cache: ${{ github.ref == 'refs/heads/main' }}
+        # pnpm downloads the packages faster than the store cache restores.
+        cache: false
         require-lockfile: true
