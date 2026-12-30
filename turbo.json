@@ -28,7 +28,12 @@
       "cache": false,
       "dependsOn": ["^format"]
     },
-    "format:check": {},
+    "format:check": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/ui/src/styles/globals.css"
+      ]
+    },
     "typecheck": {
       "dependsOn": ["transit"]
     },

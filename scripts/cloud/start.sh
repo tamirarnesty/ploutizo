@@ -27,6 +27,8 @@ done
 if [ "$1" = prod ]; then
   pnpm turbo build --filter=web >/tmp/ploutizo-build.log 2>&1 &
   build=$!
+  # A failed migration or seed must not leave the build writing its output.
+  trap 'kill "$build" 2>/dev/null || true' EXIT
 fi
 pg_isready -qh 127.0.0.1 || service postgresql start
 until pg_isready -qh 127.0.0.1; do sleep .3; done

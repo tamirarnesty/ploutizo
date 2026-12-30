@@ -7,10 +7,10 @@ on:
       - main
 
 concurrency:
-  group: ci-${{ github.ref }}
-  # A new push to a pull request replaces its running checks; every run on main
-  # finishes, so each merged commit keeps its own result.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A new push to a pull request replaces its running checks. Each commit on
+  # main has a group of its own, so it keeps its own result.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -28,10 +28,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      # Downloading the packages is as fast as restoring a cached store.
       - name: Setup pnpm, Node and dependencies
         uses: pnpm/setup@v3
-        with:
-          &setup # Downloading the packages is as fast as restoring a cached store.
+        with: &setup
           cache: false
           require-lockfile: true
 
