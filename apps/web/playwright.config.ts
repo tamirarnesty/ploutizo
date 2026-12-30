@@ -31,22 +31,21 @@ export default defineConfig({
   projects: [
     {
       name: 'session',
-      testMatch: [
-        'sign-in.spec.ts',
-        'session.spec.ts',
-        'top-bar.spec.ts',
-        'failed-save.spec.ts',
-      ],
-      // Most of these sign in as the same two members, and some make and delete
-      // a household. Clerk can open that household on another test's sign-in,
-      // which fails if it is deleted at that moment.
-      workers: 1,
+      testMatch: ['sign-in.spec.ts', 'session.spec.ts', 'top-bar.spec.ts'],
+      // These sign in as the two seeded members, and tests signed in as the same
+      // member never overlap (LOCK in seed.ts). Two workers keep the sign-ins
+      // within Clerk's limit per address.
+      workers: 2,
     },
     ...VIEWPORTS.map((viewport) => ({
       name: `layout-${viewport.width}`,
       testMatch: 'layout.pages.spec.ts',
       use: { viewport },
     })),
+    {
+      name: 'layout-failed-save',
+      testMatch: 'failed-save.spec.ts',
+    },
     ...[PHONE, DESKTOP].map((viewport) => ({
       name: `layout-chrome-${viewport.width}`,
       testMatch: 'layout.spec.ts',
