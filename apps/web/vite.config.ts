@@ -38,12 +38,6 @@ const config = defineConfig({
   optimizeDeps: {
     exclude: ['@clerk/ui'],
   },
-  server: {
-    // Hydration checks hit each route once; compile them as the server starts.
-    warmup: {
-      clientFiles: ['./src/routes/**/*.tsx'],
-    },
-  },
   resolve: {
     tsconfigPaths: true,
     alias: {

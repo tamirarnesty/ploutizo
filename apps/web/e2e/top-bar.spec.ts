@@ -1,11 +1,6 @@
 import { clerk } from '@clerk/testing/playwright';
 import { expect, test } from '@playwright/test';
-import {
-  MAX_SHIFT,
-  readLayoutShift,
-  recordLayoutShifts,
-  settlePaint,
-} from './layout-shift';
+import { MAX_SHIFT, readLayoutShift, recordLayoutShifts } from './layout-shift';
 import { EMAIL, HOUSEHOLD, SECOND_EMAIL } from './seed';
 import {
   householdButton,
@@ -152,7 +147,7 @@ test('a very long household name fits every width', async ({ page }) => {
         page.getByRole('button', { name: 'Account menu' })
       ).toBeInViewport({ ratio: 1 });
       await clerk.loaded({ page });
-      await settlePaint(page);
+      await page.waitForTimeout(1000);
       const { total, moved } = await readLayoutShift(page);
       expect
         .soft(total, `layout shift at ${viewport.width}, moved: ${moved}`)

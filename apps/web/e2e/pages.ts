@@ -1,6 +1,5 @@
 import { clerk } from '@clerk/testing/playwright';
 import { expect, test } from '@playwright/test';
-import { settlePaint } from './layout-shift';
 import { HOUSEHOLD } from './seed';
 import type { Locator, Page } from '@playwright/test';
 
@@ -14,19 +13,6 @@ type PageCase = {
 
 // The top bar draws the name in a span. Clerk's state in a script has it too.
 const APP_HTML = ['<main', `>${HOUSEHOLD}</span>`];
-
-/** Main app paths the page checks open, for Vite warmup on the hydration job. */
-export const APP_PAGE_PATHS = [
-  '/dashboard',
-  '/transactions',
-  '/accounts',
-  '/import',
-  '/import/history',
-  '/settings/categories',
-  '/settings/household',
-  '/settings/merchant-rules',
-  '/onboarding',
-] as const;
 
 // The rows and names come from the cloud-environments seed.
 const APP_PAGES: Record<string, (main: Locator) => Locator> = {
@@ -57,7 +43,8 @@ export const openPage = async (
   await expect(page, 'the page redirected').toHaveURL(
     (url) => url.pathname === path
   );
-  await settlePaint(page);
+  // Late data, fonts and lazy chunks can still arrive once the page looks ready.
+  await page.waitForTimeout(1000);
   // Data that fails after its retries replaces the page with an error screen.
   await expect(content.first()).toBeVisible();
   return response;

@@ -36,16 +36,3 @@ export const readLayoutShift = (page: Page) =>
     total: window.layoutShifts.reduce((sum, { value }) => sum + value, 0),
     moved: window.layoutShifts.flatMap(({ moved }) => moved).join(', '),
   }));
-
-/** Fonts and two frames, so a late paint is in before layout shift is read. */
-export const settlePaint = async (page: Page) => {
-  await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => resolve());
-        });
-      })
-  );
-};

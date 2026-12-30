@@ -1,7 +1,23 @@
 import { expect, test } from '@playwright/test';
 import { MAX_SHIFT, readLayoutShift, recordLayoutShifts } from './layout-shift';
-import { openPage } from './pages';
+import { openPage, readErrors, testEveryPage } from './pages';
+import { HOUSEHOLD } from './seed';
 import type { Locator, Page, Route } from '@playwright/test';
+
+testEveryPage(async (page, pageCase) => {
+  await recordLayoutShifts(page);
+
+  const response = await openPage(page, pageCase);
+  const html = await response?.text();
+  for (const part of pageCase.serverHtml) {
+    expect.soft(html?.includes(part), `the server sent ${part}`).toBe(true);
+  }
+  expect.soft(await readErrors(page), 'errors').toEqual([]);
+  const { total, moved } = await readLayoutShift(page);
+  expect
+    .soft(total, `layout shift, moved: ${moved}`)
+    .toBeLessThanOrEqual(MAX_SHIFT);
+});
 
 // The library swaps the server's drawing for its own, so a redraw is not a layout shift.
 test.describe('dashboard charts', () => {
@@ -97,6 +113,32 @@ test('a dashboard card that fails keeps every card in its column', async ({
   );
   expect(await readCards(failing)).toEqual(healthy);
   await failing.close();
+});
+
+test('the top bar is drawn in full before JavaScript runs', async ({
+  browser,
+  viewport,
+  storageState,
+}) => {
+  const page = await browser.newPage({
+    javaScriptEnabled: false,
+    viewport,
+    storageState,
+  });
+  await page.goto('/accounts');
+
+  for (const name of [`Household: ${HOUSEHOLD}`, 'Account menu']) {
+    const button = page.getByRole('button', { name });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() =>
+        button
+          .locator('img')
+          .evaluate((image: HTMLImageElement) => image.naturalWidth)
+      )
+      .toBeGreaterThan(0);
+  }
+  await page.close();
 });
 
 test('the shift recorder sees an element that moves', async ({ page }) => {
