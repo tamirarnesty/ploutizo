@@ -21,8 +21,8 @@ env:
 # Seven jobs start at once. The Free plan runs 20 across the account, so this
 # leaves room for a second run and the other workflows a push starts.
 jobs:
-  checks:
-    name: Checks
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -30,8 +30,8 @@ jobs:
 
       - name: Setup pnpm, Node and dependencies
         uses: pnpm/setup@v3
-        with:
-          &setup # Downloading the packages is as fast as restoring a cached store.
+        with: &setup
+          # Downloading the packages is as fast as restoring a cached store.
           cache: false
           require-lockfile: true
 
@@ -39,14 +39,14 @@ jobs:
         uses: actions/cache@v5
         with:
           path: .turbo/cache
-          key: turbo-checks-${{ github.sha }}
-          restore-keys: turbo-checks-
+          key: turbo-lint-${{ github.sha }}
+          restore-keys: turbo-lint-
 
-      - name: Lint, typecheck, format check and build
-        run: pnpm turbo run lint typecheck format:check build --continue
+      - name: Lint
+        run: pnpm turbo run lint --continue
 
-  test:
-    name: Tests
+  build:
+    name: Typecheck, Format & Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -60,14 +60,14 @@ jobs:
         uses: actions/cache@v5
         with:
           path: .turbo/cache
-          key: turbo-test-${{ github.sha }}
-          restore-keys: turbo-test-
+          key: turbo-build-${{ github.sha }}
+          restore-keys: turbo-build-
 
-      - name: Test
-        run: pnpm turbo run test --continue
+      - name: Typecheck, format check and build
+        run: pnpm turbo run typecheck format:check build --continue
 
-  integration:
-    name: Integration Tests
+  test:
+    name: Tests
     runs-on: ubuntu-latest
     services: &services
       postgres:
@@ -91,7 +91,18 @@ jobs:
         uses: pnpm/setup@v3
         with: *setup
 
+      - name: Restore task cache
+        uses: actions/cache@v5
+        with:
+          path: .turbo/cache
+          key: turbo-test-${{ github.sha }}
+          restore-keys: turbo-test-
+
+      - name: Unit tests
+        run: pnpm turbo run test --continue
+
       - name: Integration tests
+        if: ${{ !cancelled() }}
         run: pnpm --filter api test:integration
 
   pages:
@@ -169,7 +180,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [checks, test, integration, pages]
+    needs: [lint, build, test, pages]
     runs-on: ubuntu-latest
     steps:
       - name: All jobs passed or were skipped
