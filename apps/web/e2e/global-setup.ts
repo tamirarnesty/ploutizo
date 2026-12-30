@@ -21,7 +21,10 @@ const signInAndDraft = async (config: FullConfig) => {
   const selected = selectedProjects(process.argv);
   const needsDraft =
     selected.length === 0 ||
-    selected.some((name) => name.includes('layout') || name === 'hydration');
+    selected.some(
+      (name) =>
+        name.includes('layout') || name === 'hydration' || name === 'session'
+    );
   const warmPages = selected.includes('hydration');
 
   const browser = await chromium.launch();

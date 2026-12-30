@@ -109,15 +109,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Page Checks (1/3)
+          # Layout checks are many short tests, so Playwright shards them evenly.
+          # Session tests sign in several times each and get a job to themselves.
+          - name: Page Checks (layout 1/2)
             app: prod
-            run: test:e2e --shard=1/3
-          - name: Page Checks (2/3)
+            run: test:e2e:layout --shard=1/2
+          - name: Page Checks (layout 2/2)
             app: prod
-            run: test:e2e --shard=2/3
-          - name: Page Checks (3/3)
+            run: test:e2e:layout --shard=2/2
+          - name: Page Checks (session)
             app: prod
-            run: test:e2e --shard=3/3
+            run: test:e2e:session
           - name: Hydration Checks
             app: dev
             run: test:e2e:hydration
