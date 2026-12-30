@@ -48,8 +48,7 @@ export default defineConfig({
       './src/test/vitest-web-streams.ts',
       './src/test/vitest-setup.ts',
     ],
-    // VM isolation is faster than a process per file; setup copies Web Streams
-    // globals the VM does not inherit (see vitest-web-streams.ts).
+    // Isolates each file, faster than a process per file.
     pool: 'vmForks',
     server: {
       deps: {
