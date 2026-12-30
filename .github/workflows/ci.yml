@@ -100,7 +100,7 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
         with:
-          save-cache: ${{ github.ref == 'refs/heads/main' }}
+          save-cache: true # TEMPORARY: seed the cache from this pull request
 
       - name: Start Postgres
         uses: ./.github/actions/postgres
