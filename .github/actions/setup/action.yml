@@ -11,10 +11,13 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Read the Node version
+    # pnpm/setup deletes its own directory, where the store would be by default.
+    - name: Read the Node version and place the store
       id: node
       shell: bash
-      run: echo "version=$(cat .node-version)" >>"$GITHUB_OUTPUT"
+      run: |
+        echo "version=$(cat .node-version)" >>"$GITHUB_OUTPUT"
+        echo "pnpm_config_store_dir=$RUNNER_TEMP/pnpm-store" >>"$GITHUB_ENV"
 
     # setup-node and pnpm/setup use a Node or pnpm already in the runner's
     # tool cache instead of downloading it, and the store holds every package,
@@ -26,8 +29,8 @@ runs:
         path: |
           ${{ runner.tool_cache }}/node/${{ steps.node.outputs.version }}
           ${{ runner.tool_cache }}/pnpm
-          ~/setup-pnpm/store
-        key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'package.json', '.node-version') }}
+          ${{ runner.temp }}/pnpm-store
+        key: node-pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'package.json', '.node-version') }}
 
     # pnpm/setup's own Node install asks nodejs.org for the release on every
     # run, even when the store has it.
@@ -55,5 +58,5 @@ runs:
         path: |
           ${{ runner.tool_cache }}/node/${{ steps.node.outputs.version }}
           ${{ runner.tool_cache }}/pnpm
-          ~/setup-pnpm/store
+          ${{ runner.temp }}/pnpm-store
         key: ${{ steps.restore.outputs.cache-primary-key }}
