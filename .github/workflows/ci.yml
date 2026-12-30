@@ -59,12 +59,12 @@ jobs:
         run: pnpm turbo run ${{ matrix.task }}
 
   web-tests:
-    name: Web Tests (${{ matrix.shard }}/8)
+    name: Web Tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -81,7 +81,7 @@ jobs:
 
       # The shard is part of the task hash, so each shard caches on its own.
       - name: Test
-        run: pnpm turbo run test --filter=web -- --shard=${{ matrix.shard }}/8
+        run: pnpm turbo run test --filter=web -- --shard=${{ matrix.shard }}/4
 
   integration:
     name: Integration Tests
@@ -111,15 +111,16 @@ jobs:
         include:
           # Layout checks are many short tests, so Playwright shards them evenly.
           # Session tests sign in several times each and get a job to themselves.
+          # They take longest, so they come first and get the first runner.
+          - name: Page Checks (session)
+            app: prod
+            run: test:e2e:session
           - name: Page Checks (layout 1/2)
             app: prod
             run: test:e2e:layout --shard=1/2
           - name: Page Checks (layout 2/2)
             app: prod
             run: test:e2e:layout --shard=2/2
-          - name: Page Checks (session)
-            app: prod
-            run: test:e2e:session
           - name: Hydration Checks
             app: dev
             run: test:e2e:hydration
