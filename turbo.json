@@ -35,13 +35,11 @@
       "persistent": true
     },
     "test": {
-      "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$"],
       "outputs": []
     },
     "test:integration": {
-      "cache": false,
-      "dependsOn": ["^build"]
+      "cache": false
     },
     "db:migrate": {
       "cache": false
