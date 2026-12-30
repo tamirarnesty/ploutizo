@@ -4,6 +4,7 @@ import { tanstackConfig } from '@tanstack/eslint-config';
 
 import ploutizo from '../../eslint/ploutizo-plugin.mjs';
 import { serverDbPatterns } from '../../eslint/server-db.js';
+import { lintRuleTestBans, testFiles } from '../../eslint/test-files.js';
 
 export default [
   {
@@ -44,6 +45,20 @@ export default [
       ],
       // Prefer const arrow functions over function declarations
       'func-style': ['error', 'expression'],
+    },
+  },
+  {
+    // Tests check product behaviour. Lint rules prove themselves by running
+    // on the codebase, so test files may not load a linter's API.
+    files: testFiles,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [...serverDbPatterns, ...lintRuleTestBans.patterns],
+          paths: lintRuleTestBans.paths,
+        },
+      ],
     },
   },
 ];

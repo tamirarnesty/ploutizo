@@ -184,3 +184,7 @@ Product rules:
 | Amounts and dates | Numeric in data; format in axis labels, tooltip `content` and `table` with the same formatter |
 | Exact values | `table` on `DashboardChart` is required: the same figures for screen readers |
 | Loading / refetch | No spinner. `placeholderData` keeps the previous chart, dimmed, until new data arrives; a skeleton only when there is none; empty state only after the fetch settles. Reference: `DashboardOverviewMetricCard` |
+
+## Testing
+
+- Tests exist to stop features from regressing. Don't write a test whose job is to enforce a convention or to check what a lint rule reports; put that rule in types, lint, or a checker script. Lint rules prove themselves by running on the codebase with `--max-warnings 0`, and lint fails when a test file imports ESLint or oxlint.
