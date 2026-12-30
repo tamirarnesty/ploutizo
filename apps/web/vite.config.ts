@@ -41,7 +41,7 @@ const config = defineConfig({
     exclude: ['@clerk/ui', 'lucide-react/dynamic'],
   },
   server: {
-    // Hydration checks hit each route once; compile them as the server starts.
+    // Compiles the routes as the server starts, not on the first visit.
     warmup: {
       clientFiles: ['./src/routes/**/*.tsx'],
     },

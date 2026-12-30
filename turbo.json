@@ -1,7 +1,13 @@
 {
   "$schema": "https://v2-10-11.turborepo.dev/schema.json",
   "ui": "tui",
-  "globalDependencies": ["eslint/**", ".prettierrc", ".prettierignore"],
+  "cacheMaxAge": "7d",
+  "globalDependencies": [
+    ".node-version",
+    "eslint/**",
+    ".prettierrc",
+    ".prettierignore"
+  ],
   "tasks": {
     "transit": {
       "dependsOn": ["^transit"]
@@ -35,6 +41,7 @@
       "persistent": true
     },
     "test": {
+      "dependsOn": ["transit"],
       "inputs": ["$TURBO_DEFAULT$"],
       "outputs": []
     },

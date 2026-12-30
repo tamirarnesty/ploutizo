@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
-import { DESKTOP, PHONE, VIEWPORTS } from './e2e/viewports';
+import { DESKTOP, VIEWPORTS } from './e2e/viewports';
 
 // A live session, so it stays out of the report and result folders.
 const SESSION_FILE = join(import.meta.dirname, 'e2e/.auth/session.json');
@@ -39,21 +39,16 @@ export default defineConfig({
     },
     ...VIEWPORTS.map((viewport) => ({
       name: `layout-${viewport.width}`,
-      testMatch: 'layout.pages.spec.ts',
+      testMatch: 'layout.spec.ts',
       use: { viewport },
     })),
     {
       name: 'layout-failed-save',
       testMatch: 'failed-save.spec.ts',
     },
-    ...[PHONE, DESKTOP].map((viewport) => ({
-      name: `layout-chrome-${viewport.width}`,
-      testMatch: 'layout.spec.ts',
-      use: { viewport },
-    })),
     {
       name: 'layout-other-day',
-      testMatch: ['layout.pages.spec.ts', 'other-day.spec.ts'],
+      testMatch: ['layout.spec.ts', 'other-day.spec.ts'],
       grep: /\/dashboard/,
       use: { timezoneId: otherDayZone },
     },

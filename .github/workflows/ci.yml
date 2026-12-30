@@ -18,98 +18,84 @@ permissions:
 env:
   TURBO_TELEMETRY_DISABLED: 1
 
-# Every job runs at once; the slowest one is the run's wall time. Each job pays
-# about 20 s of setup, so work is split only where it takes longer than that.
+# Seven jobs start at once. The Free plan runs 20 across the account, so this
+# leaves room for a second run and the other workflows a push starts.
 jobs:
-  # Each Turborepo task gets its own runner and its own task cache. A package
-  # whose inputs are unchanged replays its cached result instead of running.
-  turbo:
-    name: ${{ matrix.name }}
+  checks:
+    name: Checks
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Lint
-            task: lint
-          - name: Typecheck
-            task: typecheck
-          - name: Format Check
-            task: format:check
-          - name: Build
-            task: build
-          # The web suite is sharded in the job below.
-          - name: Package Tests
-            task: test --filter=!web
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Setup
-        uses: ./.github/actions/setup
+      - name: Setup pnpm, Node and dependencies
+        uses: pnpm/setup@v3
+        with:
+          &setup # Downloading the packages is as fast as restoring a cached store.
+          cache: false
+          require-lockfile: true
 
       - name: Restore task cache
         uses: actions/cache@v5
         with:
           path: .turbo/cache
-          key: turbo-${{ matrix.name }}-${{ github.sha }}
-          restore-keys: turbo-${{ matrix.name }}-
+          key: turbo-checks-${{ github.sha }}
+          restore-keys: turbo-checks-
 
-      - name: Run
-        run: pnpm turbo run ${{ matrix.task }}
+      - name: Lint, typecheck, format check and build
+        run: pnpm turbo run lint typecheck format:check build --continue
 
-  web-tests:
-    name: Web Tests (${{ matrix.shard }}/4)
+  test:
+    name: Tests
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Setup
-        uses: ./.github/actions/setup
+      - name: Setup pnpm, Node and dependencies
+        uses: pnpm/setup@v3
+        with: *setup
 
       - name: Restore task cache
         uses: actions/cache@v5
         with:
           path: .turbo/cache
-          key: turbo-web-tests-${{ matrix.shard }}-${{ github.sha }}
-          restore-keys: turbo-web-tests-${{ matrix.shard }}-
+          key: turbo-test-${{ github.sha }}
+          restore-keys: turbo-test-
 
-      # The shard is part of the task hash, so each shard caches on its own.
       - name: Test
-        run: pnpm turbo run test --filter=web -- --shard=${{ matrix.shard }}/4
+        run: pnpm turbo run test --continue
 
   integration:
     name: Integration Tests
     runs-on: ubuntu-latest
+    services: &services
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ploutizo
+          POSTGRES_PASSWORD: ploutizo
+          # The Neon driver only supports cleartext password login.
+          POSTGRES_HOST_AUTH_METHOD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U ploutizo"
+          --health-interval 2s
+          --health-retries 30
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
-      # Boots while dependencies install.
-      - name: Boot Postgres
-        uses: ./.github/actions/postgres
-        with:
-          wait: false
-
-      # The one job that saves pnpm and its store, so each lockfile has one copy.
-      - name: Setup
-        uses: ./.github/actions/setup
-        with:
-          save-cache: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Start Postgres
-        uses: ./.github/actions/postgres
+      - name: Setup pnpm, Node and dependencies
+        uses: pnpm/setup@v3
+        with: *setup
 
       - name: Integration tests
         run: pnpm --filter api test:integration
 
   pages:
-    name: ${{ matrix.name }}
+    name: Page Checks (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The Clerk secret is unavailable to fork PRs.
@@ -118,58 +104,35 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Layout checks are many short tests, so Playwright shards them evenly.
-          # Session tests sign in several times each and get a job to themselves.
-          # They take longest, so they come first and get the first runner.
-          - name: Page Checks (session)
+          # The slowest comes first, so it gets the first runner.
+          - name: session
             app: prod
             run: test:e2e:session
-          - name: Page Checks (layout 1/2)
+          - name: layout 1/2
             app: prod
             run: test:e2e:layout --shard=1/2
-          - name: Page Checks (layout 2/2)
+          - name: layout 2/2
             app: prod
             run: test:e2e:layout --shard=2/2
-          - name: Hydration Checks
+          - name: hydration
             app: dev
             run: test:e2e:hydration
+    services: *services
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
-      # Boots while dependencies install.
-      - name: Boot Postgres
-        uses: ./.github/actions/postgres
-        with:
-          wait: false
+      - name: Setup pnpm, Node and dependencies
+        uses: pnpm/setup@v3
+        with: *setup
 
-      # Seed transactions are dated relative to today (UTC), so the date is part of the seed's key.
-      - name: Seed date
-        id: seed-date
-        run: echo "date=$(date -u +%F)" >>"$GITHUB_OUTPUT"
-
-      # Every page job needs the same seed. The first to seed it saves a pg_dump;
-      # later jobs and runs restore that until the code that writes it changes.
-      # It holds only fixture data: test users' names and Clerk ids, no secrets.
-      - name: Restore the seed
-        uses: actions/cache@v5
-        with:
-          path: ${{ runner.temp }}/seed.sql
-          key: seed-${{ steps.seed-date.outputs.date }}-${{ hashFiles('apps/api/src/**', 'apps/api/scripts/**', 'apps/api/package.json', 'packages/db/**', 'packages/types/**', 'packages/utils/**', 'packages/validators/**', 'pnpm-lock.yaml', 'scripts/cloud/**') }}
-
-      - name: Setup
-        uses: ./.github/actions/setup
-
-      # The production build is a Turborepo task, so an unchanged web app replays it.
       - name: Restore task cache
+        if: matrix.app == 'prod'
         uses: actions/cache@v5
         with:
           path: .turbo/cache
-          key: turbo-pages-${{ matrix.app }}-${{ github.sha }}
-          restore-keys: turbo-pages-${{ matrix.app }}-
-
-      - name: Start Postgres
-        uses: ./.github/actions/postgres
+          key: turbo-pages-${{ github.sha }}
+          restore-keys: turbo-pages-
 
       - name: Write env files
         env:
@@ -178,8 +141,6 @@ jobs:
         run: scripts/cloud/env.sh
 
       - name: Start the app
-        env:
-          SEED_DUMP: ${{ runner.temp }}/seed.sql
         run: scripts/cloud/start.sh ${{ matrix.app }}
 
       - name: Install Chromium
@@ -208,7 +169,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [turbo, web-tests, integration, pages]
+    needs: [checks, test, integration, pages]
     runs-on: ubuntu-latest
     steps:
       - name: All jobs passed or were skipped
