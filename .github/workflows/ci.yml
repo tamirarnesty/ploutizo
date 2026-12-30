@@ -173,11 +173,16 @@ jobs:
       - name: Check pages
         run: |
           vmstat -n 1 >/tmp/vmstat.log &
+          top -b -d 1 -n 60 -w 200 >/tmp/top.log &
           pnpm --filter web ${{ matrix.run }}
 
       - name: Profile (temporary)
         if: always()
         run: |
+          ls -l --time-style=+%T.%N apps/web/node_modules/.vite/deps/_metadata.json || true
+          date +%T.%N
+          awk '/^top -/{n++} n>0 && $1 ~ /^[0-9]+$/ {cpu[$12]+=$9} END {for (c in cpu) printf "%8.0f %s\n", cpu[c], c}' /tmp/top.log | sort -rn | head -12
+          head -30 /tmp/ploutizo-web.log | cut -c1-160
           nproc; cat /tmp/vmstat.log | awk 'NR>2{print strftime("%T"), "us="$13, "sy="$14, "id="$15, "wa="$16, "r="$1}' | tail -n 90
           grep -n -i "optimiz\|reload\|ready in\|error" /tmp/ploutizo-web.log | head -40
 
