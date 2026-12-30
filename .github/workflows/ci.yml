@@ -96,8 +96,11 @@ jobs:
         with:
           wait: false
 
+      # The one job that saves pnpm and its store, so each lockfile has one copy.
       - name: Setup
         uses: ./.github/actions/setup
+        with:
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Start Postgres
         uses: ./.github/actions/postgres
