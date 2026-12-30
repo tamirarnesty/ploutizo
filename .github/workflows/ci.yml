@@ -8,58 +8,80 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push to a pull request replaces its running checks; every run on main
+  # finishes, so each merged commit keeps its own result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+
+# Every job runs at once; the slowest one is the run's wall time. Each job pays
+# about 20 s of setup, so work is split only where it takes longer than that.
 jobs:
-  lint-typecheck:
-    name: Lint & Typecheck
+  # Each Turborepo task gets its own runner and its own task cache. A package
+  # whose inputs are unchanged replays its cached result instead of running.
+  turbo:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Lint
+            task: lint
+          - name: Typecheck
+            task: typecheck
+          - name: Format Check
+            task: format:check
+          - name: Build
+            task: build
+          # The web suite is sharded in the job below.
+          - name: Package Tests
+            task: test --filter=!web
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - name: Setup
+        uses: ./.github/actions/setup
 
-      - name: Setup Node
-        uses: actions/setup-node@v6
+      - name: Restore task cache
+        uses: actions/cache@v5
         with:
-          node-version: 22.23.4
-          cache: pnpm
+          path: .turbo/cache
+          key: turbo-${{ matrix.name }}-${{ github.sha }}
+          restore-keys: turbo-${{ matrix.name }}-
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Run
+        run: pnpm turbo run ${{ matrix.task }}
 
-      - name: Lint
-        run: pnpm turbo lint
-
-      - name: Typecheck
-        run: pnpm turbo typecheck
-
-  test:
-    name: Tests
+  web-tests:
+    name: Web Tests (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - name: Setup
+        uses: ./.github/actions/setup
 
-      - name: Setup Node
-        uses: actions/setup-node@v6
+      - name: Restore task cache
+        uses: actions/cache@v5
         with:
-          node-version: 22.23.4
-          cache: pnpm
+          path: .turbo/cache
+          key: turbo-web-tests-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: turbo-web-tests-${{ matrix.shard }}-
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
+      # The shard is part of the task hash, so each shard caches on its own.
       - name: Test
-        run: pnpm turbo test
+        run: pnpm turbo run test --filter=web -- --shard=${{ matrix.shard }}/8
 
   integration:
     name: Integration Tests
@@ -82,27 +104,34 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node
-        uses: actions/setup-node@v6
-        with:
-          node-version: 22.23.4
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup
+        uses: ./.github/actions/setup
 
       - name: Integration tests
         run: pnpm --filter api test:integration
 
   pages:
-    name: Page Checks
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The Clerk secret is unavailable to fork PRs.
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Page Checks (1/3)
+            app: prod
+            run: test:e2e --shard=1/3
+          - name: Page Checks (2/3)
+            app: prod
+            run: test:e2e --shard=2/3
+          - name: Page Checks (3/3)
+            app: prod
+            run: test:e2e --shard=3/3
+          - name: Hydration Checks
+            app: dev
+            run: test:e2e:hydration
     services:
       postgres:
         image: postgres:16
@@ -121,17 +150,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - name: Setup
+        uses: ./.github/actions/setup
 
-      - name: Setup Node
-        uses: actions/setup-node@v6
+      # The production build is a Turborepo task, so an unchanged web app replays it.
+      - name: Restore task cache
+        uses: actions/cache@v5
         with:
-          node-version: 22.23.4
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+          path: .turbo/cache
+          key: turbo-pages-${{ matrix.app }}-${{ github.sha }}
+          restore-keys: turbo-pages-${{ matrix.app }}-
 
       - name: Write env files
         env:
@@ -139,19 +167,14 @@ jobs:
           CLERK_PUBLISHABLE_KEY: ${{ vars.E2E_CLERK_PUBLISHABLE_KEY }}
         run: scripts/cloud/env.sh
 
-      - name: Start the production app
-        run: scripts/cloud/start.sh prod
+      - name: Start the app
+        run: scripts/cloud/start.sh ${{ matrix.app }}
 
       - name: Install Chromium
         run: pnpm --filter web exec playwright install --only-shell chromium
 
       - name: Check pages
-        run: pnpm --filter web test:e2e
-
-      - name: Check hydration on the development build
-        run: |
-          scripts/cloud/start.sh dev
-          pnpm --filter web test:e2e:hydration
+        run: pnpm --filter web ${{ matrix.run }}
 
       - name: Print server logs
         if: failure()
@@ -162,53 +185,20 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ strategy.job-index }}
           path: |
             apps/web/playwright-report
             apps/web/test-results
           if-no-files-found: ignore
           retention-days: 7
 
-  format-check:
-    name: Format Check
+  # One stable check for branch protection, whatever the jobs above are called.
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [turbo, web-tests, integration, pages]
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node
-        uses: actions/setup-node@v6
-        with:
-          node-version: 22.23.4
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Format check
-        run: pnpm turbo format:check
-
-  build:
-    name: Build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node
-        uses: actions/setup-node@v6
-        with:
-          node-version: 22.23.4
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build
-        run: pnpm turbo build
+      - name: All jobs passed or were skipped
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
