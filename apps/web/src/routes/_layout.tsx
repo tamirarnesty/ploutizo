@@ -41,7 +41,6 @@ const LayoutShell = () => {
             <AppSidebar />
             <SidebarInset className="min-w-0">
               <main
-                data-drawn={import.meta.env.SSR ? 'server' : 'client'}
                 className={cn(
                   'flex min-h-0 flex-1 flex-col p-6',
                   mainContentLayout === 'scroll' && 'overflow-auto',
