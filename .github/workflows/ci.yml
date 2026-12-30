@@ -127,6 +127,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      # Seed transactions are dated relative to today (UTC), so the date is part of the seed's key.
+      - name: Seed date
+        id: seed-date
+        run: echo "date=$(date -u +%F)" >>"$GITHUB_OUTPUT"
+
+      # Every page job needs the same seed. The first to seed it saves a pg_dump;
+      # later jobs and runs restore that until the code that writes it changes.
+      # It holds only fixture data: test users' names and Clerk ids, no secrets.
+      - name: Restore the seed
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/seed.sql
+          key: seed-${{ steps.seed-date.outputs.date }}-${{ hashFiles('apps/api/src/**', 'apps/api/scripts/**', 'apps/api/package.json', 'packages/db/**', 'packages/types/**', 'packages/utils/**', 'packages/validators/**', 'pnpm-lock.yaml', 'scripts/cloud/**') }}
+
       - name: Setup
         uses: ./.github/actions/setup
 
@@ -148,6 +162,8 @@ jobs:
         run: scripts/cloud/env.sh
 
       - name: Start the app
+        env:
+          SEED_DUMP: ${{ runner.temp }}/seed.sql
         run: scripts/cloud/start.sh ${{ matrix.app }}
 
       - name: Install Chromium
