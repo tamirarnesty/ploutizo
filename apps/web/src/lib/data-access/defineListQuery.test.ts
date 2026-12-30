@@ -1,9 +1,7 @@
-import '@/lib/access/working-set-cleanup';
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { apiFetch, getQueryClient } from '@/lib/queryClient';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
-import { resetWorkingSetRegistryForTests } from '@/lib/access/working-set-registry';
-import { apiFetch } from '@/lib/queryClient';
 import {
   categoriesQueryOptions,
   fetchCategories,
@@ -30,12 +28,6 @@ import {
   orgInvitationsQueryOptions,
 } from './org/useGetOrgInvitations';
 import { fetchTags, tagsQueryOptions } from './tags/useGetTags';
-
-vi.mock('@/lib/access/access-context', async () => {
-  const { householdAccessProviderMock } =
-    await import('@/test/householdAccessMock');
-  return householdAccessProviderMock;
-});
 
 vi.mock('@/lib/queryClient', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -96,7 +88,7 @@ const lists = [
 
 describe('plain list queries', () => {
   afterEach(() => {
-    resetWorkingSetRegistryForTests();
+    getQueryClient().clear();
     vi.mocked(apiFetch).mockReset();
   });
 
