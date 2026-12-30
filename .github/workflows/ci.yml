@@ -30,8 +30,8 @@ jobs:
 
       - name: Setup pnpm, Node and dependencies
         uses: pnpm/setup@v3
-        with: &setup
-          # Downloading the packages is as fast as restoring a cached store.
+        with:
+          &setup # Downloading the packages is as fast as restoring a cached store.
           cache: false
           require-lockfile: true
 
