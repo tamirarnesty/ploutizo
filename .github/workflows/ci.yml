@@ -45,6 +45,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      # TEMPORARY: prove a warm job needs neither npm nor nodejs.org.
+      - name: Block npm and nodejs.org
+        run: |
+          for host in registry.npmjs.org registry.yarnpkg.com nodejs.org; do
+            printf '0.0.0.0 %s\n:: %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          if curl -sS --max-time 5 -o /dev/null https://registry.npmjs.org/pnpm; then exit 1; fi
+          if curl -sS --max-time 5 -o /dev/null https://nodejs.org/dist/index.json; then exit 1; fi
+
       - name: Setup
         uses: ./.github/actions/setup
 
@@ -69,6 +78,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      # TEMPORARY: prove a warm job needs neither npm nor nodejs.org.
+      - name: Block npm and nodejs.org
+        run: |
+          for host in registry.npmjs.org registry.yarnpkg.com nodejs.org; do
+            printf '0.0.0.0 %s\n:: %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          if curl -sS --max-time 5 -o /dev/null https://registry.npmjs.org/pnpm; then exit 1; fi
+          if curl -sS --max-time 5 -o /dev/null https://nodejs.org/dist/index.json; then exit 1; fi
+
       - name: Setup
         uses: ./.github/actions/setup
 
@@ -89,6 +107,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
+      # TEMPORARY: prove a warm job needs neither npm nor nodejs.org.
+      - name: Block npm and nodejs.org
+        run: |
+          for host in registry.npmjs.org registry.yarnpkg.com nodejs.org; do
+            printf '0.0.0.0 %s\n:: %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          if curl -sS --max-time 5 -o /dev/null https://registry.npmjs.org/pnpm; then exit 1; fi
+          if curl -sS --max-time 5 -o /dev/null https://nodejs.org/dist/index.json; then exit 1; fi
 
       # Boots while dependencies install.
       - name: Boot Postgres
@@ -136,6 +163,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
+      # TEMPORARY: prove a warm job needs neither npm nor nodejs.org.
+      - name: Block npm and nodejs.org
+        run: |
+          for host in registry.npmjs.org registry.yarnpkg.com nodejs.org; do
+            printf '0.0.0.0 %s\n:: %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          if curl -sS --max-time 5 -o /dev/null https://registry.npmjs.org/pnpm; then exit 1; fi
+          if curl -sS --max-time 5 -o /dev/null https://nodejs.org/dist/index.json; then exit 1; fi
 
       # Boots while dependencies install.
       - name: Boot Postgres
