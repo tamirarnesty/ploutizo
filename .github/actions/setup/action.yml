@@ -1,45 +1,59 @@
 name: Setup
-description: pnpm, Node and installed dependencies, from a cache when npm is down.
+description: Node, pnpm and installed dependencies, from a cache when npm is down.
 
 inputs:
   save-cache:
     description: >-
-      'true' saves the pnpm executable and store when no cache matches the
+      'true' saves Node, pnpm and the pnpm store when no cache matches the
       lockfile. One job on main passes it, so each lockfile is saved once.
     default: 'false'
 
 runs:
   using: composite
   steps:
-    # pnpm/setup uses a pnpm already in the runner's tool cache instead of
-    # downloading it. The store holds every package and the Node runtime, so a
-    # job whose lockfile matches downloads nothing from npm.
-    - name: Restore pnpm and its store
+    - name: Read the Node version
+      id: node
+      shell: bash
+      run: echo "version=$(cat .node-version)" >>"$GITHUB_OUTPUT"
+
+    # setup-node and pnpm/setup use a Node or pnpm already in the runner's
+    # tool cache instead of downloading it, and the store holds every package,
+    # so a job whose lockfile matches downloads nothing from npm or nodejs.org.
+    - name: Restore Node, pnpm and the store
       id: restore
       uses: actions/cache/restore@v5
       with:
         path: |
-          ~/setup-pnpm/store
+          ${{ runner.tool_cache }}/node/${{ steps.node.outputs.version }}
           ${{ runner.tool_cache }}/pnpm
-        key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'package.json', '.node-version') }}
+          ~/setup-pnpm/store
+        key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'package.json', '.node-version') }}
 
-    # pnpm's own action installs its standalone executable and the Node in
-    # .node-version, then installs. It always caches the lockfile's
-    # supply-chain verdict, which an install otherwise re-checks against the
-    # registry every time. Its own store cache stays off: it prunes the store
-    # before saving, which drops the packages that run install scripts, and it
-    # saves a separate copy from every job.
-    - name: Setup pnpm, Node and dependencies
+    # pnpm/setup's own Node install asks nodejs.org for the release on every
+    # run, even when the store has it.
+    - name: Setup Node
+      uses: actions/setup-node@v6
+      with:
+        node-version-file: .node-version
+
+    # pnpm's own action installs its standalone executable, then installs. It
+    # always caches the lockfile's supply-chain verdict, which an install
+    # otherwise re-checks against the registry every time. Its own store cache
+    # stays off: it prunes the store before saving, which drops the packages
+    # that run install scripts, and it saves a separate copy from every job.
+    - name: Setup pnpm and dependencies
       uses: pnpm/setup@v3
       with:
+        node-version-file: false
         cache: false
         require-lockfile: true
 
-    - name: Save pnpm and its store
+    - name: Save Node, pnpm and the store
       if: inputs.save-cache == 'true' && steps.restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@v5
       with:
         path: |
-          ~/setup-pnpm/store
+          ${{ runner.tool_cache }}/node/${{ steps.node.outputs.version }}
           ${{ runner.tool_cache }}/pnpm
+          ~/setup-pnpm/store
         key: ${{ steps.restore.outputs.cache-primary-key }}
