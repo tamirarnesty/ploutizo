@@ -23,6 +23,11 @@ for port in 8080 3000; do
   timeout 10 bash -c "while (: </dev/tcp/localhost/$port) 2>/dev/null; do sleep .2; done" ||
     { echo "port $port is in use by something start.sh didn't start; stop it first"; exit 1; }
 done
+# The production build needs no database, so it runs while the database is set up.
+if [ "$1" = prod ]; then
+  pnpm turbo build --filter=web >/tmp/ploutizo-build.log 2>&1 &
+  build=$!
+fi
 pg_isready -qh 127.0.0.1 || service postgresql start
 until pg_isready -qh 127.0.0.1; do sleep .3; done
 pnpm db:migrate
@@ -33,7 +38,7 @@ fi
 
 run api pnpm --filter api dev
 if [ "$1" = prod ]; then
-  pnpm turbo build --filter=web
+  wait "$build" || { tail -40 /tmp/ploutizo-build.log; exit 1; }
   PORT=3000 run web node --env-file=apps/web/.env apps/web/.output/server/index.mjs
 else
   run web pnpm --filter web dev

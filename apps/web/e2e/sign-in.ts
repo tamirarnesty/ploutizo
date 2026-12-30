@@ -75,24 +75,18 @@ export const openSeededHousehold = async (page: Page) => {
   return id;
 };
 
-/** Opens the dashboard of the seeded household and returns its id. */
+/**
+ * Opens the dashboard of the seeded household and returns its id. Signs in
+ * with a Clerk sign-in token rather than the form: sign-in.spec.ts covers the
+ * form, and these tests are about what happens once a member is in.
+ */
 export const signInToApp = async (page: Page, email: string) => {
   await page.goto('/sign-in');
-  await signIn(page, email);
-  // Clerk asks which household when the member's last one is gone.
-  await page.waitForURL(
-    ({ pathname }) =>
-      pathname === '/dashboard' || pathname.startsWith('/sign-in/tasks/')
-  );
-  const asksForHousehold = new URL(page.url()).pathname !== '/dashboard';
-  if (!asksForHousehold) {
-    await waitForSignedInPage(page);
-  }
+  await clerk.signIn({ page, emailAddress: email });
   await clerk.loaded({ page });
   const household = await openSeededHousehold(page);
-  if (asksForHousehold) {
-    await page.goto('/dashboard');
-  }
+  await page.goto('/dashboard');
+  await waitForSignedInPage(page);
   await expect(householdButton(page, HOUSEHOLD)).toBeVisible();
   await clerk.loaded({ page });
   return household;
