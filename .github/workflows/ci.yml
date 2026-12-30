@@ -90,6 +90,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      # Boots while dependencies install.
+      - name: Boot Postgres
+        uses: ./.github/actions/postgres
+        with:
+          wait: false
+
       - name: Setup
         uses: ./.github/actions/setup
 
@@ -127,6 +133,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
+      # Boots while dependencies install.
+      - name: Boot Postgres
+        uses: ./.github/actions/postgres
+        with:
+          wait: false
 
       # Seed transactions are dated relative to today (UTC), so the date is part of the seed's key.
       - name: Seed date
