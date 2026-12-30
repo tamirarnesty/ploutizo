@@ -25,7 +25,6 @@ const signInAndDraft = async (config: FullConfig) => {
         name.includes('layout') || name === 'hydration' || name === 'session'
     );
 
-  const t0 = Date.now();
   const browser = await chromium.launch();
   const { baseURL, storageState } = config.projects[0].use;
   const page = await browser.newPage({ baseURL, serviceWorkers: 'block' });
@@ -58,10 +57,8 @@ const signInAndDraft = async (config: FullConfig) => {
     process.env.E2E_DRAFT_PATH = new URL(page.url()).pathname;
   }
 
-  console.log(`PROFILE signed in and drafted ${Date.now() - t0}ms`);
   await page.context().storageState({ path: storageState as string });
 
-  console.log(`PROFILE global setup ${Date.now() - t0}ms`);
   await browser.close();
 };
 
