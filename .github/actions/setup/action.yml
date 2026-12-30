@@ -1,16 +1,16 @@
 name: Setup
-description: pnpm, Node and installed dependencies, with pnpm's caches restored.
+description: pnpm, Node and installed dependencies.
 
 runs:
   using: composite
   steps:
     # pnpm's own action installs its standalone executable and the Node in
-    # .node-version, then installs. It caches the store, the executable and the
-    # lockfile's supply-chain verdict, which an install otherwise re-checks
-    # against the registry every time.
+    # .node-version, then installs. It always caches the lockfile's
+    # supply-chain verdict, which an install otherwise re-checks against the
+    # registry every time.
     - name: Setup pnpm, Node and dependencies
       uses: pnpm/setup@v3
       with:
-        # pnpm downloads the packages faster than the store cache restores.
+        # Downloading the packages is faster than restoring a cached store.
         cache: false
         require-lockfile: true
