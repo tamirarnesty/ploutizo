@@ -1,0 +1,18 @@
+name: Postgres
+description: >-
+  Starts the PostgreSQL the runner image already has, with the ploutizo role
+  and database, instead of pulling a service container for every job.
+
+runs:
+  using: composite
+  steps:
+    - name: Start Postgres
+      shell: bash
+      run: |
+        # The Neon driver only supports cleartext password login.
+        sudo sed -i -E 's/(scram-sha-256|md5)$/password/' /etc/postgresql/*/main/pg_hba.conf
+        sudo systemctl start postgresql.service
+        until pg_isready -qh 127.0.0.1; do sleep .2; done
+        sudo -u postgres psql -q \
+          -c "CREATE ROLE ploutizo LOGIN SUPERUSER PASSWORD 'ploutizo'" \
+          -c "CREATE DATABASE ploutizo OWNER ploutizo"

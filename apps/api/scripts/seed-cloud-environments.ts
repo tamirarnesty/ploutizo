@@ -315,12 +315,15 @@ const spawnSvix = (
   };
   child.stdout?.on('data', onData);
   child.stderr?.on('data', onData);
-  child.on('exit', () => {
+  const settle = () => {
     if (!settled) {
       settled = true;
       resolvePlayUrl(extractPlayUrl(buffer.join('')));
     }
-  });
+  };
+  child.on('exit', settle);
+  // A child that never starts (no svix CLI, as in CI) emits only 'error'.
+  child.on('error', settle);
   return { child, playUrl };
 };
 
