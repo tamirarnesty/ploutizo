@@ -20,7 +20,7 @@ import type { RenderOptions } from '@testing-library/react';
 import type { AnyRoute } from '@tanstack/react-router';
 
 /** Query cache for tests: no production retry backoff, no extra retries. */
-export const createTestQueryClient = () =>
+const createTestQueryClient = () =>
   new QueryClient({
     defaultOptions: {
       queries: { retry: false, retryDelay: 0 },
