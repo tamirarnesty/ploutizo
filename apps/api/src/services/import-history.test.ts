@@ -1,15 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { openOrgDb } from '@ploutizo/db/org';
+import { createOrgContext } from '@ploutizo/db/org';
 import { DomainError } from '@/lib/errors';
 import { listImportHistory } from '@/services/import-history';
 import { listImportHistoryPage } from '@/data/imports';
 import { encodeImportHistoryCursor } from '@/lib/import-history-cursor';
 
-vi.mock('@ploutizo/db', () => ({
-  db: {
-    transaction: vi.fn(),
-  },
-}));
+vi.mock('@ploutizo/db/org', () => import('@/__tests__/org-db-mock'));
 
 vi.mock('@/data/imports', async (importOriginal) => {
   const actual = await importOriginal();
@@ -22,6 +18,7 @@ vi.mock('@/data/imports', async (importOriginal) => {
   };
 });
 
+const ORG = createOrgContext('org_1');
 const ACCOUNT = '550e8400-e29b-41d4-a716-446655440010';
 const COMPLETED = '550e8400-e29b-41d4-a716-446655440040';
 const DISCARDED = '550e8400-e29b-41d4-a716-446655440041';
@@ -76,7 +73,7 @@ describe('listImportHistory', () => {
       discardedRow,
     ] as never);
 
-    const page = await listImportHistory('org_1', { limit: 10 });
+    const page = await listImportHistory(ORG, { limit: 10 });
 
     expect(page.nextCursor).toBeNull();
     expect(page.data[0]).toMatchObject({
@@ -114,22 +111,20 @@ describe('listImportHistory', () => {
       discardedRow,
     ] as never);
 
-    const page = await listImportHistory('org_1', { limit: 1 });
+    const page = await listImportHistory(ORG, { limit: 1 });
 
     expect(page.data).toHaveLength(1);
     expect(page.nextCursor).toBe(
       encodeImportHistoryCursor(completedRow.completedAt, COMPLETED)
     );
-    expect(listImportHistoryPage).toHaveBeenCalledWith(expect.anything(), {
-      limit: 1,
-      cursor: undefined,
-    });
-    const [o] = vi.mocked(listImportHistoryPage).mock.calls[0];
-    expect(openOrgDb(o).orgId).toBe('org_1');
+    expect(listImportHistoryPage).toHaveBeenCalledWith(
+      { orgId: 'org_1', inTx: false },
+      { limit: 1, cursor: undefined }
+    );
   });
 
   it('rejects a malformed history cursor', async () => {
-    const err = await listImportHistory('org_1', {
+    const err = await listImportHistory(ORG, {
       cursor: 'not-a-cursor',
     }).catch((error: unknown) => error);
 

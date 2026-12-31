@@ -11,8 +11,8 @@ const settlementsRouter = new Hono<AppEnv>();
 
 // GET / — settlement balances per account, per member
 settlementsRouter.get('/', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
-  const result = await getSettlementBalances(orgId);
+  const org = c.get('org');
+  const result = await getSettlementBalances(org);
   return c.json(result);
 });
 
@@ -21,9 +21,9 @@ settlementsRouter.post(
   '/',
   appValidator('json', createSettlementSchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const data = c.req.valid('json');
-    const row = await createSettlement(orgId, data);
+    const row = await createSettlement(org, data);
     return c.json({ data: row }, 201);
   }
 );

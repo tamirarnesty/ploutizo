@@ -1,5 +1,5 @@
 import { toFinancialInstitutionId } from '@ploutizo/types';
-import { legacyOrgDb } from '@ploutizo/db/org';
+import type { OrgDb } from '@ploutizo/db/org';
 import type { MemberIdentity } from '@ploutizo/types';
 import type { accounts } from '@ploutizo/db/schema';
 import type { Account, ImportTargetAccount } from '@ploutizo/validators';
@@ -52,24 +52,21 @@ const ownersByAccountIdFromMemberRows = (
 };
 
 export const fetchOwnersByAccountId = async (
-  orgId: string,
+  o: OrgDb,
   accountIds: string[]
 ) => {
   if (accountIds.length === 0) return new Map<string, MemberIdentity[]>();
-  const memberRows = await listAccountMemberDetails(
-    legacyOrgDb(orgId),
-    accountIds
-  );
+  const memberRows = await listAccountMemberDetails(o, accountIds);
   return ownersByAccountIdFromMemberRows(memberRows);
 };
 
 export const buildAccounts = async (
-  orgId: string,
+  o: OrgDb,
   rows: AccountRow[]
 ): Promise<Account[]> => {
   if (rows.length === 0) return [];
   const ownersByAccountId = await fetchOwnersByAccountId(
-    orgId,
+    o,
     rows.map((row) => row.id)
   );
   return rows.map((row) =>
@@ -86,10 +83,10 @@ export const buildAccountFromMemberRows = (
 };
 
 export const buildAccount = async (
-  orgId: string,
+  o: OrgDb,
   row: AccountRow
 ): Promise<Account> => {
-  const ownersByAccountId = await fetchOwnersByAccountId(orgId, [row.id]);
+  const ownersByAccountId = await fetchOwnersByAccountId(o, [row.id]);
   return mapAccountRow(row, ownersByAccountId.get(row.id) ?? []);
 };
 

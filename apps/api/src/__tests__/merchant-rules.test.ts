@@ -12,11 +12,7 @@ import {
 vi.mock('@clerk/hono', () => ({
   getAuth: vi.fn(() => ({ orgId: 'org_test123' })),
 }));
-vi.mock('@ploutizo/db', () => ({
-  db: {
-    transaction: vi.fn((fn: (tx: unknown) => Promise<unknown>) => fn({})),
-  },
-}));
+vi.mock('@ploutizo/db/org', () => import('@/__tests__/org-db-mock'));
 vi.mock('@/data/merchant-rules', () => ({
   listOrgMerchantRules: vi.fn(),
   insertMerchantRule: vi.fn(),

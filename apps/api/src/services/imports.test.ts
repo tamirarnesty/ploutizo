@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { db } from '@ploutizo/db';
+import { createOrgContext, withOrgTx } from '@ploutizo/db/org';
 import { deriveImportRowStatus } from '@ploutizo/utils';
 import type { ImportRowStatusInput } from '@ploutizo/utils';
 import {
@@ -39,11 +39,7 @@ import { listMerchantRulesWithTags } from '@/data/merchant-rules';
 import { listOrgMembers } from '@/data/org-members';
 import { listActiveTags } from '@/data/tags';
 
-vi.mock('@ploutizo/db', () => ({
-  db: {
-    transaction: vi.fn(),
-  },
-}));
+vi.mock('@ploutizo/db/org', () => import('@/__tests__/org-db-mock'));
 
 vi.mock('@/data/imports', () => ({
   fetchActiveCreditCardAccount: vi.fn(),
@@ -93,10 +89,6 @@ vi.mock('@/data/tags', () => ({
   listActiveTags: vi.fn(),
 }));
 
-vi.mock('@ploutizo/db/org', () => ({
-  legacyOrgDb: (orgId: string, exec?: unknown) => ({ orgId, exec }),
-}));
-
 vi.mock('@/lib/assertOrgWriteReferences', () => ({
   assertOrgWriteReferences: vi.fn(),
 }));
@@ -105,6 +97,8 @@ vi.mock('@/data/transactions', () => ({
   transactionExistsInOrg: vi.fn(),
   transactionExistsOnAccount: vi.fn(),
 }));
+
+const ORG = createOrgContext('org_1');
 
 const summaryRow = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -163,7 +157,6 @@ const draftRow = {
 describe('import service', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(db.transaction).mockImplementation(async (fn) => fn({} as never));
     vi.mocked(fetchActiveCreditCardAccount).mockResolvedValue({
       id: summaryRow.accountId,
     });
@@ -224,7 +217,7 @@ describe('import service', () => {
       },
     ]);
 
-    await expect(listImportTargets('org_1')).resolves.toEqual([
+    await expect(listImportTargets(ORG)).resolves.toEqual([
       {
         id: summaryRow.accountId,
         name: 'Visa',
@@ -235,9 +228,7 @@ describe('import service', () => {
   });
 
   it('persists a normalized draft and every parsed row in one transaction', async () => {
-    const tx = { id: 'tx' };
-    vi.mocked(db.transaction).mockImplementation(async (fn) => fn(tx as never));
-    const result = await createImportDraft('org_1', {
+    const result = await createImportDraft(ORG, {
       accountId: summaryRow.accountId,
       fileName: 'statement.csv',
       content: [
@@ -251,9 +242,9 @@ describe('import service', () => {
     expect(result.kind).toBe('draft');
     if (result.kind !== 'draft') return;
     expect(result.meta.reusedExisting).toBe(false);
-    expect(db.transaction).toHaveBeenCalledTimes(1);
+    expect(withOrgTx).toHaveBeenCalledTimes(1);
     expect(insertImportBatch).toHaveBeenCalledWith(
-      { orgId: 'org_1', exec: tx },
+      { orgId: 'org_1', inTx: true },
       expect.objectContaining({
         accountId: summaryRow.accountId,
         contentProfileId: 'internal',
@@ -270,7 +261,7 @@ describe('import service', () => {
       })
     );
     expect(insertImportBatchRows).toHaveBeenCalledWith(
-      { orgId: 'org_1', exec: tx },
+      { orgId: 'org_1', inTx: true },
       expect.arrayContaining([
         expect.objectContaining({
           batchId: summaryRow.id,
@@ -311,7 +302,7 @@ describe('import service', () => {
       'utf8'
     );
 
-    await createImportDraft('org_1', {
+    await createImportDraft(ORG, {
       accountId: summaryRow.accountId,
       fileName: 'amex-short.csv',
       content: amexShort,
@@ -341,7 +332,7 @@ describe('import service', () => {
   });
 
   it('omits durable selection from draft GET rows', async () => {
-    const draft = await getImportDraft('org_1', summaryRow.id);
+    const draft = await getImportDraft(ORG, summaryRow.id);
 
     expect(draft.rows).toHaveLength(1);
     expect(draft.rows[0]).not.toHaveProperty('selectedForImport');
@@ -354,7 +345,7 @@ describe('import service', () => {
     };
     vi.mocked(listDraftRows).mockResolvedValue([needsReviewRow]);
 
-    const draft = await getImportDraft('org_1', summaryRow.id);
+    const draft = await getImportDraft(ORG, summaryRow.id);
 
     expect(draft.rows[0]?.status).toBe('needs_review');
     expect(draft.validRowCount).toBe(1);
@@ -362,7 +353,7 @@ describe('import service', () => {
     expect(draft.refundTargetFacts).toEqual({});
     expect(draft.contentProfileId).toBeNull();
     expect(listRefundTargetExpensesByIds).toHaveBeenCalledWith(
-      { orgId: 'org_1' },
+      { orgId: 'org_1', inTx: false },
       []
     );
   });
@@ -373,7 +364,7 @@ describe('import service', () => {
       contentProfileId: 'amex',
     });
 
-    const draft = await getImportDraft('org_1', summaryRow.id);
+    const draft = await getImportDraft(ORG, summaryRow.id);
 
     expect(draft.contentProfileId).toBe('amex');
   });
@@ -384,7 +375,7 @@ describe('import service', () => {
       contentProfileId: 'not-a-profile' as never,
     });
 
-    await expect(getImportDraft('org_1', summaryRow.id)).rejects.toMatchObject({
+    await expect(getImportDraft(ORG, summaryRow.id)).rejects.toMatchObject({
       statusCode: 500,
       message: 'Import draft has an unknown content profile.',
     });
@@ -409,7 +400,7 @@ describe('import service', () => {
       },
     ]);
 
-    const drafts = await listActiveImportDrafts('org_1');
+    const drafts = await listActiveImportDrafts(ORG);
 
     expect(drafts).toEqual([
       expect.objectContaining({
@@ -423,7 +414,7 @@ describe('import service', () => {
 
   it('rejects an unrecognized headed CSV without explicit selection', async () => {
     await expect(
-      createImportDraft('org_1', {
+      createImportDraft(ORG, {
         accountId: summaryRow.accountId,
         fileName: 'unknown.csv',
         content: 'posted,total,memo\n2026-05-02,42,Coffee',
@@ -435,7 +426,7 @@ describe('import service', () => {
   });
 
   it('returns mapping_required for a generic positional file without explicit selection', async () => {
-    const result = await createImportDraft('org_1', {
+    const result = await createImportDraft(ORG, {
       accountId: summaryRow.accountId,
       fileName: 'statement.csv',
       content: [
@@ -453,7 +444,7 @@ describe('import service', () => {
   });
 
   it('auto-detects a recognized profile when selection is omitted', async () => {
-    await createImportDraft('org_1', {
+    await createImportDraft(ORG, {
       accountId: summaryRow.accountId,
       fileName: 'statement.csv',
       content: 'date,amount,description,type\n2026-05-02,42.18,Coffee,expense',
@@ -468,7 +459,7 @@ describe('import service', () => {
   });
 
   it('persists invalid row facts after confirming a generic positional profile', async () => {
-    const result = await createImportDraft('org_1', {
+    const result = await createImportDraft(ORG, {
       accountId: summaryRow.accountId,
       fileName: 'statement.csv',
       content: [
@@ -496,7 +487,7 @@ describe('import service', () => {
   it('resumes the active draft for an account without inserting a new batch', async () => {
     vi.mocked(fetchActiveDraftByAccount).mockResolvedValue(summaryRow);
 
-    const result = await createImportDraft('org_1', {
+    const result = await createImportDraft(ORG, {
       accountId: summaryRow.accountId,
       fileName: 'new.csv',
       content: 'date,amount,description,type\n2026-05-02,42.18,Coffee,expense',
@@ -513,11 +504,11 @@ describe('import service', () => {
   });
 
   it('returns the raced draft when concurrent uploads hit the unique draft index', async () => {
-    vi.mocked(db.transaction).mockRejectedValueOnce({ code: '23505' });
+    vi.mocked(withOrgTx).mockRejectedValueOnce({ code: '23505' });
     vi.mocked(fetchActiveDraftByAccount).mockResolvedValueOnce(null);
     vi.mocked(fetchActiveDraftByAccount).mockResolvedValueOnce(summaryRow);
 
-    const result = await createImportDraft('org_1', {
+    const result = await createImportDraft(ORG, {
       accountId: summaryRow.accountId,
       fileName: 'statement.csv',
       content: 'date,amount,description,type\n2026-05-02,42.18,Coffee,expense',

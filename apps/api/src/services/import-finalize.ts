@@ -1,11 +1,10 @@
-import { db } from '@ploutizo/db';
 import { countImportOutcomes } from '@ploutizo/types';
-import { legacyOrgDb } from '@ploutizo/db/org';
+import { withOrgTx } from '@ploutizo/db/org';
+import type { OrgContext, OrgTx } from '@ploutizo/db/org';
 import type {
   ImportRowProjection,
   ImportSetFacts,
 } from '@ploutizo/utils/import-set-verification';
-import type { Transaction } from '@ploutizo/db';
 import type { ImportRequirementFailureDetails } from '@ploutizo/types';
 import type { ImportCompletedResult } from '@ploutizo/validators';
 import type {
@@ -33,13 +32,11 @@ const conflictError = () =>
   );
 
 const applyImportSetProjection = async (
-  tx: Transaction,
-  orgId: string,
+  otx: OrgTx,
   draft: VerifiedImportDraft,
   projection: readonly ImportRowProjection[],
   facts: ImportSetFacts
 ): Promise<ImportCompletedResult> => {
-  const o = legacyOrgDb(orgId, tx);
   const prepared = prepareImportTransactionCreates({
     draft,
     projection,
@@ -61,11 +58,11 @@ const applyImportSetProjection = async (
       ),
     ]),
   };
-  await createTransactionsInTx(tx, orgId, prepared.items, preloaded);
-  await insertImportTransactionLinks(o, prepared.links);
+  await createTransactionsInTx(otx, prepared.items, preloaded);
+  await insertImportTransactionLinks(otx, prepared.links);
 
   const counts = countImportOutcomes(projection);
-  const completed = await completeImportBatch(o, {
+  const completed = await completeImportBatch(otx, {
     batchId: draft.id,
     completedAt: new Date(),
     createdCount: counts.created,
@@ -77,7 +74,7 @@ const applyImportSetProjection = async (
     throw conflictError();
   }
 
-  const summary = await fetchImportBatchSummaryById(o, draft.id);
+  const summary = await fetchImportBatchSummaryById(otx, draft.id);
   if (!summary) {
     throw new DomainError(500, 'Completed import is missing after finalize.');
   }
@@ -86,14 +83,14 @@ const applyImportSetProjection = async (
 };
 
 export const finalizeImportDraft = async (
+  ctx: OrgContext,
   request: ImportSetRequest
 ): Promise<ImportCompletedResult> =>
-  db.transaction(async (tx) => {
-    const { orgId, batchId } = request;
-    const o = legacyOrgDb(orgId, tx);
-    await lockImportDraftBatch(o, batchId);
+  withOrgTx(ctx, async (otx) => {
+    const { batchId } = request;
+    await lockImportDraftBatch(otx, batchId);
 
-    const batch = await fetchImportBatchSummaryById(o, batchId, {
+    const batch = await fetchImportBatchSummaryById(otx, batchId, {
       forUpdate: true,
     });
     if (!batch) throw new NotFoundError('Import draft not found.');
@@ -102,7 +99,7 @@ export const finalizeImportDraft = async (
     if (batch.status === 'completed') return toImportCompletedResult(batch);
     if (batch.status !== 'draft') throw conflictError();
 
-    const verified = await verifyImportSetForDraft(tx, request, {
+    const verified = await verifyImportSetForDraft(otx, request, {
       summary: batch,
     });
     if (!verified.ready) {
@@ -115,8 +112,7 @@ export const finalizeImportDraft = async (
     }
 
     return applyImportSetProjection(
-      tx,
-      orgId,
+      otx,
       verified.draft,
       verified.projection,
       verified.facts

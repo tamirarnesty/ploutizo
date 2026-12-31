@@ -11,7 +11,6 @@ import {
 } from '../services/transactions';
 import { createRouteTestApp } from './testUtils';
 import type { TransactionListParams } from '../data/transactions';
-import type { MockDbTransactionClient } from './testUtils';
 
 // Re-import mocked service functions so per-test overrides work
 
@@ -46,75 +45,6 @@ export const mockTxRow = {
 // Mock @clerk/hono so getAuth returns a known orgId — identical to accounts.test.ts
 vi.mock('@clerk/hono', () => ({
   getAuth: vi.fn(() => ({ orgId: 'org_test123' })),
-}));
-
-// Mock @ploutizo/db — extends accounts.test.ts pattern to cover:
-//   - base list query: select → from → leftJoin (×2) → where → orderBy → limit → offset
-//   - sub-queries: select → from → innerJoin → where (resolves immediately)
-//   - db.transaction with multi-table writes (insert, delete, update)
-vi.mock('@ploutizo/db', () => ({
-  db: {
-    select: vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        leftJoin: vi.fn().mockReturnThis(),
-        innerJoin: vi.fn().mockReturnThis(),
-        where: vi.fn().mockReturnValue({
-          orderBy: vi.fn().mockReturnValue({
-            limit: vi.fn().mockReturnValue({
-              offset: vi.fn().mockResolvedValue([mockTxRow]),
-            }),
-          }),
-          limit: vi.fn().mockResolvedValue([mockTxRow]),
-        }),
-      }),
-    }),
-    insert: vi.fn().mockReturnValue({
-      values: vi.fn().mockReturnValue({
-        returning: vi.fn().mockResolvedValue([mockTxRow]),
-      }),
-    }),
-    update: vi.fn().mockReturnValue({
-      set: vi.fn().mockReturnValue({
-        where: vi.fn().mockReturnValue({
-          returning: vi.fn().mockResolvedValue([mockTxRow]),
-        }),
-      }),
-    }),
-    transaction: vi.fn(
-      async (fn: (tx: MockDbTransactionClient) => Promise<unknown>) => {
-        const result = await fn({
-          select: vi.fn(),
-          insert: vi.fn().mockReturnValue({
-            values: vi.fn().mockReturnValue({
-              returning: vi.fn().mockResolvedValue([mockTxRow]),
-            }),
-          }),
-          delete: vi.fn().mockReturnValue({
-            where: vi.fn().mockResolvedValue(undefined),
-          }),
-          update: vi.fn().mockReturnValue({
-            set: vi.fn().mockReturnValue({
-              where: vi.fn().mockReturnValue({
-                returning: vi.fn().mockResolvedValue([mockTxRow]),
-              }),
-            }),
-          }),
-        });
-        return result;
-      }
-    ),
-  },
-}));
-
-// Mock schema — all tables needed by the joined GET and write routes
-vi.mock('@ploutizo/db/schema', () => ({
-  transactions: {},
-  transactionAssignees: {},
-  transactionTags: {},
-  categories: {},
-  accounts: {},
-  tags: {},
-  orgMembers: {},
 }));
 
 // Mock the service layer — routes are thin HTTP handlers; all business logic tested via services

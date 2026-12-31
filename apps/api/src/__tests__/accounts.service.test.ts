@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createOrgContext } from '@ploutizo/db/org';
 import { OWNERS_REQUIRED_MESSAGE } from '@ploutizo/validators';
 import {
   fetchAccountById,
@@ -11,29 +12,7 @@ import { DomainError, NotFoundError } from '@/lib/errors';
 
 import { createAccount, updateAccount } from '@/services/accounts';
 
-vi.mock('@ploutizo/db', () => ({
-  db: {
-    transaction: vi.fn(
-      async (
-        fn: (tx: { insert: ReturnType<typeof vi.fn> }) => Promise<unknown>
-      ) =>
-        fn({
-          insert: vi.fn().mockReturnValue({
-            values: vi.fn().mockReturnValue({
-              returning: vi.fn().mockResolvedValue([
-                {
-                  id: 'acct_new',
-                  orgId: 'org_a',
-                  name: 'Shared',
-                  type: 'chequing',
-                },
-              ]),
-            }),
-          }),
-        })
-    ),
-  },
-}));
+vi.mock('@ploutizo/db/org', () => import('@/__tests__/org-db-mock'));
 
 vi.mock('@/data/org-members', () => ({
   allOrgMembersInOrg: vi.fn(),
@@ -71,6 +50,8 @@ vi.mock('@/data/accounts', () => ({
   replaceAccountMembers: vi.fn(),
 }));
 
+const ORG = createOrgContext('org_a');
+
 describe('accounts service — org-scoped member validation', () => {
   beforeEach(() => {
     vi.mocked(allOrgMembersInOrg).mockReset();
@@ -84,7 +65,7 @@ describe('accounts service — org-scoped member validation', () => {
   it('rejects create when memberIds include a member from another org', async () => {
     vi.mocked(allOrgMembersInOrg).mockResolvedValue(false);
 
-    const err = await createAccount('org_a', {
+    const err = await createAccount(ORG, {
       name: 'Shared',
       type: 'chequing',
       institutionId: 'td',
@@ -112,7 +93,7 @@ describe('accounts service — org-scoped member validation', () => {
       },
     ]);
 
-    const account = await createAccount('org_a', {
+    const account = await createAccount(ORG, {
       name: 'Shared',
       type: 'chequing',
       institutionId: 'td',
@@ -142,7 +123,7 @@ describe('accounts service — org-scoped member validation', () => {
     );
 
     await expect(
-      createAccount('org_a', {
+      createAccount(ORG, {
         name: 'Shared',
         type: 'chequing',
         institutionId: 'td',
@@ -156,7 +137,7 @@ describe('accounts service — org-scoped member validation', () => {
   it('rejects update when memberIds include a member from another org', async () => {
     vi.mocked(allOrgMembersInOrg).mockResolvedValue(false);
 
-    const err = await updateAccount('org_a', 'acct_1', {
+    const err = await updateAccount(ORG, 'acct_1', {
       memberIds: ['mem_other_org'],
     }).catch((e: unknown) => e);
 
@@ -166,7 +147,7 @@ describe('accounts service — org-scoped member validation', () => {
   it('rejects update when the account currently has zero owners', async () => {
     vi.mocked(listAccountMembers).mockResolvedValue([]);
 
-    const err = await updateAccount('org_a', 'acct_1', {
+    const err = await updateAccount(ORG, 'acct_1', {
       name: 'Renamed',
     }).catch((e: unknown) => e);
 
@@ -201,7 +182,7 @@ describe('accounts service — org-scoped member validation', () => {
       updatedAt: new Date('2026-01-01T00:00:00Z'),
     });
 
-    await updateAccount('org_a', 'acct_1', {
+    await updateAccount(ORG, 'acct_1', {
       type: 'chequing',
       institutionId: 'td',
     });
@@ -241,7 +222,7 @@ describe('accounts service — org-scoped member validation', () => {
       },
     ]);
 
-    const account = await updateAccount('org_a', 'acct_1', {
+    const account = await updateAccount(ORG, 'acct_1', {
       memberIds: ['mem_1'],
     });
 

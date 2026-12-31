@@ -2,11 +2,9 @@ import {
   importMatchTargetQueryInput,
   matchDecisionsForSelectedRows,
 } from '@ploutizo/utils';
-import { legacyOrgDb } from '@ploutizo/db/org';
 import type { OrgDb } from '@ploutizo/db/org';
 import type { ImportDraftDurableRow, MatchTargetFact } from '@ploutizo/types';
 import type { ImportSetFacts } from '@ploutizo/utils/import-set-verification';
-import type { DbClient } from '@ploutizo/db';
 import type { ImportDraftVerificationRow } from '@/data/imports';
 import type { AccountWriteReference } from '@/data/accounts';
 import { DomainError } from '@/lib/errors';
@@ -29,7 +27,6 @@ import {
 import { toImportDraftDurableRowFromRecord } from '@/services/import-draft-view';
 
 export interface ImportSetFactsInput {
-  orgId: string;
   accountId: string;
   rowCount: number;
   draftRows: readonly ImportDraftVerificationRow[];
@@ -79,10 +76,10 @@ export const applySelectionMatchDecisionsForImportSet = (
 
 /** Load durable draft rows plus current external facts for import set verification. */
 export const loadImportSetFacts = async (
-  exec: DbClient,
+  o: OrgDb,
   input: ImportSetFactsInput
 ): Promise<ImportSetFacts> => {
-  const { orgId, accountId, draftRows, selectedRowIds } = input;
+  const { accountId, draftRows, selectedRowIds } = input;
   const durableRows = draftRows.map((row) =>
     toImportDraftDurableRowFromRecord(row, selectedRowIds.has(row.id))
   );
@@ -93,7 +90,6 @@ export const loadImportSetFacts = async (
     row.reviewCategoryId ? [row.reviewCategoryId] : []
   );
   const tagIds = draftRows.flatMap((row) => row.reviewTagIds);
-  const o = legacyOrgDb(orgId, exec);
 
   // Match targets load first: selection decisions can synthetically match
   // a refund target row, and the refund-target union must include the

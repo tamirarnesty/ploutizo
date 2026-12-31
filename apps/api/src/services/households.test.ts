@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createOrgContext } from '@ploutizo/db/org';
 import type { ClerkOrgAdminPort } from '@/lib/clerkOrgAdmin';
 import { fetchOrgMemberWithUser, removeOrgMember } from '@/data/org-members';
 import { DomainError, NotFoundError } from '@/lib/errors';
@@ -23,6 +24,8 @@ vi.mock('@/data/orgs', () => ({
   updateOrgSettings: vi.fn(),
 }));
 
+const ORG = createOrgContext('org_1');
+
 const createMockOrgAdmin = (): ClerkOrgAdminPort => ({
   createInvitation: vi.fn().mockResolvedValue(undefined),
   listInvitations: vi.fn().mockResolvedValue([]),
@@ -39,7 +42,7 @@ describe('inviteMember', () => {
 
   it('returns { sent: true } after a successful org-admin invite', async () => {
     const result = await inviteMember(
-      'org_1',
+      ORG,
       { email: 'new@example.com' },
       orgAdmin
     );
@@ -55,7 +58,7 @@ describe('inviteMember', () => {
       new ClerkOrgAdminError('already_member')
     );
     const err = await inviteMember(
-      'org_1',
+      ORG,
       { email: 'existing@example.com' },
       orgAdmin
     ).catch((e: unknown) => e);
@@ -72,7 +75,7 @@ describe('inviteMember', () => {
       new ClerkOrgAdminError('invitation_pending')
     );
     const err = await inviteMember(
-      'org_1',
+      ORG,
       { email: 'pending@example.com' },
       orgAdmin
     ).catch((e: unknown) => e);
@@ -87,14 +90,14 @@ describe('inviteMember', () => {
       new ClerkOrgAdminError('invalid_email')
     );
     await expect(
-      inviteMember('org_1', { email: 'bad@example.com' }, orgAdmin)
+      inviteMember(ORG, { email: 'bad@example.com' }, orgAdmin)
     ).rejects.toMatchObject({ statusCode: 400, code: 'INVALID_EMAIL' });
 
     vi.mocked(orgAdmin.createInvitation).mockRejectedValue(
       new ClerkOrgAdminError('quota_exceeded')
     );
     await expect(
-      inviteMember('org_1', { email: 'new@example.com' }, orgAdmin)
+      inviteMember(ORG, { email: 'new@example.com' }, orgAdmin)
     ).rejects.toMatchObject({ statusCode: 402, code: 'QUOTA_EXCEEDED' });
   });
 
@@ -103,7 +106,7 @@ describe('inviteMember', () => {
       new ClerkOrgAdminError('unknown')
     );
     await expect(
-      inviteMember('org_1', { email: 'new@example.com' }, orgAdmin)
+      inviteMember(ORG, { email: 'new@example.com' }, orgAdmin)
     ).rejects.toMatchObject({
       statusCode: 500,
       code: 'UNKNOWN',
@@ -125,9 +128,7 @@ describe('listInvitations', () => {
       },
     ];
     vi.mocked(orgAdmin.listInvitations).mockResolvedValue(invitations);
-    await expect(listInvitations('org_1', orgAdmin)).resolves.toEqual(
-      invitations
-    );
+    await expect(listInvitations(ORG, orgAdmin)).resolves.toEqual(invitations);
   });
 
   it('maps port failures to 500 Failed to list invitations', async () => {
@@ -135,7 +136,7 @@ describe('listInvitations', () => {
     vi.mocked(orgAdmin.listInvitations).mockRejectedValue(
       new ClerkOrgAdminError('unknown')
     );
-    await expect(listInvitations('org_1', orgAdmin)).rejects.toMatchObject({
+    await expect(listInvitations(ORG, orgAdmin)).rejects.toMatchObject({
       statusCode: 500,
       code: 'UNKNOWN',
       message: 'Failed to list invitations.',
@@ -147,7 +148,7 @@ describe('revokeInvitation', () => {
   it('returns { revoked: true } after a successful revoke', async () => {
     const orgAdmin = createMockOrgAdmin();
     const result = await revokeInvitation(
-      'org_1',
+      ORG,
       'inv_abc',
       'user_clerk_abc',
       orgAdmin
@@ -166,7 +167,7 @@ describe('revokeInvitation', () => {
       new ClerkOrgAdminError('unknown')
     );
     await expect(
-      revokeInvitation('org_1', 'inv_abc', 'user_clerk_abc', orgAdmin)
+      revokeInvitation(ORG, 'inv_abc', 'user_clerk_abc', orgAdmin)
     ).rejects.toMatchObject({ statusCode: 500, code: 'UNKNOWN' });
   });
 });
@@ -183,12 +184,7 @@ describe('removeMember', () => {
       externalId: 'user_other',
     });
     vi.mocked(removeOrgMember).mockResolvedValue(undefined);
-    const result = await removeMember(
-      'mem_1',
-      'org_1',
-      'user_caller',
-      orgAdmin
-    );
+    const result = await removeMember('mem_1', ORG, 'user_caller', orgAdmin);
     expect(result).toEqual({ removed: true });
     expect(orgAdmin.deleteMembership).toHaveBeenCalledWith({
       organizationId: 'org_1',
@@ -203,7 +199,7 @@ describe('removeMember', () => {
       externalId: 'user_caller',
     });
     await expect(
-      removeMember('mem_self', 'org_1', 'user_caller', orgAdmin)
+      removeMember('mem_self', ORG, 'user_caller', orgAdmin)
     ).rejects.toMatchObject({
       statusCode: 403,
       code: 'SELF_REMOVAL_FORBIDDEN',
@@ -216,7 +212,7 @@ describe('removeMember', () => {
     const orgAdmin = createMockOrgAdmin();
     vi.mocked(fetchOrgMemberWithUser).mockResolvedValue(null);
     await expect(
-      removeMember('mem_missing', 'org_1', 'user_caller', orgAdmin)
+      removeMember('mem_missing', ORG, 'user_caller', orgAdmin)
     ).rejects.toBeInstanceOf(NotFoundError);
     expect(orgAdmin.deleteMembership).not.toHaveBeenCalled();
   });

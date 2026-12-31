@@ -341,7 +341,7 @@ describe('data transactions org scoping', () => {
   it('create against another org account is rejected and changes nothing', async () => {
     const countBefore = await countOrgTransactions(orgA(), listParams());
     await expect(
-      createTransaction(ORG_A, {
+      createTransaction(createOrgContext(ORG_A), {
         type: 'expense',
         accountId: accountBId,
         amount: 100,
@@ -353,7 +353,7 @@ describe('data transactions org scoping', () => {
     ).rejects.toThrow('Account not found');
     expect(await countOrgTransactions(orgA(), listParams())).toBe(countBefore);
 
-    const created = await createTransaction(ORG_A, {
+    const created = await createTransaction(createOrgContext(ORG_A), {
       type: 'expense',
       accountId: accountAId,
       amount: 100,
@@ -415,7 +415,7 @@ describe('data transaction assignee and tag replacement org scoping', () => {
 
   it('PATCH with a foreign assignee leaves the scalar row and links unchanged', async () => {
     await expect(
-      updateTransaction(ORG_A, txnAId, {
+      updateTransaction(createOrgContext(ORG_A), txnAId, {
         type: 'expense',
         accountId: accountAId,
         amount: 1000,

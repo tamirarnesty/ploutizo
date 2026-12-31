@@ -3,6 +3,7 @@ import {
   ACCOUNT,
   BATCH,
   CATEGORY,
+  CTX,
   FUNDING,
   MEMBER,
   ORG,
@@ -38,7 +39,7 @@ describe('import finalization foundation — transaction provenance', () => {
   });
 
   it('persists import-batch linkage, raw description, external id, and reviewed values', async () => {
-    const inserted = await createTransaction(ORG, {
+    const inserted = await createTransaction(CTX, {
       type: 'expense',
       accountId: ACCOUNT,
       amount: 4218,
@@ -73,7 +74,7 @@ describe('import finalization foundation — transaction provenance', () => {
   it('writes externalId without a service-side uniqueness preflight', async () => {
     // Re-import after soft-delete is owned by the partial unique index
     // (deleted_at IS NULL); the write path only maps that constraint.
-    await createTransaction(ORG, {
+    await createTransaction(CTX, {
       type: 'expense',
       accountId: ACCOUNT,
       amount: 4218,
@@ -97,7 +98,7 @@ describe('import finalization foundation — transaction provenance', () => {
   });
 
   it('persists settlement funding and category on the normal write path', async () => {
-    await createTransaction(ORG, {
+    await createTransaction(CTX, {
       type: 'settlement',
       accountId: ACCOUNT,
       amount: 25000,
@@ -122,7 +123,7 @@ describe('import finalization foundation — transaction provenance', () => {
   });
 
   it('persists refund link plus provenance on refund creates', async () => {
-    await createTransaction(ORG, {
+    await createTransaction(CTX, {
       type: 'refund',
       accountId: ACCOUNT,
       amount: 1499,
@@ -163,7 +164,7 @@ describe('import finalization foundation — transaction provenance', () => {
       categoryId: CATEGORY,
     } as never);
 
-    await updateTransaction(ORG, TXN, {
+    await updateTransaction(CTX, TXN, {
       type: 'settlement',
       accountId: ACCOUNT,
       amount: 25000,

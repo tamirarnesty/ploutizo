@@ -32,7 +32,7 @@ import {
 } from 'drizzle-orm';
 import { TRANSACTION_FILTER_SENTINELS } from '@ploutizo/types';
 import type { DbClient } from '@ploutizo/db';
-import type { OrgDb } from '@ploutizo/db/org';
+import type { OrgDb, OrgTx } from '@ploutizo/db/org';
 import type {
   DateRangeOperator,
   SortOrder,
@@ -532,6 +532,44 @@ export const updateTransactionRow = async (
     .where(and(eq(transactions.id, id), ...activeTransactions(orgId)))
     .returning();
   return rows.at(0) ?? null;
+};
+
+type TransactionInsert = typeof transactions.$inferInsert;
+
+/** Multi-row insert; every row is written under the bound org. */
+export const insertTransactionRows = async (
+  otx: OrgTx,
+  rows: readonly Omit<TransactionInsert, 'orgId'>[]
+) => {
+  const { exec, orgId } = openOrgDb(otx);
+  return exec
+    .insert(transactions)
+    .values(rows.map((row) => ({ ...row, orgId })))
+    .returning();
+};
+
+/**
+ * Multi-row insert for transactions created earlier in the same `OrgTx`.
+ * The table has no org column: the caller must have verified every member id.
+ */
+export const insertTransactionAssignees = async (
+  otx: OrgTx,
+  rows: (typeof transactionAssignees.$inferInsert)[]
+): Promise<void> => {
+  const { exec } = openOrgDb(otx);
+  await exec.insert(transactionAssignees).values(rows);
+};
+
+/**
+ * Multi-row insert for transactions created earlier in the same `OrgTx`.
+ * The table has no org column: the caller must have verified every tag id.
+ */
+export const insertTransactionTags = async (
+  otx: OrgTx,
+  rows: (typeof transactionTags.$inferInsert)[]
+): Promise<void> => {
+  const { exec } = openOrgDb(otx);
+  await exec.insert(transactionTags).values(rows);
 };
 
 const findTransactionInScope = async (

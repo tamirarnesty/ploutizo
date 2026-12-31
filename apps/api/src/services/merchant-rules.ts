@@ -1,6 +1,6 @@
-import { db } from '@ploutizo/db';
-import { legacyOrgDb } from '@ploutizo/db/org';
+import { withOrgDb, withOrgTx } from '@ploutizo/db/org';
 import { isValidMerchantRegexPattern } from '@ploutizo/utils/match-merchant-rule';
+import type { OrgContext } from '@ploutizo/db/org';
 import type {
   createMerchantRuleSchema,
   updateMerchantRuleSchema,
@@ -28,36 +28,36 @@ const validateRegex = (matchType: string, pattern: string): void => {
 };
 
 export const reorderMerchantRules = async (
-  orgId: string,
+  ctx: OrgContext,
   orderedIds: string[]
 ) => {
-  await db.transaction(async (tx) => {
-    await reorderOrgMerchantRules(legacyOrgDb(orgId, tx), orderedIds);
+  await withOrgTx(ctx, async (otx) => {
+    await reorderOrgMerchantRules(otx, orderedIds);
   });
 };
 
-export const listMerchantRules = async (orgId: string) => {
-  return listOrgMerchantRules(legacyOrgDb(orgId));
+export const listMerchantRules = async (ctx: OrgContext) => {
+  return listOrgMerchantRules(withOrgDb(ctx));
 };
 
 export const createMerchantRule = async (
-  orgId: string,
+  ctx: OrgContext,
   data: z.infer<typeof createMerchantRuleSchema>
 ) => {
   validateRegex(data.matchType, data.pattern);
-  return insertMerchantRule(legacyOrgDb(orgId), data);
+  return insertMerchantRule(withOrgDb(ctx), data);
 };
 
 export const updateMerchantRule = async (
   id: string,
-  orgId: string,
+  ctx: OrgContext,
   data: z.infer<typeof updateMerchantRuleSchema>
 ) => {
   if (data.pattern !== undefined || data.matchType === 'regex') {
     let matchType = data.matchType;
     let pattern = data.pattern;
     if (matchType === undefined || pattern === undefined) {
-      const existing = (await listOrgMerchantRules(legacyOrgDb(orgId))).find(
+      const existing = (await listOrgMerchantRules(withOrgDb(ctx))).find(
         (rule) => rule.id === id
       );
       if (!existing) throw new NotFoundError('Rule not found.');
@@ -67,12 +67,12 @@ export const updateMerchantRule = async (
     validateRegex(matchType, pattern);
   }
 
-  const updated = await updateMerchantRuleRow(legacyOrgDb(orgId), id, data);
+  const updated = await updateMerchantRuleRow(withOrgDb(ctx), id, data);
   if (!updated) throw new NotFoundError('Rule not found.');
   return updated;
 };
 
-export const deleteMerchantRule = async (id: string, orgId: string) => {
-  const deleted = await removeMerchantRule(legacyOrgDb(orgId), id);
+export const deleteMerchantRule = async (id: string, ctx: OrgContext) => {
+  const deleted = await removeMerchantRule(withOrgDb(ctx), id);
   if (!deleted) throw new NotFoundError('Rule not found.');
 };

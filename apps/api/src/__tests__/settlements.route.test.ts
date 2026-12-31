@@ -82,9 +82,11 @@ describe('GET /api/settlements route', () => {
     expect(body.accounts[0]).toHaveProperty('status');
   });
 
-  it('GET-SETTLE-02: service receives the active household id from the principal', async () => {
+  it('GET-SETTLE-02: service receives the org context', async () => {
     await app.request('/');
-    expect(getSettlementBalances).toHaveBeenCalledWith('org_test123');
+    expect(getSettlementBalances).toHaveBeenCalledWith({
+      orgId: 'org_test123',
+    });
   });
 
   it('GET-SETTLE-03: empty accounts array returned as { accounts: [] } — never undefined', async () => {
@@ -137,7 +139,10 @@ describe('POST /api/settlements route', () => {
 
     expect(body).toHaveProperty('data');
     expect(body.data).toHaveProperty('id');
-    expect(createSettlement).toHaveBeenCalledWith('org_test123', validPayload);
+    expect(createSettlement).toHaveBeenCalledWith(
+      { orgId: 'org_test123' },
+      validPayload
+    );
   });
 
   it('POST-SETTLE-02: missing accountId => 400 VALIDATION_ERROR', async () => {

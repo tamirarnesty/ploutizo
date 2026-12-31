@@ -1,4 +1,5 @@
-import { legacyOrgDb } from '@ploutizo/db/org';
+import { withOrgDb } from '@ploutizo/db/org';
+import type { OrgContext } from '@ploutizo/db/org';
 import type {
   ImportHistoryItem,
   ImportHistoryPage,
@@ -20,7 +21,7 @@ const historyClosedAt = (item: ImportHistoryItem) =>
   new Date(item.status === 'completed' ? item.completedAt : item.discardedAt);
 
 export const listImportHistory = async (
-  orgId: string,
+  ctx: OrgContext,
   input: { cursor?: string; limit?: number } = {}
 ): Promise<ImportHistoryPage> => {
   const limit = input.limit ?? 10;
@@ -33,7 +34,7 @@ export const listImportHistory = async (
     cursor = decoded;
   }
 
-  const rows = await listImportHistoryPage(legacyOrgDb(orgId), {
+  const rows = await listImportHistoryPage(withOrgDb(ctx), {
     limit,
     cursor,
   });

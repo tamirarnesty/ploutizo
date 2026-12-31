@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { openOrgDb } from '@ploutizo/db/org';
+import { createOrgContext } from '@ploutizo/db/org';
 import type { ImportRowSnapshot, ReviewedImportValues } from '@ploutizo/types';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { verifyImportSetForDraft } from '@/services/import-set';
@@ -12,21 +12,7 @@ import {
 import { lockImportDraftBatch } from '@/data/import-draft-rows';
 import { insertImportTransactionLinks } from '@/data/import-transaction-links';
 
-const mockTx = {
-  insert: vi.fn(),
-  execute: vi.fn(),
-  update: vi.fn(),
-  delete: vi.fn(),
-  select: vi.fn(),
-};
-
-vi.mock('@ploutizo/db', () => ({
-  db: {
-    transaction: vi.fn(async (fn: (tx: typeof mockTx) => Promise<unknown>) =>
-      fn(mockTx)
-    ),
-  },
-}));
+vi.mock('@ploutizo/db/org', () => import('@/__tests__/org-db-mock'));
 
 vi.mock('@/data/imports', async (importOriginal) => {
   const actual = await importOriginal();
@@ -56,7 +42,7 @@ vi.mock('@/services/transaction-create', () => ({
   createTransactionsInTx: vi.fn(),
 }));
 
-const ORG = 'org_a';
+const ORG = createOrgContext('org_a');
 const ACCOUNT = '550e8400-e29b-41d4-a716-446655440010';
 const MEMBER = '550e8400-e29b-41d4-a716-446655440020';
 const CATEGORY = '550e8400-e29b-41d4-a716-446655440030';
@@ -179,7 +165,7 @@ const mixedOutcomes = [
   }),
 ];
 
-const createdItems = () => vi.mocked(createTransactionsInTx).mock.calls[0][2];
+const createdItems = () => vi.mocked(createTransactionsInTx).mock.calls[0][1];
 
 describe('finalizeImportDraft', () => {
   beforeEach(() => {
@@ -209,8 +195,7 @@ describe('finalizeImportDraft', () => {
       .mockResolvedValueOnce(draftBatch as never)
       .mockResolvedValueOnce(completedBatch as never);
 
-    const result = await finalizeImportDraft({
-      orgId: ORG,
+    const result = await finalizeImportDraft(ORG, {
       batchId: BATCH,
       rowIds: SELECTED_ROW_IDS,
     });
@@ -263,12 +248,14 @@ describe('finalizeImportDraft', () => {
       })
     );
     for (const [o] of [
+      ...vi.mocked(lockImportDraftBatch).mock.calls,
+      ...vi.mocked(verifyImportSetForDraft).mock.calls,
+      ...vi.mocked(createTransactionsInTx).mock.calls,
       ...vi.mocked(insertImportTransactionLinks).mock.calls,
       ...vi.mocked(completeImportBatch).mock.calls,
       ...vi.mocked(fetchImportBatchSummaryById).mock.calls,
     ]) {
-      expect(openOrgDb(o).orgId).toBe(ORG);
-      expect(openOrgDb(o).exec).toBe(mockTx);
+      expect(o).toEqual({ orgId: 'org_a', inTx: true });
     }
     expect(result).toMatchObject({
       status: 'completed',
@@ -291,8 +278,7 @@ describe('finalizeImportDraft', () => {
       new Error('write failed')
     );
 
-    const err = await finalizeImportDraft({
-      orgId: ORG,
+    const err = await finalizeImportDraft(ORG, {
       batchId: BATCH,
       rowIds: SELECTED_ROW_IDS,
     }).catch((error: unknown) => error);
@@ -308,8 +294,7 @@ describe('finalizeImportDraft', () => {
       completedBatch as never
     );
 
-    const result = await finalizeImportDraft({
-      orgId: ORG,
+    const result = await finalizeImportDraft(ORG, {
       batchId: BATCH,
       rowIds: SELECTED_ROW_IDS,
     });
@@ -332,8 +317,7 @@ describe('finalizeImportDraft', () => {
       ],
     });
 
-    const err = await finalizeImportDraft({
-      orgId: ORG,
+    const err = await finalizeImportDraft(ORG, {
       batchId: BATCH,
       rowIds: SELECTED_ROW_IDS,
     }).catch((error: unknown) => error);
@@ -390,8 +374,7 @@ describe('finalizeImportDraft', () => {
         invalidCount: 0,
       } as never);
 
-    await finalizeImportDraft({
-      orgId: ORG,
+    await finalizeImportDraft(ORG, {
       batchId: BATCH,
       rowIds: [ROW_REFUND, ROW_CREATED],
     });
@@ -451,8 +434,7 @@ describe('finalizeImportDraft', () => {
         skippedCount: 0,
         invalidCount: 0,
       } as never);
-    await finalizeImportDraft({
-      orgId: ORG,
+    await finalizeImportDraft(ORG, {
       batchId: BATCH,
       rowIds: [ROW_MATCHED, ROW_REFUND],
     });
@@ -468,8 +450,7 @@ describe('finalizeImportDraft', () => {
     );
 
     await expect(
-      finalizeImportDraft({
-        orgId: ORG,
+      finalizeImportDraft(ORG, {
         batchId: BATCH,
         rowIds: SELECTED_ROW_IDS,
       })
@@ -485,8 +466,7 @@ describe('finalizeImportDraft', () => {
     } as never);
 
     await expect(
-      finalizeImportDraft({
-        orgId: ORG,
+      finalizeImportDraft(ORG, {
         batchId: BATCH,
         rowIds: SELECTED_ROW_IDS,
       })

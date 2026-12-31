@@ -22,17 +22,17 @@ categoriesRouter.patch(
   '/reorder',
   appValidator('json', reorderSchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const { orderedIds } = c.req.valid('json');
-    await reorderCategories(orgId, orderedIds);
+    await reorderCategories(org, orderedIds);
     return c.json({ data: { ok: true } });
   }
 );
 
 categoriesRouter.get('/', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
+  const org = c.get('org');
   const includeArchived = c.req.query('includeArchived') === 'true';
-  const rows = await listCategories(orgId, { includeArchived });
+  const rows = await listCategories(org, { includeArchived });
   return c.json({ data: rows });
 });
 
@@ -40,17 +40,17 @@ categoriesRouter.post(
   '/',
   appValidator('json', createCategorySchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const data = c.req.valid('json');
-    const row = await createCategory(orgId, data);
+    const row = await createCategory(org, data);
     return c.json({ data: row }, 201);
   }
 );
 
 categoriesRouter.patch('/:id/restore', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
+  const org = c.get('org');
   const id = c.req.param('id');
-  const restored = await restoreCategoryById(id, orgId);
+  const restored = await restoreCategoryById(id, org);
   return c.json({ data: restored });
 });
 
@@ -58,18 +58,18 @@ categoriesRouter.patch(
   '/:id',
   appValidator('json', updateCategorySchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const id = c.req.param('id');
     const data = c.req.valid('json');
-    const updated = await updateCategory(id, orgId, data);
+    const updated = await updateCategory(id, org, data);
     return c.json({ data: updated });
   }
 );
 
 categoriesRouter.delete('/:id/archive', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
+  const org = c.get('org');
   const id = c.req.param('id');
-  const updated = await archiveCategoryById(id, orgId);
+  const updated = await archiveCategoryById(id, org);
   return c.json({ data: updated });
 });
 

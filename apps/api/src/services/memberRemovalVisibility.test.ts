@@ -150,10 +150,6 @@ const membershipDb = vi.hoisted(() => {
   };
 });
 
-vi.mock('@ploutizo/db', () => ({
-  db: membershipDb.db,
-}));
-
 vi.mock('@ploutizo/db/org', () => ({
   createOrgContext: (orgId: string) => ({ orgId }),
   withOrgDb: (ctx: { orgId: string }) => ctx,

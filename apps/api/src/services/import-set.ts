@@ -1,10 +1,9 @@
 import { verifyImportSet } from '@ploutizo/utils/import-set-verification';
-import { legacyOrgDb } from '@ploutizo/db/org';
 import type {
   ImportRowProjection,
   ImportSetFacts,
 } from '@ploutizo/utils/import-set-verification';
-import type { DbClient } from '@ploutizo/db';
+import type { OrgDb } from '@ploutizo/db/org';
 import type { ImportRequirementFailure } from '@ploutizo/types';
 import type { ImportDraftSummaryRow } from '@/data/imports';
 import { DomainError, NotFoundError } from '@/lib/errors';
@@ -16,7 +15,6 @@ import { loadImportSetFacts } from '@/services/import-set-facts';
 
 /** Continue / Finalize request: the session import set on one import draft. */
 export interface ImportSetRequest {
-  orgId: string;
   batchId: string;
   rowIds: readonly string[];
 }
@@ -33,16 +31,15 @@ export type VerifyImportSetForDraftResult =
   | { ready: false; failures: ImportRequirementFailure[] };
 
 /**
- * Import set verification over current draft rows. The executor is the
- * pool (Continue preview, lock-free) or the caller's transaction
+ * Import set verification over current draft rows. The handle is an
+ * `OrgDb` on the pool (Continue preview, lock-free) or the caller's `OrgTx`
  * (Finalize, under the draft lock); callers own that choice.
  */
 export const verifyImportSetForDraft = async (
-  exec: DbClient,
-  { orgId, batchId, rowIds }: ImportSetRequest,
+  o: OrgDb,
+  { batchId, rowIds }: ImportSetRequest,
   options?: { summary?: ImportDraftSummaryRow | null }
 ): Promise<VerifyImportSetForDraftResult> => {
-  const o = legacyOrgDb(orgId, exec);
   const summary = options?.summary ?? (await fetchDraftSummaryById(o, batchId));
   if (!summary) throw new NotFoundError('Import draft not found.');
   const { accountId } = summary;
@@ -58,8 +55,7 @@ export const verifyImportSetForDraft = async (
     throw new NotFoundError('Import draft row not found.');
   }
 
-  const facts = await loadImportSetFacts(exec, {
-    orgId,
+  const facts = await loadImportSetFacts(o, {
     accountId,
     rowCount: draft.rowCount,
     draftRows,

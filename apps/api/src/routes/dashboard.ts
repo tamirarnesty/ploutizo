@@ -10,9 +10,9 @@ dashboardRouter.get(
   '/overview',
   appValidator('query', dashboardOverviewQuerySchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const query = c.req.valid('query');
-    return c.json(await getDashboardOverview(orgId, query));
+    return c.json(await getDashboardOverview(org, query));
   }
 );
 

@@ -1,5 +1,6 @@
 import { db } from './client';
 import type { DbClient } from './client';
+import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
 
 declare const orgBrand: unique symbol;
 
@@ -9,9 +10,8 @@ declare const orgBrand: unique symbol;
  * `createOrgContext` — the brand symbol is not exported.
  *
  * Org scope travels on this handle and the `OrgDb`/`OrgTx` handles minted
- * from it, instead of a bare `orgId` string threaded through services and
- * helpers (the older convention this replaces for new code). Each data
- * function binds the org itself by opening its handle.
+ * from it, never as a bare `orgId` string. Each data function binds the org
+ * itself by opening its handle.
  */
 export type OrgContext = {
   readonly [orgBrand]: true;
@@ -54,7 +54,8 @@ export const withOrgDb = (ctx: OrgContext): OrgDb => {
  */
 export const withOrgTx = async <T>(
   ctx: OrgContext,
-  fn: (o: OrgTx) => Promise<T>
+  fn: (o: OrgTx) => Promise<T>,
+  options?: PgTransactionConfig
 ): Promise<T> => {
   return db.transaction(async (tx) => {
     const record: OrgDbRecord = { exec: tx, orgId: ctx.orgId, closed: false };
@@ -64,7 +65,7 @@ export const withOrgTx = async <T>(
     } finally {
       record.closed = true;
     }
-  });
+  }, options);
 };
 
 /**
@@ -82,13 +83,4 @@ export const openOrgDb = (o: OrgDb): { exec: DbClient; orgId: string } => {
     );
   }
   return record;
-};
-
-/**
- * @deprecated Temporary bridge until Stage 3: wraps an existing raw executor
- * (or the shared pool) as an org-bound handle without opening a transaction.
- */
-export const legacyOrgDb = (orgId: string, exec?: DbClient): OrgDb | OrgTx => {
-  if (exec) return open({ exec, orgId, closed: false }) as OrgTx;
-  return open({ exec: db, orgId, closed: false });
 };

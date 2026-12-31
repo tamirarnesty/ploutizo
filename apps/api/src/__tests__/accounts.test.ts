@@ -61,12 +61,8 @@ vi.mock('@clerk/hono', () => ({
   getAuth: vi.fn(() => ({ orgId: 'org_test123' })),
 }));
 
-// Mock @ploutizo/db so service transactions never touch a real pool
-vi.mock('@ploutizo/db', () => ({
-  db: {
-    transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn({})),
-  },
-}));
+// Mock the org handles so service transactions never touch a real pool
+vi.mock('@ploutizo/db/org', () => import('@/__tests__/org-db-mock'));
 
 vi.mock('@/data/accounts', () => ({
   listOrgAccounts: vi.fn(),

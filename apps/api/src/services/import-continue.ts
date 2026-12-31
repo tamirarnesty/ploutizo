@@ -1,4 +1,5 @@
-import { db } from '@ploutizo/db';
+import { withOrgDb } from '@ploutizo/db/org';
+import type { OrgContext } from '@ploutizo/db/org';
 import type { ImportRequirementFailureDetails } from '@ploutizo/types';
 import type { ImportFinalizePreview } from '@ploutizo/validators';
 import type { ImportSetRequest } from '@/services/import-set';
@@ -13,9 +14,10 @@ import { toImportFinalizePreview } from '@/services/import-preview';
  * on this snapshot.
  */
 export const continueImportDraft = async (
+  ctx: OrgContext,
   request: ImportSetRequest
 ): Promise<ImportFinalizePreview> => {
-  const verified = await verifyImportSetForDraft(db, request);
+  const verified = await verifyImportSetForDraft(withOrgDb(ctx), request);
   if (!verified.ready) {
     throw new DomainError<ImportRequirementFailureDetails>(
       400,

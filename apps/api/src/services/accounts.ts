@@ -1,10 +1,10 @@
-import { db } from '@ploutizo/db';
-import { legacyOrgDb } from '@ploutizo/db/org';
+import { withOrgDb, withOrgTx } from '@ploutizo/db/org';
 import {
   OWNERS_REQUIRED_MESSAGE,
   mergeAccountInstitutionViolation,
   mergeAccountStatementDueDay,
 } from '@ploutizo/validators';
+import type { OrgContext, OrgDb } from '@ploutizo/db/org';
 import type {
   createAccountSchema,
   updateAccountSchema,
@@ -29,45 +29,49 @@ import {
 } from '@/data/accounts';
 import { allOrgMembersInOrg } from '@/data/org-members';
 
-const assertMembersInOrg = async (orgId: string, memberIds: string[]) => {
+const assertMembersInOrg = async (o: OrgDb, memberIds: string[]) => {
   if (memberIds.length === 0) return;
-  const ok = await allOrgMembersInOrg(legacyOrgDb(orgId), memberIds);
+  const ok = await allOrgMembersInOrg(o, memberIds);
   if (!ok) throw new NotFoundError('Member not found in this household');
 };
 
-const assertAccountHasOwners = async (orgId: string, accountId: string) => {
-  const members = await listAccountMembers(legacyOrgDb(orgId), accountId);
+const assertAccountHasOwners = async (o: OrgDb, accountId: string) => {
+  const members = await listAccountMembers(o, accountId);
   if (members.length === 0) {
     throw new DomainError(400, OWNERS_REQUIRED_MESSAGE, 'VALIDATION_ERROR');
   }
 };
 
-export const listAccounts = async (orgId: string, includeArchived: boolean) => {
-  const rows = await listOrgAccounts(legacyOrgDb(orgId), includeArchived);
-  return buildAccounts(orgId, rows);
+export const listAccounts = async (
+  ctx: OrgContext,
+  includeArchived: boolean
+) => {
+  const o = withOrgDb(ctx);
+  const rows = await listOrgAccounts(o, includeArchived);
+  return buildAccounts(o, rows);
 };
 
 export const createAccount = async (
-  orgId: string,
+  ctx: OrgContext,
   data: z.infer<typeof createAccountSchema>
 ) => {
   const { memberIds, ...accountData } = data;
-  await assertMembersInOrg(orgId, memberIds);
-  return db.transaction(async (tx) => {
-    const o = legacyOrgDb(orgId, tx);
-    const inserted = await insertAccount(o, accountData);
-    await insertAccountMembers(o, inserted.id, memberIds);
-    const memberRows = await listAccountMemberDetails(o, [inserted.id]);
+  await assertMembersInOrg(withOrgDb(ctx), memberIds);
+  return withOrgTx(ctx, async (otx) => {
+    const inserted = await insertAccount(otx, accountData);
+    await insertAccountMembers(otx, inserted.id, memberIds);
+    const memberRows = await listAccountMemberDetails(otx, [inserted.id]);
     return buildAccountFromMemberRows(inserted, memberRows);
   });
 };
 
 export const updateAccount = async (
-  orgId: string,
+  ctx: OrgContext,
   id: string,
   data: z.infer<typeof updateAccountSchema>
 ) => {
-  const existing = await fetchAccountById(legacyOrgDb(orgId), id);
+  const o = withOrgDb(ctx);
+  const existing = await fetchAccountById(o, id);
   if (!existing) throw new NotFoundError('Account not found.');
 
   const { memberIds, archivedAt: _archivedAt, ...updateData } = data;
@@ -83,26 +87,25 @@ export const updateAccount = async (
   };
 
   if (memberIds !== undefined) {
-    await assertMembersInOrg(orgId, memberIds);
+    await assertMembersInOrg(o, memberIds);
   } else {
-    await assertAccountHasOwners(orgId, id);
+    await assertAccountHasOwners(o, id);
   }
-  const updated = await db.transaction(async (tx) => {
-    const o = legacyOrgDb(orgId, tx);
-    const row = await updateAccountRow(o, id, accountPatch);
+  const updated = await withOrgTx(ctx, async (otx) => {
+    const row = await updateAccountRow(otx, id, accountPatch);
     if (!row) return null;
     if (memberIds !== undefined) {
-      await replaceAccountMembers(o, id, memberIds);
+      await replaceAccountMembers(otx, id, memberIds);
     }
-    const memberRows = await listAccountMemberDetails(o, [row.id]);
+    const memberRows = await listAccountMemberDetails(otx, [row.id]);
     return buildAccountFromMemberRows(row, memberRows);
   });
   if (!updated) throw new NotFoundError('Account not found.');
   return updated;
 };
 
-export const getAccountMembers = async (orgId: string, accountId: string) => {
-  const o = legacyOrgDb(orgId);
+export const getAccountMembers = async (ctx: OrgContext, accountId: string) => {
+  const o = withOrgDb(ctx);
   const rows = await listAccountMembers(o, accountId);
   if (rows.length === 0) {
     const account = await fetchAccountById(o, accountId);
@@ -111,8 +114,9 @@ export const getAccountMembers = async (orgId: string, accountId: string) => {
   return rows;
 };
 
-export const archiveAccountById = async (orgId: string, id: string) => {
-  const updated = await archiveAccount(legacyOrgDb(orgId), id);
+export const archiveAccountById = async (ctx: OrgContext, id: string) => {
+  const o = withOrgDb(ctx);
+  const updated = await archiveAccount(o, id);
   if (!updated) throw new NotFoundError('Account not found.');
-  return buildAccount(orgId, updated);
+  return buildAccount(o, updated);
 };

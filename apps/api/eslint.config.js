@@ -91,12 +91,6 @@ export default [
               importNames: ['openOrgDb'],
               message: 'openOrgDb only from src/data/**.',
             },
-            {
-              name: '@ploutizo/db/org',
-              importNames: ['legacyOrgDb'],
-              message:
-                'legacyOrgDb only from the shrinking allowlist in this config (files still holding a bare org id or a raw transaction).',
-            },
           ],
         },
       ],
@@ -120,12 +114,6 @@ export default [
               name: '@ploutizo/db/org',
               importNames: ['openOrgDb'],
               message: 'openOrgDb only from src/data/**.',
-            },
-            {
-              name: '@ploutizo/db/org',
-              importNames: ['legacyOrgDb'],
-              message:
-                'legacyOrgDb only from the shrinking allowlist in this config (files still holding a bare org id or a raw transaction).',
             },
           ],
         },
@@ -152,64 +140,6 @@ export default [
               importNames: ['createOrgContext'],
               message:
                 'createOrgContext only from middleware/householdGuard.ts, services/webhooks.ts, services/clerkDbMirror.ts, or tests.',
-            },
-            {
-              name: '@ploutizo/db/org',
-              importNames: ['legacyOrgDb'],
-              message:
-                'legacyOrgDb only from the shrinking allowlist in this config (files still holding a bare org id or a raw transaction).',
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    // Temporary bridge: services still holding a bare orgId (or a raw
-    // transaction) mint a bound handle here until their own transaction
-    // blocks migrate. Data modules may not use this bridge.
-    files: [
-      'src/services/imports.ts',
-      'src/services/accounts.ts',
-      'src/services/categories.ts',
-      'src/services/merchant-rules.ts',
-      'src/services/households.ts',
-      'src/services/import-draft-view.ts',
-      'src/services/import-history.ts',
-      'src/services/import-set.ts',
-      'src/services/import-set-facts.ts',
-      'src/services/import-finalize.ts',
-      'src/services/transactions.ts',
-      'src/services/transaction-create.ts',
-      'src/services/transaction-write-planner.ts',
-      'src/services/settlements.ts',
-      'src/services/dashboard.ts',
-      'src/lib/assertOrgWriteReferences.ts',
-      'src/lib/accounts/accountResponse.ts',
-    ],
-    linterOptions: {
-      noInlineConfig: true,
-    },
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: '@ploutizo/db/system',
-              message:
-                'systemDb only from middleware/householdGuard.ts, services/webhooks.ts, services/clerkDbMirror.ts, or tests.',
-            },
-            {
-              name: '@ploutizo/db/org',
-              importNames: ['createOrgContext'],
-              message:
-                'createOrgContext only from middleware/householdGuard.ts, services/webhooks.ts, services/clerkDbMirror.ts, or tests.',
-            },
-            {
-              name: '@ploutizo/db/org',
-              importNames: ['openOrgDb'],
-              message: 'openOrgDb only from src/data/**.',
             },
           ],
         },

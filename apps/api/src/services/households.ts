@@ -1,4 +1,5 @@
-import { legacyOrgDb } from '@ploutizo/db/org';
+import { withOrgDb } from '@ploutizo/db/org';
+import type { OrgContext } from '@ploutizo/db/org';
 import type {
   InviteMemberFormSchema,
   PendingInvitation,
@@ -15,13 +16,13 @@ import {
 } from '@/data/org-members';
 import { fetchOrgById, fetchOrgSettings, updateOrgSettings } from '@/data/orgs';
 
-export const getHousehold = async (orgId: string) => {
-  const row = await fetchOrgById(legacyOrgDb(orgId));
+export const getHousehold = async (ctx: OrgContext) => {
+  const row = await fetchOrgById(withOrgDb(ctx));
   return { name: row?.name ?? null, imageUrl: row?.imageUrl ?? null };
 };
 
-export const getHouseholdSettings = async (orgId: string) => {
-  const row = await fetchOrgSettings(legacyOrgDb(orgId));
+export const getHouseholdSettings = async (ctx: OrgContext) => {
+  const row = await fetchOrgSettings(withOrgDb(ctx));
   return {
     settlementThreshold: row?.settlementThreshold ?? null,
     autoCheckImportRowWhenReady: row?.autoCheckImportRowWhenReady ?? true,
@@ -29,18 +30,18 @@ export const getHouseholdSettings = async (orgId: string) => {
 };
 
 export const updateHouseholdSettings = async (
-  orgId: string,
+  ctx: OrgContext,
   data: z.infer<typeof updateHouseholdSettingsSchema>
 ) => {
-  const updated = await updateOrgSettings(legacyOrgDb(orgId), data);
+  const updated = await updateOrgSettings(withOrgDb(ctx), data);
   return {
     settlementThreshold: updated?.settlementThreshold ?? null,
     autoCheckImportRowWhenReady: updated?.autoCheckImportRowWhenReady ?? true,
   };
 };
 
-export const listMembers = async (orgId: string) => {
-  return listOrgMembers(legacyOrgDb(orgId));
+export const listMembers = async (ctx: OrgContext) => {
+  return listOrgMembers(withOrgDb(ctx));
 };
 
 const mapInviteError = (err: unknown): DomainError => {
@@ -70,13 +71,13 @@ const mapInviteError = (err: unknown): DomainError => {
 };
 
 export const inviteMember = async (
-  orgId: string,
+  ctx: OrgContext,
   data: z.infer<typeof InviteMemberFormSchema>,
   orgAdmin: ClerkOrgAdminPort = clerkOrgAdmin
 ) => {
   try {
     await orgAdmin.createInvitation({
-      organizationId: orgId,
+      organizationId: ctx.orgId,
       emailAddress: data.email,
     });
   } catch (err) {
@@ -88,11 +89,11 @@ export const inviteMember = async (
 // callerClerkId: passed from route via principal.signedInMemberId (set by householdGuard)
 export const removeMember = async (
   memberId: string,
-  orgId: string,
+  ctx: OrgContext,
   callerClerkId: string | null | undefined,
   orgAdmin: ClerkOrgAdminPort = clerkOrgAdmin
 ) => {
-  const o = legacyOrgDb(orgId);
+  const o = withOrgDb(ctx);
   const member = await fetchOrgMemberWithUser(o, memberId);
   if (!member) throw new NotFoundError('Member not found.');
 
@@ -108,7 +109,7 @@ export const removeMember = async (
   // Remove from Clerk org before local DB to avoid split-brain
   try {
     await orgAdmin.deleteMembership({
-      organizationId: orgId,
+      organizationId: ctx.orgId,
       clerkUserId: member.externalId,
     });
   } catch {
@@ -120,25 +121,25 @@ export const removeMember = async (
 };
 
 export const listInvitations = async (
-  orgId: string,
+  ctx: OrgContext,
   orgAdmin: ClerkOrgAdminPort = clerkOrgAdmin
 ): Promise<PendingInvitation[]> => {
   try {
-    return await orgAdmin.listInvitations(orgId);
+    return await orgAdmin.listInvitations(ctx.orgId);
   } catch {
     throw new DomainError(500, 'Failed to list invitations.', 'UNKNOWN');
   }
 };
 
 export const revokeInvitation = async (
-  orgId: string,
+  ctx: OrgContext,
   invitationId: string,
   requestingUserId: string,
   orgAdmin: ClerkOrgAdminPort = clerkOrgAdmin
 ) => {
   try {
     await orgAdmin.revokeInvitation({
-      organizationId: orgId,
+      organizationId: ctx.orgId,
       invitationId,
       requestingUserId,
     });

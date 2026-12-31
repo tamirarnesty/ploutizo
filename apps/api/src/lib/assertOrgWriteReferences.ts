@@ -1,5 +1,4 @@
-import { legacyOrgDb } from '@ploutizo/db/org';
-import type { Transaction } from '@ploutizo/db';
+import type { OrgDb } from '@ploutizo/db/org';
 import { NotFoundError } from '@/lib/errors';
 import { categoryExistsInOrg } from '@/data/categories';
 import { allOrgMembersInOrg } from '@/data/org-members';
@@ -12,11 +11,9 @@ export interface OrgWriteReferences {
 }
 
 export const assertOrgWriteReferences = async (
-  orgId: string,
-  refs: OrgWriteReferences,
-  tx?: Transaction
+  o: OrgDb,
+  refs: OrgWriteReferences
 ): Promise<void> => {
-  const o = legacyOrgDb(orgId, tx);
   await Promise.all([
     refs.categoryId
       ? categoryExistsInOrg(o, refs.categoryId).then((ok) => {

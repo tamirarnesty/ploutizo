@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createOrgContext } from '@ploutizo/db/org';
 import type { SettlementBalanceRow } from '@/data/settlements';
 import { fetchAccountById, listAccountMemberDetails } from '@/data/accounts';
 import { DomainError, NotFoundError } from '@/lib/errors';
@@ -14,13 +15,7 @@ import {
 } from '@/services/settlements';
 import { createTransaction } from '@/services/transaction-create';
 
-vi.mock('@ploutizo/db', () => ({
-  db: {
-    transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) =>
-      callback({})
-    ),
-  },
-}));
+vi.mock('@ploutizo/db/org', () => import('@/__tests__/org-db-mock'));
 
 vi.mock('@/data/settlements', () => ({
   listSettlementBalances: vi.fn(),
@@ -40,6 +35,7 @@ vi.mock('@/services/transaction-create', () => ({
   createTransaction: vi.fn(),
 }));
 
+const ORG = createOrgContext('org_1');
 const cardAccountId = '550e8400-e29b-41d4-a716-446655440002';
 const counterpartAccountId = '550e8400-e29b-41d4-a716-446655440003';
 
@@ -115,7 +111,7 @@ describe('getSettlementBalances service', () => {
         sharedBalanceCents: 0,
       },
     ]);
-    const r = await getSettlementBalances('org_test123');
+    const r = await getSettlementBalances(ORG);
     expect(r.accounts).toHaveLength(0);
   });
 
@@ -136,7 +132,7 @@ describe('getSettlementBalances service', () => {
         sharedBalanceCents: 0,
       },
     ]);
-    const r = await getSettlementBalances('org_test123');
+    const r = await getSettlementBalances(ORG);
     expect(r.accounts).toHaveLength(1);
     expect(r.accounts[0]?.account.type).toBe('credit_card');
     expect(r.accounts[0]?.totalBalanceCents).toBe(0);
@@ -147,7 +143,7 @@ describe('getSettlementBalances service', () => {
     vi.mocked(listSettlementBalances).mockResolvedValueOnce([
       { ...baseRow, statementDueDay: null, personalBalanceCents: 5000 },
     ]);
-    const r = await getSettlementBalances('org_test123');
+    const r = await getSettlementBalances(ORG);
     expect(r.accounts).toHaveLength(1);
     expect(r.accounts[0].dueDate).toBeNull();
     expect(r.accounts[0].status).toBeNull();
@@ -158,7 +154,7 @@ describe('getSettlementBalances service', () => {
       { ...baseRow, statementDueDay: 20, personalBalanceCents: 5000 },
     ]);
     const now = new Date('2026-05-15T00:00:00Z');
-    const r = await getSettlementBalances('org_test123', now);
+    const r = await getSettlementBalances(ORG, now);
     expect(r.accounts).toHaveLength(1);
     expect(r.accounts[0].dueDate).toBe('2026-05-20');
     expect(r.accounts[0].status).toBe('due_soon');
@@ -181,7 +177,7 @@ describe('getSettlementBalances service', () => {
         sharedParticipantIds: ['m1', 'm2'],
       },
     ]);
-    const r = await getSettlementBalances('org_test123');
+    const r = await getSettlementBalances(ORG);
     expect(r.accounts).toHaveLength(1);
     expect(r.accounts[0].totalBalanceCents).toBe(7000);
     expect(r.accounts[0].sharedBalanceCents).toBe(3000);
@@ -212,7 +208,7 @@ describe('getSettlementBalances service', () => {
         imageUrl: null,
       },
     ]);
-    const r = await getSettlementBalances('org_test123');
+    const r = await getSettlementBalances(ORG);
     expect(listAccountMemberDetails).toHaveBeenCalledWith(expect.anything(), [
       'a1',
     ]);
@@ -260,7 +256,7 @@ describe('createSettlement service', () => {
     });
     vi.mocked(orgMemberExistsInOrg).mockResolvedValue(true);
 
-    const err = await createSettlement('org_1', validInput).catch(
+    const err = await createSettlement(ORG, validInput).catch(
       (e: unknown) => e
     );
     expect(err).toBeInstanceOf(DomainError);
@@ -274,7 +270,7 @@ describe('createSettlement service', () => {
   it('POST-SETTLE-06: account not found => throws NotFoundError("Account not found")', async () => {
     mockSettlementAccountLookups({ card: null });
 
-    const err = await createSettlement('org_1', validInput).catch(
+    const err = await createSettlement(ORG, validInput).catch(
       (e: unknown) => e
     );
     expect(err).toBeInstanceOf(NotFoundError);
@@ -286,7 +282,7 @@ describe('createSettlement service', () => {
       card: { name: 'Amex Gold', archivedAt: new Date('2026-01-01') },
     });
 
-    const err = await createSettlement('org_1', validInput).catch(
+    const err = await createSettlement(ORG, validInput).catch(
       (e: unknown) => e
     );
     expect(err).toBeInstanceOf(DomainError);
@@ -302,7 +298,7 @@ describe('createSettlement service', () => {
       card: { name: 'Amex Gold', archivedAt: new Date('2026-05-08') },
     });
 
-    const err = await createSettlement('org_1', validInput).catch(
+    const err = await createSettlement(ORG, validInput).catch(
       (e: unknown) => e
     );
 
@@ -315,7 +311,7 @@ describe('createSettlement service', () => {
     mockSettlementAccountLookups({ card: { name: 'Amex Gold' } });
     vi.mocked(orgMemberExistsInOrg).mockResolvedValue(false);
 
-    const err = await createSettlement('org_1', validInput).catch(
+    const err = await createSettlement(ORG, validInput).catch(
       (e: unknown) => e
     );
     expect(err).toBeInstanceOf(NotFoundError);
@@ -333,7 +329,7 @@ describe('createSettlement service', () => {
     vi.mocked(orgMemberExistsInOrg).mockResolvedValue(true);
     vi.mocked(createTransaction).mockResolvedValue(mockInserted as never);
 
-    const result = await createSettlement('org_1', validInput);
+    const result = await createSettlement(ORG, validInput);
 
     expect(createTransaction).toHaveBeenCalledOnce();
     const callArg = vi.mocked(createTransaction).mock.calls[0][1];
@@ -358,7 +354,7 @@ describe('createSettlement service', () => {
     ]);
     vi.mocked(createTransaction).mockResolvedValue({ id: 'tx_2' } as never);
 
-    await createSettlement('org_1', {
+    await createSettlement(ORG, {
       ...validInput,
       amountCents: 10_000,
       assignees: [{ memberId: memberA }, { memberId: memberB }],
@@ -381,7 +377,7 @@ describe('createSettlement service', () => {
       memberB,
     ]);
 
-    const err = await createSettlement('org_1', {
+    const err = await createSettlement(ORG, {
       ...validInput,
       assignees: [
         { memberId: memberA },
@@ -401,7 +397,7 @@ describe('createSettlement service', () => {
     });
     vi.mocked(orgMemberExistsInOrg).mockResolvedValue(true);
 
-    const err = await createSettlement('org_1', validInput).catch(
+    const err = await createSettlement(ORG, validInput).catch(
       (e: unknown) => e
     );
     expect(err).toBeInstanceOf(NotFoundError);
@@ -412,7 +408,7 @@ describe('createSettlement service', () => {
     mockSettlementAccountLookups({ card: { name: 'Amex Gold' } });
     vi.mocked(orgMemberExistsInOrg).mockResolvedValue(true);
 
-    const err = await createSettlement('org_1', {
+    const err = await createSettlement(ORG, {
       ...validInput,
       counterpartAccountId: validInput.accountId,
     }).catch((e: unknown) => e);
@@ -451,7 +447,7 @@ describe('createSettlement — notes forwarding (Phase 4.2 extension)', () => {
     vi.mocked(orgMemberExistsInOrg).mockResolvedValueOnce(true);
     vi.mocked(createTransaction).mockResolvedValueOnce({ id: 'tx1' } as never);
 
-    await createSettlement('org_test123', {
+    await createSettlement(ORG, {
       assignees: [{ memberId: '550e8400-e29b-41d4-a716-446655440001' }],
       accountId: cardAccountId,
       counterpartAccountId,
@@ -476,7 +472,7 @@ describe('createSettlement — notes forwarding (Phase 4.2 extension)', () => {
     vi.mocked(orgMemberExistsInOrg).mockResolvedValueOnce(true);
     vi.mocked(createTransaction).mockResolvedValueOnce({ id: 'tx1' } as never);
 
-    await createSettlement('org_test123', {
+    await createSettlement(ORG, {
       assignees: [{ memberId: '550e8400-e29b-41d4-a716-446655440001' }],
       accountId: cardAccountId,
       counterpartAccountId,

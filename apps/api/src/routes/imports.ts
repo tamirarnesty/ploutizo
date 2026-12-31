@@ -26,14 +26,14 @@ import { finalizeImportDraft } from '@/services/import-finalize';
 const importsRouter = new Hono<AppEnv>();
 
 importsRouter.get('/targets', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
-  const rows = await listImportTargets(orgId);
+  const org = c.get('org');
+  const rows = await listImportTargets(org);
   return c.json({ data: rows });
 });
 
 importsRouter.get('/drafts', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
-  const rows = await listActiveImportDrafts(orgId);
+  const org = c.get('org');
+  const rows = await listActiveImportDrafts(org);
   return c.json({ data: rows });
 });
 
@@ -41,9 +41,9 @@ importsRouter.post(
   '/drafts',
   appValidator('json', createImportDraftSchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const input = c.req.valid('json');
-    const result = await createImportDraft(orgId, input);
+    const result = await createImportDraft(org, input);
     if (result.kind === 'mapping_required') {
       return c.json(result);
     }
@@ -52,19 +52,19 @@ importsRouter.post(
 );
 
 importsRouter.get('/drafts/:id', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
+  const org = c.get('org');
   const id = c.req.param('id');
   // Postgres rejects anything else as a server error.
   if (!z.uuid().safeParse(id).success) {
     throw new NotFoundError('Import draft not found.');
   }
-  const row = await getImportDraft(orgId, id);
+  const row = await getImportDraft(org, id);
   return c.json({ data: row });
 });
 
 importsRouter.delete('/drafts/:id', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
-  const row = await discardImportDraft(orgId, c.req.param('id'));
+  const org = c.get('org');
+  const row = await discardImportDraft(org, c.req.param('id'));
   return c.json({ data: row });
 });
 
@@ -72,10 +72,9 @@ importsRouter.post(
   '/drafts/:id/continue',
   appValidator('json', continueImportDraftSchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const { rowIds } = c.req.valid('json');
-    const preview = await continueImportDraft({
-      orgId,
+    const preview = await continueImportDraft(org, {
       batchId: c.req.param('id'),
       rowIds,
     });
@@ -87,10 +86,9 @@ importsRouter.post(
   '/drafts/:id/finalize',
   appValidator('json', finalizeImportDraftSchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const { rowIds } = c.req.valid('json');
-    const result = await finalizeImportDraft({
-      orgId,
+    const result = await finalizeImportDraft(org, {
       batchId: c.req.param('id'),
       rowIds,
     });
@@ -102,9 +100,9 @@ importsRouter.patch(
   '/drafts/:id/rows',
   appValidator('json', batchUpdateImportDraftRowsSchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const input = c.req.valid('json');
-    const result = await updateImportDraftRows(orgId, c.req.param('id'), input);
+    const result = await updateImportDraftRows(org, c.req.param('id'), input);
     return c.json({
       data: result.rows,
       ...(result.refundTargetFacts
@@ -118,9 +116,9 @@ importsRouter.get(
   '/history',
   appValidator('query', importHistoryQuerySchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const query = c.req.valid('query');
-    const page = await listImportHistory(orgId, query);
+    const page = await listImportHistory(org, query);
     return c.json(page);
   }
 );
