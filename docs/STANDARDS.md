@@ -55,6 +55,26 @@ Write text the way it reads on screen, in JSX and in strings alike:
 A boundary only catches what its children throw while drawing, so work out an
 area's data in the component inside it, not in the page around it.
 
+## Page files
+
+A page can be split into files that sit side by side. Copy Merchant rules in
+`apps/web/src/components/settings`:
+
+| File | What goes in it |
+| ---- | --------------- |
+| `MerchantRulesSettings.model.ts` | A hook that reads the page's data and offers the actions on it. The only one of these files that uses the data-access hooks |
+| `MerchantRulesSettings.view.tsx` | What the page draws, from the model it's given. Simple screen state, such as whether a dialog is open, stays here |
+| `MerchantRulesSettings.tsx` | The component the route uses. It passes the model to the view |
+
+- The model returns one type with a `status`: `loading`, `failed` or `ready`.
+  Only `ready` carries the data, so a failed load can't pass for an empty list.
+- `failed` means the first load failed (`hasLoadFailed`). Data that loaded
+  earlier stays `ready` when a refresh fails.
+- The view handles every status. Lint stops it importing from
+  `lib/data-access` or TanStack Query.
+- Add a controller file only for a screen with real interaction state, such as
+  a selection or steps that depend on each other. Merchant rules has none.
+
 ## Error messages
 
 1. Never fail silently, and don't say "saved" or "deleted" until the server
