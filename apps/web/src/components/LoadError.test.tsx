@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
+import { renderWithRouter } from '@/test/testRouter';
 import { fakeApi } from '@/test/fakeApi';
 import {
   mockAccount,
@@ -90,18 +90,15 @@ const AREAS: {
   },
 ];
 
-const renderArea = (area: ReactNode) => {
+const renderArea = async (area: ReactNode, at = '/transactions') => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const page = (children: ReactNode) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  const { rerender } = render(page(area));
-  return {
-    queryClient,
-    rerender: (next: ReactNode) => rerender(page(next)),
-  };
+  const { router } = await renderWithRouter(page(area), { at });
+  return { queryClient, router };
 };
 
 const requestedPaths = () =>
@@ -121,7 +118,6 @@ const retrySettled = (button: HTMLElement) =>
   waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'));
 
 beforeEach(() => {
-  resetRouterMocks();
   fakeApi.failing.clear();
   fakeApi.lists = {
     '/api/accounts': [{ ...mockAccount(), name: 'Everyday' }],
@@ -143,7 +139,7 @@ describe.each(AREAS)(
     it('keeps the message and focus through a failed retry, then loads in place', async () => {
       const user = userEvent.setup();
       fakeApi.failing.add(path);
-      renderArea(area);
+      await renderArea(area);
 
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent(message(label));
@@ -174,12 +170,13 @@ describe.each(AREAS)(
 describe('Transactions', () => {
   it('keeps the message while retrying a page that failed after another loaded', async () => {
     const user = userEvent.setup();
-    const { rerender } = renderArea(<Transactions />);
+    const { router } = await renderArea(<Transactions />);
     await screen.findByText('Transactions table');
 
     fakeApi.failing.add('/api/transactions');
-    routerMocks.search = { page: 2 };
-    rerender(<Transactions />);
+    await act(() =>
+      router.navigate({ to: '/transactions', search: { page: 2 } })
+    );
     const alert = await screen.findByRole('alert');
     const button = tryAgainButton('transactions');
 
@@ -201,7 +198,7 @@ describe('MembersList', () => {
   ])('asks again only for what failed: $failing', async ({ failing }) => {
     const user = userEvent.setup();
     for (const path of failing) fakeApi.failing.add(path);
-    renderArea(<MembersList />);
+    await renderArea(<MembersList />);
     await screen.findByRole('alert');
     await waitFor(() => expect(requestedPaths()).toHaveLength(2));
     const button = tryAgainButton('members');
@@ -216,7 +213,7 @@ describe('MembersList', () => {
   });
 
   it('keeps the members on screen when a later refresh fails', async () => {
-    const { queryClient } = renderArea(<MembersList />);
+    const { queryClient } = await renderArea(<MembersList />);
     await screen.findByText('Ada Lovelace');
 
     fakeApi.failing.add(MEMBERS).add(INVITATIONS);

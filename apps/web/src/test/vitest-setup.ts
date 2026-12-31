@@ -80,6 +80,9 @@ if (typeof Element.prototype.scrollIntoView === 'undefined') {
   Element.prototype.scrollIntoView = () => {};
 }
 
+/** jsdom lays nothing out; the router scrolls to the top on every navigation. */
+window.scrollTo = () => {};
+
 /** Base UI ScrollArea reads animation state from the viewport in jsdom. */
 if (typeof Element.prototype.getAnimations === 'undefined') {
   Element.prototype.getAnimations = () => [];

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { resetRouterMocks } from '@/test/mockTanstackRouter';
 import { makeImportDraft } from '../test-fixtures/importDraft';
 import {
   renderReview,
@@ -18,13 +17,12 @@ const columnHeader = (name: string) => {
 
 describe('ImportDraftReview pinning', () => {
   beforeEach(() => {
-    resetRouterMocks();
     setupImportDraftReviewTests();
   });
 
   it('starts with the selection column pinned and keeps a later pin', async () => {
     const user = userEvent.setup();
-    renderReview(makeImportDraft());
+    await renderReview(makeImportDraft());
 
     const selectionHeader = screen
       .getByRole('checkbox', { name: 'Select ready rows' })

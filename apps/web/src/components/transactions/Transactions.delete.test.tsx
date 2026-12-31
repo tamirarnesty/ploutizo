@@ -1,11 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Toaster } from '@ploutizo/ui/components/sonner';
 import { toast } from '@ploutizo/ui/components/sonner-api';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
-import { resetRouterMocks } from '@/test/mockTanstackRouter';
+import { renderWithRouter } from '@/test/testRouter';
 import { fakeApi } from '@/test/fakeApi';
 import type { ApiAnswer } from '@/test/fakeApi';
 import { mockTransactionRow } from '@/test/overlayFixtures';
@@ -40,13 +40,14 @@ const respond: ApiAnswer = async ({ method, path }) => {
 };
 
 const renderPage = () =>
-  render(
+  renderWithRouter(
     <QueryClientProvider client={getQueryClient()}>
       <TooltipProvider>
         <Transactions />
         <Toaster />
       </TooltipProvider>
-    </QueryClientProvider>
+    </QueryClientProvider>,
+    { at: '/transactions' }
   );
 
 const user = userEvent.setup();
@@ -72,7 +73,6 @@ const RESTORE_FAILED = "Couldn't restore the transaction.";
 
 describe('Deleting from the transactions table', () => {
   beforeEach(() => {
-    resetRouterMocks();
     getQueryClient().clear();
     server.deleted.clear();
     server.failing.clear();
@@ -88,7 +88,7 @@ describe('Deleting from the transactions table', () => {
     let answer!: () => void;
     server.answer = () => new Promise((resolve) => (answer = resolve));
     server.failing.add('DELETE');
-    renderPage();
+    await renderPage();
 
     await deleteFromTable('Coffee');
     await waitFor(() => {
@@ -103,7 +103,7 @@ describe('Deleting from the transactions table', () => {
   });
 
   it('says it was deleted once the server agrees, and Undo restores it', async () => {
-    renderPage();
+    await renderPage();
 
     await deleteFromTable('Coffee');
     expect(await screen.findByText('Transaction deleted')).toBeInTheDocument();
@@ -119,7 +119,7 @@ describe('Deleting from the transactions table', () => {
 
   it('says so when an undo fails, and trying again restores it', async () => {
     server.failing.add('PATCH');
-    renderPage();
+    await renderPage();
     await deleteFromTable('Coffee');
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
 
@@ -140,17 +140,17 @@ describe('Deleting from the transactions table', () => {
     let answer!: () => void;
     server.answer = () => new Promise((resolve) => (answer = resolve));
     server.failing.add('DELETE');
-    const page = renderPage();
+    const page = await renderPage();
     await deleteFromTable('Coffee');
     await waitFor(() => expect(server.calls).toHaveLength(1));
 
-    page.rerender(<Toaster />);
+    await page.rerender(<Toaster />);
     answer();
     expect(await screen.findByText(DELETE_FAILED)).toBeInTheDocument();
   });
 
   it('offers the undo in the dialog instead of saying there is none', async () => {
-    renderPage();
+    await renderPage();
     const dialog = await openDeleteDialog('Coffee');
     expect(dialog).not.toHaveTextContent(/cannot be undone|permanently/);
     expect(dialog).toHaveTextContent(/undo/);

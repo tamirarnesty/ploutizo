@@ -1,13 +1,15 @@
-import '@/test/mockTanstackRouter';
-import { render, screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { accountCreateRoute } from '@/lib/navigation';
+import { currentLocation, renderWithRouter } from '@/test/testRouter';
 import { AccountSlotEmptyState } from './AccountSlotEmptyState';
 
 describe('AccountSlotEmptyState', () => {
-  it('explains the gap and hands off to Accounts via router state', () => {
-    render(
-      <AccountSlotEmptyState label="Source" createAccountType="chequing" />
+  it('explains the gap and hands off to Accounts asking for the missing type', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderWithRouter(
+      <AccountSlotEmptyState label="Source" createAccountType="chequing" />,
+      { at: '/transactions' }
     );
 
     expect(screen.getByText('Source')).toBeInTheDocument();
@@ -17,10 +19,15 @@ describe('AccountSlotEmptyState', () => {
 
     const link = screen.getByRole('link', { name: /create one in accounts/i });
     expect(link).toHaveAttribute('href', '/accounts');
-    expect(link).toHaveAttribute(
-      'data-router-state',
-      JSON.stringify(accountCreateRoute('chequing').state)
+
+    await user.click(link);
+
+    await waitFor(() =>
+      expect(currentLocation(router)).toMatchObject({
+        pathname: '/accounts',
+        search: {},
+        state: { createAccount: { type: 'chequing' } },
+      })
     );
-    expect(link.getAttribute('href')).not.toContain('?');
   });
 });

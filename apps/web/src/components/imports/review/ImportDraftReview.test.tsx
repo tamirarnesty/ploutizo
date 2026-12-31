@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { resetRouterMocks } from '@/test/mockTanstackRouter';
+import { renderWithRouter } from '@/test/testRouter';
 import {
   makeImportDraft,
   makeImportDraftRow,
@@ -25,19 +25,18 @@ const {
 
 describe('ImportDraftReview', () => {
   beforeEach(() => {
-    resetRouterMocks();
     setupImportDraftReviewTests();
   });
 
-  it('mounts the review grid', () => {
-    renderReview(makeImportDraft({ rows: [makeImportDraftRow()] }));
+  it('mounts the review grid', async () => {
+    await renderReview(makeImportDraft({ rows: [makeImportDraftRow()] }));
 
     expect(screen.getByRole('table')).toBeInTheDocument();
   });
 
   it('explains why Continue cannot proceed when no rows are selected', async () => {
     const user = userEvent.setup();
-    renderReview();
+    await renderReview();
 
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
@@ -56,7 +55,7 @@ describe('ImportDraftReview', () => {
 
   it('expands a row to show the notes field', async () => {
     const user = userEvent.setup();
-    renderReview(
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -82,7 +81,7 @@ describe('ImportDraftReview', () => {
 
   it('expands and collapses all rows from the header control', async () => {
     const user = userEvent.setup();
-    renderReview();
+    await renderReview();
 
     await user.click(screen.getByRole('button', { name: 'Expand all rows' }));
 
@@ -97,8 +96,8 @@ describe('ImportDraftReview', () => {
     }
   });
 
-  it('shows an empty state when no rows are reviewable', () => {
-    renderReview(
+  it('shows an empty state when no rows are reviewable', async () => {
+    await renderReview(
       makeImportDraft({
         validRowCount: 0,
         invalidRowCount: 1,
@@ -115,8 +114,8 @@ describe('ImportDraftReview', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('shows the review grid when rows need review but none are ready yet', () => {
-    renderReview(
+  it('shows the review grid when rows need review but none are ready yet', async () => {
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -135,7 +134,7 @@ describe('ImportDraftReview', () => {
     expect(screen.getByRole('table')).toBeInTheDocument();
   });
 
-  it('shows pagination controls when the draft has more rows than one page', () => {
+  it('shows pagination controls when the draft has more rows than one page', async () => {
     const rows = Array.from({ length: 26 }, (_, index) =>
       makeImportDraftRow({
         id: `row_${index}`,
@@ -145,7 +144,7 @@ describe('ImportDraftReview', () => {
       })
     );
 
-    renderReview(makeImportDraft({ rows }));
+    await renderReview(makeImportDraft({ rows }));
 
     expect(screen.getByText('1 - 25 of 26')).toBeInTheDocument();
     expect(
@@ -153,10 +152,10 @@ describe('ImportDraftReview', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows account loading instead of empty-account guidance on settlement rows', () => {
+  it('shows account loading instead of empty-account guidance on settlement rows', async () => {
     accountsQueryMocks.data = undefined;
     accountsQueryMocks.status = 'pending';
-    renderReview(
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -178,7 +177,7 @@ describe('ImportDraftReview', () => {
     const user = userEvent.setup();
     accountsQueryMocks.data = undefined;
     accountsQueryMocks.status = 'error';
-    renderReview(
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -201,9 +200,9 @@ describe('ImportDraftReview', () => {
     expect(accountsQueryMocks.refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('shows empty-account guidance only after a successful empty accounts response', () => {
+  it('shows empty-account guidance only after a successful empty accounts response', async () => {
     accountsQueryMocks.data = [];
-    renderReview(
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -220,16 +219,16 @@ describe('ImportDraftReview', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders skeleton rows matching the page size while loading', () => {
-    renderLoadingReview();
+  it('renders skeleton rows matching the page size while loading', async () => {
+    await renderLoadingReview();
 
     const grid = screen.getByRole('table');
     const bodyRows = within(grid).getAllByRole('row').slice(1);
     expect(bodyRows).toHaveLength(25);
   });
 
-  it('renders disabled assignee toggles for invalid rows in the grid', () => {
-    renderReview(
+  it('renders disabled assignee toggles for invalid rows in the grid', async () => {
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -281,7 +280,7 @@ describe('ImportDraftReview', () => {
       reviewRowsById.set(row.id, row);
     }
 
-    render(
+    await renderWithRouter(
       <ReviewTestProviders>
         <ImportDraftReview
           meta={meta}

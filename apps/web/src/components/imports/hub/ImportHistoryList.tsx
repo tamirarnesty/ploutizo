@@ -1,6 +1,6 @@
 import { Link, useRouteContext } from '@tanstack/react-router';
 import { Badge } from '@ploutizo/ui/components/badge';
-import { Button } from '@ploutizo/ui/components/button';
+import { buttonVariants } from '@ploutizo/ui/components/button-variants';
 import { Empty, EmptyDescription } from '@ploutizo/ui/components/empty';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { Text } from '@ploutizo/ui/components/text';
@@ -62,23 +62,17 @@ const HistoryProvenanceLinks = ({ item }: { item: ImportHistoryItem }) => {
   return (
     <div className="flex flex-wrap gap-2">
       {links.map((link) => (
-        <Button
+        <Link
           key={link.outcome}
-          nativeButton={false}
-          variant="link"
-          size="sm"
-          render={
-            <Link
-              to="/transactions"
-              search={{
-                importBatchId: item.id,
-                importOutcome: link.outcome,
-              }}
-            />
-          }
+          to="/transactions"
+          search={{
+            importBatchId: item.id,
+            importOutcome: link.outcome,
+          }}
+          className={buttonVariants({ variant: 'link', size: 'sm' })}
         >
           {link.label}
-        </Button>
+        </Link>
       ))}
     </div>
   );

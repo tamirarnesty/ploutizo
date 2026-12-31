@@ -1,4 +1,3 @@
-import '@/test/mockTanstackRouter';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ImportDraftSummary } from '@ploutizo/validators';

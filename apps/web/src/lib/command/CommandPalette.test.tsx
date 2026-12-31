@@ -1,11 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FileUp, Tags } from 'lucide-react';
-import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
+import { currentLocation, renderWithRouter } from '@/test/testRouter';
 import { makeImportDraftSummary } from '@/components/imports/test-fixtures/importDraft';
 import { useGetImportDrafts } from '@/lib/data-access/imports';
-import { importDraftReviewRoute } from '@/lib/navigation';
 import { CommandPalette } from './CommandPalette';
 import { CommandPaletteContextProvider } from './useCommandPalette';
 
@@ -78,7 +77,8 @@ const palette = (open = true) => (
     <CommandPalette />
   </CommandPaletteContextProvider>
 );
-const renderPalette = (open = true) => render(palette(open));
+const renderPalette = (open = true) =>
+  renderWithRouter(palette(open), { at: '/dashboard' });
 
 const failDrafts = (refetch = vi.fn(() => Promise.resolve({}))) => {
   commandMocks.drafts = undefined;
@@ -89,25 +89,24 @@ const failDrafts = (refetch = vi.fn(() => Promise.resolve({}))) => {
 describe('CommandPalette', () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn();
-    resetRouterMocks();
     commandMocks.drafts = [];
     commandMocks.query = { isFetchedAfterMount: true };
     vi.mocked(useGetImportDrafts).mockClear();
   });
 
-  it('only subscribes to drafts while the palette is open', () => {
-    renderPalette(false);
+  it('only subscribes to drafts while the palette is open', async () => {
+    await renderPalette(false);
     expect(useGetImportDrafts).toHaveBeenCalledWith({ enabled: false });
 
     vi.mocked(useGetImportDrafts).mockClear();
-    renderPalette(true);
+    await renderPalette(true);
     expect(useGetImportDrafts).toHaveBeenCalledWith({ enabled: true });
   });
 
   it('places Continue Import first and resumes the draft', async () => {
     const user = userEvent.setup();
     commandMocks.drafts = [draft];
-    renderPalette();
+    const { router } = await await renderPalette();
 
     const headings = [...document.querySelectorAll('[cmdk-group-heading]')].map(
       (heading) => heading.textContent
@@ -116,15 +115,15 @@ describe('CommandPalette', () => {
 
     await user.click(screen.getByText('Visa · ••1234 — august.csv'));
 
-    expect(routerMocks.navigate).toHaveBeenCalledWith(
-      importDraftReviewRoute(draft.id)
+    await waitFor(() =>
+      expect(currentLocation(router).pathname).toBe(`/import/${draft.id}`)
     );
   });
 
-  it('says nothing about drafts while they load for the first time', () => {
+  it('says nothing about drafts while they load for the first time', async () => {
     commandMocks.drafts = undefined;
     commandMocks.query = { isFetchedAfterMount: false, isFetching: true };
-    renderPalette();
+    await renderPalette();
 
     expect(screen.queryByText(/Couldn't/)).not.toBeInTheDocument();
   });
@@ -132,23 +131,23 @@ describe('CommandPalette', () => {
   it('says the drafts failed, and keeps the other commands working', async () => {
     const user = userEvent.setup();
     const refetch = failDrafts();
-    renderPalette();
+    const { router } = await await renderPalette();
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       "Couldn't load import drafts"
     );
     await user.type(screen.getByRole('combobox'), 'categ{Enter}');
 
-    expect(routerMocks.navigate).toHaveBeenCalledWith({
-      to: '/settings/categories',
-    });
+    await waitFor(() =>
+      expect(currentLocation(router).pathname).toBe('/settings/categories')
+    );
     expect(refetch).not.toHaveBeenCalled();
   });
 
   it('keeps saying so when a search matches no command', async () => {
     const user = userEvent.setup();
     failDrafts();
-    renderPalette();
+    await renderPalette();
     await user.type(screen.getByRole('combobox'), 'august');
 
     expect(screen.getByText("Couldn't load import drafts")).toBeVisible();
@@ -160,7 +159,7 @@ describe('CommandPalette', () => {
     const refetch = failDrafts(
       vi.fn(() => new Promise<object>((resolve) => (finish = resolve)))
     );
-    const { rerender } = renderPalette();
+    const { rerender, router } = await await renderPalette();
     await user.type(screen.getByRole('combobox'), 'aug');
     await user.tab();
     const retry = screen.getByRole('button', { name: 'Try again' });
@@ -168,14 +167,14 @@ describe('CommandPalette', () => {
     await user.keyboard('{Enter}');
 
     expect(refetch).toHaveBeenCalledOnce();
-    expect(routerMocks.navigate).not.toHaveBeenCalled();
+    expect(currentLocation(router).pathname).toBe('/dashboard');
     commandMocks.query = { ...commandMocks.query, isFetching: true };
-    rerender(palette());
+    await rerender(palette());
     expect(retry).toHaveFocus();
     expect(retry).toHaveAttribute('aria-disabled', 'true');
 
     commandMocks.drafts = [draft];
-    rerender(palette());
+    await rerender(palette());
     finish({ data: [draft] });
 
     expect(await screen.findByText('Visa · ••1234 — august.csv')).toBeVisible();

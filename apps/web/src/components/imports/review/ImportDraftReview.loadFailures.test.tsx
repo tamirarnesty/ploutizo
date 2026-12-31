@@ -1,14 +1,14 @@
-import '@/test/mockTanstackRouter';
 import {
   QueryClient,
   QueryClientProvider,
   onlineManager,
 } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
 import type { ImportReviewRow } from '@ploutizo/types';
+import { renderWithRouter } from '@/test/testRouter';
 import { fakeApi } from '@/test/fakeApi';
 import { mockCategory, mockMember, mockTag } from '@/test/overlayFixtures';
 import {
@@ -37,13 +37,13 @@ const tamir = {
 };
 const holiday = mockTag();
 
-const renderReview = (row: Partial<ImportReviewRow> = {}) => {
+const renderReview = async (row: Partial<ImportReviewRow> = {}) => {
   const { rows, ...meta } = makeImportDraft({
     rows: [makeImportDraftRow({ reviewDescription: 'Coffee', ...row })],
   });
   savedRows.clear();
   for (const saved of rows) savedRows.set(saved.id, saved);
-  render(
+  await renderWithRouter(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -100,7 +100,7 @@ describe('ImportDraftReview when a list fails to load', () => {
       path: '/api/categories',
       label: 'categories',
     });
-    renderReview({ reviewCategoryId: null });
+    await renderReview({ reviewCategoryId: null });
 
     expect(
       await screen.findByText("Couldn't load categories")
@@ -124,7 +124,7 @@ describe('ImportDraftReview when a list fails to load', () => {
       path: '/api/households/members',
       label: 'members',
     });
-    renderReview();
+    await renderReview();
 
     expect(
       await screen.findByText("Couldn't load members")
@@ -143,7 +143,7 @@ describe('ImportDraftReview when a list fails to load', () => {
       path: '/api/households/members',
       label: 'members',
     });
-    renderReview();
+    await renderReview();
 
     const description = await screen.findByRole('textbox', {
       name: 'Description for Coffee',
@@ -164,7 +164,7 @@ describe('ImportDraftReview when a list fails to load', () => {
       path: '/api/tags',
       label: 'tags',
     });
-    renderReview({ reviewTagIds: ['tag_1'] });
+    await renderReview({ reviewTagIds: ['tag_1'] });
 
     expect(await screen.findByText("Couldn't load tags")).toBeInTheDocument();
 
@@ -175,7 +175,7 @@ describe('ImportDraftReview when a list fails to load', () => {
 
   it('keeps the normal picker for a household with no categories', async () => {
     fakeApi.lists['/api/categories'] = [];
-    renderReview({ reviewCategoryId: null });
+    await renderReview({ reviewCategoryId: null });
 
     const picker = await screen.findByRole('combobox', {
       name: 'Category for Coffee',
@@ -187,7 +187,7 @@ describe('ImportDraftReview when a list fails to load', () => {
 
   it('holds the rows back until the members load when it starts offline', async () => {
     onlineManager.setOnline(false);
-    renderReview();
+    await renderReview();
     expect(
       screen.queryByRole('textbox', { name: 'Description for Coffee' })
     ).not.toBeInTheDocument();

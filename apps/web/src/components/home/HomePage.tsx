@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Button } from '@ploutizo/ui/components/button';
+import { buttonVariants } from '@ploutizo/ui/components/button-variants';
 import { Text } from '@ploutizo/ui/components/text';
 
 export const HomePage = () => {
@@ -14,16 +14,15 @@ export const HomePage = () => {
         </Text>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-3">
-        <Button
-          nativeButton={false}
-          variant="outline"
-          render={<Link to="/sign-in/$" />}
+        <Link
+          to="/sign-in/$"
+          className={buttonVariants({ variant: 'outline' })}
         >
           Sign in
-        </Button>
-        <Button nativeButton={false} render={<Link to="/sign-up/$" />}>
+        </Link>
+        <Link to="/sign-up/$" className={buttonVariants()}>
           Get started
-        </Button>
+        </Link>
       </div>
     </div>
   );

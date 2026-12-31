@@ -1,6 +1,6 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
+import { currentLocation, renderHookWithRouter } from '@/test/testRouter';
 import { useImportDiscardInProgressDraft } from './useImportDiscardInProgressDraft';
 
 const discardMocks = vi.hoisted(() => ({
@@ -19,19 +19,19 @@ vi.mock('./useDiscardImportDraft', () => ({
 
 describe('useImportDiscardInProgressDraft', () => {
   beforeEach(() => {
-    resetRouterMocks();
     discardMocks.mutate.mockReset();
     discardMocks.isPending = false;
     discardMocks.variables = undefined;
   });
 
-  it('navigates to the import hub after a successful discard', async () => {
+  it('lands on the import hub after a successful discard', async () => {
     discardMocks.mutate.mockImplementation((_draftId, options) => {
       options?.onSuccess?.();
     });
 
-    const { result } = renderHook(() =>
-      useImportDiscardInProgressDraft('draft_1')
+    const { result, router } = await renderHookWithRouter(
+      () => useImportDiscardInProgressDraft('draft_1'),
+      { at: '/import/draft_1' }
     );
     result.current.discard();
 
@@ -40,10 +40,7 @@ describe('useImportDiscardInProgressDraft', () => {
       expect.objectContaining({ onSuccess: expect.any(Function) })
     );
     await waitFor(() => {
-      expect(routerMocks.navigate).toHaveBeenCalledWith({
-        to: '/import',
-        ignoreBlocker: true,
-      });
+      expect(currentLocation(router).pathname).toBe('/import');
     });
   });
 });

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { resetRouterMocks } from '@/test/mockTanstackRouter';
 import {
   makeImportDraft,
   makeImportDraftRow,
@@ -13,13 +12,12 @@ import {
 
 describe('ImportDraftReview sorting', () => {
   beforeEach(() => {
-    resetRouterMocks();
     setupImportDraftReviewTests();
   });
 
   it('sorts the draft so earlier dates come first', async () => {
     const user = userEvent.setup();
-    renderReview(
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({
@@ -55,7 +53,7 @@ describe('ImportDraftReview sorting', () => {
 
   it('sorts invalid rows ahead of ready rows', async () => {
     const user = userEvent.setup();
-    renderReview(
+    await renderReview(
       makeImportDraft({
         rows: [
           makeImportDraftRow({

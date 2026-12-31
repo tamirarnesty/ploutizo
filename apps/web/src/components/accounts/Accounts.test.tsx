@@ -1,7 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
-import { accountsRoute } from '@/lib/navigation';
+import { screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { currentLocation, renderWithRouter } from '@/test/testRouter';
 import { Accounts } from './Accounts';
 import type { ReactNode } from 'react';
 
@@ -34,23 +33,22 @@ vi.mock('./AccountSheet', () => ({
   ),
 }));
 
-describe('Accounts router-state create handoff', () => {
-  beforeEach(() => {
-    resetRouterMocks();
-  });
+const openAccounts = (state?: Record<string, unknown>) =>
+  renderWithRouter(<Accounts />, { at: '/accounts', state });
 
-  it('stays closed when there is no create intent', () => {
-    render(<Accounts />);
+describe('Accounts router-state create handoff', () => {
+  it('stays closed when there is no create intent', async () => {
+    const { router } = await openAccounts();
 
     expect(screen.getByTestId('sheet-open')).toHaveTextContent('closed');
     expect(screen.getByTestId('sheet-default-type')).toHaveTextContent('');
-    expect(routerMocks.navigate).not.toHaveBeenCalled();
+    expect(currentLocation(router).pathname).toBe('/accounts');
   });
 
-  it('opens create with the requested type and clears consumed state', async () => {
-    routerMocks.locationState.createAccount = { type: 'credit_card' };
-
-    render(<Accounts />);
+  it('opens create with the requested type and clears it from history', async () => {
+    const { router } = await openAccounts({
+      createAccount: { type: 'credit_card' },
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('sheet-open')).toHaveTextContent('open');
@@ -59,42 +57,37 @@ describe('Accounts router-state create handoff', () => {
     expect(screen.getByTestId('sheet-default-type')).toHaveTextContent(
       'credit_card'
     );
-    expect(routerMocks.navigate).toHaveBeenCalledWith({
-      ...accountsRoute,
-      replace: true,
-      state: { createAccount: undefined },
-    });
+    // Back or a reload must not open the sheet again.
+    await waitFor(() =>
+      expect(currentLocation(router).state.createAccount).toBeUndefined()
+    );
+    expect(currentLocation(router).pathname).toBe('/accounts');
+    expect(router.history.length).toBe(1);
   });
 
-  it('keeps the create sheet open after consumed state is cleared', async () => {
-    routerMocks.locationState.createAccount = { type: 'investment' };
-    const { rerender } = render(<Accounts />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('sheet-open')).toHaveTextContent('open');
+  it('keeps the create sheet open once the intent is cleared', async () => {
+    const { router } = await openAccounts({
+      createAccount: { type: 'investment' },
     });
-    expect(routerMocks.navigate).toHaveBeenCalledTimes(1);
 
-    routerMocks.locationState.createAccount = undefined;
-    rerender(<Accounts />);
+    await waitFor(() =>
+      expect(currentLocation(router).state.createAccount).toBeUndefined()
+    );
 
     expect(screen.getByTestId('sheet-open')).toHaveTextContent('open');
     expect(screen.getByTestId('sheet-default-type')).toHaveTextContent(
       'investment'
     );
-    expect(routerMocks.navigate).toHaveBeenCalledTimes(1);
   });
 
-  it('does not reopen from invalid or empty create intent', () => {
-    routerMocks.locationState.createAccount = {
-      type: 'other',
-    } as unknown as NonNullable<
-      (typeof routerMocks.locationState)['createAccount']
-    >;
-
-    render(<Accounts />);
+  it('does not open from a create intent naming no account type it knows', async () => {
+    const { router } = await openAccounts({
+      createAccount: { type: 'other' },
+    });
 
     expect(screen.getByTestId('sheet-open')).toHaveTextContent('closed');
-    expect(routerMocks.navigate).not.toHaveBeenCalled();
+    expect(currentLocation(router).state.createAccount).toEqual({
+      type: 'other',
+    });
   });
 });

@@ -1,12 +1,8 @@
-import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { resetRouterMocks } from '@/test/mockTanstackRouter';
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { renderWithRouter } from '@/test/testRouter';
 import { NotFound } from '@/components/not-found/NotFound';
 import { ErrorBoundary } from './ErrorBoundary';
-
-beforeEach(() => {
-  resetRouterMocks();
-});
 
 describe.each([
   {
@@ -24,8 +20,8 @@ describe.each([
     tryAgain: 0,
   },
 ])('$page', ({ element, heading, text, tryAgain }) => {
-  it('says what happened and what to do, without codes or paths', () => {
-    const { container } = render(element);
+  it('says what happened and what to do, without codes or paths', async () => {
+    const { container } = await renderWithRouter(element);
 
     expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
     expect(screen.getByText(text)).toBeInTheDocument();
@@ -39,8 +35,8 @@ describe.each([
     );
   });
 
-  it('hides the drawn letters from screen readers', () => {
-    render(element);
+  it('hides the drawn letters from screen readers', async () => {
+    await renderWithRouter(element);
 
     expect(screen.getByText(/█/)).toHaveAttribute('aria-hidden', 'true');
   });

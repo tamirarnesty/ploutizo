@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Button } from '@ploutizo/ui/components/button';
+import { buttonVariants } from '@ploutizo/ui/components/button-variants';
 import { Text } from '@ploutizo/ui/components/text';
 
 const ART_404 = ` ██╗  ██╗  ██████╗  ██╗  ██╗
@@ -33,9 +33,9 @@ export const NotFound = () => {
 
         {/* Action buttons */}
         <div className="flex justify-center gap-2">
-          <Button nativeButton={false} render={<Link to="/dashboard" />}>
+          <Link to="/dashboard" className={buttonVariants()}>
             Go to Dashboard
-          </Button>
+          </Link>
         </div>
       </div>
     </div>
