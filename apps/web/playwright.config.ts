@@ -23,6 +23,9 @@ export default defineConfig({
     serviceWorkers: 'block',
     storageState: SESSION_FILE,
     viewport: DESKTOP,
+    // Without this, Chromium on CI rounds each letter of a web font to a whole
+    // pixel, so text is not as wide as it is on a phone or a Mac.
+    launchOptions: { args: ['--font-render-hinting=none'] },
     screenshot: 'only-on-failure',
     // CI publishes a failed run's output, and these would carry the session.
     trace: 'off',

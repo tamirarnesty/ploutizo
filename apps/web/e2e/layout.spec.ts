@@ -19,6 +19,26 @@ testEveryPage(async (page, pageCase) => {
     .toBeLessThanOrEqual(MAX_SHIFT);
 });
 
+test('the dashboard stays in place when its font arrives late', async ({
+  page,
+}) => {
+  await recordLayoutShifts(page);
+  await page.route('**/geist-latin-*.woff2', async (route) => {
+    await page.waitForFunction(
+      () => performance.getEntriesByName('first-contentful-paint').length > 0
+    );
+    await route.continue();
+  });
+  const font = page.waitForResponse('**/geist-latin-*.woff2');
+  await openPage(page, {
+    path: '/dashboard',
+    content: page.locator('[data-slot=chart]'),
+  });
+  await font;
+  const { total, moved } = await readLayoutShift(page);
+  expect(total, `layout shift, moved: ${moved}`).toBeLessThanOrEqual(MAX_SHIFT);
+});
+
 // The library swaps the server's drawing for its own, so a redraw is not a layout shift.
 test.describe('dashboard charts', () => {
   const readCharts = async (page: Page) => {
