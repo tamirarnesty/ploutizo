@@ -23,6 +23,9 @@ export default defineConfig({
     serviceWorkers: 'block',
     storageState: SESSION_FILE,
     viewport: DESKTOP,
+    // Headless Chromium on Linux rounds each letter of a web font to a whole
+    // pixel, which moves text in ways no member's browser does.
+    launchOptions: { args: ['--font-render-hinting=none'] },
     screenshot: 'only-on-failure',
     // CI publishes a failed run's output, and these would carry the session.
     trace: 'off',
