@@ -36,7 +36,15 @@ const config = defineConfig({
     ...ploutizoPwaPlugins(webRoot),
   ],
   optimizeDeps: {
-    exclude: ['@clerk/ui'],
+    // Pre-bundled, lucide-react/dynamic loads all of its ~2,000 icon chunks
+    // with every page in development. Served as is, each loads on first use.
+    exclude: ['@clerk/ui', 'lucide-react/dynamic'],
+  },
+  server: {
+    // Compiles the routes as the server starts, not on the first visit.
+    warmup: {
+      clientFiles: ['./src/routes/**/*.tsx'],
+    },
   },
   resolve: {
     tsconfigPaths: true,

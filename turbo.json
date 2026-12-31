@@ -1,15 +1,24 @@
 {
   "$schema": "https://v2-10-11.turborepo.dev/schema.json",
   "ui": "tui",
-  "globalDependencies": ["eslint/**"],
+  "cacheMaxAge": "7d",
+  "globalDependencies": [
+    ".node-version",
+    "eslint/**",
+    ".prettierrc",
+    ".prettierignore"
+  ],
   "tasks": {
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": [".output/**"]
     },
     "lint": {
-      "dependsOn": ["^lint"]
+      "dependsOn": ["transit"]
     },
     "lint:fix": {
       "cache": false,
@@ -20,10 +29,13 @@
       "dependsOn": ["^format"]
     },
     "format:check": {
-      "dependsOn": ["^format:check"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/ui/src/styles/globals.css"
+      ]
     },
     "typecheck": {
-      "dependsOn": ["^typecheck"]
+      "dependsOn": ["transit"]
     },
     "dev": {
       "cache": false,
@@ -34,13 +46,12 @@
       "persistent": true
     },
     "test": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["transit"],
       "inputs": ["$TURBO_DEFAULT$"],
       "outputs": []
     },
     "test:integration": {
-      "cache": false,
-      "dependsOn": ["^build"]
+      "cache": false
     },
     "db:migrate": {
       "cache": false

@@ -23,20 +23,29 @@ for port in 8080 3000; do
   timeout 10 bash -c "while (: </dev/tcp/localhost/$port) 2>/dev/null; do sleep .2; done" ||
     { echo "port $port is in use by something start.sh didn't start; stop it first"; exit 1; }
 done
+# The build needs no database, so it runs while the database is set up and seeded.
+if [ "$1" = prod ]; then
+  pnpm turbo build --filter=web >/tmp/ploutizo-build.log 2>&1 &
+  build=$!
+  # A failed migration or seed must not leave the build writing its output.
+  trap 'kill "$build" 2>/dev/null || true' EXIT
+fi
 pg_isready -qh 127.0.0.1 || service postgresql start
 until pg_isready -qh 127.0.0.1; do sleep .3; done
 pnpm db:migrate
+
+# The servers boot while the seed runs; it starts an API of its own.
+run api pnpm --filter api dev
+if [ "$1" != prod ]; then
+  run web pnpm --filter web dev
+fi
 if [ "$(psql "$DATABASE_URL" -tAc 'select count(*) from accounts')" = 0 ]; then
   pnpm --filter api seed:cloud-environments >/tmp/ploutizo-seed.log 2>&1 ||
     { tail -20 /tmp/ploutizo-seed.log; exit 1; }
 fi
-
-run api pnpm --filter api dev
 if [ "$1" = prod ]; then
-  pnpm turbo build --filter=web
+  wait "$build" || { tail -40 /tmp/ploutizo-build.log; exit 1; }
   PORT=3000 run web node --env-file=apps/web/.env apps/web/.output/server/index.mjs
-else
-  run web pnpm --filter web dev
 fi
 
 for path in 8080/health 3000/sign-in; do
