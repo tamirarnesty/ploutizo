@@ -4,26 +4,26 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Toaster } from '@ploutizo/ui/components/sonner';
 import { toast } from '@ploutizo/ui/components/sonner-api';
+import { createTagSchema } from '@ploutizo/validators';
 import { getQueryClient } from '@/lib/queryClient';
-import type * as QueryClientModule from '@/lib/queryClient';
+import { fakeApi } from '@/test/fakeApi';
+import type { ApiAnswer } from '@/test/fakeApi';
+import { mockTag } from '@/test/overlayFixtures';
 import { TagsSettingsSection } from './settings/TagsSettingsSection';
 import { TransactionTagPicker } from './transactions/TransactionTagPicker';
 
-const server = vi.hoisted(() => ({
+const server = {
   failing: true,
   answer: Promise.resolve(),
-}));
+};
 
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
-  apiFetch: async (_path: string, _schema: unknown, options?: RequestInit) => {
-    if (options?.method !== 'POST') return { data: [] };
-    await server.answer;
-    if (server.failing) throw new Error('made-up failure');
-    const { name } = JSON.parse(options.body as string);
-    return { data: { id: 'tag_1', name, archivedAt: null } };
-  },
-}));
+const respond: ApiAnswer = async ({ method, body }) => {
+  if (method !== 'POST') return { data: [] };
+  await server.answer;
+  if (server.failing) throw new Error('made-up failure');
+  const { name } = createTagSchema.parse(body);
+  return { data: { ...mockTag(), name } };
+};
 
 const FAILED = "Couldn't create the tag. Try again.";
 
@@ -38,6 +38,7 @@ describe.each([
     getQueryClient().clear();
     server.failing = true;
     server.answer = Promise.resolve();
+    fakeApi.answer = respond;
   });
   afterEach(() => {
     toast.dismiss();

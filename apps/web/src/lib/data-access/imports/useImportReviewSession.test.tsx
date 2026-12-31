@@ -34,16 +34,10 @@ import { fetchUpdateImportDraftRows } from './fetchUpdateImportDraftRows';
 import { resetPendingImportDraftPatchStoresForTests } from './pendingImportDraftPatches';
 import { fetchImportDraft } from './fetchImportDraft';
 import { useImportReviewSession } from './useImportReviewSession';
-import type * as fetchImportDraftModule from './fetchImportDraft';
 
-vi.mock('./fetchImportDraft', async (importOriginal) => {
-  const actual = await importOriginal<typeof fetchImportDraftModule>();
-  const fetchImportDraftMock = vi.fn();
-  return {
-    ...actual,
-    fetchImportDraft: fetchImportDraftMock,
-  };
-});
+vi.mock(import('./fetchImportDraft'), () => ({
+  fetchImportDraft: vi.fn(),
+}));
 
 vi.mock('./fetchUpdateImportDraftRows', () => ({
   fetchUpdateImportDraftRows: vi.fn(),

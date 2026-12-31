@@ -2,18 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as QueryClientModule from '@/lib/queryClient';
+import { ApiReply, fakeApi } from '@/test/fakeApi';
+import type { ApiAnswer } from '@/test/fakeApi';
 import { InviteMemberForm } from './InviteMemberForm';
 import { MembersInviteFocusProvider } from './members-invite-focus';
 
-const { apiSend, toast } = vi.hoisted(() => ({
-  apiSend: vi.fn<(path: string, options: RequestInit) => Promise<void>>(),
+const { toast } = vi.hoisted(() => ({
   toast: { success: vi.fn(), error: vi.fn() },
-}));
-
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
-  apiSend,
 }));
 vi.mock('@ploutizo/ui/components/sonner-api', () => ({ toast }));
 
@@ -32,10 +27,14 @@ const renderForm = () => {
   };
 };
 
+/** Answers each invite the form sends. */
+const invite = vi.fn<ApiAnswer>();
+
 describe('InviteMemberForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    apiSend.mockReset();
+    invite.mockReset();
+    fakeApi.answer = invite;
   });
 
   it.each([
@@ -49,7 +48,7 @@ describe('InviteMemberForm', () => {
       if (typed) await user.type(email, typed);
       await user.click(send);
       expect(await screen.findByRole('alert')).toHaveTextContent(message);
-      expect(apiSend).not.toHaveBeenCalled();
+      expect(invite).not.toHaveBeenCalled();
 
       await user.click(email);
       await user.tab();
@@ -70,7 +69,7 @@ describe('InviteMemberForm', () => {
     'shows %s under the email, without a toast, until the email changes',
     async (code, message) => {
       const { user, email, send } = renderForm();
-      apiSend.mockRejectedValueOnce({ error: { code } });
+      invite.mockReturnValueOnce(new ApiReply(400, { error: { code } }));
 
       await user.type(email, 'grace@example.com');
       await user.click(send);
@@ -89,9 +88,9 @@ describe('InviteMemberForm', () => {
 
   it('sends the same email again after the network fails', async () => {
     const { user, email, send } = renderForm();
-    apiSend
+    invite
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce();
+      .mockResolvedValueOnce(undefined);
 
     await user.type(email, 'grace@example.com');
     await user.click(send);
@@ -101,8 +100,8 @@ describe('InviteMemberForm', () => {
 
     await user.click(send);
     await waitFor(() => expect(email).toHaveValue(''));
-    expect(apiSend).toHaveBeenCalledTimes(2);
-    expect(apiSend.mock.calls[1]).toEqual(apiSend.mock.calls[0]);
+    expect(invite).toHaveBeenCalledTimes(2);
+    expect(invite.mock.calls[1]).toEqual(invite.mock.calls[0]);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(toast.success).toHaveBeenCalledExactlyOnceWith(
       'Invite sent to grace@example.com.'
@@ -112,7 +111,7 @@ describe('InviteMemberForm', () => {
   it('sends one request however often it is pressed, then empties the field', async () => {
     const { user, email, send } = renderForm();
     let finishSend = () => {};
-    apiSend.mockReturnValueOnce(
+    invite.mockReturnValueOnce(
       new Promise<void>((resolve) => {
         finishSend = resolve;
       })
@@ -122,7 +121,7 @@ describe('InviteMemberForm', () => {
     await user.dblClick(send);
     await user.type(email, '{Enter}{Enter}');
     expect(send).toBeDisabled();
-    expect(apiSend).toHaveBeenCalledOnce();
+    expect(invite).toHaveBeenCalledOnce();
 
     finishSend();
     await waitFor(() => expect(email).toHaveValue(''));

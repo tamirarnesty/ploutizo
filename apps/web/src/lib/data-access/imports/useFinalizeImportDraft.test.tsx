@@ -5,6 +5,7 @@ import { getQueryClient } from '@/lib/queryClient';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 import { fetchFinalizeImportDraft } from './fetchFinalizeImportDraft';
 import { useFinalizeImportDraft } from './useFinalizeImportDraft';
+import type * as TanstackRouterModule from '@tanstack/react-router';
 
 const toastMocks = vi.hoisted(() => ({
   loading: vi.fn(),
@@ -20,7 +21,7 @@ vi.mock('@ploutizo/ui/components/sonner-api', () => ({
 const routerNavigate = vi.hoisted(() => vi.fn());
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
+  ...(await importOriginal<typeof TanstackRouterModule>()),
   useRouter: () => ({ navigate: routerNavigate }),
 }));
 

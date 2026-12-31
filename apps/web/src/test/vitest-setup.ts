@@ -8,6 +8,14 @@ vi.mock('../lib/cookies/request-cookie.server', () => ({
   getRequestCookie: (name: string) => cookieValueFrom(document.cookie, name),
 }));
 
+// Nor a signed-in member, so API requests carry a stand-in household bearer.
+vi.mock('@clerk/tanstack-react-start/server', () => ({
+  auth: () =>
+    Promise.resolve({
+      getToken: () => Promise.resolve('test-household-bearer'),
+    }),
+}));
+
 afterEach(() => cleanup());
 
 /**

@@ -1,15 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MerchantRule } from '@ploutizo/validators';
-import { apiFetch, getQueryClient } from '@/lib/queryClient';
+import { getQueryClient } from '@/lib/queryClient';
+import { fakeApi } from '@/test/fakeApi';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 import { useCreateMerchantRule } from './useCreateMerchantRule';
 import { merchantRulesQueryKey } from './useGetMerchantRules';
-
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  apiFetch: vi.fn(),
-}));
 
 const existingRule: MerchantRule = {
   id: 'rule-1',
@@ -38,7 +34,6 @@ const createBody = {
 
 describe('useCreateMerchantRule', () => {
   afterEach(() => {
-    vi.mocked(apiFetch).mockReset();
     getQueryClient().clear();
   });
 
@@ -46,7 +41,7 @@ describe('useCreateMerchantRule', () => {
     const qc = getQueryClient();
     qc.setQueryData(merchantRulesQueryKey, [existingRule]);
     const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
-    vi.mocked(apiFetch).mockResolvedValue({ data: createdRule } as never);
+    fakeApi.answer = () => ({ data: createdRule });
 
     const { result } = renderHook(() => useCreateMerchantRule(), {
       wrapper: HouseholdHookWrapper,
@@ -68,7 +63,7 @@ describe('useCreateMerchantRule', () => {
   it('writes nothing when the list has not loaded, leaving the settle refetch to populate it', async () => {
     const qc = getQueryClient();
     const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
-    vi.mocked(apiFetch).mockResolvedValue({ data: createdRule } as never);
+    fakeApi.answer = () => ({ data: createdRule });
 
     const { result } = renderHook(() => useCreateMerchantRule(), {
       wrapper: HouseholdHookWrapper,

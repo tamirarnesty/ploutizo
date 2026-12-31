@@ -16,7 +16,6 @@ import { applyImportDraftSnapshot } from '@/lib/data-access/imports/importDraftS
 import { importDraftQueryKey } from '@/lib/data-access/imports/queryKeys';
 import { rederiveImportDraftWorkingCopy } from '@/lib/data-access/imports/rederiveImportDraftWorkingCopy';
 import { setImportDraftSelection } from '@/lib/data-access/imports/setImportDraftSelection';
-import * as useImportReviewRowModule from '@/lib/data-access/imports/useImportReviewRow';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
 import { getImportRowLabel } from '../lib/importPresentation';
 import { useImportDraftReviewState } from '../lib/useImportDraftReviewState';
@@ -226,14 +225,8 @@ const renderIsolatedTable = async (
 };
 
 describe('ImportDraftReviewTable row isolation', () => {
-  const useImportReviewRowSpy = vi.spyOn(
-    useImportReviewRowModule,
-    'useImportReviewRow'
-  );
-
   beforeEach(() => {
     getQueryClient().clear();
-    useImportReviewRowSpy.mockClear();
     HTMLElement.prototype.scrollIntoView = vi.fn();
   });
 

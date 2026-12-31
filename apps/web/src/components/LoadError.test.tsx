@@ -3,10 +3,14 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetRouterMocks, routerMocks } from '@/test/mockTanstackRouter';
-import { fakeListApi } from '@/test/fakeListApi';
-import { mockAccount } from '@/test/overlayFixtures';
-import { apiFetch } from '@/lib/queryClient';
-import type * as QueryClientModule from '@/lib/queryClient';
+import { fakeApi } from '@/test/fakeApi';
+import {
+  mockAccount,
+  mockCategory,
+  mockMember,
+  mockMerchantRule,
+  mockTag,
+} from '@/test/overlayFixtures';
 import { Accounts } from './accounts/Accounts';
 import { CategoriesSettings } from './settings/CategoriesSettings';
 import { HouseholdOverviewSection } from './settings/HouseholdOverviewSection';
@@ -17,11 +21,6 @@ import { TagsSettingsSection } from './settings/TagsSettingsSection';
 import { LoadError } from './LoadError';
 import { Transactions } from './transactions/Transactions';
 import type { ReactNode } from 'react';
-
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
-  apiFetch: vi.fn((await import('@/test/fakeListApi')).fetchFakeList),
-}));
 
 vi.mock('@clerk/tanstack-react-start', () => ({
   useAuth: () => ({ userId: 'user_1' }),
@@ -106,7 +105,7 @@ const renderArea = (area: ReactNode) => {
 };
 
 const requestedPaths = () =>
-  vi.mocked(apiFetch).mock.calls.map(([path]) => path.split('?')[0]);
+  fakeApi.requests.map((request) => request.url.pathname);
 
 const message = (label: string) =>
   `Couldn't load ${label}. Check your connection and try again.`;
@@ -123,32 +122,18 @@ const retrySettled = (button: HTMLElement) =>
 
 beforeEach(() => {
   resetRouterMocks();
-  vi.mocked(apiFetch).mockClear();
-  fakeListApi.failing.clear();
-  fakeListApi.lists = {
+  fakeApi.failing.clear();
+  fakeApi.lists = {
     '/api/accounts': [{ ...mockAccount(), name: 'Everyday' }],
-    '/api/categories': [{ id: 'cat_1', name: 'Dining', colour: null }],
-    '/api/tags': [{ id: 'tag_1', name: 'Holiday' }],
-    '/api/merchant-rules': [
-      { id: 'rule_1', pattern: 'LOBLAWS', matchType: 'contains' },
-    ],
+    '/api/categories': [mockCategory()],
+    '/api/tags': [mockTag()],
+    '/api/merchant-rules': [mockMerchantRule()],
     '/api/households': { name: 'The Lovelaces', imageUrl: null },
     '/api/households/settings': {
       settlementThreshold: null,
       autoCheckImportRowWhenReady: true,
     },
-    [MEMBERS]: [
-      {
-        id: 'member_1',
-        externalId: 'user_1',
-        email: 'ada@example.com',
-        firstName: 'Ada',
-        lastName: 'Lovelace',
-        imageUrl: null,
-        role: 'admin',
-        joinedAt: '2026-01-01T00:00:00.000Z',
-      },
-    ],
+    [MEMBERS]: [mockMember()],
   };
 });
 
@@ -157,13 +142,13 @@ describe.each(AREAS)(
   ({ label, path, area, loaded }) => {
     it('keeps the message and focus through a failed retry, then loads in place', async () => {
       const user = userEvent.setup();
-      fakeListApi.failing.add(path);
+      fakeApi.failing.add(path);
       renderArea(area);
 
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent(message(label));
       const button = tryAgainButton(label);
-      vi.mocked(apiFetch).mockClear();
+      fakeApi.requests = [];
 
       button.focus();
       await user.keyboard('{Enter}');
@@ -176,7 +161,7 @@ describe.each(AREAS)(
       expect(button).toHaveFocus();
       expect(requestedPaths()).toEqual([path]);
 
-      fakeListApi.failing.clear();
+      fakeApi.failing.clear();
       await user.keyboard('{Enter}');
 
       await waitFor(() => expect(loaded()).toBeInTheDocument());
@@ -192,7 +177,7 @@ describe('Transactions', () => {
     const { rerender } = renderArea(<Transactions />);
     await screen.findByText('Transactions table');
 
-    fakeListApi.failing.add('/api/transactions');
+    fakeApi.failing.add('/api/transactions');
     routerMocks.search = { page: 2 };
     rerender(<Transactions />);
     const alert = await screen.findByRole('alert');
@@ -215,15 +200,15 @@ describe('MembersList', () => {
     { failing: [MEMBERS, INVITATIONS] },
   ])('asks again only for what failed: $failing', async ({ failing }) => {
     const user = userEvent.setup();
-    for (const path of failing) fakeListApi.failing.add(path);
+    for (const path of failing) fakeApi.failing.add(path);
     renderArea(<MembersList />);
     await screen.findByRole('alert');
     await waitFor(() => expect(requestedPaths()).toHaveLength(2));
     const button = tryAgainButton('members');
     await retrySettled(button);
-    vi.mocked(apiFetch).mockClear();
+    fakeApi.requests = [];
 
-    fakeListApi.failing.clear();
+    fakeApi.failing.clear();
     await user.click(button);
 
     expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
@@ -234,7 +219,7 @@ describe('MembersList', () => {
     const { queryClient } = renderArea(<MembersList />);
     await screen.findByText('Ada Lovelace');
 
-    fakeListApi.failing.add(MEMBERS).add(INVITATIONS);
+    fakeApi.failing.add(MEMBERS).add(INVITATIONS);
     await act(async () => {
       await queryClient.refetchQueries();
       // The query tells the screen on the next tick.

@@ -2,30 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockAccount } from '@/test/overlayFixtures';
-import { fakeListApi } from '@/test/fakeListApi';
-import type * as QueryClientModule from '@/lib/queryClient';
+import { mockAccount, mockMember } from '@/test/overlayFixtures';
+import { fakeApi } from '@/test/fakeApi';
 import { AccountForm } from './AccountForm';
 
 const OWNERS_PATH = '/api/accounts/acct-checking/members';
 const MEMBERS_PATH = '/api/households/members';
 const ADA_ID = '123e4567-e89b-12d3-a456-426614174000';
 const ALAN_ID = '123e4567-e89b-12d3-a456-426614174001';
-
-const { requests } = vi.hoisted(() => ({
-  requests: [] as { path: string; init?: RequestInit }[],
-}));
-
-vi.mock('@/lib/queryClient', async (importOriginal) => {
-  const { fetchFakeList } = await import('@/test/fakeListApi');
-  return {
-    ...(await importOriginal<typeof QueryClientModule>()),
-    apiFetch: (path: string, _schema: unknown, init?: RequestInit) => {
-      requests.push({ path, init });
-      return fetchFakeList(path);
-    },
-  };
-});
 
 vi.mock('@clerk/tanstack-react-start', () => ({
   useUser: () => ({ user: { id: 'user_1' } }),
@@ -50,18 +34,20 @@ const renderForm = () => {
   return { onClose, dirtyRef };
 };
 
-const saves = () => requests.filter(({ init }) => init?.method === 'PATCH');
+const saves = () =>
+  fakeApi.requests.filter((request) => request.method === 'PATCH');
 
 describe("AccountForm when the account's owners fail to load", () => {
   beforeEach(() => {
-    requests.length = 0;
-    fakeListApi.failing.clear();
-    fakeListApi.lists = {
+    fakeApi.failing.clear();
+    fakeApi.lists = {
+      '/api/accounts/acct-checking': mockAccount(),
       [OWNERS_PATH]: [
         { id: 'am_1', accountId: 'acct-checking', memberId: ALAN_ID },
       ],
       [MEMBERS_PATH]: [
         {
+          ...mockMember(),
           id: ADA_ID,
           externalId: 'user_1',
           email: 'ada@example.com',
@@ -70,6 +56,7 @@ describe("AccountForm when the account's owners fail to load", () => {
           imageUrl: null,
         },
         {
+          ...mockMember(),
           id: ALAN_ID,
           externalId: 'user_2',
           email: 'alan@example.com',
@@ -83,7 +70,7 @@ describe("AccountForm when the account's owners fail to load", () => {
 
   it('says so, and a retry selects the saved owners and keeps what was typed', async () => {
     const user = userEvent.setup();
-    fakeListApi.failing.add(OWNERS_PATH);
+    fakeApi.failing.add(OWNERS_PATH);
     const { dirtyRef } = renderForm();
 
     expect(await screen.findByText("Couldn't load owners")).toBeInTheDocument();
@@ -95,7 +82,7 @@ describe("AccountForm when the account's owners fail to load", () => {
     await user.clear(name);
     await user.type(name, 'Bills');
 
-    fakeListApi.failing.clear();
+    fakeApi.failing.clear();
     await user.click(
       screen.getByRole('button', { name: 'Try again to load owners' })
     );
@@ -118,7 +105,7 @@ describe("AccountForm when the account's owners fail to load", () => {
 
   it("can't save over the owners until they load", async () => {
     const user = userEvent.setup();
-    fakeListApi.failing.add(OWNERS_PATH);
+    fakeApi.failing.add(OWNERS_PATH);
     const { onClose } = renderForm();
     await screen.findByText("Couldn't load owners");
 
@@ -134,7 +121,7 @@ describe("AccountForm when the account's owners fail to load", () => {
       screen.queryByText(/Choose at least one owner/)
     ).not.toBeInTheDocument();
 
-    fakeListApi.failing.clear();
+    fakeApi.failing.clear();
     await user.click(
       screen.getByRole('button', { name: 'Try again to load owners' })
     );
@@ -145,14 +132,14 @@ describe("AccountForm when the account's owners fail to load", () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(JSON.parse(saves()[0].init?.body as string)).toMatchObject({
+    expect(saves()[0].body).toMatchObject({
       memberIds: [ALAN_ID],
     });
   });
 
   it('loads both lists from one retry when the household members failed too', async () => {
     const user = userEvent.setup();
-    fakeListApi.failing.add(OWNERS_PATH).add(MEMBERS_PATH);
+    fakeApi.failing.add(OWNERS_PATH).add(MEMBERS_PATH);
     renderForm();
 
     await user.click(
@@ -160,7 +147,7 @@ describe("AccountForm when the account's owners fail to load", () => {
     );
     await screen.findByRole('button', { name: 'Try again to load owners' });
 
-    fakeListApi.failing.clear();
+    fakeApi.failing.clear();
     await user.click(
       screen.getByRole('button', { name: 'Try again to load owners' })
     );
@@ -173,7 +160,7 @@ describe("AccountForm when the account's owners fail to load", () => {
 
   it('asks for an owner on save once the lists load and none is selected', async () => {
     const user = userEvent.setup();
-    fakeListApi.lists[OWNERS_PATH] = [];
+    fakeApi.lists[OWNERS_PATH] = [];
     renderForm();
 
     expect(await screen.findByRole('button', { name: 'Ada' })).toHaveAttribute(

@@ -1,39 +1,43 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it, vi } from 'vitest';
-import { mockAccount } from '@/test/overlayFixtures';
-import type * as QueryClientModule from '@/lib/queryClient';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { fakeApi } from '@/test/fakeApi';
+import { mockAccount, mockMember } from '@/test/overlayFixtures';
 import { AccountForm } from './AccountForm';
 
 const MEMBER_ID = '123e4567-e89b-12d3-a456-426614174000';
 
-const { sendAccount } = vi.hoisted(() => ({ sendAccount: vi.fn() }));
-
 vi.mock('@clerk/tanstack-react-start', () => ({
   useUser: () => ({ user: { id: 'user_1' } }),
 }));
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
-  apiFetch: (path: string, _schema: unknown, options?: RequestInit) => {
-    if (options?.method) return sendAccount(options.body);
-    return Promise.resolve({
-      data: path.endsWith('/members')
-        ? [
-            {
-              id: MEMBER_ID,
-              memberId: MEMBER_ID,
-              externalId: 'user_1',
-              email: 'ada@example.com',
-              firstName: 'Ada',
-              lastName: null,
-              imageUrl: null,
-            },
-          ]
-        : [],
-    });
-  },
-}));
+
+/** Answers each save of the account, with the body the form sent. */
+const sendAccount = vi.fn<(body: unknown) => unknown>();
+
+beforeEach(() => {
+  sendAccount.mockReset();
+  fakeApi.lists = {
+    '/api/households/members': [
+      {
+        ...mockMember(),
+        id: MEMBER_ID,
+        externalId: 'user_1',
+        email: 'ada@example.com',
+        firstName: 'Ada',
+        lastName: null,
+      },
+    ],
+    // Ada owns the account.
+    '/api/accounts/acct-checking/members': [
+      { id: 'am_1', accountId: 'acct-checking', memberId: MEMBER_ID },
+    ],
+  };
+  fakeApi.answer = (request) =>
+    request.method === 'GET'
+      ? fakeApi.answerFromLists(request)
+      : sendAccount(request.body);
+});
 
 it('drops the messages that a new account type makes wrong, and saves', async () => {
   const user = userEvent.setup();

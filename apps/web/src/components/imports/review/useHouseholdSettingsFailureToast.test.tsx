@@ -1,30 +1,30 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getQueryClient } from '@/lib/queryClient';
+import { fakeApi } from '@/test/fakeApi';
+import type { ApiAnswer } from '@/test/fakeApi';
 import { HouseholdHookWrapper } from '@/test/household-hook-harness';
-import type * as QueryClientModule from '@/lib/queryClient';
 import { useHouseholdSettingsFailureToast } from './useHouseholdSettingsFailureToast';
 
 const toastMocks = vi.hoisted(() => ({ error: vi.fn(), dismiss: vi.fn() }));
-const apiFetch = vi.hoisted(() => vi.fn());
 
 vi.mock('@ploutizo/ui/components/sonner-api', () => ({ toast: toastMocks }));
 
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
-  apiFetch,
-}));
+/** Answers each request for the settings. */
+const settings = vi.fn<ApiAnswer>();
 
 describe('useHouseholdSettingsFailureToast', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    settings.mockReset();
+    fakeApi.answer = settings;
     toastMocks.error.mockReturnValue('toast_1');
     getQueryClient().clear();
     getQueryClient().setDefaultOptions({ queries: { retry: false } });
   });
 
   it('says the settings failed, and a retry that works clears it', async () => {
-    apiFetch.mockRejectedValueOnce(new Error('failed'));
+    settings.mockRejectedValueOnce(new TypeError('failed'));
     renderHook(() => useHouseholdSettingsFailureToast(), {
       wrapper: HouseholdHookWrapper,
     });
@@ -34,7 +34,7 @@ describe('useHouseholdSettingsFailureToast', () => {
     const [message, options] = toastMocks.error.mock.calls[0];
     expect(message).toMatch(/^Couldn't load household settings\./);
 
-    apiFetch.mockResolvedValue({
+    settings.mockResolvedValue({
       data: { settlementThreshold: null, autoCheckImportRowWhenReady: true },
     });
     act(() => {
@@ -46,19 +46,19 @@ describe('useHouseholdSettingsFailureToast', () => {
         'import-review-household-settings-failed'
       )
     );
-    await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(settings).toHaveBeenCalledTimes(2));
     expect(toastMocks.error).toHaveBeenCalledTimes(1);
   });
 
   it('stays quiet when the settings load', async () => {
-    apiFetch.mockResolvedValue({
+    settings.mockResolvedValue({
       data: { settlementThreshold: null, autoCheckImportRowWhenReady: false },
     });
     renderHook(() => useHouseholdSettingsFailureToast(), {
       wrapper: HouseholdHookWrapper,
     });
 
-    await waitFor(() => expect(apiFetch).toHaveBeenCalled());
+    await waitFor(() => expect(settings).toHaveBeenCalled());
     expect(toastMocks.error).not.toHaveBeenCalled();
   });
 });

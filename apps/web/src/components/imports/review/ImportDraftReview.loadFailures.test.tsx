@@ -9,8 +9,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@ploutizo/ui/components/tooltip';
 import type { ImportReviewRow } from '@ploutizo/types';
-import { fakeListApi } from '@/test/fakeListApi';
-import type * as QueryClientModule from '@/lib/queryClient';
+import { fakeApi } from '@/test/fakeApi';
+import { mockCategory, mockMember, mockTag } from '@/test/overlayFixtures';
 import {
   makeImportDraft,
   makeImportDraftRow,
@@ -20,26 +20,22 @@ import { ImportDraftReview } from './ImportDraftReview';
 type ListPath =
   '/api/accounts' | '/api/categories' | '/api/households/members' | '/api/tags';
 
-vi.mock('@/lib/queryClient', async (importOriginal) => ({
-  ...(await importOriginal<typeof QueryClientModule>()),
-  apiFetch: (await import('@/test/fakeListApi')).fetchFakeList,
-}));
-
 const savedRows = vi.hoisted(() => new Map<string, ImportReviewRow>());
 
 vi.mock('@/lib/data-access/imports/useImportReviewRow', () => ({
   useImportReviewRow: (_draftId: string, rowId: string) => savedRows.get(rowId),
 }));
 
-const dining = { id: 'cat_1', name: 'Dining' };
+const dining = mockCategory();
 const tamir = {
+  ...mockMember(),
   id: 'member_1',
   email: 'tamir@example.com',
   firstName: 'Tamir',
   lastName: 'Arnesty',
   imageUrl: null,
 };
-const holiday = { id: 'tag_1', name: 'Holiday', archivedAt: null };
+const holiday = mockTag();
 
 const renderReview = (row: Partial<ImportReviewRow> = {}) => {
   const { rows, ...meta } = makeImportDraft({
@@ -74,11 +70,11 @@ const failThenRecover = ({
   label: string;
 }) => {
   const user = userEvent.setup();
-  fakeListApi.failing.add(path);
+  fakeApi.failing.add(path);
   return {
     user,
     retry: async () => {
-      fakeListApi.failing.delete(path);
+      fakeApi.failing.delete(path);
       await user.click(
         await screen.findByRole('button', {
           name: `Try again to load ${label}`,
@@ -91,8 +87,8 @@ const failThenRecover = ({
 describe('ImportDraftReview when a list fails to load', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    fakeListApi.failing.clear();
-    fakeListApi.lists = {
+    fakeApi.failing.clear();
+    fakeApi.lists = {
       '/api/categories': [dining],
       '/api/households/members': [tamir],
       '/api/tags': [holiday],
@@ -178,7 +174,7 @@ describe('ImportDraftReview when a list fails to load', () => {
   });
 
   it('keeps the normal picker for a household with no categories', async () => {
-    fakeListApi.lists['/api/categories'] = [];
+    fakeApi.lists['/api/categories'] = [];
     renderReview({ reviewCategoryId: null });
 
     const picker = await screen.findByRole('combobox', {
