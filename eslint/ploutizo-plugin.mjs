@@ -135,7 +135,7 @@ const noRawControls = {
     const report = (node, found, replacement) =>
       context.report({
         node,
-        message: `Raw ${found}. Use ${replacement} from @ploutizo/ui/components (docs/STANDARDS.md, "UI library composition").`,
+        message: `Raw ${found}. Use ${replacement} from @ploutizo/ui/components (packages/ui/AGENTS.md).`,
       });
     return {
       JSXOpeningElement(node) {

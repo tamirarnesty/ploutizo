@@ -23,22 +23,6 @@ const overlayModulePath =
   '@ploutizo\\/ui\\/components\\/(dialog|alert-dialog|sheet|popover)';
 const nextModulePath = '^next($|\\/)';
 
-// Later blocks replace this rule's options, so each no-restricted-imports
-// override repeats these.
-const clerkServerAuthPaths = [
-  {
-    name: '@clerk/tanstack-react-start',
-    importNames: ['auth'],
-    message:
-      'auth() is not isomorphic. Read it through lib/access/resolve.server.',
-  },
-  {
-    name: '@clerk/tanstack-react-start/server',
-    message:
-      'Clerk server auth() is not isomorphic. Read it through lib/access/resolve.server.',
-  },
-];
-
 const testFiles = [
   'src/test/**/*.{ts,tsx}',
   '**/*.{test,spec}.{ts,tsx}',
@@ -84,19 +68,10 @@ export default [
       // Forbid file extensions on relative imports — use bare specifiers (e.g. './foo', not './foo.js')
       // Exception: TanStack Router auto-generates routeTree.gen — the .gen extension is intentional
       // Exception: TanStack Start server-only modules use the .server suffix
-      // Exception: page files use the .model and .view suffixes (docs/STANDARDS.md)
       'import/extensions': [
         'error',
         'never',
-        {
-          ignorePackages: true,
-          pattern: {
-            gen: 'always',
-            server: 'always',
-            model: 'always',
-            view: 'always',
-          },
-        },
+        { ignorePackages: true, pattern: { gen: 'always', server: 'always' } },
       ],
       // Namespace imports hide which names a file uses: import the names. To
       // fake the API in a test, import `@/test/fakeApi`; to put a component
@@ -203,7 +178,19 @@ export default [
       'no-restricted-imports': [
         'error',
         {
-          paths: clerkServerAuthPaths,
+          paths: [
+            {
+              name: '@clerk/tanstack-react-start',
+              importNames: ['auth'],
+              message:
+                'auth() is not isomorphic. Read it through lib/access/resolve.server.',
+            },
+            {
+              name: '@clerk/tanstack-react-start/server',
+              message:
+                'Clerk server auth() is not isomorphic. Read it through lib/access/resolve.server.',
+            },
+          ],
           patterns: serverDbPatterns,
         },
       ],
@@ -214,31 +201,6 @@ export default [
     rules: {
       // Clerk server auth is sanctioned here; the server-only db ban is not.
       'no-restricted-imports': ['error', { patterns: serverDbPatterns }],
-    },
-  },
-  {
-    // A view draws what its model gives it. See "Page files" in docs/STANDARDS.md.
-    files: ['src/**/*.view.tsx'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: clerkServerAuthPaths,
-          patterns: [
-            ...serverDbPatterns,
-            {
-              group: [
-                '**/data-access',
-                '**/data-access/**',
-                '@tanstack/*query*',
-                '@tanstack/*query*/**',
-              ],
-              message:
-                "A view doesn't load data. Move this to the page's *.model.ts file and pass the result to the view.",
-            },
-          ],
-        },
-      ],
     },
   },
   {
@@ -312,7 +274,20 @@ export default [
       'no-restricted-imports': [
         'error',
         {
-          paths: [...clerkServerAuthPaths, ...lintRuleTestBans.paths],
+          paths: [
+            {
+              name: '@clerk/tanstack-react-start',
+              importNames: ['auth'],
+              message:
+                'auth() is not isomorphic. Read it through lib/access/resolve.server.',
+            },
+            {
+              name: '@clerk/tanstack-react-start/server',
+              message:
+                'Clerk server auth() is not isomorphic. Read it through lib/access/resolve.server.',
+            },
+            ...lintRuleTestBans.paths,
+          ],
           patterns: [...serverDbPatterns, ...lintRuleTestBans.patterns],
         },
       ],

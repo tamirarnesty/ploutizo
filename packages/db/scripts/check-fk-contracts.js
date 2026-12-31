@@ -1,4 +1,4 @@
-// Tenant FK contracts for org-owned tables (see docs/STANDARDS.md).
+// Tenant FK contracts for org-owned tables (see packages/db/AGENTS.md).
 // Rules, for FKs whose child table carries org_id and whose parent is org-owned:
 // 1. Composite FK only: (parent_id, org_id) -> parent(id, org_id). No parallel
 //    single-column FK on parent_id (existence + tenancy in one constraint).
