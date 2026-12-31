@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createOrgContext, withOrgDb } from '@ploutizo/db/org';
 import { buildImportDraftView } from '@/services/import-draft-view';
 import {
   listRefundTargetExpensesByIds,
@@ -90,7 +91,7 @@ describe('buildImportDraftView', () => {
     };
 
     const draft = await buildImportDraftView(
-      'org_1',
+      withOrgDb(createOrgContext('org_1')),
       summaryRow,
       [readyRow, invalidRow],
       (row) => ({

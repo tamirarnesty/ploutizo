@@ -7,8 +7,7 @@ import {
   toImportDraftDurableRow,
 } from '@ploutizo/utils';
 import { toImportTransactionType } from '@ploutizo/utils/import-coercion';
-import { legacyOrgDb } from '@ploutizo/db/org';
-import type { DbClient } from '@ploutizo/db';
+import type { OrgDb } from '@ploutizo/db/org';
 import type {
   ExistingRefundTargetExpense,
   ImportDraftRowEvaluation,
@@ -113,15 +112,13 @@ export const toImportDraftRow = (
 });
 
 export const loadDraftEvaluationContext = async (
-  orgId: string,
+  o: OrgDb,
   targetAccountId: string,
   rows: readonly ImportDraftRowRecord[],
   options?: {
-    client?: DbClient;
     includeMatchTargets?: boolean;
   }
 ) => {
-  const o = legacyOrgDb(orgId, options?.client);
   const refundOfIds = collectRefundTargetTransactionIds(rows);
   const loadMatchTargets = options?.includeMatchTargets !== false;
   const [existingExpenses, priorRefundsByTarget, existingTransactions] =
@@ -184,7 +181,7 @@ export const withLiveImportReviewCounts = <
 };
 
 export const buildImportDraftView = async (
-  orgId: string,
+  o: OrgDb,
   summary: ImportDraftSummaryRow,
   rows: readonly ImportDraftRowRecord[],
   toSummary: (
@@ -203,7 +200,7 @@ export const buildImportDraftView = async (
     refundTargetFacts,
     matchTargetFacts,
     priorRefundsByTarget,
-  } = await loadDraftEvaluationContext(orgId, summary.accountId, rows);
+  } = await loadDraftEvaluationContext(o, summary.accountId, rows);
   const apiRows = rows.map((row) =>
     toImportDraftRow(row, evaluations.get(row.id)!)
   );

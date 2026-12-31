@@ -140,18 +140,22 @@ afterAll(async () => {
 
 describe('updateImportDraftRows (integration oracle)', () => {
   it('persists multi-row patches including date and jsonb array fields', async () => {
-    const result = await updateImportDraftRows(ORG_A, batchId, {
-      rows: [
-        {
-          id: row1Id,
-          reviewNotes: 'a',
-          reviewCategoryId: categoryId,
-          reviewTagIds: [tagId],
-          reviewDate: '2026-05-03',
-        },
-        { id: row2Id, reviewAmount: 5000, reviewDescription: 'Tea' },
-      ],
-    });
+    const result = await updateImportDraftRows(
+      createOrgContext(ORG_A),
+      batchId,
+      {
+        rows: [
+          {
+            id: row1Id,
+            reviewNotes: 'a',
+            reviewCategoryId: categoryId,
+            reviewTagIds: [tagId],
+            reviewDate: '2026-05-03',
+          },
+          { id: row2Id, reviewAmount: 5000, reviewDescription: 'Tea' },
+        ],
+      }
+    );
 
     expect(result.rows).toHaveLength(2);
     expect(result.rows[0]).toMatchObject({
@@ -172,7 +176,7 @@ describe('updateImportDraftRows (integration oracle)', () => {
 
   it('rejects duplicate row ids', async () => {
     await expect(
-      updateImportDraftRows(ORG_A, batchId, {
+      updateImportDraftRows(createOrgContext(ORG_A), batchId, {
         rows: [
           { id: row1Id, reviewNotes: 'x' },
           { id: row1Id, reviewNotes: 'y' },
@@ -184,7 +188,7 @@ describe('updateImportDraftRows (integration oracle)', () => {
 
   it('404s for an unknown draft', async () => {
     await expect(
-      updateImportDraftRows(ORG_A, MISSING_UUID, {
+      updateImportDraftRows(createOrgContext(ORG_A), MISSING_UUID, {
         rows: [{ id: row1Id, reviewNotes: 'x' }],
       })
     ).rejects.toBeInstanceOf(NotFoundError);
@@ -192,7 +196,7 @@ describe('updateImportDraftRows (integration oracle)', () => {
 
   it('404s for a row that is not on the draft', async () => {
     await expect(
-      updateImportDraftRows(ORG_A, batchId, {
+      updateImportDraftRows(createOrgContext(ORG_A), batchId, {
         rows: [{ id: MISSING_UUID, reviewNotes: 'x' }],
       })
     ).rejects.toMatchObject({ message: 'Import draft row not found.' });
@@ -200,7 +204,7 @@ describe('updateImportDraftRows (integration oracle)', () => {
 
   it('404s for a row from another org and leaves it unchanged', async () => {
     await expect(
-      updateImportDraftRows(ORG_A, batchId, {
+      updateImportDraftRows(createOrgContext(ORG_A), batchId, {
         rows: [{ id: otherOrgRowId, reviewNotes: 'x' }],
       })
     ).rejects.toBeInstanceOf(NotFoundError);
@@ -209,7 +213,7 @@ describe('updateImportDraftRows (integration oracle)', () => {
 
   it('rejects an unknown category without persisting', async () => {
     await expect(
-      updateImportDraftRows(ORG_A, batchId, {
+      updateImportDraftRows(createOrgContext(ORG_A), batchId, {
         rows: [{ id: row1Id, reviewCategoryId: MISSING_UUID }],
       })
     ).rejects.toMatchObject({ message: 'Category not found' });
@@ -217,9 +221,13 @@ describe('updateImportDraftRows (integration oracle)', () => {
   });
 
   it('returns refundTargetFacts when reviewRefundOf is patched', async () => {
-    const result = await updateImportDraftRows(ORG_A, batchId, {
-      rows: [{ id: row2Id, reviewRefundOf: expenseTxId }],
-    });
+    const result = await updateImportDraftRows(
+      createOrgContext(ORG_A),
+      batchId,
+      {
+        rows: [{ id: row2Id, reviewRefundOf: expenseTxId }],
+      }
+    );
 
     expect(result.refundTargetFacts?.[expenseTxId]).toMatchObject({
       id: expenseTxId,
@@ -231,7 +239,7 @@ describe('updateImportDraftRows (integration oracle)', () => {
 
   it('rejects a cross-account match without persisting', async () => {
     await expect(
-      updateImportDraftRows(ORG_A, batchId, {
+      updateImportDraftRows(createOrgContext(ORG_A), batchId, {
         rows: [{ id: row1Id, reviewMatchedTransactionId: otherAccountTxId }],
       })
     ).rejects.toMatchObject({ message: 'Transaction not found' });
@@ -389,16 +397,20 @@ describe('applyImportDraftRowPatches (U1 prototype oracle)', () => {
   });
 
   it('service: notes patch succeeds over a dangling stored assignee', async () => {
-    const result = await updateImportDraftRows(ORG_C, batchCId, {
-      rows: [{ id: rowC2Id, reviewNotes: 'service notes' }],
-    });
+    const result = await updateImportDraftRows(
+      createOrgContext(ORG_C),
+      batchCId,
+      {
+        rows: [{ id: rowC2Id, reviewNotes: 'service notes' }],
+      }
+    );
     expect(result.rows[0]?.reviewNotes).toBe('service notes');
     expect((await getDraftRow(rowC2Id))?.reviewNotes).toBe('service notes');
   });
 
   it('service: first failure in input order wins', async () => {
     await expect(
-      updateImportDraftRows(ORG_C, batchCId, {
+      updateImportDraftRows(createOrgContext(ORG_C), batchCId, {
         rows: [
           { id: rowC1Id, reviewCategoryId: MISSING_UUID },
           { id: MISSING_UUID, reviewNotes: 'x' },
@@ -408,9 +420,13 @@ describe('applyImportDraftRowPatches (U1 prototype oracle)', () => {
   });
 
   it('service: no-op patch returns stored updatedAt and writes nothing', async () => {
-    const result = await updateImportDraftRows(ORG_C, batchCId, {
-      rows: [{ id: rowC3Id, reviewNotes: null }],
-    });
+    const result = await updateImportDraftRows(
+      createOrgContext(ORG_C),
+      batchCId,
+      {
+        rows: [{ id: rowC3Id, reviewNotes: null }],
+      }
+    );
     expect(new Date(result.rows[0]?.updatedAt ?? '').toISOString()).toBe(
       '2026-01-01T00:00:00.000Z'
     );
@@ -421,7 +437,7 @@ describe('applyImportDraftRowPatches (U1 prototype oracle)', () => {
 
   it('service: settlement policy violation on counterpart touch', async () => {
     await expect(
-      updateImportDraftRows(ORG_C, batchCId, {
+      updateImportDraftRows(createOrgContext(ORG_C), batchCId, {
         rows: [
           {
             id: rowC1Id,
@@ -447,16 +463,20 @@ describe('applyImportDraftRowPatches (U1 prototype oracle)', () => {
       .where(eq(accountsTable.id, funding.id));
 
     await expect(
-      updateImportDraftRows(ORG_C, batchCId, {
+      updateImportDraftRows(createOrgContext(ORG_C), batchCId, {
         rows: [{ id: row.id, reviewType: 'settlement' }],
       })
     ).rejects.toMatchObject({ message: 'Account not found' });
   });
 
   it('service: clearing a reference returns an own-key null delta', async () => {
-    const result = await updateImportDraftRows(ORG_C, batchCId, {
-      rows: [{ id: rowC1Id, reviewCategoryId: null }],
-    });
+    const result = await updateImportDraftRows(
+      createOrgContext(ORG_C),
+      batchCId,
+      {
+        rows: [{ id: rowC1Id, reviewCategoryId: null }],
+      }
+    );
 
     expect(Object.hasOwn(result.rows[0] ?? {}, 'reviewCategoryId')).toBe(true);
     expect(result.rows[0]?.reviewCategoryId).toBeNull();
@@ -520,15 +540,17 @@ describe('continue/finalize pipeline (integration oracle)', () => {
 
   it('previews lock-free, then finalizes and creates transactions once', async () => {
     const request = {
-      orgId: ORG_D,
       batchId: batchDId,
       rowIds: [rowD1Id, rowD2Id],
     };
 
-    const preview = await continueImportDraft(request);
+    const preview = await continueImportDraft(createOrgContext(ORG_D), request);
     expect(preview.created).toHaveLength(2);
 
-    const completed = await finalizeImportDraft(request);
+    const completed = await finalizeImportDraft(
+      createOrgContext(ORG_D),
+      request
+    );
     expect(completed).toMatchObject({ status: 'completed', createdCount: 2 });
 
     const created = await systemDb
@@ -551,8 +573,7 @@ describe('continue/finalize pipeline (integration oracle)', () => {
   });
 
   it('finalize again is idempotent and creates nothing new', async () => {
-    const completed = await finalizeImportDraft({
-      orgId: ORG_D,
+    const completed = await finalizeImportDraft(createOrgContext(ORG_D), {
       batchId: batchDId,
       rowIds: [rowD1Id, rowD2Id],
     });
@@ -643,12 +664,11 @@ describe('finalize same-import refund of a matched row (integration oracle)', ()
 
   it('finalizes a same-import refund targeting a matched row', async () => {
     const request = {
-      orgId: ORG_E,
       batchId: batchEId,
       rowIds: [matchedRowEId, refundRowEId],
     };
 
-    const preview = await continueImportDraft(request);
+    const preview = await continueImportDraft(createOrgContext(ORG_E), request);
     expect(preview.created.map((row) => row.batchRowId)).toEqual([
       refundRowEId,
     ]);
@@ -656,7 +676,10 @@ describe('finalize same-import refund of a matched row (integration oracle)', ()
       matchedRowEId,
     ]);
 
-    const completed = await finalizeImportDraft(request);
+    const completed = await finalizeImportDraft(
+      createOrgContext(ORG_E),
+      request
+    );
     expect(completed).toMatchObject({
       status: 'completed',
       createdCount: 1,
@@ -786,8 +809,7 @@ describe('matched same-import refund prior totals (integration oracle)', () => {
   });
 
   it('rejects a same-import refund that exceeds the matched expense after priors', async () => {
-    const error: unknown = await continueImportDraft({
-      orgId: ORG_F,
+    const error: unknown = await continueImportDraft(createOrgContext(ORG_F), {
       batchId: batchFId,
       rowIds: [matchedRowFId, refundRowFId],
     }).catch((caught: unknown) => caught);
@@ -798,8 +820,7 @@ describe('matched same-import refund prior totals (integration oracle)', () => {
   });
 
   it('rejects a synthetic-match same-import refund after priors', async () => {
-    const error: unknown = await continueImportDraft({
-      orgId: ORG_F,
+    const error: unknown = await continueImportDraft(createOrgContext(ORG_F), {
       batchId: batchFId,
       rowIds: [syntheticRowFId, syntheticRefundRowFId],
     }).catch((caught: unknown) => caught);
@@ -816,16 +837,18 @@ describe('matched same-import refund prior totals (integration oracle)', () => {
       .where(eq(importBatchRows.id, refundRowFId));
 
     const request = {
-      orgId: ORG_F,
       batchId: batchFId,
       rowIds: [matchedRowFId, refundRowFId],
     };
-    const preview = await continueImportDraft(request);
+    const preview = await continueImportDraft(createOrgContext(ORG_F), request);
     expect(preview.created.map((row) => row.batchRowId)).toEqual([
       refundRowFId,
     ]);
 
-    const completed = await finalizeImportDraft(request);
+    const completed = await finalizeImportDraft(
+      createOrgContext(ORG_F),
+      request
+    );
     expect(completed).toMatchObject({
       status: 'completed',
       createdCount: 1,
@@ -959,12 +982,11 @@ describe('matched refund rows and prior totals (integration oracle)', () => {
 
   it('finalizes a new refund alongside a matched refund without double-counting', async () => {
     const request = {
-      orgId: ORG_G,
       batchId: batchGId,
       rowIds: [expenseRowGId, matchedRefundRowGId, newRefundRowGId],
     };
 
-    const preview = await continueImportDraft(request);
+    const preview = await continueImportDraft(createOrgContext(ORG_G), request);
     expect(preview.created.map((row) => row.batchRowId)).toEqual([
       newRefundRowGId,
     ]);
@@ -973,7 +995,10 @@ describe('matched refund rows and prior totals (integration oracle)', () => {
       matchedRefundRowGId,
     ]);
 
-    const completed = await finalizeImportDraft(request);
+    const completed = await finalizeImportDraft(
+      createOrgContext(ORG_G),
+      request
+    );
     expect(completed).toMatchObject({
       status: 'completed',
       createdCount: 1,

@@ -21,15 +21,15 @@ If no auto-detectable profile matches and the member has not submitted a selecti
 
 ## File-level failure categories
 
-| Category                                                       | Code                                                       | Example                                                                           |
-| -------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Category                                                       | Code                                                       | Example                                                                             |
+| -------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | No recognized auto-detectable profile; member has not selected | `mapping_required` (not a failure — needs member decision) | headerless files with candidate profiles; two named profiles matching the same file |
 | Unrecognized headed CSV                                        | `IMPORT_FILE_UNRECOGNIZED`                                 | headed file with no matching profile and no candidates                              |
-| Member submitted an invalid profile selection                  | `IMPORT_INVALID_SELECTION`                                 | profile ID doesn't match the file                                                 |
-| Unreadable CSV                                                 | `IMPORT_FILE_CORRUPT`                                      | unclosed quote, trailing characters after a quoted field, unquoted interior quote |
-| Empty                                                          | `IMPORT_FILE_EMPTY`                                        | blank file or only a header row                                                   |
-| No importable rows after normalization                         | `IMPORT_FILE_NO_ROWS`                                      | every row structurally unusable                                                   |
-| Oversize                                                       | `IMPORT_FILE_TOO_LARGE`                                    | over 512 KB or 1,000 data rows                                                    |
+| Member submitted an invalid profile selection                  | `IMPORT_INVALID_SELECTION`                                 | profile ID doesn't match the file                                                   |
+| Unreadable CSV                                                 | `IMPORT_FILE_CORRUPT`                                      | unclosed quote, trailing characters after a quoted field, unquoted interior quote   |
+| Empty                                                          | `IMPORT_FILE_EMPTY`                                        | blank file or only a header row                                                     |
+| No importable rows after normalization                         | `IMPORT_FILE_NO_ROWS`                                      | every row structurally unusable                                                     |
+| Oversize                                                       | `IMPORT_FILE_TOO_LARGE`                                    | over 512 KB or 1,000 data rows                                                      |
 
 UTF-8 BOM is stripped during read and is not a failure. Tests should prefix an approved fixture with `\uFEFF` rather than committing a second copy.
 

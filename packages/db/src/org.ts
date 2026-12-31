@@ -1,5 +1,6 @@
 import { db } from './client';
 import type { DbClient } from './client';
+import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
 
 declare const orgBrand: unique symbol;
 
@@ -54,7 +55,8 @@ export const withOrgDb = (ctx: OrgContext): OrgDb => {
  */
 export const withOrgTx = async <T>(
   ctx: OrgContext,
-  fn: (o: OrgTx) => Promise<T>
+  fn: (o: OrgTx) => Promise<T>,
+  options?: PgTransactionConfig
 ): Promise<T> => {
   return db.transaction(async (tx) => {
     const record: OrgDbRecord = { exec: tx, orgId: ctx.orgId, closed: false };
@@ -64,7 +66,7 @@ export const withOrgTx = async <T>(
     } finally {
       record.closed = true;
     }
-  });
+  }, options);
 };
 
 /**
@@ -82,13 +84,4 @@ export const openOrgDb = (o: OrgDb): { exec: DbClient; orgId: string } => {
     );
   }
   return record;
-};
-
-/**
- * @deprecated Temporary bridge until Stage 3: wraps an existing raw executor
- * (or the shared pool) as an org-bound handle without opening a transaction.
- */
-export const legacyOrgDb = (orgId: string, exec?: DbClient): OrgDb | OrgTx => {
-  if (exec) return open({ exec, orgId, closed: false }) as OrgTx;
-  return open({ exec: db, orgId, closed: false });
 };

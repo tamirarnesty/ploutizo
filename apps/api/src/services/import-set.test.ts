@@ -18,7 +18,7 @@ vi.mock('@/services/import-set-facts', () => ({
   loadImportSetFacts: vi.fn(),
 }));
 
-const mockTx = {} as never;
+const orgDb = {} as never;
 const draft = {
   id: 'batch-1',
   accountId: 'account-1',
@@ -75,8 +75,7 @@ describe('verifyImportSetForDraft', () => {
 
   it('404s when a row id is not on the draft', async () => {
     await expect(
-      verifyImportSetForDraft(mockTx, {
-        orgId: 'org_1',
+      verifyImportSetForDraft(orgDb, {
         batchId: 'batch-1',
         rowIds: ['row-missing'],
       })
@@ -90,8 +89,7 @@ describe('verifyImportSetForDraft', () => {
     } as never);
 
     await expect(
-      verifyImportSetForDraft(mockTx, {
-        orgId: 'org_1',
+      verifyImportSetForDraft(orgDb, {
         batchId: 'batch-1',
         rowIds: ['row-1'],
       })
@@ -100,14 +98,12 @@ describe('verifyImportSetForDraft', () => {
 
   it('loads facts and returns verifyImportSet projection when ready', async () => {
     const draftRows = [{ id: 'row-1', batchId: 'batch-1' }];
-    const result = await verifyImportSetForDraft(mockTx, {
-      orgId: 'org_1',
+    const result = await verifyImportSetForDraft(orgDb, {
       batchId: 'batch-1',
       rowIds: ['row-1'],
     });
 
-    expect(loadImportSetFacts).toHaveBeenCalledWith(mockTx, {
-      orgId: 'org_1',
+    expect(loadImportSetFacts).toHaveBeenCalledWith(orgDb, {
       accountId: 'account-1',
       rowCount: 1,
       draftRows,
@@ -132,8 +128,7 @@ describe('verifyImportSetForDraft', () => {
       rows: [{ ...expenseRow(), reviewCategoryId: null }],
     });
 
-    const result = await verifyImportSetForDraft(mockTx, {
-      orgId: 'org_1',
+    const result = await verifyImportSetForDraft(orgDb, {
       batchId: 'batch-1',
       rowIds: ['row-1'],
     });

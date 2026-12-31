@@ -1,16 +1,16 @@
-import { db } from '@ploutizo/db';
-import {
-  transactionAssignees,
-  transactionTags,
-  transactions,
-} from '@ploutizo/db/schema';
-import { legacyOrgDb } from '@ploutizo/db/org';
-import type { Transaction } from '@ploutizo/db';
+import { withOrgTx } from '@ploutizo/db/org';
+import type { OrgContext, OrgTx } from '@ploutizo/db/org';
+import type { transactions } from '@ploutizo/db/schema';
 import type { CreateTransactionInput } from '@ploutizo/validators';
 import type { AccountWriteReference } from '@/data/accounts';
 import { NotFoundError } from '@/lib/errors';
 import { fetchImportBatchInOrg } from '@/data/imports';
-import { listTransactionIdsInOrg } from '@/data/transactions';
+import {
+  insertTransactionAssignees,
+  insertTransactionRows,
+  insertTransactionTags,
+  listTransactionIdsInOrg,
+} from '@/data/transactions';
 import { lockAccountWriteReferences } from '@/data/accounts';
 import { listCategoryIdsInOrg } from '@/data/categories';
 import { listOrgMemberIdsInOrg } from '@/data/org-members';
@@ -95,17 +95,15 @@ const distinctIds = (ids: readonly (string | null)[]): string[] =>
   [...new Set(ids.filter((id): id is string => id !== null))].sort();
 
 const loadCreateFacts = async (
-  tx: Transaction,
-  orgId: string,
+  otx: OrgTx,
   planned: readonly PlannedCreate[],
   preloaded?: PreloadedCreateFacts
 ): Promise<CreateFacts> => {
   const refs = planned.map((plan) => plan.refs);
   const batchIds = new Set(planned.map((plan) => plan.id));
 
-  const o = legacyOrgDb(orgId, tx);
   const lockedAccounts = await lockAccountWriteReferences(
-    o,
+    otx,
     distinctIds(
       refs.flatMap((ref) => [ref.accountId, ref.counterpartAccountId])
     )
@@ -113,22 +111,25 @@ const loadCreateFacts = async (
   const categoryIds =
     preloaded?.categoryIds ??
     (await listCategoryIdsInOrg(
-      o,
+      otx,
       distinctIds(refs.map((ref) => ref.categoryId))
     ));
   const tagIds =
     preloaded?.tagIds ??
-    (await listTagIdsInOrg(o, distinctIds(refs.flatMap((ref) => ref.tagIds))));
+    (await listTagIdsInOrg(
+      otx,
+      distinctIds(refs.flatMap((ref) => ref.tagIds))
+    ));
   const memberIds =
     preloaded?.memberIds ??
     (await listOrgMemberIdsInOrg(
-      o,
+      otx,
       distinctIds(refs.flatMap((ref) => ref.memberIds))
     ));
   const existingRefundTargetIds = preloaded
     ? new Set<string>()
     : await listTransactionIdsInOrg(
-        o,
+        otx,
         distinctIds(refs.map((ref) => ref.refundOf)).filter(
           (id) => !batchIds.has(id)
         )
@@ -137,7 +138,7 @@ const loadCreateFacts = async (
   for (const importBatchId of distinctIds(
     refs.map((ref) => ref.importBatchId)
   )) {
-    if (await fetchImportBatchInOrg(o, importBatchId)) {
+    if (await fetchImportBatchInOrg(otx, importBatchId)) {
       importBatchIds.add(importBatchId);
     }
   }
@@ -200,8 +201,7 @@ const chunkRows = <T>(rows: readonly T[]): T[][] => {
 };
 
 const insertPlanned = async (
-  tx: Transaction,
-  orgId: string,
+  otx: OrgTx,
   planned: readonly PlannedCreate[]
 ): Promise<CreatedTransaction[]> => {
   const batchIds = new Set(planned.map((plan) => plan.id));
@@ -218,16 +218,10 @@ const insertPlanned = async (
     const inserted: CreatedTransaction[] = [];
     for (const chunk of chunkRows(insertOrder)) {
       inserted.push(
-        ...(await tx
-          .insert(transactions)
-          .values(
-            chunk.map((plan) => ({
-              id: plan.id,
-              orgId,
-              ...plan.transactionData,
-            }))
-          )
-          .returning())
+        ...(await insertTransactionRows(
+          otx,
+          chunk.map((plan) => ({ id: plan.id, ...plan.transactionData }))
+        ))
       );
     }
     return inserted;
@@ -242,14 +236,14 @@ const insertPlanned = async (
     }))
   );
   for (const chunk of chunkRows(assigneeRows)) {
-    await tx.insert(transactionAssignees).values(chunk);
+    await insertTransactionAssignees(otx, chunk);
   }
 
   const tagRows = planned.flatMap((plan) =>
     plan.refs.tagIds.map((tagId) => ({ transactionId: plan.id, tagId }))
   );
   for (const chunk of chunkRows(tagRows)) {
-    await tx.insert(transactionTags).values(chunk);
+    await insertTransactionTags(otx, chunk);
   }
 
   return rows;
@@ -263,28 +257,27 @@ const insertPlanned = async (
  * the first violating item throws before anything is written.
  */
 export const createTransactionsInTx = async (
-  tx: Transaction,
-  orgId: string,
+  otx: OrgTx,
   items: readonly TransactionCreate[],
   preloaded?: PreloadedCreateFacts
 ): Promise<CreatedTransaction[]> => {
   if (items.length === 0) return [];
   const planned = items.map(planCreate);
-  const facts = await loadCreateFacts(tx, orgId, planned, preloaded);
+  const facts = await loadCreateFacts(otx, planned, preloaded);
   for (const plan of planned) assertCreatePolicy(plan, facts);
 
-  const rows = await insertPlanned(tx, orgId, planned);
+  const rows = await insertPlanned(otx, planned);
   // RETURNING order is not guaranteed to match VALUES order.
   const rowsById = new Map(rows.map((row) => [row.id, row]));
   return items.map(({ id }) => rowsById.get(id)!);
 };
 
 export const createTransaction = async (
-  orgId: string,
+  ctx: OrgContext,
   input: CreateTransactionInput
 ): Promise<CreatedTransaction> =>
-  db.transaction(async (tx) => {
-    const [row] = await createTransactionsInTx(tx, orgId, [
+  withOrgTx(ctx, async (otx) => {
+    const [row] = await createTransactionsInTx(otx, [
       { id: crypto.randomUUID(), input },
     ]);
     return row;

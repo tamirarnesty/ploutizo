@@ -3,7 +3,7 @@ import {
   dashboardPriorRange,
   dashboardRangeGrain,
 } from '@ploutizo/utils/dashboard-period';
-import { legacyOrgDb } from '@ploutizo/db/org';
+import { withOrgDb } from '@ploutizo/db/org';
 import type { DashboardRangedShortcut } from '@ploutizo/utils/dashboard-period';
 import type {
   DashboardOverviewQuery,
@@ -14,7 +14,7 @@ import type {
   CalendarDateRange,
   DashboardOverviewGrain,
 } from '@ploutizo/types';
-import type { OrgDb } from '@ploutizo/db/org';
+import type { OrgContext, OrgDb } from '@ploutizo/db/org';
 import {
   fetchNetSpendByBucket,
   fetchNetSpendByCategory,
@@ -104,10 +104,10 @@ const getAllTimeOverview = async (
 };
 
 export const getDashboardOverview = async (
-  orgId: string,
+  ctx: OrgContext,
   query: DashboardOverviewQuery
 ): Promise<GetDashboardOverviewResponse> => {
-  const o = legacyOrgDb(orgId);
+  const o = withOrgDb(ctx);
   return query.kind === 'ranged'
     ? getRangedOverview(o, { from: query.from, to: query.to }, query.shortcut)
     : getAllTimeOverview(o);

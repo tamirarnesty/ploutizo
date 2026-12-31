@@ -1,5 +1,5 @@
-import { db } from '@ploutizo/db';
-import { legacyOrgDb } from '@ploutizo/db/org';
+import { withOrgDb, withOrgTx } from '@ploutizo/db/org';
+import type { OrgContext } from '@ploutizo/db/org';
 import type {
   createCategorySchema,
   updateCategorySchema,
@@ -16,46 +16,46 @@ import {
 } from '@/data/categories';
 
 export const reorderCategories = async (
-  orgId: string,
+  ctx: OrgContext,
   orderedIds: string[]
 ) => {
-  await db.transaction(async (tx) => {
-    await reorderOrgCategories(legacyOrgDb(orgId, tx), orderedIds);
+  await withOrgTx(ctx, async (otx) => {
+    await reorderOrgCategories(otx, orderedIds);
   });
 };
 
 export const listCategories = async (
-  orgId: string,
+  ctx: OrgContext,
   options?: { includeArchived?: boolean }
 ) => {
-  return listOrgCategories(legacyOrgDb(orgId), options);
+  return listOrgCategories(withOrgDb(ctx), options);
 };
 
 export const createCategory = async (
-  orgId: string,
+  ctx: OrgContext,
   data: z.infer<typeof createCategorySchema>
 ) => {
-  return insertCategory(legacyOrgDb(orgId), data);
+  return insertCategory(withOrgDb(ctx), data);
 };
 
 export const updateCategory = async (
   id: string,
-  orgId: string,
+  ctx: OrgContext,
   data: z.infer<typeof updateCategorySchema>
 ) => {
-  const updated = await updateCategoryRow(legacyOrgDb(orgId), id, data);
+  const updated = await updateCategoryRow(withOrgDb(ctx), id, data);
   if (!updated) throw new NotFoundError('Category not found.');
   return updated;
 };
 
-export const archiveCategoryById = async (id: string, orgId: string) => {
-  const updated = await archiveCategory(legacyOrgDb(orgId), id);
+export const archiveCategoryById = async (id: string, ctx: OrgContext) => {
+  const updated = await archiveCategory(withOrgDb(ctx), id);
   if (!updated) throw new NotFoundError('Category not found.');
   return updated;
 };
 
-export const restoreCategoryById = async (id: string, orgId: string) => {
-  const updated = await restoreCategory(legacyOrgDb(orgId), id);
+export const restoreCategoryById = async (id: string, ctx: OrgContext) => {
+  const updated = await restoreCategory(withOrgDb(ctx), id);
   if (!updated) {
     throw new NotFoundError('Category not found or already active.');
   }

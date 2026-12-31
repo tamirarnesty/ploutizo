@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { db } from '@ploutizo/db';
-import { openOrgDb } from '@ploutizo/db/org';
+import { createOrgContext, withOrgTx } from '@ploutizo/db/org';
 import type { PatchRowContext } from '@/data/import-draft-rows';
 import {
   applyImportDraftRowPatches,
@@ -10,9 +9,7 @@ import { DomainError, NotFoundError } from '@/lib/errors';
 import { updateImportDraftRows } from '@/services/imports';
 import { listRefundTargetExpensesByIds } from '@/data/import-refund-targets';
 
-vi.mock('@ploutizo/db', () => ({
-  db: { transaction: vi.fn() },
-}));
+vi.mock('@ploutizo/db/org', () => import('@/__tests__/org-db-mock'));
 
 vi.mock('@/data/import-draft-rows', () => ({
   applyImportDraftRowPatches: vi.fn(),
@@ -30,7 +27,7 @@ vi.mock('@/data/import-refund-targets', async (importOriginal) => {
   };
 });
 
-const ORG = 'org_1';
+const ORG = createOrgContext('org_1');
 const BATCH = '11111111-1111-4111-8111-111111111111';
 const CARD = '22222222-2222-4222-8222-222222222222';
 const ROW1 = '33333333-3333-4333-8333-333333333333';
@@ -72,7 +69,6 @@ const makeContext = (
 describe('updateImportDraftRows', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(db.transaction).mockImplementation(async (fn) => fn({} as never));
     vi.mocked(lockImportDraftBatch).mockResolvedValue(undefined);
     vi.mocked(listRefundTargetExpensesByIds).mockResolvedValue(new Map());
     vi.mocked(applyImportDraftRowPatches).mockResolvedValue({
@@ -124,7 +120,7 @@ describe('updateImportDraftRows', () => {
         ],
       })
     ).rejects.toBeInstanceOf(DomainError);
-    expect(db.transaction).not.toHaveBeenCalled();
+    expect(withOrgTx).not.toHaveBeenCalled();
   });
 
   it('404s when the draft is missing', async () => {
@@ -327,8 +323,6 @@ describe('updateImportDraftRows', () => {
   });
 
   it('reads refund target facts inside the locked transaction', async () => {
-    const tx = { id: 'tx' };
-    vi.mocked(db.transaction).mockImplementation(async (fn) => fn(tx as never));
     const refundTargetId = '77777777-7777-4777-8777-777777777777';
     vi.mocked(applyImportDraftRowPatches).mockResolvedValue({
       contexts: [makeContext({ refundOfOk: true })],
@@ -346,12 +340,9 @@ describe('updateImportDraftRows', () => {
     });
 
     expect(listRefundTargetExpensesByIds).toHaveBeenCalledWith(
-      expect.anything(),
+      { orgId: 'org_1', inTx: true },
       [refundTargetId]
     );
-    const [o] = vi.mocked(listRefundTargetExpensesByIds).mock.calls[0];
-    expect(openOrgDb(o).orgId).toBe(ORG);
-    expect(openOrgDb(o).exec).toBe(tx);
   });
 
   it('aborts when persistence fails inside the transaction', async () => {
@@ -364,7 +355,7 @@ describe('updateImportDraftRows', () => {
         rows: [{ id: ROW1, reviewNotes: 'a' }],
       })
     ).rejects.toThrow('persist failed');
-    expect(db.transaction).toHaveBeenCalledTimes(1);
+    expect(withOrgTx).toHaveBeenCalledTimes(1);
   });
 
   it('takes the lock before applying patches', async () => {

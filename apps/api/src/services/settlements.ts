@@ -1,8 +1,8 @@
 import { lrmSplit } from '@ploutizo/utils/assignee-split';
 import { formatSettlementDescription } from '@ploutizo/utils/transaction-policy';
 import { toFinancialInstitutionId } from '@ploutizo/types';
-import { db } from '@ploutizo/db';
-import { legacyOrgDb } from '@ploutizo/db/org';
+import { withOrgDb, withOrgTx } from '@ploutizo/db/org';
+import type { OrgContext } from '@ploutizo/db/org';
 import type {
   CreateSettlementInput,
   GetSettlementBalancesResponse,
@@ -37,17 +37,18 @@ const sameMemberIdSet = (a: string[], b: string[]): boolean => {
  *   - Computes dueDate + status from statementDueDay
  *   - Attaches `account.owners` from `account_members` (not inferred from balances)
  *
- * @param orgId - household scope (from householdGuard principal.activeHouseholdId)
+ * @param ctx - org context minted by householdGuard
  * @param now - injectable clock for testability; defaults to new Date()
  */
 export const getSettlementBalances = async (
-  orgId: string,
+  ctx: OrgContext,
   now: Date = new Date()
 ): Promise<GetSettlementBalancesResponse> => {
   // One repeatable-read snapshot for every read feeding the response: a concurrent
   // edit (assignee change, new member, archived card) cannot be half-visible.
-  const rows: SettlementBalanceRow[] = await db.transaction(
-    async (tx) => listSettlementBalances(legacyOrgDb(orgId, tx)),
+  const rows: SettlementBalanceRow[] = await withOrgTx(
+    ctx,
+    (otx) => listSettlementBalances(otx),
     { isolationLevel: 'repeatable read', accessMode: 'read only' }
   );
 
@@ -129,7 +130,7 @@ export const getSettlementBalances = async (
   }
 
   const ownersByAccountId = await fetchOwnersByAccountId(
-    orgId,
+    withOrgDb(ctx),
     accounts.map((a) => a.account.id)
   );
 
@@ -151,10 +152,10 @@ export const getSettlementBalances = async (
  * For 2+ assignees, validates assignee set matches sharedParticipantIds and applies LRM.
  */
 export const createSettlement = async (
-  orgId: string,
+  ctx: OrgContext,
   data: CreateSettlementInput
 ) => {
-  const o = legacyOrgDb(orgId);
+  const o = withOrgDb(ctx);
   const account = await fetchAccountById(o, data.accountId);
   if (!account) throw new NotFoundError('Account not found');
   if (account.archivedAt !== null) {
@@ -229,7 +230,7 @@ export const createSettlement = async (
     }));
   }
 
-  return createTransaction(orgId, {
+  return createTransaction(ctx, {
     type: 'settlement',
     accountId: data.accountId,
     counterpartAccountId: data.counterpartAccountId,

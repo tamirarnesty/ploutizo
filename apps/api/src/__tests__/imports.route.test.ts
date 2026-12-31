@@ -91,7 +91,7 @@ describe('imports router', () => {
 
     expect(res.status).toBe(201);
     expect(createImportDraft).toHaveBeenCalledWith(
-      'org_1',
+      { orgId: 'org_1' },
       expect.objectContaining({ fileName: 'statement.csv' })
     );
   });
@@ -145,7 +145,7 @@ describe('imports router', () => {
 
     expect(res.status).toBe(201);
     expect(createImportDraft).toHaveBeenCalledWith(
-      'org_1',
+      { orgId: 'org_1' },
       expect.not.objectContaining({ selection: expect.anything() })
     );
   });
@@ -219,7 +219,7 @@ describe('imports router', () => {
 
     expect(res.status).toBe(200);
     expect(body.data.rows[0]).not.toHaveProperty('selectedForImport');
-    expect(getImportDraft).toHaveBeenCalledWith('org_1', DRAFT_ID);
+    expect(getImportDraft).toHaveBeenCalledWith({ orgId: 'org_1' }, DRAFT_ID);
   });
 
   it('answers NOT_FOUND for a draft id that is not a UUID', async () => {
@@ -274,15 +274,19 @@ describe('imports router', () => {
     expect(Array.isArray(goodBody.data)).toBe(true);
     expect(goodBody.data[0]?.id).toBe(ROW_ID);
     expect(goodBody).not.toHaveProperty('rows');
-    expect(updateImportDraftRows).toHaveBeenCalledWith('org_1', 'draft_1', {
-      rows: [
-        {
-          id: ROW_ID,
-          reviewCategoryId: '55555555-5555-4555-8555-555555555555',
-          reviewAssigneeMemberIds: ['44444444-4444-4444-8444-444444444444'],
-        },
-      ],
-    });
+    expect(updateImportDraftRows).toHaveBeenCalledWith(
+      { orgId: 'org_1' },
+      'draft_1',
+      {
+        rows: [
+          {
+            id: ROW_ID,
+            reviewCategoryId: '55555555-5555-4555-8555-555555555555',
+            reviewAssigneeMemberIds: ['44444444-4444-4444-8444-444444444444'],
+          },
+        ],
+      }
+    );
   });
 
   it('discards an active draft', async () => {
@@ -291,7 +295,10 @@ describe('imports router', () => {
     const res = await app.request('/drafts/draft_1', { method: 'DELETE' });
 
     expect(res.status).toBe(200);
-    expect(discardImportDraft).toHaveBeenCalledWith('org_1', 'draft_1');
+    expect(discardImportDraft).toHaveBeenCalledWith(
+      { orgId: 'org_1' },
+      'draft_1'
+    );
   });
 
   it('continues an import draft into an import finalize preview', async () => {
@@ -313,11 +320,13 @@ describe('imports router', () => {
     };
 
     expect(res.status).toBe(200);
-    expect(continueImportDraft).toHaveBeenCalledWith({
-      orgId: 'org_1',
-      batchId: 'draft_1',
-      rowIds: SELECTED_ROW_IDS,
-    });
+    expect(continueImportDraft).toHaveBeenCalledWith(
+      { orgId: 'org_1' },
+      {
+        batchId: 'draft_1',
+        rowIds: SELECTED_ROW_IDS,
+      }
+    );
     expect(body.data.batchId).toBe('draft_1');
     expect(body.data.rowCount).toBe(4);
   });
@@ -408,11 +417,13 @@ describe('imports router', () => {
     };
 
     expect(res.status).toBe(200);
-    expect(finalizeImportDraft).toHaveBeenCalledWith({
-      orgId: 'org_1',
-      batchId: 'draft_1',
-      rowIds: SELECTED_ROW_IDS,
-    });
+    expect(finalizeImportDraft).toHaveBeenCalledWith(
+      { orgId: 'org_1' },
+      {
+        batchId: 'draft_1',
+        rowIds: SELECTED_ROW_IDS,
+      }
+    );
     expect(body.data.createdCount).toBe(1);
   });
 
@@ -578,10 +589,13 @@ describe('imports router', () => {
     };
 
     expect(res.status).toBe(200);
-    expect(listImportHistory).toHaveBeenCalledWith('org_1', {
-      limit: 2,
-      cursor: 'abc',
-    });
+    expect(listImportHistory).toHaveBeenCalledWith(
+      { orgId: 'org_1' },
+      {
+        limit: 2,
+        cursor: 'abc',
+      }
+    );
     expect(body.nextCursor).toBe('next_page');
     expect(body.data[0]).toMatchObject({
       status: 'completed',

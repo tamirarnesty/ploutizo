@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createOrgContext, withOrgDb } from '@ploutizo/db/org';
 import { SPLIT_SUM_MISMATCH_MESSAGE } from '@ploutizo/utils/assignee-split';
 import type {
   CreateTransactionInput,
@@ -29,7 +30,7 @@ const ACCOUNT_A = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
 const ACCOUNT_B = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a14';
 const CATEGORY_ID = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a15';
 const REFUND_OF = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a16';
-const ORG_ID = 'org_test123';
+const orgDb = withOrgDb(createOrgContext('org_test123'));
 
 const matchingAssignees = [
   { memberId: MEMBER_A, amountCents: 3000, percentage: 60 },
@@ -252,7 +253,7 @@ describe('assertTransactionWriteOrgRefs', () => {
   it('rejects a counterpart account that is not in the org', async () => {
     vi.mocked(fetchAccountWriteReference).mockResolvedValue(null);
 
-    const err = await assertTransactionWriteOrgRefs(ORG_ID, {
+    const err = await assertTransactionWriteOrgRefs(orgDb, {
       type: 'transfer',
       accountId: ACCOUNT_A,
       counterpartAccountId: ACCOUNT_B,
@@ -279,7 +280,7 @@ describe('assertTransactionWriteOrgRefs', () => {
   it('rejects a refundOf transaction that is not in the org', async () => {
     vi.mocked(transactionExistsInOrg).mockResolvedValue(false);
 
-    const err = await assertTransactionWriteOrgRefs(ORG_ID, {
+    const err = await assertTransactionWriteOrgRefs(orgDb, {
       type: 'refund',
       accountId: ACCOUNT_A,
       amount: 5000,
@@ -303,7 +304,7 @@ describe('assertTransactionWriteOrgRefs', () => {
   });
 
   it('skips counterpart and refund checks when those fields are absent', async () => {
-    await assertTransactionWriteOrgRefs(ORG_ID, {
+    await assertTransactionWriteOrgRefs(orgDb, {
       type: 'expense',
       accountId: ACCOUNT_A,
       amount: 5000,
@@ -318,7 +319,7 @@ describe('assertTransactionWriteOrgRefs', () => {
   });
 
   it('accepts in-org counterpart and refund references', async () => {
-    await assertTransactionWriteOrgRefs(ORG_ID, {
+    await assertTransactionWriteOrgRefs(orgDb, {
       type: 'refund',
       accountId: ACCOUNT_A,
       amount: 5000,
@@ -329,7 +330,7 @@ describe('assertTransactionWriteOrgRefs', () => {
       assignees: matchingAssignees,
     });
 
-    await assertTransactionWriteOrgRefs(ORG_ID, {
+    await assertTransactionWriteOrgRefs(orgDb, {
       type: 'transfer',
       accountId: ACCOUNT_A,
       counterpartAccountId: ACCOUNT_B,

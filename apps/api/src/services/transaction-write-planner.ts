@@ -14,8 +14,7 @@ import {
   validateArchivedAccountAvailability,
   validateTransactionAccountPolicy,
 } from '@ploutizo/utils/transaction-policy';
-import { legacyOrgDb } from '@ploutizo/db/org';
-import type { Transaction } from '@ploutizo/db';
+import type { OrgDb } from '@ploutizo/db/org';
 import type { TransactionType } from '@ploutizo/types';
 import type {
   CreateTransactionInput,
@@ -166,11 +165,9 @@ export const runTransactionWrite = async <T>(
 };
 
 export const assertTransactionWriteOrgRefs = async (
-  orgId: string,
-  data: CreateTransactionInput | UpdateTransactionServiceInput,
-  tx?: Transaction
+  o: OrgDb,
+  data: CreateTransactionInput | UpdateTransactionServiceInput
 ): Promise<void> => {
-  const o = legacyOrgDb(orgId, tx);
   if ('counterpartAccountId' in data && data.counterpartAccountId) {
     const valid = Boolean(
       await fetchAccountWriteReference(o, data.counterpartAccountId, {

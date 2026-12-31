@@ -21,16 +21,16 @@ merchantRulesRouter.patch(
   '/reorder',
   appValidator('json', reorderSchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const { orderedIds } = c.req.valid('json');
-    await reorderMerchantRules(orgId, orderedIds);
+    await reorderMerchantRules(org, orderedIds);
     return c.json({ data: { ok: true } });
   }
 );
 
 merchantRulesRouter.get('/', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
-  const rows = await listMerchantRules(orgId);
+  const org = c.get('org');
+  const rows = await listMerchantRules(org);
   return c.json({ data: rows });
 });
 
@@ -38,9 +38,9 @@ merchantRulesRouter.post(
   '/',
   appValidator('json', createMerchantRuleSchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const data = c.req.valid('json');
-    const row = await createMerchantRule(orgId, data);
+    const row = await createMerchantRule(org, data);
     return c.json({ data: row }, 201);
   }
 );
@@ -49,18 +49,18 @@ merchantRulesRouter.patch(
   '/:id',
   appValidator('json', updateMerchantRuleSchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const id = c.req.param('id');
     const data = c.req.valid('json');
-    const updated = await updateMerchantRule(id, orgId, data);
+    const updated = await updateMerchantRule(id, org, data);
     return c.json({ data: updated });
   }
 );
 
 merchantRulesRouter.delete('/:id', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
+  const org = c.get('org');
   const id = c.req.param('id');
-  await deleteMerchantRule(id, orgId);
+  await deleteMerchantRule(id, org);
   return new Response(null, { status: 204 });
 });
 

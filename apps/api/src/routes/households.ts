@@ -20,15 +20,15 @@ const householdsRouter = new Hono<AppEnv>();
 
 // GET / — org overview (name, imageUrl)
 householdsRouter.get('/', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
-  const data = await getHousehold(orgId);
+  const org = c.get('org');
+  const data = await getHousehold(org);
   return c.json({ data });
 });
 
 // GET /settings — returns the org's settlementThreshold
 householdsRouter.get('/settings', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
-  const data = await getHouseholdSettings(orgId);
+  const org = c.get('org');
+  const data = await getHouseholdSettings(org);
   return c.json({ data });
 });
 
@@ -37,17 +37,17 @@ householdsRouter.patch(
   '/settings',
   appValidator('json', updateHouseholdSettingsSchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const data = c.req.valid('json');
-    const result = await updateHouseholdSettings(orgId, data);
+    const result = await updateHouseholdSettings(org, data);
     return c.json({ data: result });
   }
 );
 
 // GET /members — list active members in current org
 householdsRouter.get('/members', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
-  const rows = await listMembers(orgId);
+  const org = c.get('org');
+  const rows = await listMembers(org);
   return c.json({ data: rows });
 });
 
@@ -56,43 +56,37 @@ householdsRouter.post(
   '/invitations',
   appValidator('json', InviteMemberFormSchema),
   async (c) => {
-    const orgId = c.get('principal').activeHouseholdId;
+    const org = c.get('org');
     const data = c.req.valid('json');
-    const result = await inviteMember(orgId, data);
+    const result = await inviteMember(org, data);
     return c.json({ data: result });
   }
 );
 
 // DELETE /members/:memberId — remove a member from the household
 householdsRouter.delete('/members/:memberId', async (c) => {
-  const { signedInMemberId, activeHouseholdId } = c.get('principal');
+  const org = c.get('org');
+  const { signedInMemberId } = c.get('principal');
   const { memberId } = c.req.param();
-  const result = await removeMember(
-    memberId,
-    activeHouseholdId,
-    signedInMemberId
-  );
+  const result = await removeMember(memberId, org, signedInMemberId);
   return c.json({ data: result });
 });
 
 // GET /invitations — list pending and expired invitations for the current household
-// SECURITY: household id comes from the verified principal — never from the client
+// SECURITY: the household comes from the verified org context — never from the client
 householdsRouter.get('/invitations', async (c) => {
-  const orgId = c.get('principal').activeHouseholdId;
-  const rows = await listInvitations(orgId);
+  const org = c.get('org');
+  const rows = await listInvitations(org);
   return c.json({ data: rows });
 });
 
 // DELETE /invitations/:invitationId — revoke an invitation (calls Clerk POST .../revoke under the hood)
-// SECURITY: household id and signed-in member id are server-set from verified claims
+// SECURITY: the household and signed-in member id are server-set from verified claims
 householdsRouter.delete('/invitations/:invitationId', async (c) => {
-  const { signedInMemberId, activeHouseholdId } = c.get('principal');
+  const org = c.get('org');
+  const { signedInMemberId } = c.get('principal');
   const { invitationId } = c.req.param();
-  const result = await revokeInvitation(
-    activeHouseholdId,
-    invitationId,
-    signedInMemberId
-  );
+  const result = await revokeInvitation(org, invitationId, signedInMemberId);
   return c.json({ data: result });
 });
 

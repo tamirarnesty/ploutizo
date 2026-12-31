@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createOrgContext } from '@ploutizo/db/org';
 import type { AccountType } from '@ploutizo/types';
 import { fetchAccountWriteReference } from '@/data/accounts';
 import { categoryExistsInOrg } from '@/data/categories';
@@ -11,15 +12,7 @@ import {
   updateTransactionRow,
 } from '@/data/transactions';
 
-const mockTx = {};
-
-vi.mock('@ploutizo/db', () => ({
-  db: {
-    transaction: vi.fn(async (fn: (tx: typeof mockTx) => Promise<unknown>) =>
-      fn(mockTx)
-    ),
-  },
-}));
+vi.mock('@ploutizo/db/org', () => import('@/__tests__/org-db-mock'));
 
 vi.mock('@/data/transactions', () => ({
   enrichOrgTransactions: vi.fn(),
@@ -50,7 +43,7 @@ vi.mock('@/data/tags', () => ({
   allTagsInOrg: vi.fn(),
 }));
 
-const ORG_A = 'org_a';
+const ORG_A = createOrgContext('org_a');
 const ACCOUNT_A = '550e8400-e29b-41d4-a716-446655440010';
 const MEMBER_A = '550e8400-e29b-41d4-a716-446655440020';
 

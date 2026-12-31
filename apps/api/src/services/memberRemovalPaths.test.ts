@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createOrgContext } from '@ploutizo/db/org';
 import { deleteOrgMemberIfPresent } from './clerkDbMirror';
 import { handleOrgMembershipDeleted } from './webhooks';
 import type { ClerkOrgAdminPort } from '@/lib/clerkOrgAdmin';
@@ -52,7 +53,12 @@ describe('member removal paths', () => {
     });
     vi.mocked(removeOrgMember).mockResolvedValue(undefined);
 
-    await removeMember('mem_1', 'org_1', 'user_caller', orgAdmin);
+    await removeMember(
+      'mem_1',
+      createOrgContext('org_1'),
+      'user_caller',
+      orgAdmin
+    );
     await expect(
       handleOrgMembershipDeleted(membershipDeletedPayload())
     ).resolves.toBeUndefined();

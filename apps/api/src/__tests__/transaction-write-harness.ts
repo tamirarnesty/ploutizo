@@ -1,9 +1,5 @@
 import { vi } from 'vitest';
-import {
-  transactionAssignees,
-  transactionTags,
-  transactions,
-} from '@ploutizo/db/schema';
+import { createOrgContext } from '@ploutizo/db/org';
 import type { AccountType } from '@ploutizo/types';
 import type { AccountWriteReference } from '@/data/accounts';
 import {
@@ -17,11 +13,15 @@ import { allTagsInOrg, listTagIdsInOrg } from '@/data/tags';
 import { fetchImportBatchInOrg } from '@/data/imports';
 
 import {
+  insertTransactionAssignees,
+  insertTransactionRows,
+  insertTransactionTags,
   listTransactionIdsInOrg,
   transactionExistsInOrg,
 } from '@/data/transactions';
 
 export const ORG = 'org_a';
+export const CTX = createOrgContext(ORG);
 export const ACCOUNT = '550e8400-e29b-41d4-a716-446655440010';
 export const FUNDING = '550e8400-e29b-41d4-a716-446655440011';
 export const MEMBER = '550e8400-e29b-41d4-a716-446655440020';
@@ -31,18 +31,9 @@ export const BATCH = '550e8400-e29b-41d4-a716-446655440040';
 export const TXN = '550e8400-e29b-41d4-a716-446655440080';
 
 type InsertTable =
-  'transactions' | 'transaction_assignees' | 'transaction_tags' | 'other';
+  'transactions' | 'transaction_assignees' | 'transaction_tags';
 
 type InsertCall = { table: InsertTable; rows: Record<string, unknown>[] };
-
-const tableName = (table: unknown): InsertTable =>
-  table === transactions
-    ? 'transactions'
-    : table === transactionAssignees
-      ? 'transaction_assignees'
-      : table === transactionTags
-        ? 'transaction_tags'
-        : 'other';
 
 export const insertCalls: InsertCall[] = [];
 const insertErrors = new Map<InsertTable, unknown>();
@@ -54,42 +45,17 @@ export const failInsert = (table: InsertTable, error: unknown) => {
 export const insertedRows = (table: InsertTable) =>
   insertCalls.filter((call) => call.table === table).flatMap((c) => c.rows);
 
-/**
- * Records every INSERT. RETURNING echoes the inserted rows in reverse so
- * callers that rely on VALUES order fail.
- */
-export const mockTx = {
-  insert: vi.fn((table: unknown) => ({
-    values: (rows: Record<string, unknown>[]) => {
-      const name = tableName(table);
-      insertCalls.push({ table: name, rows });
-      const result = () => {
-        const error = insertErrors.get(name);
-        return error === undefined
-          ? Promise.resolve([...rows].reverse())
-          : Promise.reject(error);
-      };
-      return {
-        then: (
-          onFulfilled?: (value: undefined) => unknown,
-          onRejected?: (reason: unknown) => unknown
-        ) =>
-          result()
-            .then(() => undefined)
-            .then(onFulfilled, onRejected),
-        returning: result,
-      };
-    },
-  })),
+/** Records one multi-row INSERT, or fails it when the test asked for that. */
+const recordInsert = (
+  table: InsertTable,
+  rows: readonly Record<string, unknown>[]
+) => {
+  insertCalls.push({ table, rows: [...rows] });
+  const error = insertErrors.get(table);
+  return error === undefined ? Promise.resolve() : Promise.reject(error);
 };
 
-vi.mock('@ploutizo/db', () => ({
-  db: {
-    transaction: vi.fn(async (fn: (tx: typeof mockTx) => Promise<unknown>) =>
-      fn(mockTx)
-    ),
-  },
-}));
+vi.mock('@ploutizo/db/org', () => import('@/__tests__/org-db-mock'));
 
 vi.mock('@/data/transactions', () => ({
   enrichOrgTransactions: vi.fn(),
@@ -101,6 +67,9 @@ vi.mock('@/data/transactions', () => ({
   countOrgTransactions: vi.fn(),
   transactionExistsInOrg: vi.fn(),
   listTransactionIdsInOrg: vi.fn(),
+  insertTransactionRows: vi.fn(),
+  insertTransactionAssignees: vi.fn(),
+  insertTransactionTags: vi.fn(),
   softDeleteTransactionById: vi.fn(),
   restoreTransactionById: vi.fn(),
 }));
@@ -148,7 +117,10 @@ export type OrgState = {
   importBatchIds?: string[];
 };
 
-/** Wire the mocked org-scoped queries to one in-memory org. */
+/**
+ * Wire the mocked org-scoped queries to one in-memory org. RETURNING echoes
+ * the inserted rows in reverse so callers that rely on VALUES order fail.
+ */
 export const seedOrg = (state: OrgState) => {
   const accounts = new Map(
     (state.accounts ?? []).map((account) => [account.id, account])
@@ -178,6 +150,19 @@ export const seedOrg = (state: OrgState) => {
   );
   vi.mocked(fetchImportBatchInOrg).mockImplementation((_orgId, id) =>
     Promise.resolve(state.importBatchIds?.includes(id) ? { id } : null)
+  );
+
+  vi.mocked(insertTransactionRows).mockImplementation(async (o, rows) => {
+    const { orgId } = o as unknown as { orgId: string };
+    const stored = rows.map((row) => ({ ...row, orgId }));
+    await recordInsert('transactions', stored);
+    return stored.reverse() as never;
+  });
+  vi.mocked(insertTransactionAssignees).mockImplementation((_o, rows) =>
+    recordInsert('transaction_assignees', rows)
+  );
+  vi.mocked(insertTransactionTags).mockImplementation((_o, rows) =>
+    recordInsert('transaction_tags', rows)
   );
 
   vi.mocked(fetchAccountWriteReference).mockImplementation((_o, id) =>

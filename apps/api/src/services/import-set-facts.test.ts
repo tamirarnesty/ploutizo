@@ -176,10 +176,9 @@ describe('loadImportSetFacts', () => {
     vi.mocked(listAccountWriteReferences).mockResolvedValue([]);
     vi.mocked(listCategoryIdsInOrg).mockResolvedValue(new Set(['cat-1']));
     vi.mocked(listTagIdsInOrg).mockResolvedValue(new Set(['tag-1']));
-    const tx = {} as never;
+    const orgDb = {} as never;
 
-    const facts = await loadImportSetFacts(tx, {
-      orgId: 'org_1',
+    const facts = await loadImportSetFacts(orgDb, {
       accountId: TARGET_ACCOUNT.id,
       rowCount: 2,
       draftRows: [

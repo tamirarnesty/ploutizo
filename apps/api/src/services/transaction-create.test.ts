@@ -5,6 +5,7 @@ import {
   ACCOUNT,
   BATCH,
   CATEGORY,
+  CTX,
   FUNDING,
   MEMBER,
   ORG,
@@ -13,7 +14,6 @@ import {
   failInsert,
   insertCalls,
   insertedRows,
-  mockTx,
   resetTransactionWriteHarness,
   roundTrips,
   seedOrg,
@@ -26,7 +26,7 @@ import {
   createTransactionsInTx,
 } from '@/services/transaction-create';
 
-const tx = mockTx as never;
+const otx = { orgId: ORG, inTx: true } as never;
 const EXISTING_EXPENSE = '550e8400-e29b-41d4-a716-446655440060';
 const OTHER_ACCOUNT = '550e8400-e29b-41d4-a716-446655440012';
 
@@ -74,7 +74,7 @@ describe('createTransactionsInTx', () => {
   });
 
   it('writes one transaction with its assignees and tags', async () => {
-    const rows = await createTransactionsInTx(tx, ORG, [
+    const rows = await createTransactionsInTx(otx, [
       {
         id: 'tx-1',
         input: expense({ tagIds: [TAG], notes: 'weekly' }),
@@ -119,7 +119,7 @@ describe('createTransactionsInTx', () => {
       inserts: ['transactions', 'transaction_assignees'],
     };
 
-    await createTransactionsInTx(tx, ORG, expenses(1));
+    await createTransactionsInTx(otx, expenses(1));
     expect(roundTrips()).toEqual(expected);
 
     resetTransactionWriteHarness();
@@ -129,12 +129,12 @@ describe('createTransactionsInTx', () => {
       memberIds: [MEMBER],
       importBatchIds: [BATCH],
     });
-    await createTransactionsInTx(tx, ORG, expenses(200));
+    await createTransactionsInTx(otx, expenses(200));
     expect(roundTrips()).toEqual(expected);
   });
 
   it('returns rows in item order even though RETURNING order differs', async () => {
-    const rows = await createTransactionsInTx(tx, ORG, expenses(3));
+    const rows = await createTransactionsInTx(otx, expenses(3));
 
     expect(rows.map((row) => row.id)).toEqual([
       'tx-0000',
@@ -144,7 +144,7 @@ describe('createTransactionsInTx', () => {
   });
 
   it('points a same-batch refund at its expense id and inserts the expense first', async () => {
-    const rows = await createTransactionsInTx(tx, ORG, [
+    const rows = await createTransactionsInTx(otx, [
       {
         id: 'refund-1',
         input: {
@@ -175,7 +175,7 @@ describe('createTransactionsInTx', () => {
   });
 
   it('accepts a refund of an existing org transaction', async () => {
-    await createTransactionsInTx(tx, ORG, [
+    await createTransactionsInTx(otx, [
       {
         id: 'refund-1',
         input: {
@@ -224,7 +224,7 @@ describe('createTransactionsInTx', () => {
       },
     });
 
-    await createTransactionsInTx(tx, ORG, [
+    await createTransactionsInTx(otx, [
       transfer('t-1', OTHER_ACCOUNT, FUNDING),
       transfer('t-2', FUNDING, OTHER_ACCOUNT),
     ]);
@@ -237,7 +237,7 @@ describe('createTransactionsInTx', () => {
   });
 
   it('splits 2,500 rows into 1,000-row INSERT statements per table', async () => {
-    await createTransactionsInTx(tx, ORG, expenses(2500));
+    await createTransactionsInTx(otx, expenses(2500));
 
     const sizes = (table: string) =>
       insertCalls
@@ -264,7 +264,7 @@ describe('createTransactionsInTx', () => {
       },
     });
 
-    await createTransactionsInTx(tx, ORG, items);
+    await createTransactionsInTx(otx, items);
 
     const chunks = insertCalls
       .filter((call) => call.table === 'transactions')
@@ -274,7 +274,7 @@ describe('createTransactionsInTx', () => {
   });
 
   it('writes nothing for an empty item list', async () => {
-    expect(await createTransactionsInTx(tx, ORG, [])).toEqual([]);
+    expect(await createTransactionsInTx(otx, [])).toEqual([]);
     expect(roundTrips()).toEqual({
       accountLocks: 0,
       categories: 0,
@@ -371,7 +371,7 @@ describe('createTransactionsInTx', () => {
     },
   ])('rejects the whole batch when one item has a $name', async (testCase) => {
     const err = await rejection(
-      createTransactionsInTx(tx, ORG, [
+      createTransactionsInTx(otx, [
         { id: 'ok', input: expense() },
         { id: 'bad', input: testCase.input },
       ])
@@ -386,7 +386,7 @@ describe('createTransactionsInTx', () => {
 
   it('rejects a split-sum mismatch before any query', async () => {
     const err = await rejection(
-      createTransactionsInTx(tx, ORG, [
+      createTransactionsInTx(otx, [
         {
           id: 'bad',
           input: expense({
@@ -409,7 +409,7 @@ describe('createTransactionsInTx', () => {
   it('requires a counterpart for settlements and contributions', async () => {
     const withoutCounterpart = (type: 'settlement' | 'contribution') =>
       rejection(
-        createTransactionsInTx(tx, ORG, [
+        createTransactionsInTx(otx, [
           {
             id: type,
             input: {
@@ -449,7 +449,7 @@ describe('createTransactionsInTx', () => {
     });
 
     it('allows a write dated on the archive calendar date', async () => {
-      const rows = await createTransactionsInTx(tx, ORG, [
+      const rows = await createTransactionsInTx(otx, [
         { id: 'on-date', input: expense({ date: '2026-01-15' }) },
       ]);
 
@@ -458,7 +458,7 @@ describe('createTransactionsInTx', () => {
 
     it('rejects a write dated after the archive date', async () => {
       const err = await rejection(
-        createTransactionsInTx(tx, ORG, [
+        createTransactionsInTx(otx, [
           { id: 'late', input: expense({ date: '2026-01-16' }) },
         ])
       );
@@ -472,7 +472,7 @@ describe('createTransactionsInTx', () => {
 
     it('rejects when only the counterpart is archived before the date', async () => {
       const err = await rejection(
-        createTransactionsInTx(tx, ORG, [
+        createTransactionsInTx(otx, [
           {
             id: 'transfer',
             input: {
@@ -501,7 +501,7 @@ describe('createTransactionsInTx', () => {
       constraint: 'transactions_active_account_external_id_idx',
     });
 
-    const err = await rejection(createTransactionsInTx(tx, ORG, expenses(2)));
+    const err = await rejection(createTransactionsInTx(otx, expenses(2)));
 
     expect(err).toBeInstanceOf(DomainError);
     expect(err).toMatchObject({
@@ -516,7 +516,7 @@ describe('createTransactionsInTx', () => {
       constraint: 'transaction_assignees_tx_member_idx',
     });
 
-    const err = await rejection(createTransactionsInTx(tx, ORG, expenses(1)));
+    const err = await rejection(createTransactionsInTx(otx, expenses(1)));
 
     expect(err).not.toBeInstanceOf(DomainError);
     expect(err).toEqual({
@@ -537,7 +537,7 @@ describe('createTransaction', () => {
   });
 
   it('creates one transaction under a generated id and returns its row', async () => {
-    const row = await createTransaction(ORG, expense());
+    const row = await createTransaction(CTX, expense());
 
     const [inserted] = insertedRows('transactions');
     expect(inserted.id).toMatch(
