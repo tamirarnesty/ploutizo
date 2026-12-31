@@ -1,6 +1,6 @@
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { db } from '@ploutizo/db';
+import { systemDb } from '@ploutizo/db/system';
 import {
   accounts,
   categories,
@@ -24,13 +24,10 @@ import { createRouteTestApp } from './testUtils';
 const ORG_ID = `org_responses_${crypto.randomUUID()}`;
 const createdUserIds: string[] = [];
 
-const app = createRouteTestApp(
-  (testApp) => {
-    testApp.route('/transactions', transactionsRouter);
-    testApp.route('/imports', importsRouter);
-  },
-  { signedInMemberId: 'user_clerk_abc', activeHouseholdId: ORG_ID }
-);
+const app = createRouteTestApp((testApp) => {
+  testApp.route('/transactions', transactionsRouter);
+  testApp.route('/imports', importsRouter);
+}, ORG_ID);
 
 const postJson = (path: string, body: unknown) =>
   app.request(path, {
@@ -40,7 +37,7 @@ const postJson = (path: string, body: unknown) =>
   });
 
 const seedCreditCard = async (name: string) => {
-  const [account] = await db
+  const [account] = await systemDb
     .insert(accounts)
     .values({ orgId: ORG_ID, name, type: 'credit_card' })
     .returning({ id: accounts.id });
@@ -53,8 +50,10 @@ describe('web response schemas against the real API output', () => {
   let tagId: string;
 
   beforeAll(async () => {
-    await db.insert(orgs).values({ id: ORG_ID, name: 'Response contracts' });
-    const [user] = await db
+    await systemDb
+      .insert(orgs)
+      .values({ id: ORG_ID, name: 'Response contracts' });
+    const [user] = await systemDb
       .insert(users)
       .values({
         externalId: `user_${crypto.randomUUID()}`,
@@ -62,15 +61,15 @@ describe('web response schemas against the real API output', () => {
       })
       .returning({ id: users.id });
     createdUserIds.push(user.id);
-    const [member] = await db
+    const [member] = await systemDb
       .insert(orgMembers)
       .values({ orgId: ORG_ID, userId: user.id })
       .returning({ id: orgMembers.id });
-    const [category] = await db
+    const [category] = await systemDb
       .insert(categories)
       .values({ orgId: ORG_ID, name: 'Coffee', colour: 'green-500' })
       .returning({ id: categories.id });
-    const [tag] = await db
+    const [tag] = await systemDb
       .insert(tags)
       .values({ orgId: ORG_ID, name: 'Work', colour: 'blue-500' })
       .returning({ id: tags.id });
@@ -80,8 +79,8 @@ describe('web response schemas against the real API output', () => {
   });
 
   afterAll(async () => {
-    await db.delete(orgs).where(eq(orgs.id, ORG_ID));
-    await db.delete(users).where(inArray(users.id, createdUserIds));
+    await systemDb.delete(orgs).where(eq(orgs.id, ORG_ID));
+    await systemDb.delete(users).where(inArray(users.id, createdUserIds));
   });
 
   it('parses a transaction list page with a split, category and tag', async () => {
@@ -108,7 +107,7 @@ describe('web response schemas against the real API output', () => {
 
   it('returns fractional and null split percentages as numbers', async () => {
     const accountId = await seedCreditCard('Split card');
-    const [user] = await db
+    const [user] = await systemDb
       .insert(users)
       .values({
         externalId: `user_${crypto.randomUUID()}`,
@@ -116,11 +115,11 @@ describe('web response schemas against the real API output', () => {
       })
       .returning({ id: users.id });
     createdUserIds.push(user.id);
-    const [otherMember] = await db
+    const [otherMember] = await systemDb
       .insert(orgMembers)
       .values({ orgId: ORG_ID, userId: user.id })
       .returning({ id: orgMembers.id });
-    const [txn] = await db
+    const [txn] = await systemDb
       .insert(transactions)
       .values({
         orgId: ORG_ID,
@@ -132,7 +131,7 @@ describe('web response schemas against the real API output', () => {
         categoryId,
       })
       .returning({ id: transactions.id });
-    await db.insert(transactionAssignees).values([
+    await systemDb.insert(transactionAssignees).values([
       {
         transactionId: txn.id,
         memberId,
@@ -207,7 +206,7 @@ describe('web response schemas against the real API output', () => {
   it('parses completed and discarded import history', async () => {
     const accountId = await seedCreditCard('History card');
     const now = new Date();
-    await db.insert(importBatches).values([
+    await systemDb.insert(importBatches).values([
       {
         orgId: ORG_ID,
         accountId,

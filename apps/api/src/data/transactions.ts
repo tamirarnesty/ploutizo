@@ -31,8 +31,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import { TRANSACTION_FILTER_SENTINELS } from '@ploutizo/types';
-import type { DbClient } from '@ploutizo/db';
-import type { OrgDb, OrgTx } from '@ploutizo/db/org';
+import type { DbClient, OrgDb, OrgTx } from '@ploutizo/db/org';
 import type {
   DateRangeOperator,
   SortOrder,

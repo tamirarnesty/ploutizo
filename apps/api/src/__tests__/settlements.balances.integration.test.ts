@@ -1,6 +1,6 @@
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { db } from '@ploutizo/db';
+import { systemDb } from '@ploutizo/db/system';
 import {
   accounts,
   orgMembers,
@@ -22,7 +22,7 @@ let cardAId = '';
 let cardBId = '';
 
 const insertMember = async (key: MemberKey, firstName: string) => {
-  const [user] = await db
+  const [user] = await systemDb
     .insert(users)
     .values({
       externalId: `user_${crypto.randomUUID()}`,
@@ -32,7 +32,7 @@ const insertMember = async (key: MemberKey, firstName: string) => {
     })
     .returning({ id: users.id });
   createdUserIds.push(user.id);
-  const [member] = await db
+  const [member] = await systemDb
     .insert(orgMembers)
     .values({ orgId: ORG_ID, userId: user.id })
     .returning({ id: orgMembers.id });
@@ -48,7 +48,7 @@ type TxSeed = {
 };
 
 const insertTx = async (seed: TxSeed) => {
-  const [tx] = await db
+  const [tx] = await systemDb
     .insert(transactions)
     .values({
       orgId: ORG_ID,
@@ -60,7 +60,7 @@ const insertTx = async (seed: TxSeed) => {
     })
     .returning({ id: transactions.id });
 
-  await db.insert(transactionAssignees).values(
+  await systemDb.insert(transactionAssignees).values(
     seed.assignees.map((a) => ({
       transactionId: tx.id,
       memberId: memberIds[a.member],
@@ -72,14 +72,16 @@ const insertTx = async (seed: TxSeed) => {
 
 describe('listSettlementBalances — bucketing (integration oracle)', () => {
   beforeAll(async () => {
-    await db.insert(orgs).values({ id: ORG_ID, name: 'Settlement balances' });
+    await systemDb
+      .insert(orgs)
+      .values({ id: ORG_ID, name: 'Settlement balances' });
 
     await insertMember('alice', 'Alice');
     await insertMember('bob', 'Bob');
     await insertMember('carol', 'Carol');
     await insertMember('dave', 'Dave');
 
-    const [cardA, cardB, chequing] = await db
+    const [cardA, cardB, chequing] = await systemDb
       .insert(accounts)
       .values([
         { orgId: ORG_ID, name: 'Card A', type: 'credit_card' },
@@ -216,8 +218,8 @@ describe('listSettlementBalances — bucketing (integration oracle)', () => {
   });
 
   afterAll(async () => {
-    await db.delete(orgs).where(eq(orgs.id, ORG_ID));
-    await db.delete(users).where(inArray(users.id, createdUserIds));
+    await systemDb.delete(orgs).where(eq(orgs.id, ORG_ID));
+    await systemDb.delete(users).where(inArray(users.id, createdUserIds));
   });
 
   const rowFor = async (accountId: string, member: MemberKey) => {

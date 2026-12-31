@@ -1,6 +1,6 @@
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { db } from '@ploutizo/db';
+import { systemDb } from '@ploutizo/db/system';
 import {
   accounts,
   categories,
@@ -19,12 +19,9 @@ import { createRouteTestApp } from './testUtils';
 const ORG_ID = `org_txn_list_${crypto.randomUUID()}`;
 const createdUserIds: string[] = [];
 
-const app = createRouteTestApp(
-  (testApp) => {
-    testApp.route('/transactions', transactionsRouter);
-  },
-  { signedInMemberId: 'user_clerk_abc', activeHouseholdId: ORG_ID }
-);
+const app = createRouteTestApp((testApp) => {
+  testApp.route('/transactions', transactionsRouter);
+}, ORG_ID);
 
 const list = async (query = '') => {
   const res = await app.request(`/transactions${query}`);
@@ -40,9 +37,9 @@ describe('GET /transactions — search', () => {
   let memberId: string;
 
   beforeAll(async () => {
-    await db.insert(orgs).values({ id: ORG_ID, name: 'Txn list search' });
+    await systemDb.insert(orgs).values({ id: ORG_ID, name: 'Txn list search' });
 
-    const [chequing, savings] = await db
+    const [chequing, savings] = await systemDb
       .insert(accounts)
       .values([
         { orgId: ORG_ID, name: 'Chequing', type: 'chequing' },
@@ -52,19 +49,19 @@ describe('GET /transactions — search', () => {
     accountChequingId = chequing.id;
     accountSavingsId = savings.id;
 
-    const [category] = await db
+    const [category] = await systemDb
       .insert(categories)
       .values({ orgId: ORG_ID, name: 'Groceries', colour: 'green-500' })
       .returning({ id: categories.id });
     groceriesCategoryId = category.id;
 
-    const [tag] = await db
+    const [tag] = await systemDb
       .insert(tags)
       .values({ orgId: ORG_ID, name: 'Travel', colour: 'blue-500' })
       .returning({ id: tags.id });
     travelTagId = tag.id;
 
-    const [user] = await db
+    const [user] = await systemDb
       .insert(users)
       .values({
         externalId: `user_${crypto.randomUUID()}`,
@@ -74,13 +71,13 @@ describe('GET /transactions — search', () => {
       })
       .returning({ id: users.id });
     createdUserIds.push(user.id);
-    const [member] = await db
+    const [member] = await systemDb
       .insert(orgMembers)
       .values({ orgId: ORG_ID, userId: user.id })
       .returning({ id: orgMembers.id });
     memberId = member.id;
 
-    const seeded = await db
+    const seeded = await systemDb
       .insert(transactions)
       .values([
         {
@@ -120,12 +117,12 @@ describe('GET /transactions — search', () => {
       ])
       .returning({ id: transactions.id });
 
-    await db.insert(transactionTags).values({
+    await systemDb.insert(transactionTags).values({
       transactionId: seeded[0].id,
       tagId: travelTagId,
     });
 
-    await db.insert(transactionAssignees).values({
+    await systemDb.insert(transactionAssignees).values({
       transactionId: seeded[0].id,
       memberId,
       amountCents: 2500,
@@ -134,8 +131,8 @@ describe('GET /transactions — search', () => {
   });
 
   afterAll(async () => {
-    await db.delete(orgs).where(eq(orgs.id, ORG_ID));
-    await db.delete(users).where(inArray(users.id, createdUserIds));
+    await systemDb.delete(orgs).where(eq(orgs.id, ORG_ID));
+    await systemDb.delete(users).where(inArray(users.id, createdUserIds));
   });
 
   it('TXN-LIST-SEARCH-01: search total spans the full filtered set, not the page', async () => {
@@ -180,9 +177,11 @@ describe('GET /transactions — multi-select filters', () => {
   let member2Id: string;
 
   beforeAll(async () => {
-    await db.insert(orgs).values({ id: ORG_ID, name: 'Txn list filters' });
+    await systemDb
+      .insert(orgs)
+      .values({ id: ORG_ID, name: 'Txn list filters' });
 
-    const [chequing, savings] = await db
+    const [chequing, savings] = await systemDb
       .insert(accounts)
       .values([
         { orgId: ORG_ID, name: 'Chequing', type: 'chequing' },
@@ -192,19 +191,19 @@ describe('GET /transactions — multi-select filters', () => {
     accountChequingId = chequing.id;
     accountSavingsId = savings.id;
 
-    const [category] = await db
+    const [category] = await systemDb
       .insert(categories)
       .values({ orgId: ORG_ID, name: 'Groceries', colour: 'green-500' })
       .returning({ id: categories.id });
     groceriesCategoryId = category.id;
 
-    const [tag] = await db
+    const [tag] = await systemDb
       .insert(tags)
       .values({ orgId: ORG_ID, name: 'Travel', colour: 'blue-500' })
       .returning({ id: tags.id });
     travelTagId = tag.id;
 
-    const [user1, user2] = await db
+    const [user1, user2] = await systemDb
       .insert(users)
       .values([
         {
@@ -222,7 +221,7 @@ describe('GET /transactions — multi-select filters', () => {
       ])
       .returning({ id: users.id });
     createdUserIds.push(user1.id, user2.id);
-    const [member1, member2] = await db
+    const [member1, member2] = await systemDb
       .insert(orgMembers)
       .values([
         { orgId: ORG_ID, userId: user1.id },
@@ -232,7 +231,7 @@ describe('GET /transactions — multi-select filters', () => {
     member1Id = member1.id;
     member2Id = member2.id;
 
-    const seeded = await db
+    const seeded = await systemDb
       .insert(transactions)
       .values([
         {
@@ -256,11 +255,11 @@ describe('GET /transactions — multi-select filters', () => {
       .returning({ id: transactions.id });
 
     // txn0 is shared between both members; txn1 is personal to member1.
-    await db.insert(transactionTags).values({
+    await systemDb.insert(transactionTags).values({
       transactionId: seeded[0].id,
       tagId: travelTagId,
     });
-    await db.insert(transactionAssignees).values([
+    await systemDb.insert(transactionAssignees).values([
       {
         transactionId: seeded[0].id,
         memberId: member1Id,
@@ -283,8 +282,8 @@ describe('GET /transactions — multi-select filters', () => {
   });
 
   afterAll(async () => {
-    await db.delete(orgs).where(eq(orgs.id, ORG_ID));
-    await db.delete(users).where(inArray(users.id, createdUserIds));
+    await systemDb.delete(orgs).where(eq(orgs.id, ORG_ID));
+    await systemDb.delete(users).where(inArray(users.id, createdUserIds));
   });
 
   const missId = () => crypto.randomUUID();
@@ -351,12 +350,9 @@ describe('GET /transactions — multi-select filters', () => {
 describe('GET /transactions — date range operators', () => {
   const DATE_ORG_ID = `org_txn_dates_${crypto.randomUUID()}`;
 
-  const dateApp = createRouteTestApp(
-    (testApp) => {
-      testApp.route('/transactions', transactionsRouter);
-    },
-    { signedInMemberId: 'user_clerk_abc', activeHouseholdId: DATE_ORG_ID }
-  );
+  const dateApp = createRouteTestApp((testApp) => {
+    testApp.route('/transactions', transactionsRouter);
+  }, DATE_ORG_ID);
 
   const listDates = async (query: string) => {
     const res = await dateApp.request(`/transactions${query}`);
@@ -367,15 +363,17 @@ describe('GET /transactions — date range operators', () => {
   let accountId: string;
 
   beforeAll(async () => {
-    await db.insert(orgs).values({ id: DATE_ORG_ID, name: 'Txn date ops' });
+    await systemDb
+      .insert(orgs)
+      .values({ id: DATE_ORG_ID, name: 'Txn date ops' });
 
-    const [account] = await db
+    const [account] = await systemDb
       .insert(accounts)
       .values({ orgId: DATE_ORG_ID, name: 'Chequing', type: 'chequing' })
       .returning({ id: accounts.id });
     accountId = account.id;
 
-    await db.insert(transactions).values([
+    await systemDb.insert(transactions).values([
       {
         orgId: DATE_ORG_ID,
         type: 'expense',
@@ -412,7 +410,7 @@ describe('GET /transactions — date range operators', () => {
   });
 
   afterAll(async () => {
-    await db.delete(orgs).where(eq(orgs.id, DATE_ORG_ID));
+    await systemDb.delete(orgs).where(eq(orgs.id, DATE_ORG_ID));
   });
 
   const descriptions = (page: { data: { description: string }[] }) =>
