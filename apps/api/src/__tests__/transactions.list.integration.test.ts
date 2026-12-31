@@ -19,12 +19,9 @@ import { createRouteTestApp } from './testUtils';
 const ORG_ID = `org_txn_list_${crypto.randomUUID()}`;
 const createdUserIds: string[] = [];
 
-const app = createRouteTestApp(
-  (testApp) => {
-    testApp.route('/transactions', transactionsRouter);
-  },
-  { signedInMemberId: 'user_clerk_abc', activeHouseholdId: ORG_ID }
-);
+const app = createRouteTestApp((testApp) => {
+  testApp.route('/transactions', transactionsRouter);
+}, ORG_ID);
 
 const list = async (query = '') => {
   const res = await app.request(`/transactions${query}`);
@@ -353,12 +350,9 @@ describe('GET /transactions — multi-select filters', () => {
 describe('GET /transactions — date range operators', () => {
   const DATE_ORG_ID = `org_txn_dates_${crypto.randomUUID()}`;
 
-  const dateApp = createRouteTestApp(
-    (testApp) => {
-      testApp.route('/transactions', transactionsRouter);
-    },
-    { signedInMemberId: 'user_clerk_abc', activeHouseholdId: DATE_ORG_ID }
-  );
+  const dateApp = createRouteTestApp((testApp) => {
+    testApp.route('/transactions', transactionsRouter);
+  }, DATE_ORG_ID);
 
   const listDates = async (query: string) => {
     const res = await dateApp.request(`/transactions${query}`);

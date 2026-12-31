@@ -3,7 +3,6 @@ import type { RequestTelemetryVariables } from './telemetry/requestContext';
 
 export type HouseholdPrincipal = {
   signedInMemberId: string;
-  activeHouseholdId: string;
 };
 
 // AppEnv: typed Hono context variables available after middleware runs.

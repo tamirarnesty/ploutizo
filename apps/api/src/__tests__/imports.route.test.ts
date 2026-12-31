@@ -34,15 +34,9 @@ vi.mock('@/services/import-finalize', () => ({
   finalizeImportDraft: vi.fn(),
 }));
 
-const app = createRouteTestApp(
-  (testApp) => {
-    testApp.route('/', importsRouter);
-  },
-  {
-    signedInMemberId: 'user_clerk_abc',
-    activeHouseholdId: 'org_1',
-  }
-);
+const app = createRouteTestApp((testApp) => {
+  testApp.route('/', importsRouter);
+}, 'org_1');
 
 const DRAFT_ID = '33333333-3333-4333-8333-333333333333';
 const ROW_ID = '11111111-1111-4111-8111-111111111111';

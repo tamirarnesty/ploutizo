@@ -155,7 +155,7 @@ describe('householdGuard()', () => {
     expect(body).not.toHaveProperty('data');
   });
 
-  it('sets the household principal on context before calling next()', async () => {
+  it('sets the signed-in member on context before calling next()', async () => {
     vi.mocked(getAuth).mockReturnValue({
       userId: 'user_context_test',
       orgId: 'org_context_test',
@@ -166,7 +166,6 @@ describe('householdGuard()', () => {
       const principal = c.get('principal' as never) as
         | {
             signedInMemberId: string;
-            activeHouseholdId: string;
           }
         | undefined;
       return c.json({ principal });
@@ -174,11 +173,10 @@ describe('householdGuard()', () => {
     const res = await app.request('/');
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
-      principal: { signedInMemberId: string; activeHouseholdId: string };
+      principal: { signedInMemberId: string };
     };
     expect(body.principal).toEqual({
       signedInMemberId: 'user_context_test',
-      activeHouseholdId: 'org_context_test',
     });
   });
 

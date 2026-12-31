@@ -24,13 +24,10 @@ import { createRouteTestApp } from './testUtils';
 const ORG_ID = `org_responses_${crypto.randomUUID()}`;
 const createdUserIds: string[] = [];
 
-const app = createRouteTestApp(
-  (testApp) => {
-    testApp.route('/transactions', transactionsRouter);
-    testApp.route('/imports', importsRouter);
-  },
-  { signedInMemberId: 'user_clerk_abc', activeHouseholdId: ORG_ID }
-);
+const app = createRouteTestApp((testApp) => {
+  testApp.route('/transactions', transactionsRouter);
+  testApp.route('/imports', importsRouter);
+}, ORG_ID);
 
 const postJson = (path: string, body: unknown) =>
   app.request(path, {

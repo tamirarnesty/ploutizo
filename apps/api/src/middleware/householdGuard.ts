@@ -89,7 +89,6 @@ export const householdGuard = () =>
     c.set('org', createOrgContext(orgId));
     c.set('principal', {
       signedInMemberId: userId,
-      activeHouseholdId: orgId,
     });
     await next();
   });

@@ -14,17 +14,17 @@ import { dashboardOverviewResponseSchema } from '@ploutizo/validators';
 import type { ColourToken } from '@ploutizo/types';
 import type { DashboardRangedShortcut } from '@ploutizo/utils/dashboard-period';
 import { dashboardRouter } from '../routes/dashboard';
-import { TEST_HOUSEHOLD_PRINCIPAL, createRouteTestApp } from './testUtils';
+import { TEST_ORG_ID, createRouteTestApp } from './testUtils';
 
 vi.mock('@clerk/hono', () => ({
-  getAuth: vi.fn(() => ({ orgId: TEST_HOUSEHOLD_PRINCIPAL.activeHouseholdId })),
+  getAuth: vi.fn(() => ({ orgId: TEST_ORG_ID })),
 }));
 
 const app = createRouteTestApp((testApp) => {
   testApp.route('/dashboard', dashboardRouter);
 });
 
-const OTHER_ORG_ID = `${TEST_HOUSEHOLD_PRINCIPAL.activeHouseholdId}_other`;
+const OTHER_ORG_ID = `${TEST_ORG_ID}_other`;
 
 const seedOrg = async (orgId: string) => {
   await systemDb
@@ -129,22 +129,22 @@ const fetchOverview = async (path: string) => {
 describe('GET /api/dashboard/overview integration', () => {
   let accountId: string;
   const household = () => ({
-    orgId: TEST_HOUSEHOLD_PRINCIPAL.activeHouseholdId,
+    orgId: TEST_ORG_ID,
     accountId,
   });
 
   beforeAll(async () => {
-    await seedOrg(TEST_HOUSEHOLD_PRINCIPAL.activeHouseholdId);
+    await seedOrg(TEST_ORG_ID);
     await seedOrg(OTHER_ORG_ID);
   });
 
   beforeEach(async () => {
-    const orgIds = [TEST_HOUSEHOLD_PRINCIPAL.activeHouseholdId, OTHER_ORG_ID];
+    const orgIds = [TEST_ORG_ID, OTHER_ORG_ID];
     await systemDb
       .delete(transactions)
       .where(inArray(transactions.orgId, orgIds));
     await systemDb.delete(categories).where(inArray(categories.orgId, orgIds));
-    accountId = await seedAccount(TEST_HOUSEHOLD_PRINCIPAL.activeHouseholdId);
+    accountId = await seedAccount(TEST_ORG_ID);
   });
 
   afterAll(async () => {
