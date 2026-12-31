@@ -28,7 +28,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      # Downloading the packages is as fast as restoring a cached store.
       - name: Setup pnpm, Node and dependencies
         uses: pnpm/setup@v3
         with: &setup
