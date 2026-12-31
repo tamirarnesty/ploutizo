@@ -2,6 +2,8 @@ import { db } from './client';
 import type { DbClient } from './client';
 import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
 
+export type { DbClient } from './client';
+
 declare const orgBrand: unique symbol;
 
 /**

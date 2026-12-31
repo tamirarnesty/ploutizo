@@ -21,16 +21,13 @@ export const db = drizzle({ client: pool, schema });
 type Schema = typeof schema;
 
 /** Process-wide Neon Drizzle client (`db`). */
-export type Database = NeonDatabase<Schema>;
+type Database = NeonDatabase<Schema>;
 
 /**
  * Open Neon transaction (`tx` from `db.transaction`).
  * Extends the same query API as `Database`.
  */
-export type Transaction = NeonTransaction<
-  Schema,
-  ExtractTablesWithRelations<Schema>
->;
+type Transaction = NeonTransaction<Schema, ExtractTablesWithRelations<Schema>>;
 
 /** Query executor: `db` or an open `Transaction`. */
 export type DbClient = Database | Transaction;

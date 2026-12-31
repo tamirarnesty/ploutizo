@@ -8,7 +8,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { db } from '@ploutizo/db';
+import { systemDb } from '@ploutizo/db/system';
 import { accounts, categories, orgs, transactions } from '@ploutizo/db/schema';
 import { dashboardOverviewResponseSchema } from '@ploutizo/validators';
 import type { ColourToken } from '@ploutizo/types';
@@ -27,14 +27,14 @@ const app = createRouteTestApp((testApp) => {
 const OTHER_ORG_ID = `${TEST_HOUSEHOLD_PRINCIPAL.activeHouseholdId}_other`;
 
 const seedOrg = async (orgId: string) => {
-  await db
+  await systemDb
     .insert(orgs)
     .values({ id: orgId, name: 'Test household' })
     .onConflictDoNothing();
 };
 
 const seedAccount = async (orgId: string) => {
-  const [account] = await db
+  const [account] = await systemDb
     .insert(accounts)
     .values({
       orgId,
@@ -63,7 +63,7 @@ const insertTxns = async (
   rows: TxnInput[],
   target: { orgId: string; accountId: string }
 ) => {
-  await db.insert(transactions).values(
+  await systemDb.insert(transactions).values(
     rows.map((row) => ({
       ...target,
       ...row,
@@ -90,7 +90,7 @@ const seedCategory = async (
   name: string,
   colour: ColourToken = 'blue-500'
 ) => {
-  const [category] = await db
+  const [category] = await systemDb
     .insert(categories)
     .values({ orgId, name, colour, sortOrder: 0 })
     .returning({ id: categories.id });
@@ -140,16 +140,20 @@ describe('GET /api/dashboard/overview integration', () => {
 
   beforeEach(async () => {
     const orgIds = [TEST_HOUSEHOLD_PRINCIPAL.activeHouseholdId, OTHER_ORG_ID];
-    await db.delete(transactions).where(inArray(transactions.orgId, orgIds));
-    await db.delete(categories).where(inArray(categories.orgId, orgIds));
+    await systemDb
+      .delete(transactions)
+      .where(inArray(transactions.orgId, orgIds));
+    await systemDb.delete(categories).where(inArray(categories.orgId, orgIds));
     accountId = await seedAccount(TEST_HOUSEHOLD_PRINCIPAL.activeHouseholdId);
   });
 
   afterAll(async () => {
-    await db.delete(transactions).where(eq(transactions.orgId, OTHER_ORG_ID));
-    await db.delete(categories).where(eq(categories.orgId, OTHER_ORG_ID));
-    await db.delete(accounts).where(eq(accounts.orgId, OTHER_ORG_ID));
-    await db.delete(orgs).where(eq(orgs.id, OTHER_ORG_ID));
+    await systemDb
+      .delete(transactions)
+      .where(eq(transactions.orgId, OTHER_ORG_ID));
+    await systemDb.delete(categories).where(eq(categories.orgId, OTHER_ORG_ID));
+    await systemDb.delete(accounts).where(eq(accounts.orgId, OTHER_ORG_ID));
+    await systemDb.delete(orgs).where(eq(orgs.id, OTHER_ORG_ID));
   });
 
   it('aggregates net spend from expenses minus refunds only', async () => {

@@ -1,4 +1,4 @@
-import { db } from '@ploutizo/db';
+import { systemDb } from '@ploutizo/db/system';
 import { orgs } from '@ploutizo/db/schema';
 import { eq } from 'drizzle-orm';
 import { seedOrg } from '@ploutizo/db/seeds';
@@ -29,7 +29,7 @@ export { HANDLED_CLERK_WEBHOOK_EVENTS } from './clerkWebhookEvents';
 // organization.deleted (cascade elsewhere), invitations, sessions, billing.
 
 export const handleOrgCreated = async (data: OrganizationJSON) => {
-  await db
+  await systemDb
     .insert(orgs)
     .values({ id: data.id, name: data.name, imageUrl: data.image_url ?? null })
     .onConflictDoUpdate({
@@ -44,7 +44,7 @@ export const handleOrgCreated = async (data: OrganizationJSON) => {
 };
 
 export const handleOrgUpdated = async (data: OrganizationJSON) => {
-  await db
+  await systemDb
     .update(orgs)
     .set({
       name: data.name,

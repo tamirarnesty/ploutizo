@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { clerkMiddleware } from '@clerk/hono';
-import { closeDb } from '@ploutizo/db';
+import { closeDb } from '@ploutizo/db/system';
 import { householdGuard } from './middleware/householdGuard';
 import { authorizedPartyGuard } from './middleware/authorizedPartyGuard';
 import { resolveAllowedOrigin } from './lib/allowedOrigins';

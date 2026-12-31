@@ -8,8 +8,7 @@ import {
 } from '@ploutizo/db/schema';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { SETTLEMENT_QUALIFYING_TRANSACTION_TYPE_VALUES } from '@ploutizo/types';
-import type { DbClient } from '@ploutizo/db';
-import type { OrgDb } from '@ploutizo/db/org';
+import type { DbClient, OrgDb } from '@ploutizo/db/org';
 import type { SQL } from 'drizzle-orm';
 import {
   activeAccounts,
