@@ -24,7 +24,9 @@ test('the dashboard stays in place when its font arrives late', async ({
 }) => {
   await recordLayoutShifts(page);
   await page.route('**/geist-latin-*.woff2', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await page.waitForFunction(
+      () => performance.getEntriesByName('first-contentful-paint').length > 0
+    );
     await route.continue();
   });
   const font = page.waitForResponse('**/geist-latin-*.woff2');

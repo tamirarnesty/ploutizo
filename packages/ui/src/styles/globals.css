@@ -49,11 +49,20 @@
 }
 @font-face {
   font-family: 'Geist Fallback';
-  font-weight: 600 900;
+  font-weight: 600;
   src: local('Arial Bold'), local('Liberation Sans Bold');
   size-adjust: 99.7%;
   ascent-override: 100.8%;
   descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geist Fallback';
+  font-weight: 700 900;
+  src: local('Arial Bold'), local('Liberation Sans Bold');
+  size-adjust: 102%;
+  ascent-override: 98.5%;
+  descent-override: 28.9%;
   line-gap-override: 0%;
 }
 
