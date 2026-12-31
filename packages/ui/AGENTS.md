@@ -15,6 +15,8 @@ or [ReUI](https://reui.io) page and its types here, and match the documented tre
   `InputGroupAddon`, not `Input` with an icon placed over it.
 - **Leave the shell to the component:** borders, focus rings, disabled states,
   roles and spacing.
+- **Reuse what the library has** for tooltips, legends, dialogs, tables and empty
+  states. Don't build a second one by hand.
 - **Use the wrapper, not the engine under it:** `DataGrid`, not a raw TanStack
   Table beside it.
 
@@ -34,5 +36,5 @@ the shared domain packages.
 Pass raw values to charts and tables, and format them where they are shown:
 axis, tooltip, cell. Use the same formatter in each place.
 
-Lint enforces the colour, raw control and HTML entity rules. Use the tokens in
-`src/styles/globals.css`.
+Take colours from the tokens in `src/styles/globals.css`. Lint enforces that, and
+the ban on raw controls, only in `apps/web`, so check both yourself here.
