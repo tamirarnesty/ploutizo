@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithRouter } from '@/test/testRouter';
-import { fakeApi } from '@/test/fakeApi';
+import { fakeApi, holdApi } from '@/test/fakeApi';
 import {
   mockAccount,
   mockCategory,
@@ -147,10 +147,12 @@ describe.each(AREAS)(
       fakeApi.requests = [];
 
       button.focus();
+      const release = holdApi();
       await user.keyboard('{Enter}');
       await retryRunning(button);
       expect(alert).toBeInTheDocument();
       expect(button).toHaveFocus();
+      release();
 
       await retrySettled(button);
       expect(alert).toBeInTheDocument();
@@ -180,11 +182,13 @@ describe('Transactions', () => {
     const alert = await screen.findByRole('alert');
     const button = tryAgainButton('transactions');
 
+    const release = holdApi();
     await user.click(button);
     await retryRunning(button);
 
     expect(alert).toBeInTheDocument();
     expect(screen.queryByText('Transactions table')).not.toBeInTheDocument();
+    release();
     await retrySettled(button);
     expect(button).toHaveFocus();
   });

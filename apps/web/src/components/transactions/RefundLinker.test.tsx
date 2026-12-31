@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionRow } from '@ploutizo/validators';
 import { renderWithRouter } from '@/test/testRouter';
-import { fakeApi } from '@/test/fakeApi';
+import { fakeApi, holdApi } from '@/test/fakeApi';
 import type { ApiAnswer } from '@/test/fakeApi';
 import { mockTransactionRow } from '@/test/overlayFixtures';
 import { TransactionForm } from './TransactionForm';
@@ -17,8 +17,7 @@ const api = {
   searches: [] as (string | null)[],
 };
 
-const respond: ApiAnswer = async ({ url }) => {
-  await new Promise((resolve) => setTimeout(resolve, 20));
+const respond: ApiAnswer = ({ url }) => {
   if (url.pathname === '/api/transactions/tx-refund') {
     return { data: api.refund };
   }
@@ -90,12 +89,16 @@ describe('RefundLinker', () => {
     await user.type(input, 'blen');
     await screen.findByText("Couldn't search transactions");
 
+    fakeApi.requests = [];
+    const release = holdApi();
     await user.click(await retryOption());
 
-    await waitFor(() => expect(api.searches).toEqual([null, 'blen', 'blen']));
+    await waitFor(() => expect(fakeApi.requests).toHaveLength(1));
     expect(screen.getByText("Couldn't search transactions")).toBeVisible();
-    expect(await retryOption()).toBeVisible();
+    expect(screen.getByRole('option', { name: /Try again$/ })).toBeVisible();
     expect(input).toHaveValue('blen');
+    release();
+    await waitFor(() => expect(api.searches).toEqual([null, 'blen', 'blen']));
   });
 
   it('says the recent purchases failed, and loads them again', async () => {
