@@ -554,10 +554,10 @@ export const insertTransactionRows = async (
  */
 export const insertTransactionAssignees = async (
   otx: OrgTx,
-  rows: readonly (typeof transactionAssignees.$inferInsert)[]
+  rows: (typeof transactionAssignees.$inferInsert)[]
 ): Promise<void> => {
   const { exec } = openOrgDb(otx);
-  await exec.insert(transactionAssignees).values([...rows]);
+  await exec.insert(transactionAssignees).values(rows);
 };
 
 /**
@@ -566,10 +566,10 @@ export const insertTransactionAssignees = async (
  */
 export const insertTransactionTags = async (
   otx: OrgTx,
-  rows: readonly (typeof transactionTags.$inferInsert)[]
+  rows: (typeof transactionTags.$inferInsert)[]
 ): Promise<void> => {
   const { exec } = openOrgDb(otx);
-  await exec.insert(transactionTags).values([...rows]);
+  await exec.insert(transactionTags).values(rows);
 };
 
 const findTransactionInScope = async (

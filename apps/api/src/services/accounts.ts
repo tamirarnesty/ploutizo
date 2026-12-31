@@ -4,7 +4,7 @@ import {
   mergeAccountInstitutionViolation,
   mergeAccountStatementDueDay,
 } from '@ploutizo/validators';
-import type { OrgContext } from '@ploutizo/db/org';
+import type { OrgContext, OrgDb } from '@ploutizo/db/org';
 import type {
   createAccountSchema,
   updateAccountSchema,
@@ -29,14 +29,14 @@ import {
 } from '@/data/accounts';
 import { allOrgMembersInOrg } from '@/data/org-members';
 
-const assertMembersInOrg = async (ctx: OrgContext, memberIds: string[]) => {
+const assertMembersInOrg = async (o: OrgDb, memberIds: string[]) => {
   if (memberIds.length === 0) return;
-  const ok = await allOrgMembersInOrg(withOrgDb(ctx), memberIds);
+  const ok = await allOrgMembersInOrg(o, memberIds);
   if (!ok) throw new NotFoundError('Member not found in this household');
 };
 
-const assertAccountHasOwners = async (ctx: OrgContext, accountId: string) => {
-  const members = await listAccountMembers(withOrgDb(ctx), accountId);
+const assertAccountHasOwners = async (o: OrgDb, accountId: string) => {
+  const members = await listAccountMembers(o, accountId);
   if (members.length === 0) {
     throw new DomainError(400, OWNERS_REQUIRED_MESSAGE, 'VALIDATION_ERROR');
   }
@@ -46,8 +46,9 @@ export const listAccounts = async (
   ctx: OrgContext,
   includeArchived: boolean
 ) => {
-  const rows = await listOrgAccounts(withOrgDb(ctx), includeArchived);
-  return buildAccounts(withOrgDb(ctx), rows);
+  const o = withOrgDb(ctx);
+  const rows = await listOrgAccounts(o, includeArchived);
+  return buildAccounts(o, rows);
 };
 
 export const createAccount = async (
@@ -55,7 +56,7 @@ export const createAccount = async (
   data: z.infer<typeof createAccountSchema>
 ) => {
   const { memberIds, ...accountData } = data;
-  await assertMembersInOrg(ctx, memberIds);
+  await assertMembersInOrg(withOrgDb(ctx), memberIds);
   return withOrgTx(ctx, async (otx) => {
     const inserted = await insertAccount(otx, accountData);
     await insertAccountMembers(otx, inserted.id, memberIds);
@@ -69,7 +70,8 @@ export const updateAccount = async (
   id: string,
   data: z.infer<typeof updateAccountSchema>
 ) => {
-  const existing = await fetchAccountById(withOrgDb(ctx), id);
+  const o = withOrgDb(ctx);
+  const existing = await fetchAccountById(o, id);
   if (!existing) throw new NotFoundError('Account not found.');
 
   const { memberIds, archivedAt: _archivedAt, ...updateData } = data;
@@ -85,9 +87,9 @@ export const updateAccount = async (
   };
 
   if (memberIds !== undefined) {
-    await assertMembersInOrg(ctx, memberIds);
+    await assertMembersInOrg(o, memberIds);
   } else {
-    await assertAccountHasOwners(ctx, id);
+    await assertAccountHasOwners(o, id);
   }
   const updated = await withOrgTx(ctx, async (otx) => {
     const row = await updateAccountRow(otx, id, accountPatch);
@@ -113,7 +115,8 @@ export const getAccountMembers = async (ctx: OrgContext, accountId: string) => {
 };
 
 export const archiveAccountById = async (ctx: OrgContext, id: string) => {
-  const updated = await archiveAccount(withOrgDb(ctx), id);
+  const o = withOrgDb(ctx);
+  const updated = await archiveAccount(o, id);
   if (!updated) throw new NotFoundError('Account not found.');
-  return buildAccount(withOrgDb(ctx), updated);
+  return buildAccount(o, updated);
 };

@@ -248,6 +248,9 @@ describe('finalizeImportDraft', () => {
       })
     );
     for (const [o] of [
+      ...vi.mocked(lockImportDraftBatch).mock.calls,
+      ...vi.mocked(verifyImportSetForDraft).mock.calls,
+      ...vi.mocked(createTransactionsInTx).mock.calls,
       ...vi.mocked(insertImportTransactionLinks).mock.calls,
       ...vi.mocked(completeImportBatch).mock.calls,
       ...vi.mocked(fetchImportBatchSummaryById).mock.calls,

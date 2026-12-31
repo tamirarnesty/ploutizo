@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { openOrgDb } from '@ploutizo/db/org';
-import type { OrgDb } from '@ploutizo/db/org';
+import type { OrgDb, OrgTx } from '@ploutizo/db/org';
 import type { UpdateImportDraftRowInput } from '@ploutizo/validators';
 
 /**
@@ -245,10 +245,10 @@ const buildPatchContextSql = (
 
 /** Advisory transaction lock shared by batch PATCH and Finalize. */
 export const lockImportDraftBatch = async (
-  o: OrgDb,
+  otx: OrgTx,
   draftId: string
 ): Promise<void> => {
-  const { exec, orgId } = openOrgDb(o);
+  const { exec, orgId } = openOrgDb(otx);
   await exec.execute(
     sql`select pg_advisory_xact_lock(abs(hashtext(${`import-draft:${orgId}:${draftId}`})::bigint))`
   );
