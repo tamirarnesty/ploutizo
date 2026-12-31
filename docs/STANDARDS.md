@@ -7,9 +7,9 @@ Enforced by `packages/db/scripts/check-fk-contracts.js` (runs in `@ploutizo/db` 
 ## Adding a data function
 
 Every household query in `apps/api` lives in `apps/api/src/data/`, one module
-per table. A handle carries the household, so a function never takes an `orgId`.
+per table or feature. A handle carries the household, so a function never takes an `orgId`.
 
-1. Add the function to the table's module, or create `src/data/<table>.ts`. Take
+1. Add the function to the module it belongs to, or create `src/data/<name>.ts`. Take
    an `OrgDb` first, or an `OrgTx` if it must run inside a transaction.
 2. Open the handle with `openOrgDb` and filter with a helper from
    `src/data/scope.ts`. If none fits, add one there.
@@ -29,7 +29,7 @@ export const findTag = async (o: OrgDb, id: string) => {
 ```
 
 This needs no config change. The package exports and lint keep database access
-out of routes, services and `lib`, and an inline disable comment has no effect.
+inside the data modules, and an inline disable comment has no effect.
 Only code that writes system tables uses `systemDb`; the files allowed to are
 listed in `apps/api/eslint.config.js`.
 

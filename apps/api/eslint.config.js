@@ -38,13 +38,22 @@ const noSchema = [
 // Also matches subpaths such as drizzle-orm/pg-core.
 const noDrizzle = { group: ['drizzle-orm'], ...queryBuilding };
 
+// A relative path would step around the package's exports.
+const noRelativeDb = {
+  group: ['**/packages/db', '**/packages/db/**'],
+  message: 'Import @ploutizo/db through its package exports.',
+};
+
 /** @param {{ paths: object[], patterns?: object[] }} restrictions */
-const restrictImports = (restrictions) => ({
+const restrictImports = ({ paths, patterns = [] }) => ({
   linterOptions: {
     noInlineConfig: true,
   },
   rules: {
-    'no-restricted-imports': ['error', restrictions],
+    'no-restricted-imports': [
+      'error',
+      { paths, patterns: [noRelativeDb, ...patterns] },
+    ],
   },
 });
 
@@ -112,11 +121,6 @@ export default [
   {
     files: ['src/**/*.ts'],
     ignores: sourceTestFiles,
-    ...restrictImports({ paths: [noSystem, noCreateOrgContext, noExecutor] }),
-  },
-  {
-    files: ['src/services/**', 'src/routes/**', 'src/lib/**'],
-    ignores: sourceTestFiles,
     ...restrictImports({
       paths: [noSystem, noCreateOrgContext, noExecutor, ...noSchema],
       patterns: [noDrizzle],
@@ -126,7 +130,8 @@ export default [
     // Shutdown closes the pool; nothing else here may touch it.
     files: ['src/index.ts'],
     ...restrictImports({
-      paths: [onlyCloseDb, noCreateOrgContext, noExecutor],
+      paths: [onlyCloseDb, noCreateOrgContext, noExecutor, ...noSchema],
+      patterns: [noDrizzle],
     }),
   },
   {

@@ -1,4 +1,4 @@
-import { eq, inArray } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -9,11 +9,12 @@ import {
   vi,
 } from 'vitest';
 import { systemDb } from '@ploutizo/db/system';
-import { accounts, categories, orgs, transactions } from '@ploutizo/db/schema';
+import { categories, transactions } from '@ploutizo/db/schema';
 import { dashboardOverviewResponseSchema } from '@ploutizo/validators';
 import type { ColourToken } from '@ploutizo/types';
 import type { DashboardRangedShortcut } from '@ploutizo/utils/dashboard-period';
 import { dashboardRouter } from '../routes/dashboard';
+import { deleteOrg, seedAccount, seedOrg } from './data';
 import { TEST_ORG_ID, createRouteTestApp } from './testUtils';
 
 vi.mock('@clerk/hono', () => ({
@@ -25,25 +26,6 @@ const app = createRouteTestApp((testApp) => {
 });
 
 const OTHER_ORG_ID = `${TEST_ORG_ID}_other`;
-
-const seedOrg = async (orgId: string) => {
-  await systemDb
-    .insert(orgs)
-    .values({ id: orgId, name: 'Test household' })
-    .onConflictDoNothing();
-};
-
-const seedAccount = async (orgId: string) => {
-  const [account] = await systemDb
-    .insert(accounts)
-    .values({
-      orgId,
-      name: 'Chequing',
-      type: 'chequing',
-    })
-    .returning({ id: accounts.id });
-  return account.id;
-};
 
 /** Without a shortcut the range is custom. */
 const overviewQuery = (range: {
@@ -144,16 +126,12 @@ describe('GET /api/dashboard/overview integration', () => {
       .delete(transactions)
       .where(inArray(transactions.orgId, orgIds));
     await systemDb.delete(categories).where(inArray(categories.orgId, orgIds));
-    accountId = await seedAccount(TEST_ORG_ID);
+    accountId = (await seedAccount(TEST_ORG_ID, 'Chequing')).id;
   });
 
   afterAll(async () => {
-    await systemDb
-      .delete(transactions)
-      .where(eq(transactions.orgId, OTHER_ORG_ID));
-    await systemDb.delete(categories).where(eq(categories.orgId, OTHER_ORG_ID));
-    await systemDb.delete(accounts).where(eq(accounts.orgId, OTHER_ORG_ID));
-    await systemDb.delete(orgs).where(eq(orgs.id, OTHER_ORG_ID));
+    await deleteOrg(TEST_ORG_ID);
+    await deleteOrg(OTHER_ORG_ID);
   });
 
   it('aggregates net spend from expenses minus refunds only', async () => {
@@ -312,7 +290,7 @@ describe('GET /api/dashboard/overview integration', () => {
   });
 
   it('scopes results to the active household', async () => {
-    const otherAccountId = await seedAccount(OTHER_ORG_ID);
+    const { id: otherAccountId } = await seedAccount(OTHER_ORG_ID, 'Chequing');
     await insertTxns([expense(100, '2026-04-01')], household());
     await insertTxns([expense(999999, '2026-04-01')], {
       orgId: OTHER_ORG_ID,
@@ -539,7 +517,10 @@ describe('GET /api/dashboard/overview integration', () => {
 
     it('scopes category totals to the active household', async () => {
       const mine = await seedCategory(household().orgId, 'Mine');
-      const otherAccountId = await seedAccount(OTHER_ORG_ID);
+      const { id: otherAccountId } = await seedAccount(
+        OTHER_ORG_ID,
+        'Chequing'
+      );
       const theirs = await seedCategory(OTHER_ORG_ID, 'Theirs');
       await insertTxns([expense(100, '2026-04-01', mine)], household());
       await insertTxns([expense(999999, '2026-04-01', theirs)], {
@@ -658,7 +639,10 @@ describe('GET /api/dashboard/overview integration', () => {
     });
 
     it('is scoped to the active household', async () => {
-      const otherAccountId = await seedAccount(OTHER_ORG_ID);
+      const { id: otherAccountId } = await seedAccount(
+        OTHER_ORG_ID,
+        'Chequing'
+      );
       await insertTxns([expense(100, '2026-04-01')], household());
       await insertTxns([expense(999999, '2026-04-01')], {
         orgId: OTHER_ORG_ID,
