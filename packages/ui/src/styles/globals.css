@@ -24,6 +24,40 @@
 @source '../**/*.{ts,tsx}';
 
 /*
+ * Shown until Geist loads: Arial, or Liberation Sans on Linux, scaled to the
+ * width and height of Geist so that text stays in place when Geist replaces it.
+ * Each size-adjust is Geist's width over Arial's at that weight, across the
+ * sentences in the app.
+ */
+@font-face {
+  font-family: 'Geist Fallback';
+  font-weight: 100 400;
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 102.6%;
+  ascent-override: 98%;
+  descent-override: 28.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geist Fallback';
+  font-weight: 500;
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 105%;
+  ascent-override: 95.7%;
+  descent-override: 28.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geist Fallback';
+  font-weight: 600 900;
+  src: local('Arial Bold'), local('Liberation Sans Bold');
+  size-adjust: 99.7%;
+  ascent-override: 100.8%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+/*
  * Category palette: Tailwind emits only the theme variables it sees used. Category colours
  * render as `var(--color-<hue>-<shade>)` inline styles, and those variables are kept because
  * apps/web/src/components/colour/colour-token-style.ts spells each one out literally, which the
@@ -70,7 +104,7 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-sans: 'Geist Variable', sans-serif;
+  --font-sans: 'Geist Variable', 'Geist Fallback', sans-serif;
   --font-heading: var(--font-sans);
   /* ReUI extended semantic tokens — https://reui.io/docs/styling */
   --color-destructive-foreground: var(--destructive-foreground);
