@@ -44,7 +44,7 @@ export default defineConfig({
     })),
     {
       name: 'layout-failed-save',
-      testMatch: 'failed-save.spec.ts',
+      testMatch: ['failed-save.spec.ts', 'diag.spec.ts'],
     },
     {
       name: 'layout-other-day',
