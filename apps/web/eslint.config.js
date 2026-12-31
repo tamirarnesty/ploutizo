@@ -10,6 +10,10 @@ import {
   reactDoctorTanstackStart,
 } from '../../eslint/react-doctor.js';
 import { serverDbPatterns } from '../../eslint/server-db.js';
+import {
+  lintRuleTestBans,
+  testFiles as lintRuleTestFiles,
+} from '../../eslint/test-files.js';
 
 const overlayMockMessage =
   'Do not mock Base UI overlay primitives (dialog, alert-dialog, sheet, popover) — hand-rolled stubs hide trigger, backdrop, and close-animation regressions. Render the real @ploutizo/ui primitive instead.';
@@ -254,6 +258,33 @@ export default [
     rules: {
       // Node ESM requires the .js extension for repo-root shared ESLint presets.
       'import/extensions': 'off',
+    },
+  },
+  {
+    // Tests check product behaviour. Lint rules prove themselves by running
+    // on the codebase, so test files may not load a linter's API.
+    files: lintRuleTestFiles,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@clerk/tanstack-react-start',
+              importNames: ['auth'],
+              message:
+                'auth() is not isomorphic. Read it through lib/access/resolve.server.',
+            },
+            {
+              name: '@clerk/tanstack-react-start/server',
+              message:
+                'Clerk server auth() is not isomorphic. Read it through lib/access/resolve.server.',
+            },
+            ...lintRuleTestBans.paths,
+          ],
+          patterns: [...serverDbPatterns, ...lintRuleTestBans.patterns],
+        },
+      ],
     },
   },
 ];

@@ -3,6 +3,7 @@
 import { tanstackConfig } from '@tanstack/eslint-config';
 
 import ploutizo from '../../eslint/ploutizo-plugin.mjs';
+import { lintRuleTestBans, testFiles } from '../../eslint/test-files.js';
 
 export default [
   {
@@ -219,6 +220,14 @@ export default [
     files: ['src/**/*.test.ts', 'src/__tests__/**', 'src/data/scope.ts'],
     rules: {
       'ploutizo/no-inline-org-filter': 'off',
+    },
+  },
+  {
+    // Tests check product behaviour. Lint rules prove themselves by running
+    // on the codebase, so test files may not load a linter's API.
+    files: testFiles,
+    rules: {
+      'no-restricted-imports': ['error', lintRuleTestBans],
     },
   },
 ];
