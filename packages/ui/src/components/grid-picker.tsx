@@ -19,7 +19,7 @@ const ROW_HEIGHT = 32;
 // A grid this short is drawn whole, so screen readers can browse all of it.
 const MAX_UNVIRTUALIZED_ROWS = 18;
 
-type GridPickerRow<TOption extends string> = {
+export type GridPickerRow<TOption extends string> = {
   label?: string;
   /** One entry per column, in order. `null` leaves a column empty. */
   options: readonly (TOption | null)[];
@@ -57,7 +57,7 @@ type GridPickerOptionProps<TOption extends string> = Pick<
   onName: (option: TOption) => void;
 };
 
-function GridPickerOptionInner<TOption extends string>({
+const GridPickerOptionInner = <TOption extends string>({
   option,
   index,
   column,
@@ -65,7 +65,7 @@ function GridPickerOptionInner<TOption extends string>({
   onName,
   getOptionLabel,
   renderOption,
-}: GridPickerOptionProps<TOption>) {
+}: GridPickerOptionProps<TOption>) => {
   const label = getOptionLabel(option);
   return (
     <Tooltip open={isNamed}>
@@ -90,7 +90,7 @@ function GridPickerOptionInner<TOption extends string>({
       {isNamed ? <TooltipContent>{label}</TooltipContent> : null}
     </Tooltip>
   );
-}
+};
 
 // Moving the highlight redraws the grid on every key press; only the options it
 // leaves and enters change.
@@ -99,7 +99,7 @@ const GridPickerOption = memo(
 ) as typeof GridPickerOptionInner;
 
 /** A button that opens a searchable grid of options, such as icons or colours. */
-function GridPicker<TOption extends string>({
+export const GridPicker = <TOption extends string>({
   value,
   onValueChange,
   getRows,
@@ -112,7 +112,7 @@ function GridPicker<TOption extends string>({
   getEmptyMessage,
   className,
   children,
-}: GridPickerProps<TOption>) {
+}: GridPickerProps<TOption>) => {
   const [search, setSearch] = useState('');
   const [namedOption, setNamedOption] = useState<TOption | null>(null);
   const [listElement, setListElement] = useState<HTMLDivElement | null>(null);
@@ -237,6 +237,4 @@ function GridPicker<TOption extends string>({
       </ComboboxContent>
     </Combobox>
   );
-}
-
-export { GridPicker, type GridPickerRow };
+};
