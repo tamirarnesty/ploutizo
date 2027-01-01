@@ -1,37 +1,46 @@
 import { Text } from '@ploutizo/ui/components/text';
 import type { Category } from '@ploutizo/validators';
+import { LoadedArea } from '@/components/LoadedArea';
+import {
+  useArchiveCategory,
+  useGetCategories,
+  useReorderCategories,
+} from '@/lib/data-access/categories';
 import { CategoryRow } from './CategoryRow';
-import { SortableSettingsList } from './SortableSettingsList';
+import {
+  SettingsListSkeleton,
+  SortableSettingsList,
+} from './SortableSettingsList';
 
 interface CategoriesListProps {
-  isLoading: boolean;
-  categories: Category[];
-  onReorder: (categories: Category[]) => void;
   onEdit: (category: Category) => void;
-  onArchive: (categoryId: string) => void;
 }
 
-export const CategoriesList = ({
-  isLoading,
-  categories,
-  onReorder,
-  onEdit,
-  onArchive,
-}: CategoriesListProps) => {
+export const CategoriesList = ({ onEdit }: CategoriesListProps) => {
+  const archiveCategory = useArchiveCategory();
+  const reorderCategories = useReorderCategories();
+
   return (
-    <SortableSettingsList
-      isLoading={isLoading}
-      items={categories}
-      emptyMessage="No categories found."
-      caption={<Text variant="caption">Drag to reorder categories.</Text>}
-      onReorder={onReorder}
-      renderRow={(cat) => (
-        <CategoryRow
-          category={cat}
-          onEdit={() => onEdit(cat)}
-          onArchive={() => onArchive(cat.id)}
+    <LoadedArea
+      label="categories"
+      query={useGetCategories()}
+      loading={<SettingsListSkeleton className="h-10" />}
+    >
+      {(categories) => (
+        <SortableSettingsList
+          items={categories}
+          emptyMessage="No categories found."
+          header={<Text variant="caption">Drag to reorder categories.</Text>}
+          onReorder={(next) => reorderCategories.mutate(next.map((c) => c.id))}
+          renderRow={(category) => (
+            <CategoryRow
+              category={category}
+              onEdit={() => onEdit(category)}
+              onArchive={() => archiveCategory.mutate(category.id)}
+            />
+          )}
         />
       )}
-    />
+    </LoadedArea>
   );
 };
