@@ -330,29 +330,24 @@ export const listOrgTransactions = async (
             ? accounts.name
             : transactions.date;
   const orderFn = params.order === 'asc' ? asc : desc;
+  // Without a fixed order for ties, a page can repeat or skip a row.
+  const newestFirst = [desc(transactions.createdAt), desc(transactions.id)];
   const offset = (params.page - 1) * params.limit;
 
-  return (
-    exec
-      .select(TX_COLUMNS)
-      .from(transactions)
-      .leftJoin(categories, eq(transactions.categoryId, categories.id))
-      .leftJoin(accounts, eq(transactions.accountId, accounts.id))
-      .leftJoin(
-        counterpartAccounts,
-        eq(transactions.counterpartAccountId, counterpartAccounts.id)
-      )
-      .leftJoin(refundSource, eq(transactions.refundOf, refundSource.id))
-      .where(and(...conditions))
-      // Without a fixed order for ties, a page can repeat or skip a row.
-      .orderBy(
-        orderFn(orderCol),
-        desc(transactions.createdAt),
-        desc(transactions.id)
-      )
-      .limit(params.limit)
-      .offset(offset)
-  );
+  return exec
+    .select(TX_COLUMNS)
+    .from(transactions)
+    .leftJoin(categories, eq(transactions.categoryId, categories.id))
+    .leftJoin(accounts, eq(transactions.accountId, accounts.id))
+    .leftJoin(
+      counterpartAccounts,
+      eq(transactions.counterpartAccountId, counterpartAccounts.id)
+    )
+    .leftJoin(refundSource, eq(transactions.refundOf, refundSource.id))
+    .where(and(...conditions))
+    .orderBy(orderFn(orderCol), ...newestFirst)
+    .limit(params.limit)
+    .offset(offset);
 };
 
 // Total matching rows for the pagination envelope
