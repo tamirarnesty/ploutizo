@@ -41,6 +41,13 @@ export const TransactionDescriptionField = ({
         <FieldLabel htmlFor="tx-description">Description</FieldLabel>
         {isLocked ? (
           <InputGroup>
+            <InputGroupInput
+              readOnly
+              value={lockedValue}
+              className="cursor-default bg-muted text-muted-foreground"
+              aria-label="Description (auto-generated)"
+              autoComplete="off"
+            />
             <InputGroupAddon align="inline-start">
               <InputGroupText>
                 <Lock
@@ -49,13 +56,6 @@ export const TransactionDescriptionField = ({
                 />
               </InputGroupText>
             </InputGroupAddon>
-            <InputGroupInput
-              readOnly
-              value={lockedValue}
-              className="cursor-default bg-muted text-muted-foreground"
-              aria-label="Description (auto-generated)"
-              autoComplete="off"
-            />
             <InputGroupAddon align="inline-end">
               <Tooltip>
                 <TooltipTrigger
