@@ -62,11 +62,12 @@ export const DashboardLiveDataGrid = <TData extends object>({
 );
 
 type DashboardLiveDataGridScrollTableProps = {
+  /** By default the grid ends the card, and its focus ring follows the corners. */
   cardContentClassName?: string;
 };
 
 export const DashboardLiveDataGridScrollTable = ({
-  cardContentClassName = 'border-b px-0 py-0',
+  cardContentClassName = 'border-b px-0 py-0 *:rounded-b-xl',
 }: DashboardLiveDataGridScrollTableProps) => (
   <CardContent className={cardContentClassName}>
     <DataGridContainer>

@@ -191,6 +191,7 @@ const DataGridPagination = (props: DataGridPaginationProps): JSX.Element => {
       ?.focus();
   });
 
+  // Ploutizo: ReUI spreads props over its defaults, which lint rejects.
   const mergedProps: DataGridPaginationProps = {
     ...props,
     sizes: props.sizes ?? [5, 10, 25, 50, 100],

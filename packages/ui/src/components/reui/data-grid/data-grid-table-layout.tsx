@@ -1,3 +1,5 @@
+// Ploutizo: part of ReUI's data-grid-table.tsx, in its own file because lint wants component
+// files to export only components.
 import { flexRender } from '@tanstack/react-table';
 import type { Column, Header, Row } from '@tanstack/react-table';
 import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';

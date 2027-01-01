@@ -1,6 +1,7 @@
+// Ploutizo: part of ReUI's data-grid.tsx, in its own file because lint wants component
+// files to export only components.
 import {
   cellSelectionFeature,
-  columnFacetingFeature,
   columnFilteringFeature,
   columnOrderingFeature,
   columnPinningFeature,
@@ -8,8 +9,6 @@ import {
   columnSizingFeature,
   columnVisibilityFeature,
   createExpandedRowModel,
-  createFacetedRowModel,
-  createFacetedUniqueValues,
   createFilteredRowModel,
   createPaginatedRowModel,
   createSortedRowModel,
@@ -65,11 +64,8 @@ export const dataGridFeatures = tableFeatures({
   // columnResizingFeature requires columnSizingFeature, declared above.
   columnResizingFeature,
   columnFilteringFeature,
-  // Powers DataGridColumnFilter's column.getFacetedUniqueValues(). On v8 an
-  // unregistered facet silently returned an empty map; on v9 the method would
-  // not exist at all, so the faceted row models below are required, not
-  // optional.
-  columnFacetingFeature,
+  // Ploutizo: no faceting. Only ReUI's DataGridColumnFilter needs it, and it
+  // isn't installed.
   // globalFilteringFeature requires columnFilteringFeature, declared above.
   globalFilteringFeature,
   rowSortingFeature,
@@ -85,8 +81,6 @@ export const dataGridFeatures = tableFeatures({
   filteredRowModel: createFilteredRowModel(),
   paginatedRowModel: createPaginatedRowModel(),
   expandedRowModel: createExpandedRowModel(),
-  facetedRowModel: createFacetedRowModel(),
-  facetedUniqueValues: createFacetedUniqueValues(),
   // Every built-in v9 ships. A string `sortFn` resolves against this map
   // alone, and `sortFn: "auto"` infers a name ("alphanumeric", "text" or
   // "datetime") from the first row's value - so a partial map makes auto
