@@ -1,5 +1,6 @@
 import { tanstackConfig } from '@tanstack/eslint-config';
 
+import { arrowFunctions } from '../../eslint/arrow-functions.js';
 import ploutizo from '../../eslint/ploutizo-plugin.mjs';
 import { reactDoctorRecommended } from '../../eslint/react-doctor.js';
 import { serverDbPatterns } from '../../eslint/server-db.js';
@@ -10,6 +11,7 @@ export default [
     ignores: ['eslint.config.ts', 'vitest.config.ts'],
   },
   ...tanstackConfig,
+  arrowFunctions,
   reactDoctorRecommended,
   {
     plugins: {
@@ -43,7 +45,6 @@ export default [
           pathGroupsExcludedImportTypes: ['builtin', 'external', 'object'],
         },
       ],
-      'func-style': ['error', 'expression'],
     },
   },
   {
@@ -55,13 +56,6 @@ export default [
       'import/no-duplicates': 'off',
       'import/consistent-type-specifier-style': 'off',
       'no-shadow': 'off',
-      'func-style': 'off',
-    },
-  },
-  {
-    files: ['src/components/reui/data-grid/**/*.{ts,tsx}'],
-    rules: {
-      'func-style': ['error', 'expression'],
     },
   },
   {
@@ -72,13 +66,6 @@ export default [
       'react-doctor/effect-needs-cleanup': 'off',
       'react-doctor/no-effect-with-fresh-deps': 'off',
       'react-doctor/no-ref-current-in-render': 'off',
-    },
-  },
-  {
-    // shadcn-generated components — do not modify, suppress func-style.
-    files: ['src/components/*.tsx'],
-    rules: {
-      'func-style': 'off',
     },
   },
   {
