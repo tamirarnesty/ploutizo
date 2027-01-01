@@ -10,7 +10,6 @@ import {
   ComboboxContent,
   ComboboxEmpty,
   ComboboxInput,
-  ComboboxList,
   ComboboxRow,
 } from '@/components/combobox';
 import { Text } from '@/components/text';
@@ -50,12 +49,20 @@ type GridPickerProps<TOption extends string> = {
 type GridPickerOptionProps<TOption extends string> = Pick<
   GridPickerProps<TOption>,
   'getOptionLabel' | 'renderOption'
-> & { option: TOption; column: number; isNamed: boolean };
+> & {
+  option: TOption;
+  index: number;
+  column: number;
+  isNamed: boolean;
+  onName: (option: TOption) => void;
+};
 
 function GridPickerOptionInner<TOption extends string>({
   option,
+  index,
   column,
   isNamed,
+  onName,
   getOptionLabel,
   renderOption,
 }: GridPickerOptionProps<TOption>) {
@@ -65,7 +72,10 @@ function GridPickerOptionInner<TOption extends string>({
       <ComboboxPrimitive.Item
         data-slot="grid-picker-option"
         value={option}
+        index={index}
         aria-label={label}
+        // Pointing at an option that is already highlighted doesn't highlight it again.
+        onMouseMove={() => onName(option)}
         className={cn(
           buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
           // No fade, or the highlight can't be seen while an arrow key is held.
@@ -125,8 +135,13 @@ function GridPicker<TOption extends string>({
     <Combobox
       grid
       virtualized
+      autoHighlight
       items={options}
       filter={null}
+      // Options with the same name are the same choice, such as an icon Lucide lists twice.
+      isItemEqualToValue={(option, selected) =>
+        getOptionLabel(option) === getOptionLabel(selected)
+      }
       value={value}
       onValueChange={(option, { reason }) => {
         // Typing on the closed trigger would otherwise change the value too.
@@ -138,7 +153,7 @@ function GridPicker<TOption extends string>({
         virtualizer.scrollToOffset(0);
       }}
       onItemHighlighted={(option, { reason }) => {
-        // Opening highlights the selected option. Only name one the person moved to.
+        // Opening and typing highlight an option too. Only name one the person moved to.
         setNamedOption(reason === 'none' ? null : (option ?? null));
         if (option == null || reason === 'pointer') return;
         // The next row may not be mounted yet, so Base UI can't scroll to it.
@@ -156,7 +171,7 @@ function GridPicker<TOption extends string>({
       </ComboboxPrimitive.Trigger>
       <ComboboxContent
         sideOffset={4}
-        className="w-72 min-w-0 bg-popover p-3 *:data-[slot=input-group]:m-0 *:data-[slot=input-group]:border-input *:data-[slot=input-group]:bg-transparent"
+        className="flex w-72 min-w-0 flex-col bg-popover p-3 *:data-[slot=input-group]:m-0 *:data-[slot=input-group]:border-input *:data-[slot=input-group]:bg-transparent"
       >
         <ComboboxInput
           showTrigger={false}
@@ -166,11 +181,16 @@ function GridPicker<TOption extends string>({
         <ComboboxEmpty className="mt-4.5 text-xs">
           {getEmptyMessage(search)}
         </ComboboxEmpty>
-        <ComboboxList
+        <ComboboxPrimitive.List
+          data-slot="grid-picker-list"
           ref={setListElement}
           aria-label={label}
           aria-rowcount={rows.length}
-          className={cn('mt-4.5 scroll-py-0 p-0 data-empty:mt-0', className)}
+          className={cn(
+            // The padding leaves room for the selected option's ring, also when scrolled to.
+            '-mx-0.5 mt-4.5 scroll-py-0.5 overflow-y-auto overscroll-contain px-0.5 data-empty:mt-0',
+            className
+          )}
         >
           <div
             className="relative"
@@ -200,8 +220,10 @@ function GridPicker<TOption extends string>({
                       <GridPickerOption
                         key={option}
                         option={option}
+                        index={options.indexOf(option)}
                         column={column + (hasRowLabels ? 2 : 1)}
                         isNamed={namedOption === option}
+                        onName={setNamedOption}
                         getOptionLabel={getOptionLabel}
                         renderOption={renderOption}
                       />
@@ -211,7 +233,7 @@ function GridPicker<TOption extends string>({
               );
             })}
           </div>
-        </ComboboxList>
+        </ComboboxPrimitive.List>
       </ComboboxContent>
     </Combobox>
   );

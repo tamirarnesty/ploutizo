@@ -79,4 +79,70 @@ describe('LucideIconPicker', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(onOpenChange).not.toHaveBeenCalled();
   });
+
+  it('marks every icon that shares the chosen name as selected', async () => {
+    const user = userEvent.setup();
+    render(<LucideIconPicker value="ArrowDown01" onChange={vi.fn()} />);
+
+    await user.click(screen.getByRole('combobox', { name: 'ArrowDown01' }));
+    await user.type(
+      await screen.findByPlaceholderText('Search icons…'),
+      'ArrowDown01'
+    );
+
+    expect(
+      await screen.findAllByRole('gridcell', {
+        name: 'ArrowDown01',
+        selected: true,
+      })
+    ).toHaveLength(2);
+  });
+
+  it('names the selected icon when someone points at it, not on opening', async () => {
+    const user = userEvent.setup();
+    render(<LucideIconPicker value="Anchor" onChange={vi.fn()} />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Anchor' }));
+    const option = await screen.findByRole('gridcell', { name: 'Anchor' });
+    await waitFor(() => expect(option).toHaveAttribute('data-highlighted'));
+    expect(screen.getAllByText('Anchor')).toHaveLength(1);
+
+    await user.hover(option);
+
+    expect(screen.getAllByText('Anchor')).toHaveLength(2);
+  });
+
+  it('picks the first match when someone searches and presses Enter', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<LucideIconPicker value="Anchor" onChange={onChange} />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Anchor' }));
+    await user.type(
+      await screen.findByPlaceholderText('Search icons…'),
+      'shopping-c{Enter}'
+    );
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('ShoppingCartMinus');
+  });
+
+  it('keeps the icon when nothing matches and someone presses Enter', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onSubmit = vi.fn();
+    render(
+      <form onSubmit={onSubmit}>
+        <LucideIconPicker value="Anchor" onChange={onChange} />
+      </form>
+    );
+
+    await user.click(screen.getByRole('combobox', { name: 'Anchor' }));
+    await user.type(
+      await screen.findByPlaceholderText('Search icons…'),
+      'zzzz{Enter}'
+    );
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });
