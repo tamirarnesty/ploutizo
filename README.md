@@ -12,7 +12,7 @@ To add components to your app, run the following command at the root of your `we
 pnpm dlx shadcn@latest add button -c apps/web
 ```
 
-This will place the ui components in the `packages/ui/src/components` directory.
+This will place the ui components in the `packages/ui/src/components` directory. They follow the same lint rules as the rest of the code: run `pnpm lint:fix` to convert their functions to arrow functions, then `pnpm format`.
 
 ## Using components
 

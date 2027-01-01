@@ -5,9 +5,9 @@ import { webhookAuth } from '../middleware/webhookAuth';
 // Mock svix Webhook class
 const mockVerify = vi.fn();
 vi.mock('svix', () => ({
-  Webhook: vi.fn().mockImplementation(function () {
-    return { verify: mockVerify };
-  }),
+  Webhook: class {
+    verify = mockVerify;
+  },
 }));
 
 // Mock @clerk/backend WebhookEvent type (no runtime mock needed — it's a type-only import)

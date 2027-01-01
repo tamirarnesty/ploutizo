@@ -2,6 +2,7 @@
 
 import { tanstackConfig } from '@tanstack/eslint-config';
 
+import { arrowFunctions } from '../../eslint/arrow-functions.js';
 import ploutizo from '../../eslint/ploutizo-plugin.mjs';
 import { lintRuleTestBans, testFiles } from '../../eslint/test-files.js';
 
@@ -15,6 +16,7 @@ export default [
     ],
   },
   ...tanstackConfig,
+  arrowFunctions,
   {
     plugins: {
       ploutizo,
@@ -46,8 +48,6 @@ export default [
           pathGroupsExcludedImportTypes: ['builtin', 'external', 'object'],
         },
       ],
-      // Prefer const arrow functions over function declarations
-      'func-style': ['error', 'expression'],
     },
   },
   {

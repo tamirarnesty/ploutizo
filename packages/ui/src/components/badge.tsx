@@ -5,13 +5,13 @@ import { type VariantProps } from 'class-variance-authority';
 import { badgeVariants } from '@/components/badge-variants';
 import { cn } from '@/lib/utils';
 
-function Badge({
+const Badge = ({
   className,
   variant = 'default',
   render,
   ...props
-}: useRender.ComponentProps<'span'> & VariantProps<typeof badgeVariants>) {
-  return useRender({
+}: useRender.ComponentProps<'span'> & VariantProps<typeof badgeVariants>) =>
+  useRender({
     defaultTagName: 'span',
     props: mergeProps<'span'>(
       {
@@ -25,6 +25,5 @@ function Badge({
       variant,
     },
   });
-}
 
 export { Badge };

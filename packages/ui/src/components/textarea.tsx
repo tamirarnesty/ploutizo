@@ -3,7 +3,10 @@ import * as React from 'react';
 import { cn } from '@ploutizo/ui/lib/utils';
 import { useFieldControl } from '@ploutizo/ui/hooks/use-field-control';
 
-function Textarea({ className, ...props }: React.ComponentProps<'textarea'>) {
+const Textarea = ({
+  className,
+  ...props
+}: React.ComponentProps<'textarea'>) => {
   const fieldControl = useFieldControl(props);
 
   return (
@@ -17,6 +20,6 @@ function Textarea({ className, ...props }: React.ComponentProps<'textarea'>) {
       {...fieldControl}
     />
   );
-}
+};
 
 export { Textarea };

@@ -3,6 +3,7 @@
 import { plugin as shadcn } from '@shadcn/lint';
 import { tanstackConfig } from '@tanstack/eslint-config';
 
+import { arrowFunctions } from '../../eslint/arrow-functions.js';
 import ploutizo from '../../eslint/ploutizo-plugin.mjs';
 import {
   reactDoctorRecommended,
@@ -32,6 +33,7 @@ const testFiles = [
 export default [
   { ignores: ['.output/**', 'dist/**', '.vinxi/**', '**/routeTree.gen.ts'] },
   ...tanstackConfig,
+  arrowFunctions,
   reactDoctorRecommended,
   reactDoctorTanstackStart,
   reactDoctorTanstackQuery,
@@ -102,8 +104,6 @@ export default [
           pathGroupsExcludedImportTypes: ['builtin', 'external', 'object'],
         },
       ],
-      // Prefer const arrow functions over function declarations
-      'func-style': ['error', 'expression'],
       // No unmarked floating promises: await them, or mark intentional
       // fire-and-forget with `void` (e.g. void form.handleSubmit()).
       '@typescript-eslint/no-floating-promises': 'error',
@@ -113,13 +113,13 @@ export default [
           selector:
             "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name='forwardRef']",
           message:
-            'React 19: pass ref as a regular prop. Do not use forwardRef in apps/web (shadcn files in packages/ui are exempt).',
+            'React 19: pass ref as a regular prop. Do not use forwardRef.',
         },
         {
           selector:
             "CallExpression[callee.object.name='React'][callee.property.name='forwardRef']",
           message:
-            'React 19: pass ref as a regular prop. Do not use forwardRef in apps/web (shadcn files in packages/ui are exempt).',
+            'React 19: pass ref as a regular prop. Do not use forwardRef.',
         },
         {
           selector: 'ImportDeclaration[source.value=/^next($|\\/)/]',

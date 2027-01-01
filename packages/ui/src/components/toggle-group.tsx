@@ -19,7 +19,7 @@ const ToggleGroupContext = React.createContext<
   orientation: 'horizontal',
 });
 
-function ToggleGroup({
+const ToggleGroup = ({
   className,
   variant,
   size,
@@ -31,7 +31,7 @@ function ToggleGroup({
   VariantProps<typeof toggleVariants> & {
     spacing?: number;
     orientation?: 'horizontal' | 'vertical';
-  }) {
+  }) => {
   // A group can't be `aria-invalid`, so only its message ties it to the field.
   const describedBy = useFieldDescribedBy(props['aria-describedby']);
   const contextValue = React.useMemo(
@@ -64,15 +64,15 @@ function ToggleGroup({
       </ToggleGroupContext.Provider>
     </ToggleGroupPrimitive>
   );
-}
+};
 
-function ToggleGroupItem({
+const ToggleGroupItem = ({
   className,
   children,
   variant = 'default',
   size = 'default',
   ...props
-}: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
+}: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) => {
   const context = React.useContext(ToggleGroupContext);
 
   return (
@@ -94,6 +94,6 @@ function ToggleGroupItem({
       {children}
     </TogglePrimitive>
   );
-}
+};
 
 export { ToggleGroup, ToggleGroupItem };
