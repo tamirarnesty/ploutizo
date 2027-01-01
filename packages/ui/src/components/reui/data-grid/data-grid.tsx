@@ -20,7 +20,6 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { cn } from 'cn';
-import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
 import type { ReactNode } from 'react';
 import type {
   ColumnFiltersState,
@@ -29,12 +28,21 @@ import type {
   Table,
   TableFeatures,
 } from '@tanstack/react-table';
-import {
-  type DataGridI18nConfig,
-  type DataGridI18nOverrides,
-  mergeDataGridI18n,
+import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
+import type {
+  DataGridI18nConfig,
+  DataGridI18nOverrides,
 } from '@/components/reui/data-grid/data-grid-i18n';
+import { mergeDataGridI18n } from '@/components/reui/data-grid/data-grid-i18n';
 
+/**
+ * Per-column extras the grid reads off `columnDef.meta`.
+ *
+ * TanStack v9 resolves this through the `columnMeta` slot on the feature
+ * bundle below instead of a global `declare module` augmentation, so
+ * installing the data grid no longer widens `ColumnMeta` for every other
+ * table in the consuming app.
+ */
 /**
  * Per-column write contract for the spreadsheet operations (paste, fill,
  * clear, cut). Presence marks the column writable; every write still flows
@@ -46,7 +54,7 @@ export interface DataGridColumnCellEdit<TData> {
    * written; a function decides per row, so locked rows (archived, another
    * user's, a totals row) reject like any read-only cell. Defaults to true.
    */
-  editable?: boolean | ((row: TData) => boolean);
+  editable?: boolean | { editable: (row: TData) => boolean }['editable'];
   /**
    * Clipboard or fill string to typed value. Return undefined to reject the
    * cell into `rejected`. Without it the raw string passes through unchanged -
@@ -215,46 +223,38 @@ const getDataGridAutoSizeState = (
   return state;
 };
 
-const readLiveColumnSizing = <TData extends object>(
-  table: DataGridTableInstance<TData>
-) => table.atoms.columnSizing?.get() ?? table.state.columnSizing;
-
-type DataGridColumnSizing = NonNullable<
-  ReturnType<typeof readLiveColumnSizing>
->;
-
-const userResizedSinceGrowth = (
-  columnSizing: DataGridColumnSizing,
-  columnId: string,
-  grown: number | undefined
-) => {
-  const currentSize = columnSizing[columnId];
-  return currentSize !== undefined && currentSize !== grown;
-};
-
-const autoSizeEntryWasCleared = (
-  columnSizing: DataGridColumnSizing,
-  columnId: string
-) => columnSizing[columnId] === undefined;
-
-const growthToRevertIfStillOurs = (
-  applied: DataGridAutoSizeReflowState['applied'],
-  columnSizing: DataGridColumnSizing
-) =>
-  applied && columnSizing[applied.columnId] === applied.grown ? applied : null;
-
 const createDataGridAutoSizeController = <TData extends object>(
+  /**
+   * A getter, not the table itself.
+   *
+   * v8 handed back one stable table whose state mutated in place, so a
+   * controller could close over it. v9 returns a NEW table wrapper on every
+   * state change, and a captured one keeps reporting the state it was built
+   * with - here that meant `columnSizing` looked permanently empty, the
+   * applied-once guard re-armed on every measurement, and the fill overwrote
+   * whatever width the user had just dragged the column to.
+   */
   getTable: () => DataGridTableInstance<TData>
 ): DataGridAutoSizeController => {
+  // Reflow coalescing: a live window drag streams a measurement per frame,
+  // and every accepted commit re-renders the table. One leading commit
+  // keeps single snaps (a maximize) instant; the rest of the stream parks
+  // its latest value behind one trailing timer, so a continuous drag costs
+  // two commits instead of sixty a second. The trailing timer may fire
+  // after the grid unmounts; it re-reads the table then, and a sizing
+  // write to the consumer's store is inert once nothing renders it.
   const SETTLE_MS = 150;
 
+  // The armed column's reflow target at this free space. Shared by reflow,
+  // which commits it, and preview, which only reports it.
   const resolveReflow = (freeSpace: number) => {
     const table = getTable();
     const state = getDataGridAutoSizeState(table.store);
     // LIVE state, never the render snapshot: a measurement can run between
     // our own sizing commit and React's re-render, and the stale snapshot
     // would hide the width this controller just wrote.
-    const columnSizing = readLiveColumnSizing(table);
+    const columnSizing =
+      table.atoms.columnSizing?.get() ?? table.state.columnSizing;
     if (!state.applied) return null;
     const autoSizeColumn = table
       .getVisibleLeafColumns()
@@ -263,13 +263,10 @@ const createDataGridAutoSizeController = <TData extends object>(
       );
     if (!autoSizeColumn || autoSizeColumn.id !== state.applied.columnId)
       return null;
-    if (
-      userResizedSinceGrowth(
-        columnSizing,
-        state.applied.columnId,
-        state.applied.grown
-      )
-    ) {
+    // A width this coordinator did not write belongs to the user's drag;
+    // reflow stands down until a reset re-arms the column.
+    const currentSize = columnSizing[state.applied.columnId];
+    if (currentSize !== undefined && currentSize !== state.applied.grown) {
       return null;
     }
     // The free space as it would measure with our growth removed; the
@@ -312,25 +309,6 @@ const createDataGridAutoSizeController = <TData extends object>(
     return true;
   };
 
-  const coalesceReflow = (
-    state: DataGridAutoSizeReflowState,
-    freeSpace: number
-  ) => {
-    state.pendingFreeSpace = freeSpace;
-    const now = Date.now();
-    if (now - state.lastCommitAt > SETTLE_MS) {
-      state.lastCommitAt = now;
-      return reflow(freeSpace);
-    }
-    if (state.settleTimer !== null) clearTimeout(state.settleTimer);
-    state.settleTimer = setTimeout(() => {
-      state.settleTimer = null;
-      state.lastCommitAt = Date.now();
-      reflow(state.pendingFreeSpace);
-    }, SETTLE_MS);
-    return false;
-  };
-
   return {
     preview(freeSpace: number) {
       const resolved = resolveReflow(freeSpace);
@@ -353,12 +331,15 @@ const createDataGridAutoSizeController = <TData extends object>(
     apply(freeSpace: number) {
       const table = getTable();
       const state = getDataGridAutoSizeState(table.store);
-      const columnSizing = readLiveColumnSizing(table);
+      // Same live read as `reflow`; the snapshot race is what made the
+      // re-arm check clear the bookkeeping right after the first absorb.
+      const columnSizing =
+        table.atoms.columnSizing?.get() ?? table.state.columnSizing;
 
-      if (
-        state.applied &&
-        autoSizeEntryWasCleared(columnSizing, state.applied.columnId)
-      ) {
+      // Re-arm after reset flows (double-click resetSize, resetColumnSizing,
+      // controlled state replacement) so the column re-fills instead of
+      // leaving a dead blank strip.
+      if (state.applied && columnSizing[state.applied.columnId] === undefined) {
         state.applied = null;
       }
 
@@ -369,7 +350,19 @@ const createDataGridAutoSizeController = <TData extends object>(
         );
 
       if (autoSizeColumn && state.applied?.columnId === autoSizeColumn.id) {
-        return coalesceReflow(state, freeSpace);
+        state.pendingFreeSpace = freeSpace;
+        const now = Date.now();
+        if (now - state.lastCommitAt > SETTLE_MS) {
+          state.lastCommitAt = now;
+          return reflow(freeSpace);
+        }
+        if (state.settleTimer !== null) clearTimeout(state.settleTimer);
+        state.settleTimer = setTimeout(() => {
+          state.settleTimer = null;
+          state.lastCommitAt = Date.now();
+          reflow(state.pendingFreeSpace);
+        }, SETTLE_MS);
+        return false;
       }
 
       const fillWidth = Math.max(0, freeSpace);
@@ -379,17 +372,31 @@ const createDataGridAutoSizeController = <TData extends object>(
         return false;
       }
 
-      if (
-        userResizedSinceGrowth(
-          columnSizing,
-          autoSizeColumn.id,
-          state.applied?.grown
-        )
-      ) {
+      // A width this coordinator did not write belongs to someone else -
+      // almost always the user, who just dragged the column's resize handle.
+      // Filling over it is what made a `meta.autoSize` column look
+      // un-resizable: the drag committed, the next viewport measurement
+      // stamped the fill back on top, and the column snapped to its old width.
+      //
+      // Deliberately keyed on observed state rather than on `state.applied`, which
+      // is per-coordinator memory: anything that rebuilds the coordinator
+      // (a remount, a new table store) forgets what it did, and the guard has
+      // to survive that. An explicit reset clears the entry and re-arms the
+      // fill, which is what makes double-click-to-reset still work.
+      const currentSize = columnSizing[autoSizeColumn.id];
+      if (currentSize !== undefined && currentSize !== state.applied?.grown) {
         return false;
       }
 
-      const revert = growthToRevertIfStillOurs(state.applied, columnSizing);
+      // Candidate switched (e.g. the grown column was hidden and another
+      // meta.autoSize column took over): revert the previous growth if the
+      // user hasn't manually resized that column since, so visibility
+      // toggles cannot ratchet the table wider than its container forever.
+      const revert =
+        state.applied &&
+        columnSizing[state.applied.columnId] === state.applied.grown
+          ? state.applied
+          : null;
       const base = columnSizing[autoSizeColumn.id] ?? autoSizeColumn.getSize();
       const grown = base + fillWidth;
 
@@ -516,10 +523,15 @@ export interface DataGridProps<
   table?: Table<TFeatures, TData>;
   recordCount: number;
   children?: ReactNode;
+  /** Names the table for a screen reader; `cellSelection` makes it an ARIA grid, which needs a name. */
+  'aria-label'?: string;
+  /** The id of the heading that names the table, in place of `aria-label`. */
+  'aria-labelledby'?: string;
   onRowClick?: (row: TData) => void;
   /**
-   * Wraps each body row — the main `<tr>` and its expanded sibling — without
-   * adding a DOM node, so one provider can cover every cell and the details.
+   * Ploutizo: wraps each body row, the main `<tr>` and its expanded sibling,
+   * without adding a DOM node, so one provider can cover every cell and the
+   * details.
    */
   renderBodyRow?: (row: TData, content: ReactNode) => ReactNode;
   /**
@@ -659,20 +671,20 @@ export interface DataGridProps<
   };
 }
 
-const DataGridContext = createContext<DataGridContextProps<any> | undefined>(
+const DataGridContext = createContext<DataGridContextProps<object> | undefined>(
   undefined
 );
 
 /**
  * Reads the grid context. Pass `TData` from the calling component when the
  * table, a row or a cell is handed on to something typed against that row
- * shape: v9 declares `TData` invariant, so the default `any` no longer
- * unifies with a concrete row type the way it did on v8.
+ * shape: v9 declares `TData` invariant, so the default `object` does not
+ * unify with a concrete row type.
  */
 const useDataGrid = <
-  TData extends object = any,
+  TData extends object = object,
 >(): DataGridContextProps<TData> => {
-  const context = useContext(DataGridContext) as
+  const context = useContext(DataGridContext) as unknown as
     DataGridContextProps<TData> | undefined;
   if (!context) {
     throw new Error('useDataGrid must be used within a DataGridProvider');
@@ -712,6 +724,8 @@ const useDataGridAtom = <TValue, TSelected = TValue | undefined>(
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 };
 
+// Slices kept out of the inputs: cells paint cell selection through their
+// own Subscribe, and a resize drag paints through useDataGridAtom.
 const DATA_GRID_UNPUBLISHED_STATE = new Set([
   'cellSelection',
   'columnResizing',
@@ -723,12 +737,16 @@ const isDataGridPropNode = (value: unknown) =>
   !Array.isArray(value) &&
   ('$$typeof' in value || Object.getPrototypeOf(value) !== Object.prototype);
 
+// Functions and React nodes count by presence here; their identity is a
+// callback input.
 const dataGridPropsSignatureReplacer = (_key: string, value: unknown) => {
   if (typeof value === 'function') return 'fn';
   if (isDataGridPropNode(value)) return 'node';
   return value;
 };
 
+// Inputs that always publish: every state slice but the two above, `data`
+// and `columns` (TanStack needs both stable already), and props by value.
 const getDataGridStateInputs = <TData extends object>(
   table: DataGridTableInstance<TData>,
   props: DataGridLayoutProps<TData>,
@@ -746,13 +764,13 @@ const getDataGridStateInputs = <TData extends object>(
   return inputs;
 };
 
+// Every callback and React node prop, compared by identity.
 const getDataGridCallbackInputs = <TData extends object>(
   props: DataGridLayoutProps<TData>
-): unknown[] => {
-  return Object.values(props).filter(
+): unknown[] =>
+  Object.values(props).filter(
     (value) => typeof value === 'function' || isDataGridPropNode(value)
   );
-};
 
 const isSameDataGridInputs = (previous: unknown[], next: unknown[]) =>
   previous.length === next.length &&
@@ -766,7 +784,12 @@ const DataGridProvider = <TData extends object>({
   table: DataGridTableInstance<TData>;
   children?: ReactNode;
 }) => {
+  // Stable for the grid's lifetime; ARIA ids and relations hang off it.
   const gridId = useId();
+  // Latest values behind the context getters: a reader always gets the
+  // current props, labels and table, while the published value changes only
+  // when its inputs do (below). v9 re-creates the table on every state
+  // change, including each resize tick.
   const i18n = mergeDataGridI18n(props.i18n);
   const [latest] = useState(() => ({ props, i18n, table }));
   latest.props = props;
@@ -801,6 +824,10 @@ const DataGridProvider = <TData extends object>({
     table.setOptions((old) => ({ ...old, autoResetCellSelection: false }));
   }, [table, cellSelectionOn]);
 
+  // Rendered row indexes re-base per page, so a range kept across a page flip
+  // re-lights the same positions over different rows. A page change clears
+  // the selection instead - the rule Excel-family grids apply to paginated
+  // range selection.
   const pageKey = `${table.state.pagination?.pageIndex}:${table.state.pagination?.pageSize}`;
   const previousPageKeyRef = useRef(pageKey);
   useEffect(() => {
@@ -889,7 +916,7 @@ const DataGridProvider = <TData extends object>({
     // `DataGridContextProps<TData>` value structurally. The erasure happens
     // here and is undone by the TData generic on each consumer component.
     <DataGridContext.Provider
-      value={value as unknown as DataGridContextProps<TData>}
+      value={value as unknown as DataGridContextProps<object>}
     >
       {children}
     </DataGridContext.Provider>
@@ -916,6 +943,8 @@ const DataGrid = <TFeatures extends TableFeatures, TData extends object>({
       width: 'fixed',
       columnsVisibility: false,
       columnsResizable: false,
+      // columnsResizeMode has no default on purpose: when unset, the
+      // consumer's tanstack columnResizeMode (default "onEnd") is honored.
       columnsPinnable: false,
       columnsMovable: false,
       columnsDraggable: false,
@@ -928,6 +957,9 @@ const DataGrid = <TFeatures extends TableFeatures, TData extends object>({
       base: '',
       header: '',
       headerRow: '',
+      // z-40 keeps the sticky header above pinned body cells (zIndex 30 in
+      // getPinningStyles), which would otherwise paint over it while
+      // scrolling vertically with columnsPinnable enabled.
       headerSticky: 'sticky top-0 z-40 bg-background/90 backdrop-blur-xs',
       body: '',
       bodyRow: '',
@@ -949,6 +981,7 @@ const DataGrid = <TFeatures extends TableFeatures, TData extends object>({
     },
   };
 
+  // Ensure table is provided
   if (!table) {
     throw new Error('DataGrid requires a "table" prop');
   }
@@ -973,16 +1006,20 @@ const DataGridContainer = ({
 }: {
   children: ReactNode;
   className?: string;
-}) => {
-  return (
-    <div
-      data-slot="data-grid"
-      className={cn('@container relative w-full overflow-hidden', className)}
-    >
-      {children}
-    </div>
-  );
-};
+  /** Accepted for backwards compatibility; currently has no effect. */
+  border?: boolean;
+}) => (
+  <div
+    data-slot="data-grid"
+    // relative: anchors floating chrome composed inside the container,
+    // like the fill-drag preview outline.
+    // Ploutizo: @container gives the table `100cqw` to fill (see
+    // getDataGridFillSize).
+    className={cn('@container relative w-full overflow-hidden', className)}
+  >
+    {children}
+  </div>
+);
 
 export {
   useDataGrid,

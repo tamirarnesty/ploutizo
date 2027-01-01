@@ -77,6 +77,9 @@ export const dataGridFeatures = tableFeatures({
   rowSelectionFeature,
   rowExpandingFeature,
   rowPinningFeature,
+  // Registration alone is inert: it seeds a `cellSelection: []` slice and
+  // prototype methods but binds no DOM handlers, so grids without
+  // `tableLayout.cellSelection` render and behave exactly as before.
   cellSelectionFeature,
   sortedRowModel: createSortedRowModel(),
   filteredRowModel: createFilteredRowModel(),
@@ -96,8 +99,7 @@ export const dataGridFeatures = tableFeatures({
     text: sortFn_text,
     textCaseSensitive: sortFn_textCaseSensitive,
   },
-
-  columnMeta: metaHelper<DataGridColumnMeta<any>>(),
+  columnMeta: metaHelper<DataGridColumnMeta<unknown>>(),
 });
 
 /** The feature set `dataGridFeatures` registers. */

@@ -1,6 +1,16 @@
 'use no memo';
 
 import {
+  SortableContext,
+  horizontalListSortingStrategy,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { GripVerticalIcon } from 'lucide-react';
+import { cn } from 'cn';
+import { flexRender } from '@tanstack/react-table';
+import {
   Fragment,
   memo,
   useEffect,
@@ -11,33 +21,33 @@ import {
 } from 'react';
 import {
   DndContext,
-  type DndContextProps,
-  type DragEndEvent,
   KeyboardSensor,
-  type KeyboardSensorProps,
-  type Modifier,
   MouseSensor,
   TouchSensor,
   closestCenter,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import {
-  SortableContext,
-  horizontalListSortingStrategy,
-  sortableKeyboardCoordinates,
-  useSortable,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { flexRender } from '@tanstack/react-table';
-
-import { GripVerticalIcon } from 'lucide-react';
-import { cn } from 'cn';
 import type { Cell, Header, Row } from '@tanstack/react-table';
-import type { DataGridTableInstance } from '@/components/reui/data-grid/data-grid';
 import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
 import type { CSSProperties, ReactNode } from 'react';
-import { Button } from '@/components/button';
+import type {
+  DataGridLayoutProps,
+  DataGridTableInstance,
+} from '@/components/reui/data-grid/data-grid';
+import type {
+  DndContextProps,
+  DragEndEvent,
+  KeyboardSensorProps,
+  Modifier,
+} from '@dnd-kit/core';
+import { useDataGrid } from '@/components/reui/data-grid/data-grid';
+import {
+  getDataGridHeadCellResizeHeader,
+  getDataGridHeadCellSizeVar,
+  getDataGridTableMergedHeaderGroups,
+  renderDataGridTableHeadCellContent,
+} from '@/components/reui/data-grid/data-grid-table-layout';
 import {
   DataGridTableBase,
   DataGridTableBody,
@@ -57,70 +67,33 @@ import {
   DataGridTableRowSpacer,
   DataGridTableViewport,
 } from '@/components/reui/data-grid/data-grid-table';
-import {
-  getDataGridHeadCellResizeHeader,
-  getDataGridHeadCellSizeVar,
-  getDataGridTableMergedHeaderGroups,
-  renderDataGridTableHeadCellContent,
-} from '@/components/reui/data-grid/data-grid-table-layout';
+import { Button } from '@/components/button';
 import { getDataGridHeaderSpans } from '@/components/reui/data-grid/data-grid-cells';
-import { useDataGrid } from '@/components/reui/data-grid/data-grid';
 
-const EMPTY_COVERED_HEADERS: readonly Header<
-  DataGridFeatures,
-  never,
-  unknown
->[] = [];
-
-const dataGridDndHeaderIsLocked = (
-  isPinned: boolean,
-  isGroup: boolean,
-  isSpan: boolean
-) => isPinned || isGroup || isSpan;
-
-const renderDataGridTableDndHeader = <TData extends object>({
+const getDataGridDndHeaderStyle = <TData extends object>({
   header,
-  coveredHeaders,
-  i18n,
-  props,
-  column,
+  coveredHeaders = [],
+  tableLayout,
   isPinned,
-  isGroup,
-  isSpan,
-  attributes,
   isDragging,
-  listeners,
-  setNodeRef,
   transform,
   transition,
 }: {
   header: Header<DataGridFeatures, TData, unknown>;
-  coveredHeaders: Header<DataGridFeatures, TData, unknown>[];
-  i18n: { labels: { dragToReorder: string } };
-  props: {
-    tableLayout?: { columnsPinnable?: boolean; columnsResizable?: boolean };
-  };
-  column: Header<DataGridFeatures, TData, unknown>['column'];
+  coveredHeaders?: Header<DataGridFeatures, TData, unknown>[];
+  tableLayout: DataGridLayoutProps<TData>['tableLayout'];
   isPinned: boolean;
-  isGroup: boolean;
-  isSpan: boolean;
-  attributes: Record<string, unknown>;
   isDragging: boolean;
-  listeners: Record<string, unknown> | undefined;
-  setNodeRef: (node: HTMLElement | null) => void;
-  transform: { x: number; y: number; scaleX: number; scaleY: number } | null;
-  transition: string | undefined;
-}) => {
-  const canOrder =
-    (column.columnDef as { enableColumnOrdering?: boolean })
-      .enableColumnOrdering !== false &&
-    !isPinned &&
-    !isGroup &&
-    !isSpan;
-  const resizeHeader = getDataGridHeadCellResizeHeader(header, coveredHeaders);
+  transform: ReturnType<typeof useSortable>['transform'];
+  transition: ReturnType<typeof useSortable>['transition'];
+}): CSSProperties => {
+  // This style spreads after getPinningStyles, so a sticky pinned cell must
+  // not take the drag keys: relative and z-index 0 would unstick it and sink
+  // it under the centre cells. Omitted, not undefined, which would still win.
   const isSticky =
-    !!props.tableLayout?.columnsPinnable && column.getCanPin() && isPinned;
-  const style: CSSProperties = {
+    !!tableLayout?.columnsPinnable && header.column.getCanPin() && isPinned;
+
+  return {
     opacity: isDragging ? 0.8 : 1,
     ...(!isSticky && {
       position: 'relative',
@@ -130,13 +103,64 @@ const renderDataGridTableDndHeader = <TData extends object>({
     transition,
     cursor: isDragging ? 'grabbing' : undefined,
     whiteSpace: 'nowrap',
-    width: props.tableLayout?.columnsResizable
+    width: tableLayout?.columnsResizable
       ? getDataGridHeadCellSizeVar(header, coveredHeaders)
       : coveredHeaders.reduce(
           (sum, covered) => sum + covered.column.getSize(),
           header.column.getSize()
         ),
   };
+};
+
+const DataGridTableDndHeader = <TData extends object>({
+  header,
+  coveredHeaders,
+}: {
+  header: Header<DataGridFeatures, TData, unknown>;
+  /** Headers this cell spans through meta.headerColSpan. */
+  coveredHeaders?: Header<DataGridFeatures, TData, unknown>[];
+}) => {
+  const { i18n, props } = useDataGrid<TData>();
+  const { column } = header;
+
+  // Pinning decides where a pinned column renders whatever columnOrder says,
+  // so dragging one could only rewrite hidden order. It gets no grip and is
+  // neither a drag source nor a drop target. Neither is a group cell: its
+  // id is not in columnOrder, which holds leaves only.
+  const isPinned = !!column.getIsPinned();
+  const isGroup = column.columns.length > 0;
+  // A span is no drag source: a drop moves one leaf, never its covered ones.
+  const isSpan = !!coveredHeaders?.length;
+  const canOrder =
+    (column.columnDef as { enableColumnOrdering?: boolean })
+      .enableColumnOrdering !== false &&
+    !isPinned &&
+    !isGroup &&
+    !isSpan;
+
+  const {
+    attributes,
+    isDragging,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+  } = useSortable({
+    id: header.column.id,
+    disabled: isPinned || isGroup || isSpan,
+  });
+  const resizeHeader = getDataGridHeadCellResizeHeader(header, coveredHeaders);
+
+  const style = getDataGridDndHeaderStyle({
+    header,
+    coveredHeaders,
+    tableLayout: props.tableLayout,
+    isPinned,
+    isDragging,
+    transform,
+    transition,
+  });
+
   return (
     <DataGridTableHeadRowCell
       header={header}
@@ -145,14 +169,17 @@ const renderDataGridTableDndHeader = <TData extends object>({
       dndRef={setNodeRef}
     >
       <div className="flex items-center justify-start gap-0.5">
-        <div className="grow">{renderDataGridTableHeadCellContent(header)}</div>
+        <div className="min-w-0 grow">
+          {renderDataGridTableHeadCellContent(header)}
+        </div>
+        {/* Ploutizo: the grip sits after the label, so labels line up with
+            their cells, and shows on hover, on focus and on touch screens. */}
         {canOrder && (
           <Button
             size="icon-sm"
             variant="ghost"
             className={cn(
-              '-me-2 size-6 opacity-0',
-              'group-hover/column-header:opacity-100 group-has-focus-visible/column-header:opacity-100 aria-pressed:opacity-100 [@media(hover:none)]:opacity-100',
+              '-me-2 size-6 opacity-0 group-hover/column-header:opacity-100 group-has-focus-visible/column-header:opacity-100 aria-pressed:opacity-100 [@media(hover:none)]:opacity-100',
               isDragging
                 ? 'cursor-grabbing'
                 : 'cursor-grab active:cursor-grabbing'
@@ -176,54 +203,6 @@ const renderDataGridTableDndHeader = <TData extends object>({
   );
 };
 
-const DataGridTableDndHeader = <TData extends object>({
-  header,
-  coveredHeaders = EMPTY_COVERED_HEADERS as unknown as Header<
-    DataGridFeatures,
-    TData,
-    unknown
-  >[],
-}: {
-  header: Header<DataGridFeatures, TData, unknown>;
-  coveredHeaders?: Header<DataGridFeatures, TData, unknown>[];
-}) => {
-  const { i18n, props } = useDataGrid();
-  const { column } = header;
-
-  const isPinned = !!column.getIsPinned();
-  const isGroup = column.columns.length > 0;
-  const isSpan = coveredHeaders.length > 0;
-
-  const {
-    attributes,
-    isDragging,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-  } = useSortable({
-    id: header.column.id,
-    disabled: dataGridDndHeaderIsLocked(isPinned, isGroup, isSpan),
-  });
-
-  return renderDataGridTableDndHeader<TData>({
-    header,
-    coveredHeaders,
-    i18n,
-    props,
-    column,
-    isPinned,
-    isGroup,
-    isSpan,
-    attributes: attributes as unknown as Record<string, unknown>,
-    isDragging,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-  });
-};
-
 const DataGridTableDndCell = <TData extends object>({
   cell,
 }: {
@@ -235,6 +214,7 @@ const DataGridTableDndCell = <TData extends object>({
     disabled: !!cell.column.getIsPinned(),
   });
 
+  // Same rule as the header: a sticky pinned cell keeps its pinning styles.
   const isSticky =
     !!props.tableLayout?.columnsPinnable &&
     cell.column.getCanPin() &&
@@ -308,12 +288,14 @@ const DataGridTableDndBodyRows = <TData extends object>({
     <>
       {table.getRowModel().rows.map((row: Row<DataGridFeatures, TData>) => {
         const body = (
-          <Fragment>
+          <>
             <DataGridTableBodyRow row={row}>
               <SortableContext
                 items={table.state.columnOrder}
                 strategy={horizontalListSortingStrategy}
               >
+                {/* One keyed list with the fill in the middle, as in the
+                    head row below. */}
                 {[
                   ...[
                     ...row.getStartVisibleCells(),
@@ -331,7 +313,7 @@ const DataGridTableDndBodyRows = <TData extends object>({
               </SortableContext>
             </DataGridTableBodyRow>
             {row.getIsExpanded() && <DataGridTableBodyRowExpandded row={row} />}
-          </Fragment>
+          </>
         );
         return (
           <Fragment key={row.id}>
@@ -345,6 +327,11 @@ const DataGridTableDndBodyRows = <TData extends object>({
   );
 };
 
+/**
+ * Memoized body rows: skip re-renders during active column resize.
+ * Column widths update via CSS variables on the <table> element,
+ * so the browser handles width changes without React re-renders.
+ */
 const MemoizedDataGridTableDndBodyRows = memo(
   DataGridTableDndBodyRows,
   (_prev, next) => !!next.table.state.columnResizing?.isResizingColumn
@@ -386,6 +373,8 @@ const toLtrScrollView = (element: Element): Element => {
   });
 };
 
+/** A drop on a span's leaves targets its far edge, after its last leaf moving
+ *  forward and before its owner moving back, so no move lands inside it. */
 const getDataGridDropBesideSpans = <TData extends object>(
   table: DataGridTableInstance<TData>,
   event: DragEndEvent
@@ -442,7 +431,7 @@ class DataGridKeyboardSensor extends KeyboardSensor {
   }
 }
 
-const DataGridTableDnd = ({
+const DataGridTableDnd = <TData extends object>({
   handleDragEnd,
   footerContent,
   accessibility,
@@ -455,7 +444,7 @@ const DataGridTableDnd = ({
    */
   accessibility?: DndContextProps['accessibility'];
 }) => {
-  const { table, props } = useDataGrid();
+  const { table, props } = useDataGrid<TData>();
   const mergedHeaderGroups = getDataGridTableMergedHeaderGroups(table);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isDraggingColumn, setIsDraggingColumn] = useState(false);
@@ -486,6 +475,7 @@ const DataGridTableDnd = ({
     };
   }, [isDraggingColumn]);
 
+  // Custom modifier to restrict dragging within table bounds with edge offset
   const modifiers = useMemo(() => {
     const restrictToTableBounds: Modifier = ({
       draggingNodeRect,
@@ -549,6 +539,14 @@ const DataGridTableDnd = ({
                     items={table.state.columnOrder}
                     strategy={horizontalListSortingStrategy}
                   >
+                    {/* Every row follows DataGridTableBase's colgroup,
+                        which puts the fill col between the center and
+                        end-pinned groups; a fill cell appended last hands
+                        its width to the end-pinned column. One keyed
+                        list, not three, so a column pinned into or out of
+                        the end group moves instead of remounting, which
+                        would drop keyboard focus. The fill spans every
+                        head row, so only the first renders it. */}
                     {[
                       ...[
                         ...headerGroup.startHeaders,

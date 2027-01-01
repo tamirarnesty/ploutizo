@@ -1,17 +1,19 @@
+'use client';
+
+// Opted out of React Compiler with the rest of the grid (see data-grid.tsx).
 'use no memo';
 
+import { cn } from 'cn';
+import { PlusIcon } from 'lucide-react';
 import {
   Fragment,
   memo,
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
 } from 'react';
 import { Subscribe, flexRender } from '@tanstack/react-table';
-import { cn } from 'cn';
-import { PlusIcon } from 'lucide-react';
 import type {
   CSSProperties,
   MouseEvent as ReactMouseEvent,
@@ -20,48 +22,52 @@ import type {
   Ref,
   RefObject,
 } from 'react';
+import type { Cell, Column, Header, Row } from '@tanstack/react-table';
+import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
 import type {
   DataGridAutoSizeController,
+  DataGridContextProps,
   DataGridLayoutProps,
   DataGridTableInstance,
 } from '@/components/reui/data-grid/data-grid';
-import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
-import type { Cell, Column, Header, Row } from '@tanstack/react-table';
 import type { DataGridTablePinnedBoundary } from '@/components/reui/data-grid/data-grid-table-layout';
-import {
-  dataGridCellSelectionCellClasses,
-  getDataGridCellSelectionCellAttrs,
-  getDataGridHeaderSpans,
-  toDataGridDomId,
-} from '@/components/reui/data-grid/data-grid-cells';
-import {
-  useDataGrid,
-  useDataGridAtom,
-} from '@/components/reui/data-grid/data-grid';
-
 import {
   getDataGridHeadCellResizeHeader,
   getDataGridHeadCellSizeVar,
   getDataGridScrollAreaViewport,
   getDataGridTableMergedHeaderGroups,
   getDataGridTableResolvedRows,
-  getDataGridTableRowSections,
   getDataGridTreeIndentStyle,
   getPinningStyles,
   hasDataGridTableRightPinnedColumns,
   renderDataGridTableHeadCellContent,
 } from '@/components/reui/data-grid/data-grid-table-layout';
-
+import {
+  useDataGrid,
+  useDataGridAtom,
+} from '@/components/reui/data-grid/data-grid';
 import { Button } from '@/components/button';
-import { Checkbox } from '@/components/checkbox';
+import {
+  dataGridCellSelectionCellClasses,
+  getDataGridCellSelectionCellAttrs,
+  getDataGridHeaderSpans,
+  toDataGridDomId,
+} from '@/components/reui/data-grid/data-grid-cells';
 import { Spinner } from '@/components/spinner';
+import { Checkbox } from '@/components/checkbox';
 
+// Static spacing lookups; called once per cell, so they stay plain string
+// picks instead of runtime variant machinery.
 const headerCellSpacingVariants = ({ size }: { size?: 'dense' | 'default' }) =>
   size === 'dense' ? 'px-2 h-8' : 'px-3';
 
 const bodyCellSpacingVariants = ({ size }: { size?: 'dense' | 'default' }) =>
   size === 'dense' ? 'px-2 py-1.5' : 'px-3 py-2';
 
+// The truncation wrapper used when cell selection is on: it consumes the
+// td padding with negative margins and restores it as its own, so its
+// overflow clips at exactly the boundary the td's `truncate` used to clip
+// at - including custom cells that pull into the padding the same way.
 const bodyCellTruncateWrapVariants = ({
   size,
 }: {
@@ -85,15 +91,23 @@ const assignRef = <T,>(ref: Ref<T> | undefined, value: T | null) => {
   (ref as { current: T | null }).current = value;
 };
 
-/** `100cqw` is the width of `DataGridContainer`, so the server's HTML already fills it. */
+/**
+ * Ploutizo: `100cqw` is the width of `DataGridContainer`, so the server's HTML
+ * already fills it. ReUI measures the width in the browser, which moves the
+ * columns after the first paint.
+ */
 const getDataGridFillSize = (totalSize: number) =>
   `max(0px, 100cqw - ${totalSize}px)`;
 
+/**
+ * The box whose width the auto-size column grows into: the grid's own
+ * scroll viewport, else the table viewport's parent. The live resize session
+ * and the viewport must measure the same box, or the width jumps at release.
+ */
 const getDataGridTableFillMeasurementTarget = (
   node: HTMLElement
-): HTMLElement => {
-  return getDataGridScrollAreaViewport(node) ?? node.parentElement ?? node;
-};
+): HTMLElement =>
+  getDataGridScrollAreaViewport(node) ?? node.parentElement ?? node;
 
 /**
  * True for an event that reached this element only through a React portal.
@@ -123,9 +137,8 @@ type DataGridResizeDocumentEvent =
 
 const isDataGridTouchEvent = (
   event: DataGridResizeStartEvent | DataGridResizeDocumentEvent
-): event is ReactTouchEvent<HTMLElement> | globalThis.TouchEvent => {
-  return 'touches' in event;
-};
+): event is ReactTouchEvent<HTMLElement> | globalThis.TouchEvent =>
+  'touches' in event;
 
 type DataGridTouchListLike = {
   length: number;
@@ -163,7 +176,14 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
   event: DataGridResizeStartEvent,
   header: Header<DataGridFeatures, TData, unknown>,
   table: DataGridTableInstance<TData>,
+  /**
+   * Live mode: per-move width updates go straight to the table element's
+   * `--col/--header` variables, so cells track the pointer with ZERO React
+   * renders; state is written twice per drag (start marker, release commit)
+   * instead of per mousemove - which re-renders the consumer's whole tree.
+   */
   live = false,
+  /** Live mode previews the meta.autoSize reflow with it, so nothing jumps. */
   autoSize?: DataGridAutoSizeController
 ): (() => void) | undefined => {
   const column = table.getColumn(header.column.id);
@@ -179,6 +199,8 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
   const previousBodyCursor = ownerDocument.body.style.cursor;
   const previousDocumentCursor = ownerDocument.documentElement.style.cursor;
   const startSize = header.getSize();
+  // Track the initiating finger so a second touch cannot move or commit the
+  // resize with the wrong clientX.
   const touchIdentifier = isTouchSession
     ? event.touches[0]?.identifier
     : undefined;
@@ -235,6 +257,8 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
   const columnSizingStart = leafColumns.map(
     (leafColumn) => [leafColumn.id, leafColumn.getSize()] as [string, number]
   );
+  // Group and merged header cells size from their own variables, which
+  // must follow their leaves through a live drag too.
   const liveSpanningHeaders = liveTableElement
     ? getDataGridTableAllFlatHeaders(table)
         .filter((flatHeader) => flatHeader.subHeaders.length > 0)
@@ -248,6 +272,9 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
     : [];
   const directionMultiplier = resizeRtl ? -1 : 1;
 
+  // Clamp the drag to the leaf columns' min/max sizes so the preview
+  // indicator matches what the commit will produce (no overshoot followed by
+  // a snap-back on release). columnDef always carries resolved defaults.
   let minDeltaPercentage = -0.999999;
   let maxDeltaPercentage = Number.POSITIVE_INFINITY;
   columnSizingStart.forEach(([columnId, headerSize]) => {
@@ -273,6 +300,7 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
 
   let lastClientX = dragStartClientX;
   let ended = false;
+  // The autoSize column's previewed width, committed with the drag at release.
   let autoSizePreview: { columnId: string; size: number } | null = null;
   const stopListeners: Array<() => void> = [];
 
@@ -300,10 +328,9 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
 
     if (liveTableElement) {
       let totalSize = totalSizeStart;
+      // The fill column has no size variable (see getColumnSizeVars).
       const setLiveColumnSize = (columnId: string, size: number) => {
-        if (columnId === fillColumnId) {
-          return;
-        }
+        if (columnId === fillColumnId) return;
         liveTableElement.style.setProperty(
           `--col-${columnId}-size`,
           String(size)
@@ -315,12 +342,13 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
       };
       columnSizingStart.forEach(([columnId, headerSize]) => {
         const nextSize = nextColumnSizing[columnId];
-        if (typeof nextSize !== 'number') {
-          return;
-        }
+        if (typeof nextSize !== 'number') return;
         totalSize += nextSize - headerSize;
         setLiveColumnSize(columnId, nextSize);
       });
+      // An armed meta.autoSize column would reflow after the commit and move
+      // every column past it, so its reflow is previewed here instead and
+      // committed with the drag. A dragged autoSize column is the user's.
       const preview = autoSize?.preview(liveContainerWidth - totalSize);
       autoSizePreview =
         preview && !(preview.columnId in nextColumnSizing) ? preview : null;
@@ -377,6 +405,9 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
     }
   };
 
+  // Single teardown path: commits at the given position, removes every
+  // document/window listener, and restores cursors. Safe to call more than
+  // once (blur + mouseup + unmount can race).
   const endResize = (clientXPos?: number) => {
     if (ended) return;
     ended = true;
@@ -411,6 +442,7 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
     updateOffset(getDataGridResizeEventClientX(moveEvent, touchIdentifier));
   };
   const touchEndHandler = (endEvent: globalThis.TouchEvent) => {
+    // Ignore other fingers lifting; only the initiating touch ends the drag.
     const clientXPos =
       typeof touchIdentifier === 'number'
         ? findTouchClientX(endEvent.changedTouches, touchIdentifier)
@@ -425,6 +457,8 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
 
     endResize(clientXPos);
   };
+  // System-interrupted gestures and window focus loss would otherwise leave
+  // the session (and its document listeners) live with no pointer held.
   const touchCancelHandler = () => {
     endResize(lastClientX);
   };
@@ -490,13 +524,12 @@ const startDataGridColumnResizeOnEnd = <TData extends object>(
 
 const getDataGridTableOrderedVisibleColumns = <TData extends object>(
   table: DataGridTableInstance<TData>
-) => {
-  return [
+) =>
+  [
     ...table.getStartVisibleLeafColumns(),
     ...table.getCenterVisibleLeafColumns(),
     ...table.getEndVisibleLeafColumns(),
   ] as Column<DataGridFeatures, TData, unknown>[];
-};
 
 /**
  * First or last column as the row renders it: start, center, then end.
@@ -520,24 +553,26 @@ const getDataGridTableColumnEdges = <TData extends object>(
 
 const getDataGridTableOrderedVisibleCells = <TData extends object>(
   row: Row<DataGridFeatures, TData>
-) => {
-  return [
+) =>
+  [
     ...row.getStartVisibleCells(),
     ...row.getCenterVisibleCells(),
     ...row.getEndVisibleCells(),
   ] as Cell<DataGridFeatures, TData, unknown>[];
-};
 
+/**
+ * Every header the head rows may render: the unpinned tree plus each
+ * pinning family's, whose ids carry a family prefix above the leaf row.
+ */
 const getDataGridTableAllFlatHeaders = <TData extends object>(
   table: DataGridTableInstance<TData>
-) => {
-  return [
+) =>
+  [
     ...table.getFlatHeaders(),
     ...table.getStartFlatHeaders(),
     ...table.getCenterFlatHeaders(),
     ...table.getEndFlatHeaders(),
   ] as Header<DataGridFeatures, TData, unknown>[];
-};
 
 /**
  * The leaf columns under a header, in render order: a group's leaves, or the
@@ -557,6 +592,11 @@ const getDataGridHeaderLeafColumns = <TData extends object>(
   return leafColumns.length ? leafColumns : [header.column];
 };
 
+/**
+ * Which edge of a leaf column's header draws a resting divider line, or null
+ * for none. Mirrors the branches of DataGridTableHeadRowCellResize, so a
+ * group cell above can continue exactly the lines its leaves draw.
+ */
 const getDataGridHeaderLineEdge = <TData extends object>(
   table: DataGridTableInstance<TData>,
   tableLayout: DataGridLayoutProps<TData>['tableLayout'],
@@ -581,13 +621,14 @@ const getDataGridHeaderLineEdge = <TData extends object>(
   return 'end';
 };
 
+// A meta.fillWidth column absorbs the free space itself, so the fill cells
+// must collapse or the strip would be counted twice.
 const hasDataGridFillColumn = <TData extends object>(
   table: DataGridTableInstance<TData>
-) => {
-  return table
+) =>
+  table
     .getVisibleLeafColumns()
     .some((column) => column.columnDef.meta?.fillWidth);
-};
 
 const DataGridTableFillCol = () => {
   const { props, table } = useDataGrid();
@@ -609,6 +650,7 @@ const DataGridTableFillCol = () => {
 const DataGridTableFillHeadCell = ({
   rowSpan,
 }: {
+  /** Multi-level headers render one fill cell spanning every head row. */
   rowSpan?: number;
 } = {}) => {
   const { props, table } = useDataGrid();
@@ -668,6 +710,11 @@ const DataGridTableFillFootCell = () => {
   );
 };
 
+/**
+ * The quick-create affordance, rendered as the body's last row when
+ * `onRowCreate` is set: one full-width ghost button, the Notion/Airtable
+ * "+ New" idiom. What the click creates stays consumer-owned.
+ */
 const DataGridTableAddRow = () => {
   const context = useDataGrid();
   const { i18n, props, table } = context;
@@ -683,6 +730,8 @@ const DataGridTableAddRow = () => {
       )}
     >
       <td
+        // The extra column is the filler strip, rendered only when columns
+        // are resizable.
         colSpan={
           table.getVisibleLeafColumns().length +
           (props.tableLayout?.columnsResizable ? 1 : 0)
@@ -700,8 +749,16 @@ const DataGridTableAddRow = () => {
             props.tableLayout?.dense ? 'h-8 px-2' : 'h-9'
           )}
           onClick={(event) => {
+            // Creating often unmounts this affordance (a draft row takes
+            // its place); focus would fall to the body and strand the
+            // keyboard. Hand it to the grid's focus target instead - but
+            // only when it was actually lost, so a consumer that keeps
+            // the button mounted keeps repeated Enter presses working.
+            // A timer, not rAF: timers also run in background tabs.
             const button = event.currentTarget;
             const grid = button.closest('table');
+            // Through the getter: this render's props can hold an older
+            // callback, since the context counts callbacks by presence.
             context.props.onRowCreate?.();
             setTimeout(() => {
               if (
@@ -726,39 +783,41 @@ const DataGridTableAddRow = () => {
 
 const DataGridTableBase = ({ children }: { children: ReactNode }) => {
   const { props, table, recordCount } = useDataGrid();
-  const columnSizing = useDataGridAtom(table.atoms.columnSizing);
+  // A sizing write renders the table again, so its size variables follow.
+  useDataGridAtom(table.atoms.columnSizing);
   const leftVisibleColumns = table.getStartVisibleLeafColumns();
   const centerVisibleColumns = table.getCenterVisibleLeafColumns();
   const rightVisibleColumns = table.getEndVisibleLeafColumns();
   const hasRightPinnedColumns = hasDataGridTableRightPinnedColumns(table);
 
-  const columnSizeVars = useMemo(() => {
+  /**
+   * Column widths as CSS custom properties, worked out on each render (one
+   * pass over the headers, never stale whatever changed them).
+   * Cells reference these via calc(var(--col-X-size) * 1px) so the browser
+   * handles width propagation without per-cell getSize() calls or React
+   * re-renders of the body.
+   */
+  const getColumnSizeVars = () => {
     if (!props.tableLayout?.columnsResizable) return undefined;
+    // Head rows render the pinning families' headers, whose group and
+    // merged-cell ids differ from the unpinned tree's; both sets get a size.
     const headers = getDataGridTableAllFlatHeaders(table);
+    // A meta.fillWidth column absorbs the filler strip. Ploutizo: it gets no
+    // size variable, so its width is `auto` and it takes whatever the other
+    // columns leave of the table.
     const fillColumnId = table
       .getVisibleLeafColumns()
       .find((column) => column.columnDef.meta?.fillWidth)?.id;
     const colSizes: Record<string, number> = {};
     for (let i = 0; i < headers.length; i++) {
       const header = headers[i];
-      // With no variable the fill column's width is `auto`, so it takes
-      // whatever the other columns leave of the table.
-      if (header.column.id === fillColumnId) {
-        continue;
-      }
+      if (header.column.id === fillColumnId) continue;
       colSizes[`--header-${header.id}-size`] = header.getSize();
       colSizes[`--col-${header.column.id}-size`] = header.column.getSize();
     }
     return colSizes;
-  }, [
-    props.tableLayout?.columnsResizable,
-    columnSizing,
-    table.state.columnVisibility,
-    table.state.columnOrder,
-    table.state.columnPinning,
-    table.options.columns,
-    table,
-  ]);
+  };
+  const columnSizeVars = getColumnSizeVars();
 
   // With cell selection on, the table announces as a grid so the tds compute
   // as gridcells and aria-selected applies; existing grids keep their plain
@@ -770,18 +829,33 @@ const DataGridTableBase = ({ children }: { children: ReactNode }) => {
     <table
       data-slot="data-grid-table"
       role={cellSelectionOn ? 'grid' : undefined}
+      aria-label={props['aria-label']}
+      aria-labelledby={props['aria-labelledby']}
       aria-multiselectable={
         cellSelectionOn && props.tableLayout?.cellSelectionMode !== 'single'
           ? true
           : undefined
       }
+      // recordCount can undercount the rows actually present (a pinned
+      // draft row a consumer keeps out of its totals), and aria-rowindex
+      // is computed from the full display order; the union keeps every
+      // announced index inside the announced count.
       aria-rowcount={
         cellSelectionOn
           ? Math.max(recordCount, table.getRowsInDisplayOrder().length) + 1
           : undefined
       }
+      // Column windowing keeps only some of the columns in the page.
+      aria-colcount={
+        cellSelectionOn ? table.getVisibleLeafColumns().length : undefined
+      }
       className={cn(
         'caption-bottom text-left align-middle text-sm font-normal text-foreground rtl:text-right',
+        /* Opaque surfaces (pinned cells, the footer band, their premixed
+           tints) read --data-grid-surface and fall back to --background;
+           inside a Card that is the wrong token, so they follow --card. The
+           Card value is a fallback of its own, not --data-grid-surface: set
+           here on the table it would beat the consumer's ancestor value. */
         'in-data-[slot=card]:[--data-grid-card-surface:var(--card)]',
         /* Pinned-edge separators are inset box-shadows, which are physical;
            this sign flips them under RTL so each stays on its inline seam. */
@@ -847,6 +921,7 @@ const DataGridTableViewport = ({
   style?: CSSProperties;
 }) => {
   const { props, table, autoSize } = useDataGrid();
+  // The width below and the auto-size re-sync follow every sizing write.
   useDataGridAtom(table.atoms.columnSizing);
   const isColumnsResizable = !!props.tableLayout?.columnsResizable;
   const viewportNodeRef = useRef<HTMLDivElement | null>(null);
@@ -863,9 +938,11 @@ const DataGridTableViewport = ({
   });
 
   const syncAutoSizeWidth = useCallback(() => {
-    const node = viewportNodeRef.current;
-    if (!node) return;
+    if (!viewportNodeRef.current) return;
 
+    // Signed on purpose: a shrinking container drives the free space
+    // NEGATIVE, which is exactly what tells a meta.autoSize column to hand
+    // its absorbed width back.
     const latest = latestRef.current;
     latest.autoSize?.apply(
       containerWidthRef.current - latest.table.getTotalSize()
@@ -879,9 +956,7 @@ const DataGridTableViewport = ({
       viewportNodeRef.current = node;
       assignRef(viewportRef, node);
 
-      if (!node || !isColumnsResizable) {
-        return;
-      }
+      if (!node || !isColumnsResizable) return;
 
       const measurementTarget = getDataGridTableFillMeasurementTarget(node);
 
@@ -890,6 +965,8 @@ const DataGridTableViewport = ({
         syncAutoSizeWidth();
       };
 
+      // First measure runs inside the mount commit, before paint, so any
+      // meta.autoSize growth lands in the first painted frame.
       measure();
 
       if (typeof ResizeObserver !== 'undefined') {
@@ -901,6 +978,9 @@ const DataGridTableViewport = ({
     [isColumnsResizable, syncAutoSizeWidth, viewportRef]
   );
 
+  // Column sizing commits and visibility changes alter the table's total size
+  // without moving the container, so the auto-size column must re-sync after renders
+  // the ResizeObserver never sees. No-ops when the value is unchanged.
   useLayoutEffect(() => {
     if (!isColumnsResizable) return;
     syncAutoSizeWidth();
@@ -946,12 +1026,11 @@ const DataGridTableHead = ({ children }: { children: ReactNode }) => {
 
 const DataGridTableHeadRow = ({
   children,
-  rowId,
 }: {
   children: ReactNode;
+  /** Not read: kept so callers that pass it still compile. */
   rowId: string;
 }) => {
-  void rowId;
   const { props, table } = useDataGrid();
   const isMultiLevel = table.getHeaderGroups().length > 1;
 
@@ -960,6 +1039,8 @@ const DataGridTableHeadRow = ({
       aria-rowindex={props.tableLayout?.cellSelection ? 1 : undefined}
       className={cn(
         props.tableLayout?.headerBorder && '[&>th]:border-b',
+        // Under row-merged cells a row's last child is not the last column;
+        // multi-level cells drop their own end border instead.
         props.tableLayout?.cellBorder && !isMultiLevel && '*:last:border-e-0',
         props.tableLayout?.stripped && 'bg-transparent',
         props.tableLayout?.headerBackground === false && 'bg-transparent',
@@ -993,6 +1074,7 @@ const renderDataGridTableHeadRowCellView = <TData extends object>({
   // ANY leaf is and has no index or offsets: pin state, edges and offsets
   // come from its first and last leaf instead. A leaf is both.
   const isGroup = column.columns.length > 0;
+  // A span runs from its own leaf to its last covered leaf.
   const isSpan = coveredHeaders.length > 0;
   const leafColumns = isSpan
     ? [column, ...coveredHeaders.map((covered) => covered.column)]
@@ -1024,8 +1106,13 @@ const renderDataGridTableHeadRowCellView = <TData extends object>({
     isLast: getDataGridTableColumnEdges(table, lastLeaf.id).isLast,
   };
   const isMultiLevel = table.getHeaderGroups().length > 1;
+  // Every cell that ends on the header's bottom edge - merged cells and the
+  // leaf row - holds its content in a leaf-row-high band at the bottom, so
+  // merged labels sit level with the leaf labels.
   const isBanded =
     header.rowSpan > 1 || (isMultiLevel && header.subHeaders.length === 0);
+  // A group with no resize handle of its own continues the line its edge
+  // leaf draws through the group row.
   const groupLineEdge =
     isGroup && !column.getCanResize()
       ? getDataGridHeaderLineEdge(table, props.tableLayout, lastLeaf) === 'end'
@@ -1079,10 +1166,12 @@ const renderDataGridTableHeadRowCellView = <TData extends object>({
           column.getCanPin() &&
           (isGroup || isSpan
             ? {
+                // Sticky offset from the edge leaf on the pinned side; the
+                // width is this family's share of the group, or the span's.
                 ...getPinningStyles(isPinned === 'end' ? lastLeaf : firstLeaf),
                 width: size,
               }
-            : getPinningStyles(column))),
+            : getPinningStyles(column, props.tableLayout))),
         // A sticky child does not ride a sticky ancestor: under a sticky
         // header the pinned cell's own position:sticky (horizontal) opts it
         // out of the thead's vertical stickiness, and the corner scrolls
@@ -1107,21 +1196,33 @@ const renderDataGridTableHeadRowCellView = <TData extends object>({
         isBanded && 'align-bottom',
         props.tableLayout?.headerBackground && 'bg-muted',
         props.tableLayout?.cellBorder && 'border-e',
+        // Multi-level rows end on different columns, so each cell checks
+        // its own last leaf instead of the row's last-child rule.
         props.tableLayout?.cellBorder &&
           isMultiLevel &&
           edges.isLast &&
           'border-e-0',
+        // The resize filler column follows the center group, and a border on
+        // the last center cell would float against that empty strip.
         props.tableLayout?.cellBorder &&
           props.tableLayout?.columnsResizable &&
+          // With end-pinned columns but no pin affordance, the pinned edge
+          // draws no separator of its own; keep the border then.
           (props.tableLayout?.columnsPinnable ||
             !hasDataGridTableRightPinnedColumns(table)) &&
           !isPinned &&
           lastLeaf.getIsLastColumn('center') &&
           'border-e-0',
+        // A group's own bottom border is the rule spanning exactly its
+        // leaves, drawn whatever headerBorder says. With no column lines it
+        // would fuse with the next group's, so an inset rule replaces it.
         isGroup && (hasColumnDividers ? 'border-b' : 'border-b-transparent'),
         props.tableLayout?.columnsResizable &&
           resizeColumn.getCanResize() &&
           (isPinned ? 'overflow-hidden' : 'overflow-visible'),
+        /* Clears the last column's end-edge resize handle. An end-pinned
+           column's handle sits at its start edge instead, and the padding
+           would only push a centred label off-centre and clip it. */
         props.tableLayout?.columnsResizable &&
           resizeColumn.getCanResize() &&
           edges.isLast &&
@@ -1130,7 +1231,10 @@ const renderDataGridTableHeadRowCellView = <TData extends object>({
         props.tableLayout?.columnsPinnable &&
           column.getCanPin() &&
           cn(
-            'data-outer-pinned-col:bg-clip-padding data-pinned:isolate data-pinned:bg-muted',
+            'data-pinned:isolate data-pinned:bg-muted',
+            /* No rule here may reach the resize handle: it sits outside the
+               handle's own cn(), so the onChange resize line could not undo
+               it. The handle decides its own line. */
             '[&[data-pinned=end][data-last-col=end]]:shadow-[inset_calc(1px*var(--data-grid-dir,1))_0_0_0_var(--border)] [&[data-pinned=start][data-last-col=start]]:shadow-[inset_calc(-1px*var(--data-grid-dir,1))_0_0_0_var(--border)]'
           ),
         header.column.columnDef.meta?.headerClassName,
@@ -1138,6 +1242,9 @@ const renderDataGridTableHeadRowCellView = <TData extends object>({
       )}
     >
       {isBanded ? (
+        // The band is the leaf cell's content box (its height less the
+        // header border). Fixed layout keeps nowrap content truncating; the
+        // band is not positioned, so the resize handle still spans the th.
         <div
           data-slot="data-grid-table-head-cell-band"
           className={cn(
@@ -1162,6 +1269,8 @@ const renderDataGridTableHeadRowCellView = <TData extends object>({
           data-slot="data-grid-table-head-group-rule"
           className={cn(
             'pointer-events-none absolute h-px bg-border',
+            // On the cell's last pixel row: over the transparent header
+            // border when there is one, as the border-b rule paints.
             props.tableLayout?.headerBorder ? '-bottom-px' : 'bottom-0',
             props.tableLayout?.dense ? 'inset-x-2' : 'inset-x-3'
           )}
@@ -1190,11 +1299,13 @@ const DataGridTableHeadRowCell = <TData extends object>({
 }: {
   children: ReactNode;
   header: Header<DataGridFeatures, TData, unknown>;
+  /** Headers this cell spans through meta.headerColSpan; they render none. */
   coveredHeaders?: Header<DataGridFeatures, TData, unknown>[];
   dndRef?: React.Ref<HTMLTableCellElement>;
   dndStyle?: CSSProperties;
 }) => {
   const { props, table } = useDataGrid<TData>();
+  // Pinned offsets and the span width are read from sizing state.
   useDataGridAtom(table.atoms.columnSizing);
 
   return renderDataGridTableHeadRowCellView<TData>({
@@ -1224,9 +1335,7 @@ const DATA_GRID_DEFAULT_COLUMN_RESIZE_MODE = 'onEnd' as const;
 const getDataGridColumnResizeMode = (
   layoutMode: 'onChange' | 'onEnd' | undefined,
   tableMode: 'onChange' | 'onEnd' | undefined
-) => {
-  return layoutMode ?? tableMode ?? DATA_GRID_DEFAULT_COLUMN_RESIZE_MODE;
-};
+) => layoutMode ?? tableMode ?? DATA_GRID_DEFAULT_COLUMN_RESIZE_MODE;
 
 const renderDataGridTableHeadRowCellResize = <TData extends object>({
   column,
@@ -1256,6 +1365,7 @@ const renderDataGridTableHeadRowCellResize = <TData extends object>({
     // of escalating it.
     <span
       data-slot="data-grid-table-resize-handle"
+      // Ploutizo: the keyboard can reach the handle and reset the width.
       role="separator"
       aria-orientation="vertical"
       aria-label={`Resize ${column.id} column`}
@@ -1273,6 +1383,9 @@ const renderDataGridTableHeadRowCellResize = <TData extends object>({
         'absolute top-0 z-10 flex h-full cursor-col-resize touch-none select-none',
         isPinned === 'end'
           ? cn(
+              // An end-pinned column grows from its START edge (its end is
+              // anchored), so the handle lives there, inside the sticky
+              // cell.
               'start-0 w-5 justify-start',
               props.tableLayout?.columnsPinnable
                 ? 'before:hidden'
@@ -1286,12 +1399,23 @@ const renderDataGridTableHeadRowCellResize = <TData extends object>({
                   // cell instead of straddling the boundary, where the next
                   // sticky cell would paint over it.
                   'end-0 w-5 justify-end',
+                  // With the pin affordance on, the pinned edge already draws
+                  // its own separator and a resize line would double it. But
+                  // pinning is also usable purely as an ordering lock, with no
+                  // affordance and no separator -- and there this line is the
+                  // only thing marking the edge, so hiding it left a resizable
+                  // column showing a resize cursor and no indicator at all.
                   props.tableLayout?.columnsPinnable
                     ? 'before:hidden'
                     : 'before:absolute before:inset-y-0 before:end-0 before:w-px before:bg-border'
                 )
               : cn(
                   '-end-2 w-5 justify-center',
+                  // With cell borders on, the th border-e already marks every
+                  // boundary and this always-on line would double it; the wide
+                  // hit area and resize cursor stay. end-2 cancels the
+                  // handle's -end-2 overhang, so the line paints on the
+                  // cell's last pixel column, where a th border-e paints.
                   props.tableLayout?.cellBorder || hidesLastCenterLine
                     ? 'before:hidden'
                     : 'before:absolute before:inset-y-0 before:end-2 before:w-px before:bg-border'
@@ -1304,7 +1428,11 @@ const renderDataGridTableHeadRowCellResize = <TData extends object>({
               : isPinned
                 ? 'opacity-100 before:block before:w-0.5 before:bg-primary'
                 : cn(
+                    // Positioned explicitly: under cellBorder the resting
+                    // line is hidden and unpositioned.
                     'opacity-100 before:absolute before:inset-y-0 before:block before:w-0.5 before:bg-primary',
+                    // A th border-e ends the padding box 1px inside the
+                    // cell edge, so the line moves out by that pixel.
                     props.tableLayout?.cellBorder && !hidesLastCenterLine
                       ? 'before:end-[calc(--spacing(2)-1px)]'
                       : 'before:end-2'
@@ -1320,11 +1448,14 @@ const DataGridTableHeadRowCellResize = <TData extends object>({
   header: Header<DataGridFeatures, TData, unknown>;
 }) => {
   const { props, table, autoSize } = useDataGrid<TData>();
+  // Re-renders as a drag starts and ends, for column.getIsResizing() below.
   useDataGridAtom(
     table.atoms.columnResizing,
     (resizing) => resizing?.isResizingColumn
   );
   const { column } = header;
+  // A group's handle sits on its edge leaf's boundary: the last leaf, or
+  // the first for an end-pinned group, which resizes from its start edge.
   const leafColumns = getDataGridHeaderLeafColumns(header);
   const isPinned = (leafColumns[0] ?? column).getIsPinned();
   const edgeColumn =
@@ -1335,6 +1466,11 @@ const DataGridTableHeadRowCellResize = <TData extends object>({
     table,
     edgeColumn.id
   ).isLast;
+  // Under columnsPinnable the first end-pinned cell draws the seam's
+  // separator, so the last center column drops its own line, as the last
+  // visible column and cellBorder grids already do. Not a th selector: the
+  // cells between the groups vary by renderer, and a hide set outside this
+  // cn() would also kill the onChange resize line.
   const hidesLastCenterLine =
     props.tableLayout?.columnsPinnable &&
     edgeColumn.getIsLastColumn('center') &&
@@ -1346,6 +1482,8 @@ const DataGridTableHeadRowCellResize = <TData extends object>({
     ) === 'onEnd';
   const stopResizeSessionRef = useRef<(() => void) | undefined>(undefined);
 
+  // End a live drag if the handle unmounts mid-resize so document listeners
+  // and the app-wide col-resize cursor don't outlive the grid.
   useEffect(() => {
     return () => {
       stopResizeSessionRef.current?.();
@@ -1354,6 +1492,8 @@ const DataGridTableHeadRowCellResize = <TData extends object>({
   }, []);
 
   const handleMouseDown = (event: ReactMouseEvent<HTMLElement>) => {
+    // Only the primary button starts a resize; guard before preventDefault so
+    // right-click still opens the context menu.
     if (event.button !== 0) return;
 
     event.preventDefault();
@@ -1403,12 +1543,16 @@ const DataGridTableResizeIndicator = ({
   const { props, table } = useDataGrid();
   const indicatorRef = useRef<HTMLDivElement | null>(null);
   const indicatorHeadRef = useRef<HTMLDivElement | null>(null);
+  // Header height is stable for the duration of a drag; caching it per
+  // session avoids a forced layout (querySelector + getBoundingClientRect)
+  // on every mousemove.
   const headerHeightCacheRef = useRef<{
     key: string | false;
     value: number;
   }>({ key: false, value: 0 });
   const columnResizing =
     useDataGridAtom(table.atoms.columnResizing) ?? table.state.columnResizing;
+  // Absent with a bundle that leaves out columnResizingFeature.
   const resizingColumnId = columnResizing?.isResizingColumn;
   const resizeMode = getDataGridColumnResizeMode(
     props.tableLayout?.columnsResizeMode,
@@ -1420,6 +1564,10 @@ const DataGridTableResizeIndicator = ({
     resizingColumnId
   );
 
+  // Positioning happens imperatively after each drag-frame render: layout
+  // reads (viewport rect, thead height) and ref access belong outside render,
+  // and writing styles directly avoids holding the viewport node in React
+  // state, which would cost every grid a second render pass at mount.
   useLayoutEffect(() => {
     const indicator = indicatorRef.current;
     const indicatorHead = indicatorHeadRef.current;
@@ -1437,6 +1585,10 @@ const DataGridTableResizeIndicator = ({
 
     if (!resizingHeader) return;
 
+    // deltaOffset is a logical delta (already direction-adjusted); translate
+    // by the physical pointer movement so the indicator follows the cursor
+    // instead of mirroring it. End-pinned columns resize mirrored (see the
+    // session), so the multiplier matches theirs.
     const directionMultiplier =
       (table.options.columnResizeDirection === 'rtl') !==
       (resizingHeader.column.getIsPinned() === 'end')
@@ -1449,6 +1601,8 @@ const DataGridTableResizeIndicator = ({
       viewportElement ??
       indicator.closest<HTMLElement>('[data-slot="data-grid-table-viewport"]');
 
+    // A 0 is never cached: it means the thead was not measurable yet, and
+    // caching it pinned the head at its 6px floor for the whole drag.
     if (
       headerHeightCacheRef.current.key !== resizingColumnId ||
       headerHeightCacheRef.current.value <= 0
@@ -1518,15 +1672,13 @@ const DataGridTableResizeIndicator = ({
   );
 };
 
-const DataGridTableRowSpacer = () => {
-  return (
-    <tbody
-      aria-hidden="true"
-      className="h-2"
-      data-slot="data-grid-table-body-spacer"
-    ></tbody>
-  );
-};
+const DataGridTableRowSpacer = () => (
+  <tbody
+    aria-hidden="true"
+    className="h-2"
+    data-slot="data-grid-table-body-spacer"
+  ></tbody>
+);
 
 const DataGridTableBody = ({ children }: { children: ReactNode }) => {
   const { props } = useDataGrid();
@@ -1551,6 +1703,9 @@ const DataGridTableFoot = ({ children }: { children: ReactNode }) => {
     <tfoot
       data-slot="data-grid-table-foot"
       className={cn(
+        // The rule between the body and the footer. It used to be drawn by the
+        // last body row through an ancestor :has(), which made every style
+        // invalidation re-match the whole grid.
         props.tableLayout?.rowBorder && '[&>tr:first-child>td]:border-t',
         props.tableClassNames?.footer
       )}
@@ -1572,6 +1727,10 @@ const DataGridTableFootRow = ({ children }: { children: ReactNode }) => {
           'bg-muted/40 dark:bg-[color:var(--data-grid-surface,var(--data-grid-card-surface,var(--background)))]',
         props.tableLayout?.rowBorder && footRowBottomBorderClasses,
         props.tableLayout?.cellBorder && '*:last:border-e-0',
+        // The fill foot cell is the :last child, so the rule above only
+        // strips the filler; the real last cell needs the same treatment or
+        // its border floats into the strip while thead and tbody suppress
+        // theirs. Same pin-affordance gate as the cell-level suppressors.
         props.tableLayout?.cellBorder &&
           props.tableLayout?.columnsResizable &&
           (props.tableLayout?.columnsPinnable ||
@@ -1620,7 +1779,7 @@ const DataGridTableBodyRowSkeleton = ({
 }: {
   children: ReactNode;
 }) => {
-  const { table, props } = useDataGrid();
+  const { props } = useDataGrid();
 
   return (
     <tr
@@ -1666,7 +1825,7 @@ const renderDataGridTableBodyRowSkeletonCell = <TData extends object>({
       style={{
         ...(props.tableLayout?.columnsPinnable &&
           column.getCanPin() &&
-          getPinningStyles(column)),
+          getPinningStyles(column, props.tableLayout)),
         ...(props.tableLayout?.columnsResizable && {
           width: `calc(var(--col-${column.id}-size) * 1px)`,
         }),
@@ -1681,6 +1840,8 @@ const renderDataGridTableBodyRowSkeletonCell = <TData extends object>({
         props.tableLayout?.cellBorder && 'border-e',
         props.tableLayout?.cellBorder &&
           props.tableLayout?.columnsResizable &&
+          // With end-pinned columns but no pin affordance, the pinned edge
+          // draws no separator of its own; keep the border then.
           (props.tableLayout?.columnsPinnable ||
             !hasDataGridTableRightPinnedColumns(table)) &&
           !column.getIsPinned() &&
@@ -1708,12 +1869,12 @@ const DataGridTableBodyRowSkeletonCell = <TData extends object>({
   children: ReactNode;
   column: Column<DataGridFeatures, TData, unknown>;
 }) => {
-  const { props, table } = useDataGrid();
+  const { props, table } = useDataGrid<TData>();
   return renderDataGridTableBodyRowSkeletonCell<TData>({
     children,
     column,
     props,
-    table: table as DataGridTableInstance<TData>,
+    table,
   });
 };
 
@@ -1726,8 +1887,7 @@ const renderDataGridTableBodyRow = <TData extends object>({
   dndStyle,
   dndDragging,
   dataIndex,
-  props,
-  table,
+  context,
 }: {
   children: ReactNode;
   row: Row<DataGridFeatures, TData>;
@@ -1737,9 +1897,9 @@ const renderDataGridTableBodyRow = <TData extends object>({
   dndStyle?: CSSProperties;
   dndDragging?: boolean;
   dataIndex?: number;
-  props: DataGridLayoutProps<TData>;
-  table: DataGridTableInstance<TData>;
+  context: DataGridContextProps<TData>;
 }) => {
+  const { props, table } = context;
   const isRowPinned = row.getIsPinned();
   const rowStatus = props.getRowStatus?.(row.original);
 
@@ -1768,26 +1928,41 @@ const renderDataGridTableBodyRow = <TData extends object>({
       // style write (the scroll area rewrites its own each scroll) restyle all
       // the cells below it, measured at 24 fps instead of 120 on 1,000 rows.
       data-dragging={dndDragging || undefined}
+      // 1-based after the header row; row.index is the position in the data,
+      // so the announced index stays absolute across pagination.
       aria-rowindex={
         props.tableLayout?.cellSelection ? row.index + 2 : undefined
       }
       onClick={(event) => {
         if (isDataGridPortalEvent(event)) return;
-        props.onRowClick?.(row.original);
+        // Through the getter, as in DataGridTableAddRow.
+        context.props.onRowClick?.(row.original);
       }}
+      // Ploutizo: a clickable row opens from the keyboard too.
       onKeyDown={(event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
         if (event.target !== event.currentTarget) return;
-        if (!props.onRowClick) return;
+        if (!context.props.onRowClick) return;
         event.preventDefault();
-        props.onRowClick(row.original);
+        context.props.onRowClick(row.original);
       }}
       tabIndex={props.onRowClick ? 0 : undefined}
       className={cn(
         'hover:bg-muted/40 data-[state=selected]:bg-muted/50',
+        /* With the pin affordance on, pinned cells hide scrolled content
+           behind an OPAQUE background, which also hides the row's translucent
+           hover and selected tints; they get the same tints premixed over the
+           background instead, the row-status treatment. Pinning used only as
+           an ordering lock leaves cells transparent, so the premix would paint
+           a second, different hover colour: gate it on the same flag. */
         props.tableLayout?.columnsPinnable &&
           'hover:[&>td[data-pinned]]:bg-[color-mix(in_oklab,var(--muted)_40%,var(--data-grid-surface,var(--data-grid-card-surface,var(--background))))] data-[state=selected]:[&>td[data-pinned]]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--data-grid-surface,var(--data-grid-card-surface,var(--background))))]',
         props.onRowClick && 'cursor-pointer',
+        // Optional CRUD indications, active only when getRowStatus is
+        // wired; the warning-muted defaults yield to tableClassNames
+        // overrides per status. Pinned cells must stay OPAQUE (they hide
+        // scrolled content), so they get the same tint pre-mixed over the
+        // background instead of inheriting the translucent row fill.
         props.getRowStatus &&
           'data-[row-status=deleted]:bg-destructive/5 data-[row-status=deleted]:opacity-60 data-[row-status=dirty]:bg-amber-500/5 data-[row-status=new]:bg-green-500/5 data-[row-status=deleted]:[&_td]:line-through',
         props.getRowStatus &&
@@ -1815,6 +1990,8 @@ const renderDataGridTableBodyRow = <TData extends object>({
           'bg-muted/30 hover:bg-muted/50',
         pinnedBoundary === 'top' &&
           '[&>td]:shadow-[0_2px_0_rgba(0,0,0,0.03)] dark:[&>td]:shadow-[0_2px_0_rgba(255,255,255,0.06)]',
+        // A bottom-pinned row borders scrolled content along its TOP edge,
+        // so its separator shadow casts upward.
         pinnedBoundary === 'bottom' &&
           '[&>td]:shadow-[0_-2px_0_rgba(0,0,0,0.03)] dark:[&>td]:shadow-[0_-2px_0_rgba(255,255,255,0.06)]',
         props.tableLayout?.rowsPinnable &&
@@ -1847,8 +2024,7 @@ const DataGridTableBodyRow = <TData extends object>({
   dndDragging?: boolean;
   dataIndex?: number;
 }) => {
-  const context = useDataGrid();
-  const { props, table } = context;
+  const context = useDataGrid<TData>();
   return renderDataGridTableBodyRow<TData>({
     children,
     row,
@@ -1858,8 +2034,7 @@ const DataGridTableBodyRow = <TData extends object>({
     dndStyle,
     dndDragging,
     dataIndex,
-    props,
-    table: table as DataGridTableInstance<TData>,
+    context,
   });
 };
 
@@ -1874,6 +2049,9 @@ const DataGridTableBodyRowExpandded = <TData extends object>({
     .find((column) => column.columnDef.meta?.expandedContent)?.columnDef
     .meta?.expandedContent;
 
+  // Tree and grouped rows share row.getIsExpanded() with detail expansion.
+  // Without a detail column there is nothing to render, and an empty <tr>
+  // would break striping parity, rowBorder, and virtual row measurement.
   if (!expandedContent) return null;
 
   const bodyRowBottomBorderClasses = '[&:not(:last-child)>td]:border-b';
@@ -1901,16 +2079,11 @@ const DataGridTableBodyRowExpandded = <TData extends object>({
  * toggle, and `data-cell-interactive` - the documented opt-out for custom
  * widgets built from elements the tag list cannot know about.
  */
-const isDataGridCellInteractiveTarget = (
-  target: EventTarget | null
-): boolean => {
-  return (
-    target instanceof Element &&
-    target.closest(
-      'button, a, input, select, textarea, [contenteditable], [role="checkbox"], [data-cell-interactive], [data-slot="data-grid-table-row-expand"], [data-slot="data-grid-cell-fill-handle"]'
-    ) != null
-  );
-};
+const isDataGridCellInteractiveTarget = (target: EventTarget | null): boolean =>
+  target instanceof Element &&
+  target.closest(
+    'button, a, input, select, textarea, [contenteditable], [role="checkbox"], [data-cell-interactive], [data-slot="data-grid-table-row-expand"], [data-slot="data-grid-cell-fill-handle"]'
+  ) != null;
 
 const DataGridTableBodyRowCell = <TData extends object>({
   children,
@@ -1923,6 +2096,7 @@ const DataGridTableBodyRowCell = <TData extends object>({
   cell: Cell<DataGridFeatures, TData, unknown>;
   dndRef?: React.Ref<HTMLTableCellElement>;
   dndStyle?: CSSProperties;
+  /** Center-column index under column virtualization; data-column-index. */
   columnIndex?: number;
 }) => {
   const { props, table, gridId } = useDataGrid();
@@ -1937,6 +2111,9 @@ const DataGridTableBodyRowCell = <TData extends object>({
     size: props.tableLayout?.dense ? 'dense' : 'default',
   });
 
+  // The atom check backs up the flag: consumers may hand the grid a leaner
+  // bundle without cellSelectionFeature, and the flag alone must not make the
+  // renderer call prototype APIs that were never assigned.
   const cellSelectionOn =
     !!props.tableLayout?.cellSelection && table.atoms.cellSelection != null;
   const rangeSelectionOn =
@@ -1947,6 +2124,9 @@ const DataGridTableBodyRowCell = <TData extends object>({
   ) => (
     <td
       ref={dndRef}
+      // The id is what the controller's aria-activedescendant points at, so
+      // a screen reader tracks the focused cell through the container-focus
+      // model.
       id={
         cellSelectionOn
           ? `${gridId}c-${toDataGridDomId(row.id)}-${toDataGridDomId(column.id)}`
@@ -1956,7 +2136,7 @@ const DataGridTableBodyRowCell = <TData extends object>({
       style={{
         ...(props.tableLayout?.columnsPinnable &&
           column.getCanPin() &&
-          getPinningStyles(column)),
+          getPinningStyles(column, props.tableLayout)),
         // Paint containment clips at the padding edge, which would erase
         // the ::before selection chrome on pinned cells.
         ...(cellSelectionOn ? { contain: undefined } : null),
@@ -1977,6 +2157,9 @@ const DataGridTableBodyRowCell = <TData extends object>({
           ? (event) => {
               if (event.button !== 0 || isDataGridPortalEvent(event)) return;
               if (isDataGridCellInteractiveTarget(event.target)) {
+                // A modifier click is a SELECTION gesture even on a control:
+                // Shift extends and Ctrl/Cmd adds, exactly as on a plain
+                // cell, so no column is unreachable for ranges.
                 if (
                   rangeSelectionOn &&
                   (event.shiftKey || event.metaKey || event.ctrlKey) &&
@@ -1986,6 +2169,11 @@ const DataGridTableBodyRowCell = <TData extends object>({
                   cell.getSelectionStartHandler()(event);
                   return;
                 }
+                // The press starts the range session exactly like a plain
+                // cell: the cell focuses, a drag extends from it, and a
+                // motionless press still ends in the control's own click
+                // (this is why drag releases are squelched upstream, in the
+                // controller, once a drag actually grew the range).
                 if (cell.getCanSelect()) {
                   if (rangeSelectionOn) {
                     cell.getSelectionStartHandler()(event);
@@ -1996,6 +2184,7 @@ const DataGridTableBodyRowCell = <TData extends object>({
                 return;
               }
               if (!rangeSelectionOn) {
+                // Single mode: every gesture collapses to the one cell.
                 if (cell.getCanSelect()) {
                   table.setFocusedCell(row.id, column.id);
                 }
@@ -2016,11 +2205,18 @@ const DataGridTableBodyRowCell = <TData extends object>({
       className={cn(
         'align-middle',
         bodyCellSpacing,
+        // The classic edited-cell corner mark, active only when
+        // getCellStatus is wired: amber for "dirty", destructive for
+        // "invalid".
         props.getCellStatus &&
           "data-[cell-status]:relative data-[cell-status]:after:absolute data-[cell-status]:after:end-0 data-[cell-status]:after:top-0 data-[cell-status]:after:size-0 data-[cell-status]:after:border-s-[5px] data-[cell-status]:after:border-t-[5px] data-[cell-status]:after:border-s-transparent data-[cell-status]:after:content-[''] data-[cell-status=dirty]:after:border-t-amber-500 data-[cell-status=invalid]:after:border-t-destructive",
         props.tableLayout?.cellBorder && 'border-e',
+        // Mirror of the head cell rule: no floating border against the
+        // resize filler strip.
         props.tableLayout?.cellBorder &&
           props.tableLayout?.columnsResizable &&
+          // With end-pinned columns but no pin affordance, the pinned edge
+          // draws no separator of its own; keep the border then.
           (props.tableLayout?.columnsPinnable ||
             !hasDataGridTableRightPinnedColumns(table)) &&
           !isPinned &&
@@ -2093,6 +2289,9 @@ const DataGridTableBodyRowCell = <TData extends object>({
 
   if (!cellSelectionOn) return renderTd(null);
 
+  // Per-cell subscription with a projecting selector: the atom writes once
+  // per cell crossed during a drag, and shallow-comparing this tuple limits
+  // the re-render to cells whose selection state actually changed.
   return (
     <Subscribe
       source={table.atoms.cellSelection}
@@ -2209,6 +2408,10 @@ const DataGridTableEmpty = () => {
     getDataGridTableOrderedVisibleColumns(table).length +
     (props.tableLayout?.columnsResizable ? 1 : 0);
 
+  // The cell spans the whole table, so on a table wider than its scroll
+  // viewport text-center lands off-screen. A sticky box sized to the
+  // viewport centres the message on what is visible. It is sized only
+  // while the table overflows, so it can never widen the table itself.
   const handleMessageRef = useCallback((node: HTMLDivElement | null) => {
     stopObserverRef.current?.();
     stopObserverRef.current = null;
@@ -2277,6 +2480,7 @@ const DataGridTableRowPin = <TData extends object>({
       type="button"
       aria-label={isPinned ? i18n.labels.unpinRow : i18n.labels.pinRow}
       onClick={(event) => {
+        // Pinning must not bubble into the row's onRowClick handler.
         event.stopPropagation();
 
         if (isPinned) {
@@ -2348,6 +2552,7 @@ const DataGridTableRowSelect = <TData extends object>({
             indeterminate={row.getIsSomeSelected() && !row.getIsSelected()}
             onCheckedChange={(value) => row.toggleSelected(!!value)}
             onClick={(event) => {
+              // Selection must not bubble into the row's onRowClick handler.
               event.stopPropagation();
             }}
             aria-label={i18n.labels.selectRow}
@@ -2375,12 +2580,14 @@ const DataGridTableRowSelectAll = () => {
           <Checkbox
             checked={isAllSelected}
             indeterminate={isSomeSelected && !isAllSelected}
-            disabled={isLoading || recordCount === 0}
-            onCheckedChange={(value) =>
-              table.toggleAllPageRowsSelected(!!value)
-            }
+            // Not `disabled` while loading: that takes the focus off it.
+            disabled={!isLoading && recordCount === 0}
+            aria-disabled={isLoading || undefined}
+            onCheckedChange={(value) => {
+              if (!isLoading) table.toggleAllPageRowsSelected(!!value);
+            }}
             aria-label={i18n.labels.selectAll}
-            className="align-[inherit]"
+            className="align-[inherit] aria-disabled:pointer-events-none aria-disabled:opacity-50"
           />
         );
       }}
@@ -2422,6 +2629,7 @@ const DataGridTableRowExpand = <TData extends object>({
             isExpanded ? i18n.labels.collapseRow : i18n.labels.expandRow
           }
           onClick={(event) => {
+            // Expansion must not bubble into the row's onRowClick handler.
             event.stopPropagation();
             row.toggleExpanded();
           }}
@@ -2449,6 +2657,8 @@ const DataGridTableRowExpand = <TData extends object>({
           )}
         </button>
       ) : (
+        // Leaf spacer: compact by design so leaf content sits near the
+        // parent label instead of a full toggle width deeper.
         <span aria-hidden="true" className="w-2 shrink-0" />
       )}
     </span>
@@ -2554,6 +2764,14 @@ const DataGridTableBodyRows = <TData extends object>({
   );
 };
 
+/**
+ * Memoized body rows: skip re-renders during active column resize.
+ * Column widths update via CSS variables on the <table> element,
+ * so the browser handles width changes without React re-renders.
+ * A cell-selection drag gets the same treatment: the root re-renders once per
+ * cell crossed, but painting goes through each cell's own Subscribe, so row
+ * reconciliation during the drag is pure waste.
+ */
 const MemoizedDataGridTableBodyRows = memo(
   DataGridTableBodyRows,
   (_prev, next) =>
@@ -2561,8 +2779,8 @@ const MemoizedDataGridTableBodyRows = memo(
     next.table._isSelectingCells === true
 ) as typeof DataGridTableBodyRows;
 
-const DataGridTableHeader = () => {
-  const { table, props } = useDataGrid();
+const DataGridTableHeader = <TData extends object>() => {
+  const { table, props } = useDataGrid<TData>();
   const mergedHeaderGroups = getDataGridTableMergedHeaderGroups(table);
   const hasRightPinnedColumns = hasDataGridTableRightPinnedColumns(table);
 
@@ -2571,6 +2789,8 @@ const DataGridTableHeader = () => {
       <DataGridTableBase>
         <DataGridTableHead>
           {mergedHeaderGroups.map((headerGroup, rowIndex) => {
+            // The fill strip is one cell spanning every head row, so only
+            // the first row renders it.
             const fillHeadCell =
               props.tableLayout?.columnsResizable && rowIndex === 0 ? (
                 <DataGridTableFillHeadCell
@@ -2619,14 +2839,14 @@ const DataGridTableHeader = () => {
   );
 };
 
-const DataGridTable = ({
+const DataGridTable = <TData extends object>({
   footerContent,
   renderHeader = true,
 }: {
   footerContent?: ReactNode;
   renderHeader?: boolean;
 }) => {
-  const { table, props } = useDataGrid();
+  const { table, props } = useDataGrid<TData>();
   const mergedHeaderGroups = getDataGridTableMergedHeaderGroups(table);
   const hasRightPinnedColumns = hasDataGridTableRightPinnedColumns(table);
 
@@ -2636,6 +2856,8 @@ const DataGridTable = ({
         {renderHeader && (
           <DataGridTableHead>
             {mergedHeaderGroups.map((headerGroup, rowIndex) => {
+              // The fill strip is one cell spanning every head row, so only
+              // the first row renders it.
               const fillHeadCell =
                 props.tableLayout?.columnsResizable && rowIndex === 0 ? (
                   <DataGridTableFillHeadCell
@@ -2735,5 +2957,3 @@ export {
   DataGridTableRowSpacer,
   DataGridTableViewport,
 };
-
-export type { DataGridTablePinnedBoundary } from '@/components/reui/data-grid/data-grid-table-layout';
