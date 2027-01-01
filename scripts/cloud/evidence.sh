@@ -16,6 +16,8 @@ elif [ -f "$data" ]; then
 fi
 compgen -G "$dir/*.spec.ts" >/dev/null ||
   { echo "Write a test in $dir first. apps/web/AGENTS.md says how."; exit 1; }
+command -v ffmpeg >/dev/null ||
+  { echo "ffmpeg is missing. The cloud image normally has it: apt-get install -y ffmpeg"; exit 1; }
 rm -rf "$dir"/{after,results}
 
 if [ "$EVIDENCE" = compare ]; then

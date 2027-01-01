@@ -465,6 +465,7 @@ describe('GET /transactions — date range operators', () => {
 
 describe('GET /transactions — ties', () => {
   const orgId = `org_txn_ties_${crypto.randomUUID()}`;
+  const prefix = crypto.randomUUID().slice(0, -1);
   const tiesApp = createRouteTestApp((testApp) => {
     testApp.route('/transactions', transactionsRouter);
   }, orgId);
@@ -476,14 +477,22 @@ describe('GET /transactions — ties', () => {
       .values({ orgId, name: 'Chequing', type: 'chequing' })
       .returning({ id: accounts.id });
     // Stored out of order, so the order they were added in can't pass for it.
+    // Ids 1 to 3 were added at the same moment, as an import does.
     await systemDb.insert(transactions).values(
-      [3, 1, 5, 2, 4].map((minute) => ({
+      [
+        { id: 2, minute: 1 },
+        { id: 5, minute: 2 },
+        { id: 1, minute: 1 },
+        { id: 4, minute: 3 },
+        { id: 3, minute: 1 },
+      ].map(({ id, minute }) => ({
+        id: `${prefix}${id}`,
         orgId,
         type: 'expense' as const,
         accountId: account.id,
         amount: 100,
         date: '2026-03-01',
-        description: `Added at ${minute}`,
+        description: `Row ${id}`,
         createdAt: new Date(Date.UTC(2026, 2, 1, 0, minute)),
       }))
     );
@@ -502,6 +511,6 @@ describe('GET /transactions — ties', () => {
       const { data } = transactionListResponseSchema.parse(await res.json());
       seen.push(...data.map((row) => row.description));
     }
-    expect(seen).toEqual([5, 4, 3, 2, 1].map((minute) => `Added at ${minute}`));
+    expect(seen).toEqual([4, 5, 3, 2, 1].map((id) => `Row ${id}`));
   });
 });
