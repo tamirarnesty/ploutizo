@@ -119,15 +119,17 @@ const UI_REPLACEMENTS = {
   td: 'TableCell',
 };
 
-const HTML_ROLE =
-  "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role']";
+const LIST_REPLACEMENT = 'GridPicker, Combobox or Select';
+
+const ROLE = "JSXAttribute[name.name='role']";
+const HTML_ROLE = `JSXOpeningElement[name.name=/^[a-z]/] > ${ROLE}`;
 
 const noRawControls = {
   meta: {
     type: 'problem',
     docs: {
       description:
-        'No raw controls, tables or hand-made dialogs; compose @ploutizo/ui',
+        'No raw controls, tables or hand-made dialogs and lists; compose @ploutizo/ui',
     },
     schema: [],
   },
@@ -149,6 +151,11 @@ const noRawControls = {
         report(node, `role="${node.value}"`, UI_REPLACEMENTS.dialog),
       [`${HTML_ROLE} TemplateElement[value.raw=/^(alert)?dialog$/]`]: (node) =>
         report(node, `role="${node.value.raw}"`, UI_REPLACEMENTS.dialog),
+      // Components too: a Button with role="option" is still a hand-made list.
+      [`${ROLE} Literal[value=/^(listbox|option)$/]`]: (node) =>
+        report(node, `role="${node.value}"`, LIST_REPLACEMENT),
+      [`${ROLE} TemplateElement[value.raw=/^(listbox|option)$/]`]: (node) =>
+        report(node, `role="${node.value.raw}"`, LIST_REPLACEMENT),
     };
   },
 };
