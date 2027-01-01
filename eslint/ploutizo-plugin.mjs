@@ -256,7 +256,8 @@ const noLinkAsButton = {
 
 const GROUP = "JSXElement[openingElement.name.name='InputGroup']";
 const ADDON = "JSXElement[openingElement.name.name='InputGroupAddon']";
-const POPUP = 'JSXElement[openingElement.name.name=/Content$/]';
+const POPUP =
+  'JSXElement[openingElement.name.name=/(Popover|Dialog|Sheet|Menu|Combobox|Select|Tooltip)Content$/]';
 // The group's own parts, or a primitive that draws one, such as ComboboxPrimitive.Input.
 const CONTROL =
   'JSXElement:matches([openingElement.name.name=/^InputGroup(Input|Textarea)$/], [openingElement.name.property.name=/^(Input|Textarea)$/])';
