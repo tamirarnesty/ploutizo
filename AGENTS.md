@@ -15,6 +15,7 @@ Read the guide for the area a task touches, before changing it:
 | [packages/ui/AGENTS.md](packages/ui/AGENTS.md) | Composing and customizing UI components, in the web app too |
 | [apps/api/AGENTS.md](apps/api/AGENTS.md) | Adding a data function |
 | [packages/db/AGENTS.md](packages/db/AGENTS.md) | Household foreign keys |
+| [eslint/AGENTS.md](eslint/AGENTS.md) | Adding a lint rule |
 | [GLOSSARY.md](GLOSSARY.md) | Shared domain vocabulary; [docs/agents/domain.md](docs/agents/domain.md) explains how to consume it |
 
 Issues are tracked in Linear. Dev servers, secrets, and test credentials: see `package.json` scripts, `lefthook.yml`, `.env.example` files, and the seed scripts.
