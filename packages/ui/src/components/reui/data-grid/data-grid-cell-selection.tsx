@@ -2492,6 +2492,19 @@ const measureDataGridCellEditorStyle = (
   };
 };
 
+// The caret belongs at the END of the value (the Excel F2 convention);
+// a textarea would otherwise open with it at position 0. Set on mount,
+// before autoFocus lands, so the stored selection is already right.
+// Ploutizo: outside the component. ReUI makes a new ref on each render, so
+// React runs it again and a row change moves the caret while someone types.
+const placeCaretAtEnd = (
+  element: HTMLInputElement | HTMLTextAreaElement | null
+) => {
+  if (!element) return;
+  const end = element.value.length;
+  element.setSelectionRange?.(end, end);
+};
+
 const DataGridCellEditorOverlay = ({
   viewport,
   session,
@@ -2520,17 +2533,6 @@ const DataGridCellEditorOverlay = ({
     measureDataGridCellEditorStyle(viewport, cellSelector)
   );
   const finishedRef = useRef(false);
-
-  // The caret belongs at the END of the value (the Excel F2 convention);
-  // a textarea would otherwise open with it at position 0. Set on mount,
-  // before autoFocus lands, so the stored selection is already right.
-  const placeCaretAtEnd = (
-    element: HTMLInputElement | HTMLTextAreaElement | null
-  ) => {
-    if (!element) return;
-    const end = element.value.length;
-    element.setSelectionRange?.(end, end);
-  };
 
   useEffect(() => {
     if (!style) onCancel();

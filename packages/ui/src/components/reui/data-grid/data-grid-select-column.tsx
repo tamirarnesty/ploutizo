@@ -7,11 +7,12 @@ import {
   DataGridTableRowSelectAll,
 } from '@/components/reui/data-grid/data-grid-table';
 
+// Ploutizo: no `pinned` option. ReUI's sets a `meta` field that nothing reads.
+// To pin the column, put `select` in the table's `columnPinning` state.
 export const createDataGridSelectColumn = <TData extends object>(options?: {
   size?: number;
-  pinned?: 'left' | 'right' | false;
 }): ColumnDef<DataGridFeatures, TData> => {
-  const { size = 32, pinned = false } = options ?? {};
+  const { size = 32 } = options ?? {};
   return {
     id: 'select',
     header: () => <DataGridTableRowSelectAll />,
@@ -23,7 +24,6 @@ export const createDataGridSelectColumn = <TData extends object>(options?: {
     meta: {
       headerClassName: '',
       cellClassName: '',
-      ...(pinned && { pinned }),
     },
   };
 };
