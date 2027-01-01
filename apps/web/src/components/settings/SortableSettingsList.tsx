@@ -3,8 +3,16 @@ import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { Text } from '@ploutizo/ui/components/text';
 import type { ReactNode } from 'react';
 
+export const SettingsListSkeleton = ({ className }: { className: string }) => (
+  <div className="flex flex-col gap-2">
+    {Array.from({ length: 5 }).map((_, i) => (
+      <Skeleton key={i} className={className} />
+    ))}
+  </div>
+);
+
 interface SortableSettingsListProps<T extends { id: string }> {
-  isLoading: boolean;
+  isLoading?: boolean;
   items: T[];
   emptyMessage: string;
   loadingSkeletonClassName?: string;
@@ -27,13 +35,7 @@ export const SortableSettingsList = <T extends { id: string }>({
   renderRow,
 }: SortableSettingsListProps<T>) => {
   if (isLoading) {
-    return (
-      <div className="flex flex-col gap-2">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <Skeleton key={i} className={loadingSkeletonClassName} />
-        ))}
-      </div>
-    );
+    return <SettingsListSkeleton className={loadingSkeletonClassName} />;
   }
 
   if (items.length === 0) {

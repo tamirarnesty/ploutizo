@@ -29,7 +29,7 @@ const noExecutor = {
 const queryBuilding = {
   allowTypeImports: true,
   message:
-    'Queries live in src/data/**. Add a data function there (docs/STANDARDS.md, "Adding a data function"); type imports are fine.',
+    'Queries live in src/data/**. Add a data function there (apps/api/AGENTS.md, "Adding a data function"); type imports are fine.',
 };
 const noSchema = [
   { name: '@ploutizo/db', ...queryBuilding },

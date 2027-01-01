@@ -6,11 +6,15 @@
 - Prefer established, well-maintained libraries; lean on dependencies already in the project before writing your own implementation or adding packages. Check a library's documentation and types before assuming it lacks a capability.
 - Make architectural decisions for the long term. Do not accept a stopgap meant to be replaced later.
 
-Domain guidance (read when a task touches the area):
+Read the guide for the area a task touches, before changing it:
 
-| Document | Purpose |
+| Guide | Covers |
 | --- | --- |
-| [docs/STANDARDS.md](docs/STANDARDS.md) | Normative rules: tenancy FKs, adding a data function, interface text, failures on a page, error messages, UI library composition |
+| [apps/web/AGENTS.md](apps/web/AGENTS.md) | Pages and areas, failures, error messages, interface text |
+| [apps/web/src/components/dashboard/AGENTS.md](apps/web/src/components/dashboard/AGENTS.md) | Charts |
+| [packages/ui/AGENTS.md](packages/ui/AGENTS.md) | Composing and customizing UI components, in the web app too |
+| [apps/api/AGENTS.md](apps/api/AGENTS.md) | Adding a data function |
+| [packages/db/AGENTS.md](packages/db/AGENTS.md) | Household foreign keys |
 | [GLOSSARY.md](GLOSSARY.md) | Shared domain vocabulary; [docs/agents/domain.md](docs/agents/domain.md) explains how to consume it |
 
 Issues are tracked in Linear. Dev servers, secrets, and test credentials: see `package.json` scripts, `lefthook.yml`, `.env.example` files, and the seed scripts.
@@ -24,6 +28,11 @@ docker run --rm -d -p 5432:5432 -e POSTGRES_USER=ploutizo -e POSTGRES_PASSWORD=p
 ```
 
 Browser checks run against the app already up on :3000, seeded: `pnpm --filter web test:e2e` on the production build (nothing moves while a page loads) and `pnpm --filter web test:e2e:hydration` on the development build.
+
+## Testing
+
+Tests exist to stop features from regressing. Enforce a convention with types,
+lint or a checker script, not a test, and don't test what a lint rule reports.
 
 ## Before commit/push
 
