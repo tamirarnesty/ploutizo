@@ -96,9 +96,6 @@ export const CurrencyInput = ({
 
   return (
     <InputGroup className={className}>
-      <InputGroupAddon align="inline-start">
-        <InputGroupText>{currencySymbol}</InputGroupText>
-      </InputGroupAddon>
       <InputGroupInput
         {...inputProps}
         type="text"
@@ -111,6 +108,9 @@ export const CurrencyInput = ({
         onFocus={handleFocus}
         onBlur={handleBlur}
       />
+      <InputGroupAddon align="inline-start">
+        <InputGroupText>{currencySymbol}</InputGroupText>
+      </InputGroupAddon>
     </InputGroup>
   );
 };

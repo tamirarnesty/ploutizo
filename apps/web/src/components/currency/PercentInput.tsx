@@ -87,7 +87,6 @@ export const PercentInput = ({
 
   return (
     <InputGroup className={className}>
-      <InputGroupAddon align="inline-start">%</InputGroupAddon>
       <InputGroupInput
         {...inputProps}
         type="text"
@@ -100,6 +99,7 @@ export const PercentInput = ({
         onFocus={handleFocus}
         onBlur={handleBlur}
       />
+      <InputGroupAddon align="inline-start">%</InputGroupAddon>
     </InputGroup>
   );
 };

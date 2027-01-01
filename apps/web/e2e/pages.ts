@@ -41,7 +41,7 @@ export const openPage = async (
   ).toHaveCount(0);
   await clerk.loaded({ page });
   await expect(page, 'the page redirected').toHaveURL(
-    (url) => url.pathname === path
+    (url) => url.pathname === new URL(path, url).pathname
   );
   // Late data, fonts and lazy chunks can still arrive once the page looks ready.
   await page.waitForTimeout(1000);

@@ -47,6 +47,7 @@ export default [
       'ploutizo/no-raw-controls': 'error',
       'ploutizo/no-inline-colours': 'error',
       'ploutizo/no-link-as-button': 'error',
+      'ploutizo/input-group-structure': 'error',
       'no-restricted-globals': [
         'error',
         {
