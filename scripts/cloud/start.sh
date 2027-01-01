@@ -1,6 +1,7 @@
 #!/bin/bash
 # start.sh [dev|prod|evidence]: starts or restarts the API (:8080) and web (:3000).
-# evidence is prod on a database of its own, new each time, so every run shows the same data.
+# evidence is prod on a database of its own, new each time: seeded, or filled from a dump given
+# as the second argument.
 # Starts the system Postgres unless one already answers on localhost.
 # Migrates the database and seeds it when empty. Logs: /tmp/ploutizo-{api,web,seed}.log
 set -e
@@ -45,6 +46,9 @@ if [ "$database" = ploutizo_evidence ]; then
     -c "set client_min_messages = warning" \
     -c "drop database if exists $database with (force)" \
     -c "create database $database"
+  if [ -n "$2" ]; then
+    psql "$DATABASE_URL" -qv ON_ERROR_STOP=1 -f "$2" >/dev/null
+  fi
 fi
 pnpm db:migrate
 

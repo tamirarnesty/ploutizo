@@ -462,3 +462,46 @@ describe('GET /transactions — date range operators', () => {
     expect(descriptions(page)).toEqual(['Feb 10', 'Jan 1']);
   });
 });
+
+describe('GET /transactions — ties', () => {
+  const orgId = `org_txn_ties_${crypto.randomUUID()}`;
+  const tiesApp = createRouteTestApp((testApp) => {
+    testApp.route('/transactions', transactionsRouter);
+  }, orgId);
+
+  beforeAll(async () => {
+    await systemDb.insert(orgs).values({ id: orgId, name: 'Txn ties' });
+    const [account] = await systemDb
+      .insert(accounts)
+      .values({ orgId, name: 'Chequing', type: 'chequing' })
+      .returning({ id: accounts.id });
+    // Stored out of order, so the order they were added in can't pass for it.
+    await systemDb.insert(transactions).values(
+      [3, 1, 5, 2, 4].map((minute) => ({
+        orgId,
+        type: 'expense' as const,
+        accountId: account.id,
+        amount: 100,
+        date: '2026-03-01',
+        description: `Added at ${minute}`,
+        createdAt: new Date(Date.UTC(2026, 2, 1, 0, minute)),
+      }))
+    );
+  });
+
+  afterAll(async () => {
+    await systemDb.delete(transactions).where(eq(transactions.orgId, orgId));
+    await systemDb.delete(accounts).where(eq(accounts.orgId, orgId));
+    await systemDb.delete(orgs).where(eq(orgs.id, orgId));
+  });
+
+  it('pages through one day newest first, with no row repeated or skipped', async () => {
+    const seen: string[] = [];
+    for (const page of [1, 2, 3]) {
+      const res = await tiesApp.request(`/transactions?limit=2&page=${page}`);
+      const { data } = transactionListResponseSchema.parse(await res.json());
+      seen.push(...data.map((row) => row.description));
+    }
+    expect(seen).toEqual([5, 4, 3, 2, 1].map((minute) => `Added at ${minute}`));
+  });
+});

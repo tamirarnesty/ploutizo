@@ -1,12 +1,15 @@
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { defineConfig } from '@playwright/test';
 import { DESKTOP, PHONE } from './e2e/viewports';
 import base from './playwright.config';
 
-// Run by scripts/cloud/evidence.sh. Everything here is ignored by git.
+// Run by scripts/cloud/evidence.sh, which sets EVIDENCE:
+// - before: save the old code's pictures
+// - compare: compare with them
+// - after: save pictures, with nothing to compare
+const mode = process.env.EVIDENCE;
+// Git ignores the folder.
 const DIR = join(import.meta.dirname, 'evidence');
-const recordBefore = process.env.EVIDENCE === 'before';
-const compare = !recordBefore && existsSync(join(DIR, 'before'));
 
 const recorded = (viewport: typeof PHONE) => ({
   viewport,
@@ -19,27 +22,26 @@ const recorded = (viewport: typeof PHONE) => ({
   },
 });
 
-export default {
+export default defineConfig({
+  // Spread, because passing it as an argument would add its projects too.
   ...base,
   testDir: DIR,
   outputDir: join(DIR, 'results'),
-  // Compared with the old code's pictures when there are any. Otherwise saved.
   snapshotPathTemplate: join(
     DIR,
-    recordBefore || compare ? 'before' : 'after',
-    '{projectName}/{arg}{ext}'
+    mode === 'after' ? 'after' : 'before',
+    '{projectName}/{testFileName}/{testName}/{arg}{ext}'
   ),
-  updateSnapshots: compare ? ('none' as const) : ('all' as const),
+  // "missing" still takes a picture of a screen the old code didn't have.
+  updateSnapshots: mode === 'compare' ? 'missing' : 'all',
   // Any visible difference counts, including a slight change of colour.
-  expect: {
-    toHaveScreenshot: { scale: 'device' as const, threshold: 0 },
-  },
+  expect: { toHaveScreenshot: { scale: 'device', threshold: 0 } },
   // One at a time and in this order: the tests share one household, so what the
   // phone run adds is there in the desktop run, in every run.
   workers: 1,
   fullyParallel: false,
   reporter: 'list',
-  use: { ...base.use, screenshot: 'off' as const },
+  use: { ...base.use, screenshot: 'off' },
   projects: [
     {
       name: 'phone',
@@ -47,4 +49,4 @@ export default {
     },
     { name: 'desktop', use: recorded(DESKTOP) },
   ],
-};
+});
