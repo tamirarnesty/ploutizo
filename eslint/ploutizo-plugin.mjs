@@ -254,10 +254,16 @@ const noLinkAsButton = {
   },
 };
 
-const PLAIN_CONTROL = /^(Input|Textarea)$/;
-const CONTROL = /(input|textarea)$/i;
-// Another group checks itself, and an addon or a popup holds its own controls.
-const SEPARATE_TREE = /^InputGroup$|Content$/;
+const GROUP = "JSXElement[openingElement.name.name='InputGroup']";
+const ADDON = "JSXElement[openingElement.name.name='InputGroupAddon']";
+const POPUP = 'JSXElement[openingElement.name.name=/Content$/]';
+// The group's own parts, or a primitive that draws one, such as ComboboxPrimitive.Input.
+const CONTROL =
+  'JSXElement:matches([openingElement.name.name=/^InputGroup(Input|Textarea)$/], [openingElement.name.property.name=/^(Input|Textarea)$/])';
+const PLAIN_CONTROL = 'JSXOpeningElement[name.name=/^(Input|Textarea)$/]';
+// Siblings cover `{cond && <InputGroupAddon />}` and fragments. One that holds a control too is checked inside.
+const ADDON_SIBLING = `:matches(${ADDON}, :has(${ADDON}):not(:has(${CONTROL})))`;
+const CONTROL_SIBLING = `:matches(${CONTROL}, :has(${CONTROL})):not(${ADDON})`;
 
 const inputGroupStructure = {
   meta: {
@@ -269,61 +275,20 @@ const inputGroupStructure = {
     schema: [],
   },
   create(context) {
-    const { visitorKeys } = context.sourceCode;
     return {
-      "JSXElement[openingElement.name.name='InputGroup']"(group) {
-        const misplaced = new Set();
-
-        // Walks in DOM order and returns the addons that come before the next node.
-        const visitAll = (nodes, addons) =>
-          nodes.reduce((seen, node) => visit(node, seen), addons);
-        const visitChildren = (node, addons) =>
-          visitAll(
-            visitorKeys[node.type].flatMap((key) => node[key] ?? []),
-            addons
-          );
-        const visit = (node, addons) => {
-          switch (node.type) {
-            case 'JSXElement':
-              return visitElement(node, addons);
-            case 'ConditionalExpression':
-              // Only one branch is ever drawn, so neither comes before the other.
-              return [
-                ...new Set([
-                  ...visit(node.consequent, addons),
-                  ...visit(node.alternate, addons),
-                ]),
-              ];
-            case 'BlockStatement':
-              return addons;
-            default:
-              return visitChildren(node, addons);
-          }
-        };
-        const visitElement = (node, addons) => {
-          const { name, attributes } = node.openingElement;
-          const part = name.property?.name ?? name.name;
-          if (part === 'InputGroupAddon') return [...addons, node];
-          if (SEPARATE_TREE.test(part)) return addons;
-          if (CONTROL.test(part)) addons.forEach((a) => misplaced.add(a));
-          if (PLAIN_CONTROL.test(name.name)) {
-            context.report({
-              node: node.openingElement,
-              message: `Plain <${part}> inside InputGroup draws a second border and focus ring. Use InputGroup${part} from @ploutizo/ui/components/input-group.`,
-            });
-          }
-          const render = attributes.filter((a) => a.name?.name === 'render');
-          return visitAll([...render, ...node.children], addons);
-        };
-
-        visitAll(group.children, []);
-        for (const addon of misplaced) {
-          context.report({
-            node: addon.openingElement,
-            message:
-              'InputGroupAddon before the control breaks focus order. Put it after InputGroupInput or InputGroupTextarea, and set its visual side with align ("inline-start", "inline-end", "block-start" or "block-end").',
-          });
-        }
+      // A popup opened from the group is drawn outside it, so its inputs are plain.
+      [`${GROUP} ${PLAIN_CONTROL}:not(${GROUP} ${POPUP} *)`](node) {
+        context.report({
+          node,
+          message: `Plain <${node.name.name}> inside InputGroup draws a second border and focus ring. Use InputGroup${node.name.name} from @ploutizo/ui/components/input-group.`,
+        });
+      },
+      [`${GROUP} ${ADDON_SIBLING} ~ ${CONTROL_SIBLING}`](node) {
+        context.report({
+          node,
+          message:
+            'InputGroupAddon before the control breaks focus order. Put InputGroupInput or InputGroupTextarea first, and set the visual side with align on the addon ("inline-start", "inline-end", "block-start" or "block-end").',
+        });
       },
     };
   },
