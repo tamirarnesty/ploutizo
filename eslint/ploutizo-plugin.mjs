@@ -261,9 +261,10 @@ const POPUP = 'JSXElement[openingElement.name.name=/Content$/]';
 const CONTROL =
   'JSXElement:matches([openingElement.name.name=/^InputGroup(Input|Textarea)$/], [openingElement.name.property.name=/^(Input|Textarea)$/])';
 const PLAIN_CONTROL = 'JSXOpeningElement[name.name=/^(Input|Textarea)$/]';
+const HAS_CONTROL = `:has(${CONTROL}:not(${POPUP} *))`;
 // Siblings cover `{cond && <InputGroupAddon />}` and fragments. One that holds a control too is checked inside.
-const ADDON_SIBLING = `:matches(${ADDON}, :has(${ADDON}):not(:has(${CONTROL})))`;
-const CONTROL_SIBLING = `:matches(${CONTROL}, :has(${CONTROL})):not(${ADDON})`;
+const ADDON_SIBLING = `:matches(${ADDON}, :has(${ADDON}):not(${HAS_CONTROL}))`;
+const CONTROL_SIBLING = `:matches(${CONTROL}, ${HAS_CONTROL}):not(${ADDON})`;
 
 const inputGroupStructure = {
   meta: {
@@ -283,7 +284,9 @@ const inputGroupStructure = {
           message: `Plain <${node.name.name}> inside InputGroup draws a second border and focus ring. Use InputGroup${node.name.name} from @ploutizo/ui/components/input-group.`,
         });
       },
-      [`${GROUP} ${ADDON_SIBLING} ~ ${CONTROL_SIBLING}`](node) {
+      [`:matches(JSXElement, JSXFragment) > ${ADDON_SIBLING} ~ ${CONTROL_SIBLING}`](
+        node
+      ) {
         context.report({
           node,
           message:
