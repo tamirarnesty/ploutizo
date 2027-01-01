@@ -42,3 +42,6 @@ Thumbs.db
 test-results/
 playwright-report/
 .auth/
+
+# pnpm evidence: throwaway tests, and the pictures and videos they make
+apps/web/evidence/

@@ -31,7 +31,15 @@ const testFiles = [
 ];
 
 export default [
-  { ignores: ['.output/**', 'dist/**', '.vinxi/**', '**/routeTree.gen.ts'] },
+  {
+    ignores: [
+      '.output/**',
+      'dist/**',
+      '.vinxi/**',
+      'evidence/**',
+      '**/routeTree.gen.ts',
+    ],
+  },
   ...tanstackConfig,
   arrowFunctions,
   reactDoctorRecommended,
@@ -71,10 +79,14 @@ export default [
       // Forbid file extensions on relative imports — use bare specifiers (e.g. './foo', not './foo.js')
       // Exception: TanStack Router auto-generates routeTree.gen — the .gen extension is intentional
       // Exception: TanStack Start server-only modules use the .server suffix
+      // Exception: config files, such as playwright.config, have it in their name
       'import/extensions': [
         'error',
         'never',
-        { ignorePackages: true, pattern: { gen: 'always', server: 'always' } },
+        {
+          ignorePackages: true,
+          pattern: { config: 'always', gen: 'always', server: 'always' },
+        },
       ],
       // Namespace imports hide which names a file uses: import the names. To
       // fake the API in a test, import `@/test/fakeApi`; to put a component

@@ -1,11 +1,19 @@
 #!/bin/bash
-# start.sh [dev|prod]: starts or restarts the API (:8080) and web (:3000).
+# start.sh [dev|prod|evidence]: starts or restarts the API (:8080) and web (:3000).
+# evidence is prod on a database of its own, new each time, so every run shows the same data.
 # Starts the system Postgres unless one already answers on localhost.
 # Migrates the database and seeds it when empty. Logs: /tmp/ploutizo-{api,web,seed}.log
 set -e
 cd "$(dirname "$0")/../.."
 export NODE_USE_ENV_PROXY=1 NODE_OPTIONS="--import $PWD/scripts/cloud/neon-local.mjs"
-export DATABASE_URL=postgresql://ploutizo:ploutizo@localhost:5432/ploutizo
+server=postgresql://ploutizo:ploutizo@localhost:5432
+mode=${1:-dev}
+database=ploutizo
+if [ "$mode" = evidence ]; then
+  mode=prod
+  database=ploutizo_evidence
+fi
+export DATABASE_URL=$server/$database
 
 run() {
   setsid "${@:2}" >"/tmp/ploutizo-$1.log" 2>&1 </dev/null &
@@ -24,7 +32,7 @@ for port in 8080 3000; do
     { echo "port $port is in use by something start.sh didn't start; stop it first"; exit 1; }
 done
 # The build needs no database, so it runs while the database is set up and seeded.
-if [ "$1" = prod ]; then
+if [ "$mode" = prod ]; then
   pnpm turbo build --filter=web >/tmp/ploutizo-build.log 2>&1 &
   build=$!
   # A failed migration or seed must not leave the build writing its output.
@@ -32,18 +40,24 @@ if [ "$1" = prod ]; then
 fi
 pg_isready -qh 127.0.0.1 || service postgresql start
 until pg_isready -qh 127.0.0.1; do sleep .3; done
+if [ "$database" = ploutizo_evidence ]; then
+  psql "$server/postgres" -qv ON_ERROR_STOP=1 \
+    -c "set client_min_messages = warning" \
+    -c "drop database if exists $database with (force)" \
+    -c "create database $database"
+fi
 pnpm db:migrate
 
 # The servers boot while the seed runs; it starts an API of its own.
 run api pnpm --filter api dev
-if [ "$1" != prod ]; then
+if [ "$mode" != prod ]; then
   run web pnpm --filter web dev
 fi
 if [ "$(psql "$DATABASE_URL" -tAc 'select count(*) from accounts')" = 0 ]; then
-  pnpm --filter api seed:cloud-environments >/tmp/ploutizo-seed.log 2>&1 ||
+  SEED_DATABASE_URL=$DATABASE_URL pnpm --filter api seed:cloud-environments >/tmp/ploutizo-seed.log 2>&1 ||
     { tail -20 /tmp/ploutizo-seed.log; exit 1; }
 fi
-if [ "$1" = prod ]; then
+if [ "$mode" = prod ]; then
   wait "$build" || { tail -40 /tmp/ploutizo-build.log; exit 1; }
   PORT=3000 run web node --env-file=apps/web/.env apps/web/.output/server/index.mjs
 fi

@@ -63,3 +63,27 @@ Write text the way it reads on screen, in JSX and in strings alike:
 - Use straight quotes and apostrophes (`"`, `'`), not curly ones.
 - In JSX, put a character that can't be typed there in a string: `{'<'}`.
 - Escape a character that can't be seen: `{'\u00A0'}`.
+
+## Showing a change working
+
+In a cloud session, `pnpm evidence` films a change in the running app, for the
+ticket. Use it for every visible change, before you ask for a merge.
+
+1. Write a Playwright test of the change in `evidence/`, such as
+   `evidence/add-category.spec.ts`. Git ignores the folder. `openPage` from
+   `../e2e/pages` opens a page signed in and waits until it has loaded. Take
+   each picture with `await expect.soft(page).toHaveScreenshot('form.png')`.
+2. If the screen existed before, take its pictures on the old code:
+   `git stash -u` (or `git switch --detach origin/main` once you have
+   committed), `pnpm evidence --before`, then go back to your branch.
+3. Run `pnpm evidence`. It starts the production build on new sample data, runs
+   the test at phone and then desktop size, and lists the files it made. With
+   pictures from step 2 it fails where a screen differs, and gives the before
+   (`-expected`), after (`-actual`) and difference (`-diff`) pictures.
+4. Look at the pictures yourself. Put them on the ticket, at both sizes, and add
+   the video when the change is something you press or something that moves.
+
+Both sizes use one household, so desktop also shows what the phone run added.
+The app stays up on the evidence data: `scripts/cloud/start.sh dev` returns to
+your own. The test is thrown away. Add a normal one in `e2e/` if the flow is
+worth guarding.

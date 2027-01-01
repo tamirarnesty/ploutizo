@@ -14,6 +14,7 @@
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "test:integration": "turbo test:integration",
+    "evidence": "scripts/cloud/evidence.sh",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "pnpm --filter @ploutizo/db --silent migrate",
     "db:push": "drizzle-kit push"

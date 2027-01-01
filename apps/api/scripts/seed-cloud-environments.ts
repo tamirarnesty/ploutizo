@@ -182,6 +182,11 @@ const loadCloudEnv = () => {
   for (const [key, value] of Object.entries(parsed)) {
     process.env[key] = value;
   }
+  // The file wins over a DATABASE_URL left in the shell, so another database
+  // has to be named on purpose.
+  if (process.env.SEED_DATABASE_URL) {
+    process.env.DATABASE_URL = process.env.SEED_DATABASE_URL;
+  }
   const missing = REQUIRED_ENV.filter((key) => !process.env[key]?.trim());
   if (missing.length > 0) {
     fail(
