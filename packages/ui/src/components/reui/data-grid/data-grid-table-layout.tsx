@@ -1,16 +1,41 @@
+// Ploutizo: part of ReUI's data-grid-table.tsx, in its own file because lint wants component
+// files to export only components.
 import { flexRender } from '@tanstack/react-table';
-import type { CSSProperties } from 'react';
 import type { Column, Header, Row } from '@tanstack/react-table';
-import type { DataGridTableInstance } from '@/components/reui/data-grid/data-grid';
 import type { DataGridFeatures } from '@/components/reui/data-grid/data-grid-features';
+import type {
+  DataGridLayoutProps,
+  DataGridTableInstance,
+} from '@/components/reui/data-grid/data-grid';
+import type { CSSProperties } from 'react';
 import { getDataGridHeaderSpans } from '@/components/reui/data-grid/data-grid-cells';
 
-export type DataGridTablePinnedBoundary = 'top' | 'bottom';
+// A footer held at the bottom (its tfoot or its cells are sticky, however the
+// consumer made them so) takes the track's lower end the way the sticky header
+// takes its top, so the thumb never paints over the totals.
+export const getStickyFooterHeight = (table: HTMLElement | null) => {
+  const footer = table instanceof HTMLTableElement ? table.tFoot : null;
+  if (!footer) return 0;
+
+  const isSticky = [footer, footer.rows[0]?.cells[0]].some(
+    (element) => element && getComputedStyle(element).position === 'sticky'
+  );
+  return isSticky ? footer.getBoundingClientRect().height : 0;
+};
 
 export const getPinningStyles = <TData extends object>(
-  column: Column<DataGridFeatures, TData, unknown>
+  column: Column<DataGridFeatures, TData, unknown>,
+  tableLayout?: DataGridLayoutProps<TData>['tableLayout']
 ): CSSProperties => {
   const isPinned = column.getIsPinned();
+  const size = column.getSize();
+  // The next column pinned to its edge is offset by this one's size, which a
+  // table laid out by its content would squeeze or stretch.
+  const keepsSize =
+    tableLayout?.width === 'auto' &&
+    !tableLayout.columnsResizable &&
+    ((isPinned === 'start' && !column.getIsLastColumn('start')) ||
+      (isPinned === 'end' && !column.getIsFirstColumn('end')));
 
   return {
     // Logical offsets: TanStack's "left"/"right" buckets are start/end
@@ -23,20 +48,23 @@ export const getPinningStyles = <TData extends object>(
     position: isPinned ? 'sticky' : undefined,
     transform: isPinned ? 'translateZ(0)' : undefined,
     contain: isPinned ? 'paint' : undefined,
-    width: column.getSize(),
+    width: size,
+    minWidth: keepsSize ? size : undefined,
+    maxWidth: keepsSize ? size : undefined,
     zIndex: isPinned ? 30 : undefined,
-    backgroundClip: isPinned ? 'padding-box' : undefined,
   };
 };
 
+// Shared indent contract for tree rows: DataGridTableRowExpand consumes it,
+// and fully custom cells can reuse it for depth alignment without the
+// built-in toggle.
 export const getDataGridTreeIndentStyle = <TData extends object>(
   row: Row<DataGridFeatures, TData>,
   indent: number = 20
-): CSSProperties => {
-  return {
+): CSSProperties =>
+  ({
     '--data-grid-tree-padding': `${row.depth * indent}px`,
-  } as CSSProperties;
-};
+  }) as CSSProperties;
 
 /**
  * Nearest scroll-area viewport that belongs to THIS grid. A viewport outside
@@ -46,15 +74,19 @@ export const getDataGridTreeIndentStyle = <TData extends object>(
 export const getDataGridScrollAreaViewport = (
   node: HTMLElement
 ): HTMLElement | null => {
-  const scrollViewport = node.closest('[data-slot="scroll-area-viewport"]');
+  const scrollViewport = node.closest<HTMLElement>(
+    '[data-slot="scroll-area-viewport"]'
+  );
 
-  if (!(scrollViewport instanceof HTMLElement)) return null;
+  if (!scrollViewport) return null;
 
   const gridContainer = node.closest('[data-slot="data-grid"]');
   if (gridContainer && !gridContainer.contains(scrollViewport)) return null;
 
   return scrollViewport;
 };
+
+export type DataGridTablePinnedBoundary = 'top' | 'bottom';
 
 export const getDataGridTableRowSections = <TData extends object>(
   table: DataGridTableInstance<TData>,
@@ -128,6 +160,7 @@ export const getDataGridTableMergedHeaderGroups = <TData extends object>(
     rightHeaderGroups.length
   );
   const spans = getDataGridHeaderSpans(table);
+  // Headers a meta.headerColSpan cell covers, by that cell's header id.
   const coveredHeaders = new Map<
     string,
     Header<DataGridFeatures, TData, unknown>[]
@@ -154,6 +187,8 @@ export const getDataGridTableMergedHeaderGroups = <TData extends object>(
         : spans.get(header.column.id);
       if (!coveredColumns) continue;
 
+      // Siblings share their header chain, so each covered cell sits right
+      // after the owner in this row with the same rowSpan.
       const covered: Header<DataGridFeatures, TData, unknown>[] = [];
       for (const coveredColumn of coveredColumns) {
         const next = rendered[index + 1 + covered.length];
@@ -189,6 +224,7 @@ export const getDataGridTableMergedHeaderGroups = <TData extends object>(
         ...(centerGroup?.headers ?? []),
         ...(rightGroup?.headers ?? []),
       ] as Header<DataGridFeatures, TData, unknown>[],
+      // The cells this row renders, per pinning family.
       startHeaders: getRenderedHeaders(leftGroup?.headers),
       centerHeaders: getRenderedHeaders(centerGroup?.headers),
       endHeaders: getRenderedHeaders(rightGroup?.headers),
@@ -197,23 +233,27 @@ export const getDataGridTableMergedHeaderGroups = <TData extends object>(
   });
 };
 
+// A placeholder heading a merged run renders its column's header; one left
+// unmerged would repeat the header of the leaf below it.
 export const renderDataGridTableHeadCellContent = <TData extends object>(
   header: Header<DataGridFeatures, TData, unknown>
-) => {
-  return header.isPlaceholder && header.rowSpan <= 1
+) =>
+  header.isPlaceholder && header.rowSpan <= 1
     ? null
     : flexRender(header.column.columnDef.header, header.getContext());
-};
 
+// A span's handle drives its last covered leaf; end-pinned, it sits on the
+// start edge and drives the owner, as an end-pinned group's handle does.
 export const getDataGridHeadCellResizeHeader = <TData extends object>(
   header: Header<DataGridFeatures, TData, unknown>,
   coveredHeaders?: Header<DataGridFeatures, TData, unknown>[]
-) => {
-  return coveredHeaders?.length && header.column.getIsPinned() !== 'end'
+) =>
+  coveredHeaders?.length && header.column.getIsPinned() !== 'end'
     ? coveredHeaders[coveredHeaders.length - 1]
     : header;
-};
 
+// A span sums its covered leaves' variables, so a live resize of any of them
+// moves its edge too.
 export const getDataGridHeadCellSizeVar = <TData extends object>(
   header: Header<DataGridFeatures, TData, unknown>,
   coveredHeaders: Header<DataGridFeatures, TData, unknown>[] = []
@@ -229,6 +269,4 @@ export const getDataGridHeadCellSizeVar = <TData extends object>(
 
 export const hasDataGridTableRightPinnedColumns = <TData extends object>(
   table: DataGridTableInstance<TData>
-) => {
-  return (table.state.columnPinning.end?.length ?? 0) > 0;
-};
+) => (table.state.columnPinning.end?.length ?? 0) > 0;
