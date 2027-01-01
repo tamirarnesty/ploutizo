@@ -31,7 +31,8 @@ test('the dashboard stays in place when its font arrives late', async ({
   });
   const font = page.waitForResponse('**/geist-latin-*.woff2');
   await openPage(page, {
-    path: '/dashboard',
+    // The default range is this month, which has no seeded spending on the 1st.
+    path: '/dashboard?range=6m',
     content: page.locator('[data-slot=chart]'),
   });
   await font;
