@@ -159,6 +159,10 @@ function ComboboxItem({
   );
 }
 
+const ComboboxRow = ({ ...props }: ComboboxPrimitive.Row.Props) => (
+  <ComboboxPrimitive.Row data-slot="combobox-row" {...props} />
+);
+
 function ComboboxGroup({ className, ...props }: ComboboxPrimitive.Group.Props) {
   return (
     <ComboboxPrimitive.Group
@@ -288,6 +292,7 @@ export {
   ComboboxContent,
   ComboboxList,
   ComboboxItem,
+  ComboboxRow,
   ComboboxGroup,
   ComboboxLabel,
   ComboboxCollection,

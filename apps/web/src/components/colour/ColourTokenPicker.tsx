@@ -1,173 +1,67 @@
-import { useMemo, useState } from 'react';
 import { COLOUR_SHADE_VALUES, COLOUR_SWATCHES } from '@ploutizo/types';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@ploutizo/ui/components/popover';
-import { Button } from '@ploutizo/ui/components/button';
-import { Input } from '@ploutizo/ui/components/input';
+import { GridPicker } from '@ploutizo/ui/components/grid-picker';
 import { Text } from '@ploutizo/ui/components/text';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@ploutizo/ui/components/tooltip';
-import type { ColourSwatch, ColourToken } from '@ploutizo/types';
+import type { GridPickerRow } from '@ploutizo/ui/components/grid-picker';
+import type { ColourToken } from '@ploutizo/types';
 import { ColourTokenDot } from './ColourTokenDot';
 
-const GRID_VIEWPORT_HEIGHT = 240;
+const NAME_BY_TOKEN = Object.fromEntries(
+  COLOUR_SWATCHES.map((swatch) => [swatch.token, swatch.name])
+) as Record<ColourToken, string>;
 
-const SWATCH_BY_TOKEN = new Map(
-  COLOUR_SWATCHES.map((swatch) => [swatch.token, swatch])
-);
-
-type HueRow = { hue: string; label: string; swatches: ColourSwatch[] };
-
-/** Matches display names, so "red", "300" and "red 300" (or "red-300") all narrow the grid. */
-const filterHueRows = (search: string): HueRow[] => {
+/**
+ * One row per hue, with each shade in its own column. Matches display names, so
+ * "red", "300" and "red 300" (or "red-300") all narrow the grid.
+ */
+const getHueRows = (search: string): GridPickerRow<ColourToken>[] => {
   const query = search
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, ' ');
-  const rows = new Map<string, HueRow>();
-  for (const swatch of COLOUR_SWATCHES) {
-    if (query && !swatch.name.toLowerCase().includes(query)) continue;
-    const row = rows.get(swatch.hue) ?? {
-      hue: swatch.hue,
-      label: swatch.name.split(' ')[0],
-      swatches: [],
-    };
-    row.swatches.push(swatch);
-    rows.set(swatch.hue, row);
+  const rows = new Map<string, (ColourToken | null)[]>();
+  for (const { name, shade, token } of COLOUR_SWATCHES) {
+    if (!name.toLowerCase().includes(query)) continue;
+    const label = name.split(' ')[0];
+    const options =
+      rows.get(label) ??
+      COLOUR_SHADE_VALUES.map((): ColourToken | null => null);
+    options[COLOUR_SHADE_VALUES.indexOf(shade)] = token;
+    rows.set(label, options);
   }
-  return [...rows.values()];
+  return Array.from(rows, ([label, options]) => ({ label, options }));
 };
+
+const getColourName = (token: ColourToken) => NAME_BY_TOKEN[token];
+
+const renderSwatch = (token: ColourToken) => (
+  <ColourTokenDot token={token} className="size-5 rounded-sm" />
+);
 
 interface ColourTokenPickerProps {
   value: ColourToken;
   onChange: (colour: ColourToken) => void;
-  ariaLabel?: string;
 }
-
-const SwatchGridButton = ({
-  swatch,
-  isSelected,
-  onSelect,
-}: {
-  swatch: ColourSwatch;
-  isSelected: boolean;
-  onSelect: (token: ColourToken) => void;
-}) => (
-  <Tooltip>
-    <TooltipTrigger
-      render={
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          role="option"
-          aria-selected={isSelected}
-          aria-label={swatch.name}
-          onClick={() => onSelect(swatch.token)}
-          className={isSelected ? 'bg-primary/10 ring-2 ring-primary' : ''}
-          // Keep each shade in its own column when search filters a row.
-          style={{
-            gridColumnStart: COLOUR_SHADE_VALUES.indexOf(swatch.shade) + 2,
-          }}
-        />
-      }
-    >
-      <ColourTokenDot token={swatch.token} className="size-5 rounded-sm" />
-    </TooltipTrigger>
-    <TooltipContent>{swatch.name}</TooltipContent>
-  </Tooltip>
-);
 
 export const ColourTokenPicker = ({
   value,
   onChange,
-  ariaLabel = 'Category colour',
-}: ColourTokenPickerProps) => {
-  const [search, setSearch] = useState('');
-  const [open, setOpen] = useState(false);
-
-  const hueRows = useMemo(() => filterHueRows(search), [search]);
-  const selectedName = SWATCH_BY_TOKEN.get(value)?.name;
-
-  const handleSelect = (token: ColourToken) => {
-    onChange(token);
-    setOpen(false);
-  };
-
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(nextOpen) => {
-        setOpen(nextOpen);
-        if (nextOpen) setSearch('');
-      }}
-    >
-      <PopoverTrigger
-        render={
-          <Button
-            type="button"
-            variant="outline"
-            className="flex items-center gap-2 self-start"
-            aria-label={`${ariaLabel}: ${selectedName}`}
-            aria-haspopup="listbox"
-            aria-expanded={open}
-          />
-        }
-      >
-        <ColourTokenDot token={value} />
-        <Text as="span" variant="caption">
-          {selectedName}
-        </Text>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 space-y-2 p-3">
-        <Input
-          autoFocus // Picker opened by user action — autoFocus on search is intentional and expected
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search colours…"
-          aria-label="Search colours"
-        />
-        {hueRows.length === 0 ? (
-          <Text variant="caption" className="py-2 text-center">
-            No colours match "{search}".
-          </Text>
-        ) : null}
-        {hueRows.length > 0 ? (
-          <div
-            className="space-y-1 overflow-y-auto"
-            style={{ maxHeight: GRID_VIEWPORT_HEIGHT }}
-            role="listbox"
-            aria-label={ariaLabel}
-          >
-            {hueRows.map((row) => (
-              <div
-                key={row.hue}
-                role="group"
-                aria-label={row.label}
-                className="grid grid-cols-[4rem_repeat(5,minmax(0,1fr))] items-center gap-1"
-              >
-                <Text as="span" variant="caption">
-                  {row.label}
-                </Text>
-                {row.swatches.map((swatch) => (
-                  <SwatchGridButton
-                    key={swatch.token}
-                    swatch={swatch}
-                    isSelected={swatch.token === value}
-                    onSelect={handleSelect}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </PopoverContent>
-    </Popover>
-  );
-};
+}: ColourTokenPickerProps) => (
+  <GridPicker
+    value={value}
+    onValueChange={onChange}
+    getRows={getHueRows}
+    columns={COLOUR_SHADE_VALUES.length}
+    getOptionLabel={getColourName}
+    renderOption={renderSwatch}
+    label="Category colour"
+    triggerLabel={`Category colour: ${getColourName(value)}`}
+    searchLabel="Search colours"
+    getEmptyMessage={(search) => `No colours match "${search}".`}
+    className="max-h-60"
+  >
+    <ColourTokenDot token={value} />
+    <Text as="span" variant="caption">
+      {getColourName(value)}
+    </Text>
+  </GridPicker>
+);
