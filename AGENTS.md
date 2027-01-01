@@ -10,7 +10,7 @@ Read the guide for the area a task touches, before changing it:
 
 | Guide | Covers |
 | --- | --- |
-| [apps/web/AGENTS.md](apps/web/AGENTS.md) | Pages and areas, failures, error messages, interface text |
+| [apps/web/AGENTS.md](apps/web/AGENTS.md) | Pages and areas, failures, error messages, interface text, showing a change working |
 | [apps/web/src/components/dashboard/AGENTS.md](apps/web/src/components/dashboard/AGENTS.md) | Charts |
 | [packages/ui/AGENTS.md](packages/ui/AGENTS.md) | Composing and customizing UI components, in the web app too |
 | [apps/api/AGENTS.md](apps/api/AGENTS.md) | Adding a data function |
@@ -20,7 +20,7 @@ Read the guide for the area a task touches, before changing it:
 
 Issues are tracked in Linear. Dev servers, secrets, and test credentials: see `package.json` scripts, `lefthook.yml`, `.env.example` files, and the seed scripts.
 
-In a cloud session, run the app with `scripts/cloud/start.sh dev` (or `prod` for the production build).
+In a cloud session, run the app with `scripts/cloud/start.sh dev` (or `prod` for the production build). To show a visible change working, with pictures and a video, use `pnpm evidence`: see [apps/web/AGENTS.md](apps/web/AGENTS.md).
 
 Integration tests: `pnpm --filter api test:integration`, locally and in CI. Each run builds its own Postgres database from the migrations and drops it afterwards. It never uses `apps/api/.env`. Cloud sessions have Postgres installed: start it with `service postgresql start`. Elsewhere, install `psql` and start the same image as CI:
 
