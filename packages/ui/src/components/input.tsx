@@ -4,7 +4,11 @@ import { Input as InputPrimitive } from '@base-ui/react/input';
 import { useFieldControl } from '@ploutizo/ui/hooks/use-field-control';
 import { cn } from '@/lib/utils';
 
-function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
+const Input = ({
+  className,
+  type,
+  ...props
+}: React.ComponentProps<'input'>) => {
   const fieldControl = useFieldControl(props);
 
   return (
@@ -19,6 +23,6 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
       {...fieldControl}
     />
   );
-}
+};
 
 export { Input };

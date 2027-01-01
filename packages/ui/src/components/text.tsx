@@ -34,13 +34,13 @@ type TextProps<T extends TextAs = 'p'> = T extends TextAs
     >
   : never;
 
-function Text<T extends TextAs = 'p'>({
+const Text = <T extends TextAs = 'p'>({
   as,
   variant = 'body',
   className,
   ref,
   ...props
-}: TextProps<T>) {
+}: TextProps<T>) => {
   const Tag = (as ?? 'p') as React.ElementType;
   return (
     <Tag
@@ -49,6 +49,6 @@ function Text<T extends TextAs = 'p'>({
       {...props}
     />
   );
-}
+};
 
 export { Text };

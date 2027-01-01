@@ -104,7 +104,7 @@ export interface SortableRootProps<T> extends Omit<
   modifiers?: Modifiers;
 }
 
-function Sortable<T>({
+const Sortable = <T,>({
   value,
   onValueChange,
   getItemValue,
@@ -117,7 +117,7 @@ function Sortable<T>({
   modifiers,
   children,
   ...props
-}: SortableRootProps<T>) {
+}: SortableRootProps<T>) => {
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const mounted = useIsClient();
 
@@ -251,20 +251,20 @@ function Sortable<T>({
         )}
     </DndContext>
   );
-}
+};
 
 export interface SortableItemProps extends useRender.ComponentProps<'div'> {
   value: string;
   disabled?: boolean;
 }
 
-function SortableItem({
+const SortableItem = ({
   value,
   className,
   render,
   disabled,
   ...props
-}: SortableItemProps) {
+}: SortableItemProps) => {
   const isOverlay = useContext(IsOverlayContext);
 
   const {
@@ -334,18 +334,18 @@ function SortableItem({
       {rendered}
     </SortableItemContext.Provider>
   );
-}
+};
 
 export interface SortableItemHandleProps extends useRender.ComponentProps<'div'> {
   cursor?: boolean;
 }
 
-function SortableItemHandle({
+const SortableItemHandle = ({
   className,
   render,
   cursor = true,
   ...props
-}: SortableItemHandleProps) {
+}: SortableItemHandleProps) => {
   const { listeners, isDragging, disabled } = useContext(SortableItemContext);
 
   const defaultProps = {
@@ -365,6 +365,6 @@ function SortableItemHandle({
     render,
     props: mergeProps<'div'>(defaultProps, props),
   });
-}
+};
 
 export { Sortable, SortableItem, SortableItemHandle };
