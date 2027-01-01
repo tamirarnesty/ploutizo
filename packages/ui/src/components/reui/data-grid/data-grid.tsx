@@ -1006,8 +1006,6 @@ const DataGridContainer = ({
 }: {
   children: ReactNode;
   className?: string;
-  /** Accepted for backwards compatibility; currently has no effect. */
-  border?: boolean;
 }) => (
   <div
     data-slot="data-grid"
