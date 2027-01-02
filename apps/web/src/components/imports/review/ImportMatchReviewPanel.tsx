@@ -58,7 +58,8 @@ export const ImportMatchReviewPanel = memo(
     }
 
     return (
-      <div className="flex flex-col gap-2">
+      // The table scrolls sideways on a phone; the choices must not.
+      <div className="flex max-w-72 flex-col gap-2 sm:max-w-none">
         {issueCopies.map(({ issue, copy }) => (
           <Text
             key={issue}
