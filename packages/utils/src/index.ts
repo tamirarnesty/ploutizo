@@ -54,7 +54,6 @@ export {
   type ImportMatchReviewUiState,
 } from './import-matches';
 export {
-  evaluateImportRefundLink,
   evaluateImportRefundLinks,
   isImportRefundLinkBlocked,
   suggestImportRefundLink,

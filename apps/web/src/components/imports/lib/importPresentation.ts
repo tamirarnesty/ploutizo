@@ -128,8 +128,8 @@ export const getImportRowStatusTooltip = (
       if (match?.acceptedMatch) {
         return 'Accepted as a match; this row will not create a new transaction.';
       }
-      if (match?.autoCandidate) {
-        return formatImportMatchCopy(match.autoCandidate.explanation);
+      if (match?.matched) {
+        return formatImportMatchCopy(match.matched.explanation);
       }
       return 'Ready to import';
     case 'needs_review':

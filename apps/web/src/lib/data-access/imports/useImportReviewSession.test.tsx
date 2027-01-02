@@ -187,6 +187,7 @@ describe('useImportReviewSession', () => {
           description: 'Coffee',
           rawDescription: null,
           externalId: null,
+          importedLineDates: [],
           deleted: false,
         },
       },
@@ -195,7 +196,7 @@ describe('useImportReviewSession', () => {
     await hydrateSession();
 
     expect(
-      getImportReviewRowEvaluation(draftId, 'row_ready')?.match?.autoCandidate
+      getImportReviewRowEvaluation(draftId, 'row_ready')?.match?.matched
         ?.transactionId
     ).toBe('tx_1');
   });

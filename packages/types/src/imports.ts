@@ -46,6 +46,8 @@ export interface MatchTargetFact {
   description: string;
   rawDescription: string | null;
   externalId: string | null;
+  /** Dates of the statement lines that finished imports tied to this. */
+  importedLineDates: string[];
   deleted: boolean;
 }
 

@@ -47,10 +47,10 @@ const savedDecisionIssues = (
   row: ImportMatchDraftRow,
   targetAccountId: string,
   transactionsById: ReadonlyMap<string, MatchTargetFact>,
-  savedCandidate: ImportMatchCandidate | null
+  matched: ImportMatchCandidate | null
 ): ImportMatchIssue[] => {
   const matchedId = row.reviewMatchedTransactionId;
-  if (!matchedId || savedCandidate) return [];
+  if (!matchedId || matched) return [];
 
   const target = transactionsById.get(matchedId);
   if (!target) return ['missing_target'];
@@ -93,8 +93,7 @@ export const evaluateImportMatches = (
   const results = new Map<string, ImportMatchEvaluation>();
 
   for (const row of matchRows) {
-    const savedCandidate = assignments.saved.get(row.id) ?? null;
-    const autoCandidate = assignments.auto.get(row.id) ?? null;
+    const matched = assignments.matched.get(row.id) ?? null;
     const advisoryCandidates =
       assignments.advisory.get(row.id) ?? EMPTY_CANDIDATES;
     const collisionRowIds = collisions.get(row.id) ?? [];
@@ -102,7 +101,7 @@ export const evaluateImportMatches = (
       row,
       options.targetAccountId,
       transactionsById,
-      savedCandidate
+      matched
     );
     const issues = [...decisionIssues];
 
@@ -123,15 +122,13 @@ export const evaluateImportMatches = (
       issues.push('advisory_unresolved');
     }
 
-    const match = savedCandidate ?? autoCandidate;
     results.set(row.id, {
-      savedCandidate,
-      autoCandidate,
+      matched,
       advisoryCandidates,
       collisionRowIds,
       acceptedMatch:
-        row.selectedForImport && match && !issues.includes('collision')
-          ? { transactionId: match.transactionId, kind: match.kind }
+        row.selectedForImport && matched && !issues.includes('collision')
+          ? { transactionId: matched.transactionId, kind: matched.kind }
           : null,
       acceptedMatchValid: decisionIssues.length === 0,
       issues,
@@ -160,9 +157,7 @@ export const evaluateImportMatches = (
 export const resolvedImportMatch = (
   evaluation: ImportMatchEvaluation | null | undefined
 ): ImportMatchCandidate | null =>
-  evaluation && evaluation.issues.length === 0
-    ? (evaluation.savedCandidate ?? evaluation.autoCandidate)
-    : null;
+  evaluation && evaluation.issues.length === 0 ? evaluation.matched : null;
 
 /**
  * Rows carrying the transaction each one was accepted as, so a refund of a

@@ -41,10 +41,8 @@ export interface ImportAcceptedMatch {
 }
 
 export interface ImportMatchEvaluation {
-  /** The saved choice, while it still fits the row. */
-  savedCandidate: ImportMatchCandidate | null;
-  /** The transaction this row matches without asking. */
-  autoCandidate: ImportMatchCandidate | null;
+  /** The transaction this row matches: a saved choice that still fits, or automatic. */
+  matched: ImportMatchCandidate | null;
   /** Possible matches that only a person can confirm, closest date first. */
   advisoryCandidates: ImportMatchCandidate[];
   collisionRowIds: string[];

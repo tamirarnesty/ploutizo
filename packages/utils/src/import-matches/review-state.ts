@@ -25,7 +25,7 @@ export const deriveImportMatchReviewUiState = (
   const savedMatchIsInvalid =
     Boolean(row.reviewMatchedTransactionId) &&
     match?.acceptedMatchValid === false;
-  const matched = match?.savedCandidate ?? match?.autoCandidate ?? null;
+  const matched = match?.matched ?? null;
   const offers =
     matched || row.reviewMatchDismissed
       ? []

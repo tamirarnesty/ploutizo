@@ -29,7 +29,7 @@ Parse `Date` as `MM/DD/YYYY`. Emit date-only `YYYY-MM-DD`. `Time` is source prov
 
 Observed purchases and interest are negative; observed payments are positive. Emit a positive absolute amount. Never emit `parsedType: settlement`.
 
-A `PAYMENT` row classifies as Settlement from the hint even when its description is not a phrase-vault value. `statement.csv` uses `PC FINANCIAL PAYMENT THANK YOU` for that case.
+A `PAYMENT` row classifies as Settlement from the hint whatever its description says.
 
 ## Identifiers and hints
 
@@ -43,4 +43,4 @@ CSV contents never identify a bank or source account. Institution mismatch is no
 
 ## Fixtures
 
-`statement.csv`: `PURCHASE` expense, `INTEREST` expense, `PAYMENT` with a non-vault description, unsupported `FEE` type, malformed date.
+`statement.csv`: `PURCHASE` expense, `INTEREST` expense, `PAYMENT`, unsupported `FEE` type, malformed date.

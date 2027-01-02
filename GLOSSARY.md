@@ -149,7 +149,7 @@ A credit card statement import row that represents paying down the card issuer. 
 _Avoid_: Treating a card bill payment as a merchant refund, income, or transfer
 
 **Auto-resolved import match**:
-An imported row that Ploutizo aligns to one existing transaction on the same card without asking. An exact **External id** comes first. Otherwise the type and amount must agree, and: a purchase or refund names the same place within 3 days; a settlement is the only one within 7 days, whatever its wording. An existing transaction matches one row at most, and a choice someone already made is never changed. The match is still shown in review, and a person can turn down any match that is not on an **External id**.
+An imported row that Ploutizo aligns to one existing transaction on the same card without asking. An exact **External id** comes first. Otherwise the type and amount must agree, and: a purchase or refund names the same place within 3 days; a settlement is the only one within 7 days, whatever its wording. An existing transaction matches one row at most; one that an earlier import created or matched is only matched again by a line with that same date. A choice someone already made is never changed. The match is still shown in review, and a person can turn down any match that is not on an **External id**.
 _Avoid_: Silent duplicate removal, matching different names by itself
 
 **Matched import row**:

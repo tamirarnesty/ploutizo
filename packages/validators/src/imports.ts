@@ -262,6 +262,7 @@ export const matchTargetFactSchema = z.object({
   description: z.string(),
   rawDescription: z.string().nullable(),
   externalId: z.string().nullable(),
+  importedLineDates: z.array(z.iso.date()),
   deleted: z.boolean(),
 });
 

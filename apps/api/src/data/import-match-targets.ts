@@ -1,10 +1,19 @@
 import { openOrgDb } from '@ploutizo/db/org';
-import { transactions } from '@ploutizo/db/schema';
+import {
+  importBatchRows,
+  importTransactionLinks,
+  transactions,
+} from '@ploutizo/db/schema';
 import { and, eq, gte, inArray, isNull, lte, or } from 'drizzle-orm';
 import type { OrgDb } from '@ploutizo/db/org';
 import type { MatchTargetFact } from '@ploutizo/types';
 import type { SQL } from 'drizzle-orm';
-import { activeTransactions, transactionsForOrg } from '@/data/scope';
+import {
+  activeTransactions,
+  importBatchRowsForOrg,
+  importTransactionLinksForOrg,
+  transactionsForOrg,
+} from '@/data/scope';
 
 export interface ImportMatchTargetQueryInput {
   /** Saved decision IDs — loaded even when soft-deleted. */
@@ -41,6 +50,39 @@ const activeAccountCandidateFilter = (
     isNull(transactions.deletedAt),
     candidateParts.length === 1 ? candidateParts[0] : or(...candidateParts)
   );
+};
+
+/** Dates of the statement lines finished imports already tied to each transaction. */
+const listImportedLineDates = async (
+  o: OrgDb,
+  transactionIds: readonly string[]
+): Promise<Map<string, string[]>> => {
+  const { exec, orgId } = openOrgDb(o);
+  const dates = new Map<string, string[]>();
+  if (transactionIds.length === 0) return dates;
+
+  const rows = await exec
+    .select({
+      transactionId: importTransactionLinks.transactionId,
+      date: importBatchRows.parsedDate,
+    })
+    .from(importTransactionLinks)
+    .innerJoin(
+      importBatchRows,
+      eq(importBatchRows.id, importTransactionLinks.batchRowId)
+    )
+    .where(
+      and(
+        ...importBatchRowsForOrg(orgId),
+        ...importTransactionLinksForOrg(orgId),
+        inArray(importTransactionLinks.transactionId, [...transactionIds])
+      )
+    );
+  for (const { transactionId, date } of rows) {
+    if (date === null) continue;
+    dates.set(transactionId, [...(dates.get(transactionId) ?? []), date]);
+  }
+  return dates;
 };
 
 /**
@@ -84,6 +126,10 @@ export const listImportMatchTargets = async (
     .from(transactions)
     .where(and(...transactionsForOrg(orgId), scopeFilter));
 
+  const lineDates = await listImportedLineDates(
+    o,
+    rows.map((row) => row.id)
+  );
   for (const row of rows) {
     result.set(row.id, {
       id: row.id,
@@ -94,6 +140,7 @@ export const listImportMatchTargets = async (
       description: row.description,
       rawDescription: row.rawDescription,
       externalId: row.externalId,
+      importedLineDates: lineDates.get(row.id) ?? [],
       deleted: row.deletedAt != null,
     });
   }

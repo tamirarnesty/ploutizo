@@ -26,7 +26,7 @@ Parse `Date` as `D MMM YYYY` (day may be one or two digits). Ignore `Date Proces
 
 One signed `Amount` column. Positive is expense baseline; negative is refund baseline. Emit a positive absolute amount. Never emit `parsedType: settlement`.
 
-Bill payment rows use the refund baseline. Shared exact phrase vault matching (after uppercasing, trimming, collapsing whitespace/punctuation — never substring) may then classify them as Settlement. Example: `PAYMENT RECEIVED - THANK YOU`.
+Bill payment rows use the refund baseline. Money in whose text has the word "payment" or "paiement" is then a Settlement. Example: `PAYMENT RECEIVED - THANK YOU`.
 
 ## Identifiers and hints
 
@@ -42,5 +42,5 @@ CSV contents never identify a bank or source account. Institution mismatch is no
 
 ## Fixtures
 
-- `short.csv`: expense with unmatched Card Member, refund, vault-phrase bill payment, malformed date.
-- `extended.csv`: expense with `Reference`, refund, vault-phrase bill payment, missing amount.
+- `short.csv`: expense with unmatched Card Member, refund, bill payment, malformed date.
+- `extended.csv`: expense with `Reference`, refund, bill payment, missing amount.

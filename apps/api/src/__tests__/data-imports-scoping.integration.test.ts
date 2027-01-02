@@ -271,5 +271,16 @@ describe('data import links org scoping', () => {
     expect(await storedLinks(b.draftId)).toMatchObject([
       { ...link, orgId: ORG_B },
     ]);
+
+    // The next import sees which statement line the transaction came from.
+    const [line] = await storedRows(b.draftId);
+    expect(line.parsedDate).not.toBeNull();
+    const targets = await listImportMatchTargets(orgB(), b.cardId, {
+      extraIds: [b.expenseId, b.refundId],
+    });
+    expect(targets.get(b.expenseId)?.importedLineDates).toEqual([
+      line.parsedDate,
+    ]);
+    expect(targets.get(b.refundId)?.importedLineDates).toEqual([]);
   });
 });

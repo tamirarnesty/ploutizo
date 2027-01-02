@@ -124,12 +124,11 @@ export const sumSelectedRefundsByTarget = (
   return totals;
 };
 
-export const evaluateImportRefundLink = (
+const evaluateImportRefundLink = (
   row: ImportRefundLinkDraftRow,
-  draftRows: readonly ImportRefundLinkDraftRow[],
   options: EvaluateImportRefundLinksOptions,
-  selectedRefundTotals?: ReadonlyMap<string, number>,
-  draftRowsById?: ReadonlyMap<string, ImportRefundLinkDraftRow>
+  selectedRefundTotals: ReadonlyMap<string, number>,
+  draftRowsById: ReadonlyMap<string, ImportRefundLinkDraftRow>
 ): ImportRefundLinkEvaluation => {
   const values = resolveReviewedImportValues(row);
   if (values.type !== 'refund') {
@@ -175,9 +174,7 @@ export const evaluateImportRefundLink = (
     if (values.refundOfBatchRowId === row.id) {
       issues.push('self_link');
     }
-    const target =
-      draftRowsById?.get(values.refundOfBatchRowId) ??
-      draftRows.find((r) => r.id === values.refundOfBatchRowId);
+    const target = draftRowsById.get(values.refundOfBatchRowId);
     if (!target) {
       issues.push('missing_target');
     } else {
@@ -212,9 +209,7 @@ export const evaluateImportRefundLink = (
   }
 
   if (targetKey && targetAmount != null && row.selectedForImport) {
-    const totals =
-      selectedRefundTotals ?? sumSelectedRefundsByTarget(draftRows);
-    const draftTotal = totals.get(targetKey) ?? 0;
+    const draftTotal = selectedRefundTotals.get(targetKey) ?? 0;
     const priorTotal = options.priorRefundsByTarget?.get(targetKey) ?? 0;
     if (draftTotal + priorTotal > targetAmount) {
       issues.push('cumulative_exceeds');
@@ -241,7 +236,7 @@ export const evaluateImportRefundLinks = (
   for (const row of draftRows) {
     results.set(
       row.id,
-      evaluateImportRefundLink(row, draftRows, options, totals, draftRowsById)
+      evaluateImportRefundLink(row, options, totals, draftRowsById)
     );
   }
   return results;

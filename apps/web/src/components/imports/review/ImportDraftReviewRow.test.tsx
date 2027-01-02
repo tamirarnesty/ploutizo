@@ -177,8 +177,7 @@ describe('ImportDraftReviewRow', () => {
       refundLink: null,
       refundSuggestion: null,
       match: {
-        savedCandidate: null,
-        autoCandidate: {
+        matched: {
           transactionId: 'tx-1',
           kind: 'external_id',
           explanation: 'Exact external ID match on this card.',
@@ -211,8 +210,7 @@ describe('ImportDraftReviewRow', () => {
       refundLink: null,
       refundSuggestion: null,
       match: {
-        savedCandidate: null,
-        autoCandidate: null,
+        matched: null,
         advisoryCandidates: [
           {
             transactionId: 'tx-1',
@@ -265,8 +263,7 @@ describe('ImportDraftReviewRow', () => {
       refundLink: null,
       refundSuggestion: null,
       match: {
-        savedCandidate: null,
-        autoCandidate: null,
+        matched: null,
         advisoryCandidates: [],
         collisionRowIds: [],
         acceptedMatch: null,
@@ -302,8 +299,7 @@ describe('ImportDraftReviewRow', () => {
       refundLink: null,
       refundSuggestion: null,
       match: {
-        savedCandidate: null,
-        autoCandidate: null,
+        matched: null,
         advisoryCandidates: [
           {
             transactionId: 'tx-2',
@@ -347,8 +343,7 @@ describe('ImportDraftReviewRow', () => {
       refundLink: null,
       refundSuggestion: null,
       match: {
-        savedCandidate: null,
-        autoCandidate: null,
+        matched: null,
         advisoryCandidates: [
           offer('tx-1', '2026-05-01'),
           offer('tx-2', '2026-05-04'),

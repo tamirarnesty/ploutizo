@@ -39,6 +39,7 @@ const tx = (overrides: Partial<MatchTargetFact> = {}): MatchTargetFact => ({
   description: 'Coffee',
   rawDescription: 'Coffee',
   externalId: 'visa-1001',
+  importedLineDates: [],
   deleted: false,
   ...overrides,
 });
@@ -132,7 +133,7 @@ describe('evaluateImportMatches — exact external ID', () => {
   it('matches an active same-kind transaction on the target card by external ID', () => {
     const evaluation = evaluate([row()], [tx()]).get('row-1');
 
-    expect(evaluation?.autoCandidate).toMatchObject({
+    expect(evaluation?.matched).toMatchObject({
       transactionId: 'tx-1',
       kind: 'external_id',
       explanation: 'Exact external ID match on this card.',
@@ -143,7 +144,7 @@ describe('evaluateImportMatches — exact external ID', () => {
   it('ignores soft-deleted transactions for external-ID duplicate protection', () => {
     const evaluation = evaluate([row()], [tx({ deleted: true })]).get('row-1');
 
-    expect(evaluation?.autoCandidate).toBeNull();
+    expect(evaluation?.matched).toBeNull();
     expect(evaluation?.advisoryCandidates).toEqual([]);
   });
 
@@ -152,13 +153,13 @@ describe('evaluateImportMatches — exact external ID', () => {
       'row-1'
     );
 
-    expect(evaluation?.autoCandidate).toBeNull();
+    expect(evaluation?.matched).toBeNull();
   });
 
   it('treats the same external ID as an exact match even when the kind differs', () => {
     const evaluation = evaluate([row()], [tx({ type: 'refund' })]).get('row-1');
 
-    expect(evaluation?.autoCandidate).toMatchObject({
+    expect(evaluation?.matched).toMatchObject({
       transactionId: 'tx-1',
       kind: 'external_id',
       explanation: 'Exact external ID match on this card.',
@@ -173,7 +174,7 @@ describe('evaluateImportMatches — fallback identity', () => {
       [tx({ externalId: 'kept-from-prior-import' })]
     ).get('row-1');
 
-    expect(evaluation?.autoCandidate).toMatchObject({
+    expect(evaluation?.matched).toMatchObject({
       transactionId: 'tx-1',
       kind: 'identity',
       explanation:
@@ -192,7 +193,7 @@ describe('evaluateImportMatches — fallback identity', () => {
       ]
     ).get('row-1');
 
-    expect(evaluation?.autoCandidate).toBeNull();
+    expect(evaluation?.matched).toBeNull();
   });
 
   it('compares raw description, not the reviewed description', () => {
@@ -207,7 +208,7 @@ describe('evaluateImportMatches — fallback identity', () => {
       [tx({ externalId: null, rawDescription: 'Coffee' })]
     ).get('row-1');
 
-    expect(evaluation?.autoCandidate?.kind).toBe('identity');
+    expect(evaluation?.matched?.kind).toBe('identity');
   });
 });
 
@@ -313,7 +314,7 @@ describe('evaluateImportMatches — settlements', () => {
         [settlementTx({ date })]
       ).get('row-1');
 
-      expect(evaluation?.autoCandidate?.transactionId).toBe('tx-1');
+      expect(evaluation?.matched?.transactionId).toBe('tx-1');
       expect(evaluation?.issues).toEqual([]);
     }
   );
@@ -324,7 +325,7 @@ describe('evaluateImportMatches — settlements', () => {
       [settlementTx({ date: '2026-12-07' })]
     ).get('row-1');
 
-    expect(evaluation?.autoCandidate).toBeNull();
+    expect(evaluation?.matched).toBeNull();
     expect(evaluation?.advisoryCandidates).toMatchObject([
       { transactionId: 'tx-1', kind: 'distant_settlement' },
     ]);
@@ -340,11 +341,35 @@ describe('evaluateImportMatches — settlements', () => {
       ]
     ).get('row-1');
 
-    expect(evaluation?.autoCandidate).toBeNull();
+    expect(evaluation?.matched).toBeNull();
     expect(
       evaluation?.advisoryCandidates.map((item) => item.transactionId)
     ).toEqual(['tx-near', 'tx-far']);
     expect(evaluation?.issues).toEqual(['advisory_unresolved']);
+  });
+
+  it('asks when two fit, even if one has the same wording and date', () => {
+    const evaluation = evaluate(
+      [settlementRow()],
+      [
+        settlementTx({ id: 'tx-same', rawDescription: 'PAYMENT THANK YOU' }),
+        settlementTx({ id: 'tx-other', date: '2026-12-13' }),
+      ]
+    ).get('row-1');
+
+    expect(evaluation?.matched).toBeNull();
+    expect(
+      evaluation?.advisoryCandidates.map((item) => item.transactionId)
+    ).toEqual(['tx-same', 'tx-other']);
+  });
+
+  it('asks about one recorded 14 days away, and not 15', () => {
+    const offered = (date: string) =>
+      evaluate([settlementRow()], [settlementTx({ date })]).get('row-1')
+        ?.advisoryCandidates.length;
+
+    expect(offered('2026-12-01')).toBe(1);
+    expect(offered('2026-11-30')).toBe(0);
   });
 
   it('pairs two payments of the same amount once one of them has a single fit', () => {
@@ -359,12 +384,10 @@ describe('evaluateImportMatches — settlements', () => {
       ]
     );
 
-    expect(evaluations.get('row-early')?.autoCandidate?.transactionId).toBe(
+    expect(evaluations.get('row-early')?.matched?.transactionId).toBe(
       'tx-early'
     );
-    expect(evaluations.get('row-late')?.autoCandidate?.transactionId).toBe(
-      'tx-late'
-    );
+    expect(evaluations.get('row-late')?.matched?.transactionId).toBe('tx-late');
   });
 });
 
@@ -391,7 +414,7 @@ describe('evaluateImportMatches — purchases and refunds', () => {
   it('matches the same place bought on Dec 11 and billed on Dec 12', () => {
     const evaluation = evaluate([purchase()], [recorded()]).get('row-1');
 
-    expect(evaluation?.autoCandidate).toEqual({
+    expect(evaluation?.matched).toEqual({
       transactionId: 'tx-1',
       kind: 'same_place',
       explanation: 'Same place and amount, within 3 days.',
@@ -401,13 +424,70 @@ describe('evaluateImportMatches — purchases and refunds', () => {
     });
   });
 
+  it('matches the same place three days apart', () => {
+    const evaluation = evaluate(
+      [purchase()],
+      [recorded({ date: '2026-12-09' })]
+    ).get('row-1');
+
+    expect(evaluation?.matched?.kind).toBe('same_place');
+  });
+
+  it('matches every equal purchase when the bank bills each two days late', () => {
+    const evaluations = evaluate(
+      [
+        purchase({ id: 'row-1', reviewDate: '2026-12-03' }),
+        purchase({ id: 'row-2', reviewDate: '2026-12-06' }),
+      ],
+      [
+        recorded({ id: 'tx-1', date: '2026-12-01' }),
+        recorded({ id: 'tx-2', date: '2026-12-04' }),
+      ]
+    );
+
+    expect(evaluations.get('row-1')?.matched?.transactionId).toBe('tx-1');
+    expect(evaluations.get('row-2')?.matched?.transactionId).toBe('tx-2');
+  });
+
+  it('leaves a same-day pair alone to fit a later line', () => {
+    const evaluations = evaluate(
+      [
+        purchase({ id: 'row-1', reviewDate: '2026-12-04' }),
+        purchase({ id: 'row-2', reviewDate: '2026-12-07' }),
+      ],
+      [
+        recorded({ id: 'tx-1', date: '2026-12-01' }),
+        recorded({ id: 'tx-2', date: '2026-12-04' }),
+      ]
+    );
+
+    expect(evaluations.get('row-1')?.matched?.transactionId).toBe('tx-2');
+    expect(evaluations.get('row-2')?.matched).toBeNull();
+  });
+
+  it('matches a transaction from an earlier import only to that same line', () => {
+    const earlier = recorded({ importedLineDates: ['2026-12-11'] });
+    const next = evaluate(
+      [purchase({ parsedDate: '2026-12-12' })],
+      [earlier]
+    ).get('row-1');
+    const same = evaluate(
+      [purchase({ parsedDate: '2026-12-11', reviewDate: '2026-12-11' })],
+      [earlier]
+    ).get('row-1');
+
+    expect(next?.matched).toBeNull();
+    expect(next?.advisoryCandidates).toEqual([]);
+    expect(same?.matched?.transactionId).toBe('tx-1');
+  });
+
   it('does not match the same place four days apart', () => {
     const evaluation = evaluate(
       [purchase()],
       [recorded({ date: '2026-12-08' })]
     ).get('row-1');
 
-    expect(evaluation?.autoCandidate).toBeNull();
+    expect(evaluation?.matched).toBeNull();
     expect(evaluation?.advisoryCandidates).toEqual([]);
   });
 
@@ -417,7 +497,7 @@ describe('evaluateImportMatches — purchases and refunds', () => {
       [recorded({ type: 'refund' })]
     ).get('row-1');
 
-    expect(evaluation?.autoCandidate?.kind).toBe('same_place');
+    expect(evaluation?.matched?.kind).toBe('same_place');
   });
 
   it('asks about the same amount under a different name, even when selected', () => {
@@ -426,7 +506,7 @@ describe('evaluateImportMatches — purchases and refunds', () => {
       [recorded({ description: 'Dinner with Sam' })]
     ).get('row-1');
 
-    expect(evaluation?.autoCandidate).toBeNull();
+    expect(evaluation?.matched).toBeNull();
     expect(evaluation?.acceptedMatch).toBeNull();
     expect(evaluation?.advisoryCandidates).toMatchObject([
       { kind: 'different_name', description: 'Dinner with Sam' },
@@ -456,9 +536,7 @@ describe('evaluateImportMatches — purchases and refunds', () => {
       recorded({ amount: 330, description: 'Presto' }),
     ]);
 
-    const matched = fares.filter(
-      ({ id }) => evaluations.get(id)?.autoCandidate
-    );
+    const matched = fares.filter(({ id }) => evaluations.get(id)?.matched);
     expect(matched).toHaveLength(1);
     for (const evaluation of evaluations.values()) {
       expect(evaluation.advisoryCandidates).toEqual([]);
@@ -472,7 +550,7 @@ describe('evaluateImportMatches — purchases and refunds', () => {
       [tx({ externalId: null })]
     ).get('row-1');
 
-    expect(evaluation?.autoCandidate).toBeNull();
+    expect(evaluation?.matched).toBeNull();
     expect(evaluation?.advisoryCandidates).toMatchObject([
       { kind: 'near_amount' },
     ]);
@@ -501,11 +579,9 @@ describe('evaluateImportMatches — choices already made', () => {
     const closer = settlementRow({ id: 'row-closer' });
     const evaluations = evaluate([closer, chosen], [settlementTx()]);
 
-    expect(evaluations.get('row-chosen')?.savedCandidate?.transactionId).toBe(
-      'tx-1'
-    );
+    expect(evaluations.get('row-chosen')?.matched?.transactionId).toBe('tx-1');
     expect(evaluations.get('row-closer')).toMatchObject({
-      autoCandidate: null,
+      matched: null,
       advisoryCandidates: [],
       issues: [],
     });
@@ -518,7 +594,7 @@ describe('evaluateImportMatches — choices already made', () => {
     ).get('row-1');
 
     expect(evaluation).toMatchObject({
-      autoCandidate: null,
+      matched: null,
       acceptedMatch: null,
       issues: [],
     });
@@ -566,7 +642,7 @@ describe('evaluateImportMatches — choices already made', () => {
     ).get('row-1');
 
     expect(evaluation?.acceptedMatch).toBeNull();
-    expect(evaluation?.autoCandidate).toBeNull();
+    expect(evaluation?.matched).toBeNull();
     expect(evaluation?.issues).toEqual(['invalidated_decision']);
     expect(evaluation?.acceptedMatchValid).toBe(false);
     expect(evaluation?.advisoryCandidates).toMatchObject([

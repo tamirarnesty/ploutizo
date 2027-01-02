@@ -53,6 +53,7 @@ const draftWithFacts = (refundIds: string[]) =>
         description: 'Coffee',
         rawDescription: null,
         externalId: null,
+        importedLineDates: [],
         deleted: false,
       },
     },

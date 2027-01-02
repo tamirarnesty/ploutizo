@@ -32,6 +32,8 @@ export interface ImportMatchRowFacts {
   externalId: string | null;
   type: ImportTransactionType | null;
   date: string | null;
+  /** The date in the file, whatever it was changed to in review. */
+  lineDate: string | null;
   amount: number | null;
   /** The bank's own wording. */
   description: string;
@@ -50,6 +52,7 @@ export const importMatchRowFacts = (
     externalId: row.externalId?.trim() || null,
     type: values.type,
     date: values.date,
+    lineDate: row.parsedDate ?? values.date,
     amount: values.amount,
     description,
     names: [description, normalizeImportMatchDescription(values.description)],
@@ -78,6 +81,20 @@ export const importMatchTarget = (
     names: [description, name],
   };
 };
+
+/**
+ * Whether the two can be the same purchase at all. Two different bank
+ * references can't, nor can a transaction that an earlier import already took
+ * from a line with another date.
+ */
+export const canBeSamePurchase = (
+  row: ImportMatchRowFacts,
+  { transaction, externalId }: ImportMatchTarget
+): boolean =>
+  !(row.externalId && externalId) &&
+  (transaction.importedLineDates.length === 0 ||
+    (row.lineDate !== null &&
+      transaction.importedLineDates.includes(row.lineDate)));
 
 export interface ClassifiedImportMatch {
   candidate: ImportMatchCandidate;

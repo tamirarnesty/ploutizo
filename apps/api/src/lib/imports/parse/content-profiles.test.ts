@@ -488,7 +488,7 @@ describe('parseImportUpload → classifyImportRows', () => {
     accountOwnerMemberIds: [],
   };
 
-  it('classifies a PC payment hint as settlement when the description is not a vault phrase', () => {
+  it('classifies a PC payment hint as settlement whatever its description says', () => {
     const parsed = requireParsed(
       parseImportUpload(readFixture('pc-financial', 'statement.csv'), {
         kind: 'profile',
@@ -504,7 +504,7 @@ describe('parseImportUpload → classifyImportRows', () => {
     expect(classified[2]?.reviewType).toBe('settlement');
   });
 
-  it('classifies a vault-phrase refund as settlement without a classification hint', () => {
+  it('classifies money in that says payment as settlement without a classification hint', () => {
     const parsed = requireParsed(
       parseImportUpload(readFixture('amex', 'short.csv'), {
         kind: 'profile',
