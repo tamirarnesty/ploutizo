@@ -2,13 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { ImportMatchDraftRow, MatchTargetFact } from '@ploutizo/types';
 import {
   deriveImportMatchReviewUiState,
-  evaluateImportMatchForRow,
   evaluateImportMatches,
   importMatchTargetQueryBounds,
   importMatchTargetQueryInput,
   isImportMatchTargetOnAccount,
-  matchDecisionForSelectionChange,
-  matchDecisionsForSelectedRows,
 } from './import-matches';
 
 const targetAccountId = 'account-1';
@@ -42,6 +39,7 @@ const tx = (overrides: Partial<MatchTargetFact> = {}): MatchTargetFact => ({
   description: 'Coffee',
   rawDescription: 'Coffee',
   externalId: 'visa-1001',
+  importedLineDates: [],
   deleted: false,
   ...overrides,
 });
@@ -56,15 +54,15 @@ const evaluate = (
   });
 
 describe('importMatchTargetQueryBounds', () => {
-  it('expands the import date window by settlement tolerance', () => {
+  it('widens the date window to the furthest settlement worth asking about', () => {
     expect(
       importMatchTargetQueryBounds([
         { reviewDate: '2026-05-02', parsedDate: '2026-05-02' },
         { reviewDate: '2026-05-10', parsedDate: '2026-05-10' },
       ])
     ).toEqual({
-      minDate: '2026-04-25',
-      maxDate: '2026-05-17',
+      minDate: '2026-04-18',
+      maxDate: '2026-05-24',
       externalIds: [],
     });
   });
@@ -104,8 +102,8 @@ describe('importMatchTargetQueryInput', () => {
       ])
     ).toEqual({
       extraIds: ['tx-saved'],
-      minDate: '2026-04-25',
-      maxDate: '2026-05-09',
+      minDate: '2026-04-18',
+      maxDate: '2026-05-16',
       externalIds: ['visa-1001'],
     });
   });
@@ -135,7 +133,7 @@ describe('evaluateImportMatches — exact external ID', () => {
   it('matches an active same-kind transaction on the target card by external ID', () => {
     const evaluation = evaluate([row()], [tx()]).get('row-1');
 
-    expect(evaluation?.exactCandidate).toEqual({
+    expect(evaluation?.matched).toMatchObject({
       transactionId: 'tx-1',
       kind: 'external_id',
       explanation: 'Exact external ID match on this card.',
@@ -146,8 +144,8 @@ describe('evaluateImportMatches — exact external ID', () => {
   it('ignores soft-deleted transactions for external-ID duplicate protection', () => {
     const evaluation = evaluate([row()], [tx({ deleted: true })]).get('row-1');
 
-    expect(evaluation?.exactCandidate).toBeNull();
-    expect(evaluation?.candidates).toEqual([]);
+    expect(evaluation?.matched).toBeNull();
+    expect(evaluation?.advisoryCandidates).toEqual([]);
   });
 
   it('ignores the same external ID on a different account', () => {
@@ -155,13 +153,13 @@ describe('evaluateImportMatches — exact external ID', () => {
       'row-1'
     );
 
-    expect(evaluation?.exactCandidate).toBeNull();
+    expect(evaluation?.matched).toBeNull();
   });
 
   it('treats the same external ID as an exact match even when the kind differs', () => {
     const evaluation = evaluate([row()], [tx({ type: 'refund' })]).get('row-1');
 
-    expect(evaluation?.exactCandidate).toEqual({
+    expect(evaluation?.matched).toMatchObject({
       transactionId: 'tx-1',
       kind: 'external_id',
       explanation: 'Exact external ID match on this card.',
@@ -176,7 +174,7 @@ describe('evaluateImportMatches — fallback identity', () => {
       [tx({ externalId: 'kept-from-prior-import' })]
     ).get('row-1');
 
-    expect(evaluation?.exactCandidate).toEqual({
+    expect(evaluation?.matched).toMatchObject({
       transactionId: 'tx-1',
       kind: 'identity',
       explanation:
@@ -195,7 +193,7 @@ describe('evaluateImportMatches — fallback identity', () => {
       ]
     ).get('row-1');
 
-    expect(evaluation?.exactCandidate).toBeNull();
+    expect(evaluation?.matched).toBeNull();
   });
 
   it('compares raw description, not the reviewed description', () => {
@@ -210,7 +208,7 @@ describe('evaluateImportMatches — fallback identity', () => {
       [tx({ externalId: null, rawDescription: 'Coffee' })]
     ).get('row-1');
 
-    expect(evaluation?.exactCandidate?.kind).toBe('identity');
+    expect(evaluation?.matched?.kind).toBe('identity');
   });
 });
 
@@ -237,6 +235,16 @@ describe('evaluateImportMatches — same-import collisions', () => {
 
     expect(evaluations.get('row-a')?.issues).toContain('collision');
     expect(evaluations.get('row-b')?.issues).toContain('collision');
+  });
+
+  it('gives the recorded expense to the copy that was picked', () => {
+    const evaluations = evaluate(
+      [row({ id: 'row-a' }), row({ id: 'row-b', selectedForImport: true })],
+      [tx({ externalId: null })]
+    );
+
+    expect(evaluations.get('row-a')?.matched).toBeNull();
+    expect(evaluations.get('row-b')?.acceptedMatch?.transactionId).toBe('tx-1');
   });
 
   it('clears the collision once exactly one colliding row is selected', () => {
@@ -281,203 +289,336 @@ describe('evaluateImportMatches — same-import collisions', () => {
   });
 });
 
-describe('evaluateImportMatchForRow', () => {
-  const expectSingleRowMatchesFull = (
-    rows: ImportMatchDraftRow[],
-    transactions: MatchTargetFact[]
-  ) => {
-    const evaluations = evaluate(rows, transactions);
-    for (const singleRow of rows) {
-      expect(
-        evaluateImportMatchForRow(singleRow.id, rows, {
-          targetAccountId,
-          existingTransactions: transactions,
-        })
-      ).toEqual(evaluations.get(singleRow.id));
+const settlementRow = (overrides: Partial<ImportMatchDraftRow> = {}) =>
+  row({
+    externalId: null,
+    reviewType: 'settlement',
+    parsedType: 'refund',
+    reviewDate: '2026-12-15',
+    parsedDate: '2026-12-15',
+    reviewAmount: 120000,
+    parsedAmount: 120000,
+    sourceDescription: 'PAYMENT THANK YOU',
+    parsedDescription: 'PAYMENT THANK YOU',
+    reviewDescription: 'Bill Payment',
+    ...overrides,
+  });
+
+const settlementTx = (overrides: Partial<MatchTargetFact> = {}) =>
+  tx({
+    type: 'settlement',
+    date: '2026-12-15',
+    amount: 120000,
+    externalId: null,
+    description: 'December card',
+    rawDescription: null,
+    ...overrides,
+  });
+
+describe('evaluateImportMatches — settlements', () => {
+  it.each(['2026-12-15', '2026-12-08', '2026-12-22'])(
+    'matches by itself a settlement recorded for %s, whatever it is called',
+    (date) => {
+      const evaluation = evaluate(
+        [settlementRow()],
+        [settlementTx({ date })]
+      ).get('row-1');
+
+      expect(evaluation?.matched?.transactionId).toBe('tx-1');
+      expect(evaluation?.issues).toEqual([]);
     }
-  };
+  );
 
-  it('keeps collision issues that only sibling rows reveal', () => {
-    expectSingleRowMatchesFull(
-      [
-        row({ id: 'row-a', selectedForImport: false }),
-        row({ id: 'row-b', selectedForImport: false }),
-      ],
-      []
-    );
+  it('asks about one recorded more than seven days away', () => {
+    const evaluation = evaluate(
+      [settlementRow()],
+      [settlementTx({ date: '2026-12-07' })]
+    ).get('row-1');
+
+    expect(evaluation?.matched).toBeNull();
+    expect(evaluation?.advisoryCandidates).toMatchObject([
+      { transactionId: 'tx-1', kind: 'distant_settlement' },
+    ]);
+    expect(evaluation?.issues).toEqual(['advisory_unresolved']);
   });
 
-  it('keeps duplicate_target issues from a sibling accepted match', () => {
-    expectSingleRowMatchesFull(
+  it('offers every recorded settlement that fits', () => {
+    const evaluation = evaluate(
+      [settlementRow()],
       [
-        row({
-          id: 'row-a',
-          externalId: null,
-          selectedForImport: true,
-          reviewMatchedTransactionId: 'tx-shared',
-        }),
-        row({
-          id: 'row-b',
-          externalId: null,
-          selectedForImport: true,
-          reviewMatchedTransactionId: 'tx-shared',
-        }),
-      ],
-      [tx({ id: 'tx-shared', externalId: null })]
-    );
+        settlementTx({ id: 'tx-far', date: '2026-12-10' }),
+        settlementTx({ id: 'tx-near', date: '2026-12-14' }),
+      ]
+    ).get('row-1');
+
+    expect(evaluation?.matched).toBeNull();
+    expect(
+      evaluation?.advisoryCandidates.map((item) => item.transactionId)
+    ).toEqual(['tx-near', 'tx-far']);
+    expect(evaluation?.issues).toEqual(['advisory_unresolved']);
   });
 
-  it('matches full evaluation for advisory and exact candidates', () => {
-    expectSingleRowMatchesFull(
+  it('asks when two fit, even if one has the same wording and date', () => {
+    const evaluation = evaluate(
+      [settlementRow()],
       [
-        row({ id: 'row-exact', externalId: 'ext-1' }),
-        row({
-          id: 'row-advisory',
-          externalId: null,
-          reviewAmount: 9999,
-          parsedAmount: 9999,
-        }),
+        settlementTx({ id: 'tx-same', rawDescription: 'PAYMENT THANK YOU' }),
+        settlementTx({ id: 'tx-other', date: '2026-12-13' }),
+      ]
+    ).get('row-1');
+
+    expect(evaluation?.matched).toBeNull();
+    expect(
+      evaluation?.advisoryCandidates.map((item) => item.transactionId)
+    ).toEqual(['tx-same', 'tx-other']);
+  });
+
+  it('asks about one recorded 14 days away, and not 15', () => {
+    const offered = (date: string) =>
+      evaluate([settlementRow()], [settlementTx({ date })]).get('row-1')
+        ?.advisoryCandidates.length;
+
+    expect(offered('2026-12-01')).toBe(1);
+    expect(offered('2026-11-30')).toBe(0);
+  });
+
+  it('pairs two payments of the same amount once one of them has a single fit', () => {
+    const evaluations = evaluate(
+      [
+        settlementRow({ id: 'row-late' }),
+        settlementRow({ id: 'row-early', reviewDate: '2026-12-02' }),
       ],
       [
-        tx({ id: 'tx-exact', externalId: 'ext-1' }),
-        tx({
-          id: 'tx-advisory',
-          externalId: null,
-          amount: 9999,
-          description: 'Coffee Shop',
-          rawDescription: 'Coffee Shop',
-        }),
+        settlementTx({ id: 'tx-early', date: '2026-12-08' }),
+        settlementTx({ id: 'tx-late', date: '2026-12-16' }),
       ]
     );
+
+    expect(evaluations.get('row-early')?.matched?.transactionId).toBe(
+      'tx-early'
+    );
+    expect(evaluations.get('row-late')?.matched?.transactionId).toBe('tx-late');
   });
 });
 
-describe('evaluateImportMatches — advisory candidates', () => {
-  it('keeps fuzzy description comparisons as review-only suggestions', () => {
-    const evaluation = evaluate(
-      [row({ externalId: null, sourceDescription: 'STARBUCKS STORE 123' })],
-      [
-        tx({
-          externalId: null,
-          rawDescription: 'STARBUCKS STORE 99',
-          description: 'STARBUCKS STORE 99',
-        }),
-      ]
-    ).get('row-1');
+describe('evaluateImportMatches — purchases and refunds', () => {
+  const purchase = (overrides: Partial<ImportMatchDraftRow> = {}) =>
+    row({
+      externalId: null,
+      reviewDate: '2026-12-12',
+      reviewAmount: 5400,
+      sourceDescription: 'PIZZERIA LIBRETTO TORONTO ON',
+      reviewDescription: 'Pizzeria Libretto',
+      ...overrides,
+    });
+  const recorded = (overrides: Partial<MatchTargetFact> = {}) =>
+    tx({
+      externalId: null,
+      date: '2026-12-11',
+      amount: 5400,
+      description: 'Pizzeria Libretto',
+      rawDescription: null,
+      ...overrides,
+    });
 
-    expect(evaluation?.exactCandidate).toBeNull();
-    expect(evaluation?.advisoryCandidates).toEqual([
-      {
-        transactionId: 'tx-1',
-        kind: 'fuzzy_description',
-        explanation: 'Similar description on the same date and amount.',
-      },
-    ]);
-    expect(evaluation?.acceptedMatch).toBeNull();
-    expect(evaluation?.issues).toContain('advisory_unresolved');
+  it('matches the same place bought on Dec 11 and billed on Dec 12', () => {
+    const evaluation = evaluate([purchase()], [recorded()]).get('row-1');
+
+    expect(evaluation?.matched).toEqual({
+      transactionId: 'tx-1',
+      kind: 'same_place',
+      explanation: 'Same place and amount, within 3 days.',
+      description: 'Pizzeria Libretto',
+      date: '2026-12-11',
+      amount: 5400,
+    });
   });
 
-  it('keeps date-tolerant settlement comparisons as review-only suggestions', () => {
+  it('matches the same place three days apart', () => {
     const evaluation = evaluate(
+      [purchase()],
+      [recorded({ date: '2026-12-09' })]
+    ).get('row-1');
+
+    expect(evaluation?.matched?.kind).toBe('same_place');
+  });
+
+  it('matches every equal purchase when the bank bills each two days late', () => {
+    const evaluations = evaluate(
       [
-        row({
-          externalId: null,
-          reviewType: 'settlement',
-          parsedType: 'settlement',
-          reviewDate: '2026-05-08',
-          parsedDate: '2026-05-08',
-          sourceDescription: 'PAYMENT THANK YOU',
-          reviewDescription: 'Bill Payment',
-        }),
+        purchase({ id: 'row-1', reviewDate: '2026-12-03' }),
+        purchase({ id: 'row-2', reviewDate: '2026-12-06' }),
       ],
       [
-        tx({
-          type: 'settlement',
-          date: '2026-05-02',
-          externalId: null,
-          rawDescription: 'PAYMENT THANK YOU',
-          description: 'Bill Payment',
-        }),
+        recorded({ id: 'tx-1', date: '2026-12-01' }),
+        recorded({ id: 'tx-2', date: '2026-12-04' }),
       ]
-    ).get('row-1');
+    );
 
-    expect(evaluation?.exactCandidate).toBeNull();
-    expect(evaluation?.advisoryCandidates).toEqual([
-      {
-        transactionId: 'tx-1',
-        kind: 'date_tolerant',
-        explanation:
-          'Possible settlement match with a nearby date and the same amount.',
-      },
-    ]);
+    expect(evaluations.get('row-1')?.matched?.transactionId).toBe('tx-1');
+    expect(evaluations.get('row-2')?.matched?.transactionId).toBe('tx-2');
   });
 
-  it('keeps near-amount comparisons as review-only suggestions', () => {
+  it('leaves a same-day pair alone to fit a later line', () => {
+    const evaluations = evaluate(
+      [
+        purchase({ id: 'row-1', reviewDate: '2026-12-04' }),
+        purchase({ id: 'row-2', reviewDate: '2026-12-07' }),
+      ],
+      [
+        recorded({ id: 'tx-1', date: '2026-12-01' }),
+        recorded({ id: 'tx-2', date: '2026-12-04' }),
+      ]
+    );
+
+    expect(evaluations.get('row-1')?.matched?.transactionId).toBe('tx-2');
+    expect(evaluations.get('row-2')?.matched).toBeNull();
+  });
+
+  it('matches a transaction from an earlier import only to that same line', () => {
+    const earlier = recorded({ importedLineDates: ['2026-12-11'] });
+    const next = evaluate(
+      [purchase({ parsedDate: '2026-12-12' })],
+      [earlier]
+    ).get('row-1');
+    const same = evaluate(
+      [purchase({ parsedDate: '2026-12-11', reviewDate: '2026-12-11' })],
+      [earlier]
+    ).get('row-1');
+
+    expect(next?.matched).toBeNull();
+    expect(next?.advisoryCandidates).toEqual([]);
+    expect(same?.matched?.transactionId).toBe('tx-1');
+  });
+
+  it('does not match the same place four days apart', () => {
+    const evaluation = evaluate(
+      [purchase()],
+      [recorded({ date: '2026-12-08' })]
+    ).get('row-1');
+
+    expect(evaluation?.matched).toBeNull();
+    expect(evaluation?.advisoryCandidates).toEqual([]);
+  });
+
+  it('matches a refund from the same place', () => {
+    const evaluation = evaluate(
+      [purchase({ reviewType: 'refund' })],
+      [recorded({ type: 'refund' })]
+    ).get('row-1');
+
+    expect(evaluation?.matched?.kind).toBe('same_place');
+  });
+
+  it('asks about the same amount under a different name, even when selected', () => {
+    const evaluation = evaluate(
+      [purchase({ selectedForImport: true })],
+      [recorded({ description: 'Dinner with Sam' })]
+    ).get('row-1');
+
+    expect(evaluation?.matched).toBeNull();
+    expect(evaluation?.acceptedMatch).toBeNull();
+    expect(evaluation?.advisoryCandidates).toMatchObject([
+      { kind: 'different_name', description: 'Dinner with Sam' },
+    ]);
+    expect(evaluation?.issues).toEqual(['advisory_unresolved']);
+  });
+
+  it('does not read part of a word as the same place', () => {
+    const evaluation = evaluate(
+      [purchase({ sourceDescription: 'CAFETERIA', reviewDescription: null })],
+      [recorded({ description: 'Cafe' })]
+    ).get('row-1');
+
+    expect(evaluation?.advisoryCandidates[0]?.kind).toBe('different_name');
+  });
+
+  it('gives one recorded fare to one of three equal lines', () => {
+    const fares = ['row-1', 'row-2', 'row-3'].map((id) =>
+      purchase({
+        id,
+        reviewAmount: 330,
+        sourceDescription: 'PRESTO FARE',
+        reviewDescription: 'Presto',
+      })
+    );
+    const evaluations = evaluate(fares, [
+      recorded({ amount: 330, description: 'Presto' }),
+    ]);
+
+    const matched = fares.filter(({ id }) => evaluations.get(id)?.matched);
+    expect(matched).toHaveLength(1);
+    for (const evaluation of evaluations.values()) {
+      expect(evaluation.advisoryCandidates).toEqual([]);
+      expect(evaluation.issues).toEqual([]);
+    }
+  });
+
+  it('asks about a nearby amount on the same date', () => {
     const evaluation = evaluate(
       [row({ externalId: null, reviewAmount: 4318 })],
-      [tx({ externalId: null, amount: 4218 })]
+      [tx({ externalId: null })]
     ).get('row-1');
 
-    expect(evaluation?.exactCandidate).toBeNull();
-    expect(evaluation?.advisoryCandidates).toEqual([
-      {
-        transactionId: 'tx-1',
-        kind: 'near_amount',
-        explanation: 'Possible match with a nearby amount on the same date.',
-      },
+    expect(evaluation?.matched).toBeNull();
+    expect(evaluation?.advisoryCandidates).toMatchObject([
+      { kind: 'near_amount' },
     ]);
-  });
-
-  it('does not default advisory rows to an accepted match when selected', () => {
-    const evaluation = evaluate(
-      [
-        row({
-          externalId: null,
-          selectedForImport: true,
-          sourceDescription: 'STARBUCKS STORE 123',
-        }),
-      ],
-      [
-        tx({
-          externalId: null,
-          rawDescription: 'STARBUCKS STORE 99',
-          description: 'STARBUCKS STORE 99',
-        }),
-      ]
-    ).get('row-1');
-
-    expect(evaluation?.acceptedMatch).toBeNull();
-    expect(evaluation?.issues).toContain('advisory_unresolved');
-  });
-
-  it('treats an explicit advisory decision as an accepted match', () => {
-    const evaluation = evaluate(
-      [
-        row({
-          externalId: null,
-          selectedForImport: true,
-          sourceDescription: 'STARBUCKS STORE 123',
-          reviewMatchedTransactionId: 'tx-1',
-        }),
-      ],
-      [
-        tx({
-          externalId: null,
-          rawDescription: 'STARBUCKS STORE 99',
-          description: 'STARBUCKS STORE 99',
-        }),
-      ]
-    ).get('row-1');
-
-    expect(evaluation?.acceptedMatch).toEqual({
-      transactionId: 'tx-1',
-      kind: 'fuzzy_description',
-    });
-    expect(evaluation?.issues).not.toContain('advisory_unresolved');
   });
 });
 
-describe('evaluateImportMatches — stable decisions', () => {
+describe('evaluateImportMatches — choices already made', () => {
+  it('accepts an automatic match only on a selected row', () => {
+    const accepted = (selectedForImport: boolean) =>
+      evaluate([row({ selectedForImport })], [tx()]).get('row-1')
+        ?.acceptedMatch;
+
+    expect(accepted(true)).toEqual({
+      transactionId: 'tx-1',
+      kind: 'external_id',
+    });
+    expect(accepted(false)).toBeNull();
+  });
+
+  it('keeps a chosen match, and leaves the other line without it', () => {
+    const chosen = settlementRow({
+      id: 'row-chosen',
+      reviewDate: '2026-12-09',
+      reviewMatchedTransactionId: 'tx-1',
+    });
+    const closer = settlementRow({ id: 'row-closer' });
+    const evaluations = evaluate([closer, chosen], [settlementTx()]);
+
+    expect(evaluations.get('row-chosen')?.matched?.transactionId).toBe('tx-1');
+    expect(evaluations.get('row-closer')).toMatchObject({
+      matched: null,
+      advisoryCandidates: [],
+      issues: [],
+    });
+  });
+
+  it('does not match again a line someone said is not a match', () => {
+    const evaluation = evaluate(
+      [settlementRow({ selectedForImport: true, reviewMatchDismissed: true })],
+      [settlementTx()]
+    ).get('row-1');
+
+    expect(evaluation).toMatchObject({
+      matched: null,
+      acceptedMatch: null,
+      issues: [],
+    });
+  });
+
+  it('still matches a shared bank reference on a dismissed line', () => {
+    const evaluation = evaluate(
+      [row({ selectedForImport: true, reviewMatchDismissed: true })],
+      [tx()]
+    ).get('row-1');
+
+    expect(evaluation?.acceptedMatch?.transactionId).toBe('tx-1');
+  });
+
   it('keeps an external-ID decision after amount changes because the bank id still matches', () => {
     const evaluation = evaluate(
       [
@@ -490,172 +631,70 @@ describe('evaluateImportMatches — stable decisions', () => {
       [tx()]
     ).get('row-1');
 
-    expect(evaluation?.exactCandidate?.kind).toBe('external_id');
-    expect(evaluation?.acceptedMatch).toEqual({
-      transactionId: 'tx-1',
-      kind: 'external_id',
-    });
+    expect(evaluation?.acceptedMatch?.kind).toBe('external_id');
     expect(evaluation?.acceptedMatchValid).toBe(true);
   });
 
-  it('preserves a saved identity match and blocks Continue after the identity no longer holds', () => {
+  it('blocks a chosen match that an edit made wrong, without replacing it', () => {
     const evaluation = evaluate(
       [
         row({
           externalId: null,
           selectedForImport: true,
           reviewMatchedTransactionId: 'tx-1',
-          reviewAmount: 5000,
+          reviewAmount: 9000,
         }),
       ],
-      [tx({ externalId: null })]
-    ).get('row-1');
-
-    expect(evaluation?.exactCandidate).toBeNull();
-    expect(evaluation?.acceptedMatch).toBeNull();
-    expect(evaluation?.issues).toContain('invalidated_decision');
-    expect(evaluation?.acceptedMatchValid).toBe(false);
-  });
-
-  it('does not treat a dismissed exact candidate as an accepted match until selection writes it', () => {
-    const evaluation = evaluate(
       [
-        row({
-          selectedForImport: true,
-          reviewMatchDismissed: true,
-        }),
-      ],
-      [tx()]
-    ).get('row-1');
-
-    expect(evaluation?.exactCandidate?.transactionId).toBe('tx-1');
-    expect(evaluation?.acceptedMatch).toBeNull();
-    expect(evaluation?.issues).toEqual([]);
-  });
-
-  it('treats multiple exact identity matches as unresolved review', () => {
-    const evaluation = evaluate(
-      [row({ externalId: null })],
-      [
-        tx({ id: 'tx-1', externalId: null }),
-        tx({ id: 'tx-2', externalId: null }),
+        tx({ externalId: null }),
+        tx({ id: 'tx-2', externalId: null, amount: 9000 }),
       ]
     ).get('row-1');
 
-    expect(evaluation?.exactCandidate).toBeNull();
-    expect(evaluation?.issues).toContain('ambiguous_exact');
-  });
-});
-
-describe('matchDecisionForSelectionChange', () => {
-  it('accepts a unique exact candidate when the row is selected', () => {
-    const evaluation = evaluate([row()], [tx()]).get('row-1')!;
-
-    expect(
-      matchDecisionForSelectionChange({
-        selectedForImport: true,
-        currentMatchedTransactionId: null,
-        exactCandidate: evaluation.exactCandidate,
-      })
-    ).toBe('tx-1');
-  });
-
-  it('clears the accepted match when the row is unselected', () => {
-    const evaluation = evaluate([row()], [tx()]).get('row-1')!;
-
-    expect(
-      matchDecisionForSelectionChange({
-        selectedForImport: false,
-        currentMatchedTransactionId: 'tx-1',
-        exactCandidate: evaluation.exactCandidate,
-      })
-    ).toBeNull();
-  });
-
-  it('keeps an existing accepted match instead of replacing it', () => {
-    expect(
-      matchDecisionForSelectionChange({
-        selectedForImport: true,
-        currentMatchedTransactionId: 'tx-saved',
-        exactCandidate: {
-          transactionId: 'tx-1',
-          kind: 'external_id',
-          explanation: 'Exact external ID match on this card.',
-        },
-      })
-    ).toBe('tx-saved');
-  });
-
-  it('does not auto-accept an exact candidate while a same-import collision is unresolved', () => {
-    const evaluation = evaluate(
-      [
-        row({ id: 'row-a', selectedForImport: true }),
-        row({ id: 'row-b', selectedForImport: true }),
-      ],
-      [tx()]
-    ).get('row-a')!;
-
-    expect(
-      matchDecisionForSelectionChange({
-        selectedForImport: true,
-        currentMatchedTransactionId: null,
-        exactCandidate: evaluation.exactCandidate,
-        collisionUnresolved: evaluation.issues.includes('collision'),
-      })
-    ).toBeNull();
-  });
-});
-
-describe('matchDecisionsForSelectedRows', () => {
-  it('assigns no saved match when bulk-selecting colliding rows', () => {
-    const rows = [
-      row({ id: 'row-a', selectedForImport: true }),
-      row({ id: 'row-b', selectedForImport: true }),
-    ];
-    const patches = matchDecisionsForSelectedRows(rows, {
-      rowIds: ['row-a', 'row-b'],
-      selectedForImport: true,
-      targetAccountId,
-      existingTransactions: [tx()],
-    });
-
-    expect(patches.get('row-a')).toBeNull();
-    expect(patches.get('row-b')).toBeNull();
-  });
-
-  it('auto-accepts the exact match once exactly one colliding row is selected', () => {
-    const rows = [
-      row({ id: 'row-a', selectedForImport: true }),
-      row({ id: 'row-b', selectedForImport: false }),
-    ];
-    const patches = matchDecisionsForSelectedRows(rows, {
-      rowIds: ['row-a'],
-      selectedForImport: true,
-      targetAccountId,
-      existingTransactions: [tx()],
-    });
-
-    expect(patches.get('row-a')).toBe('tx-1');
-    expect(patches.has('row-b')).toBe(false);
+    expect(evaluation?.acceptedMatch).toBeNull();
+    expect(evaluation?.matched).toBeNull();
+    expect(evaluation?.issues).toEqual(['invalidated_decision']);
+    expect(evaluation?.acceptedMatchValid).toBe(false);
+    expect(evaluation?.advisoryCandidates).toMatchObject([
+      { transactionId: 'tx-2' },
+    ]);
   });
 });
 
 describe('deriveImportMatchReviewUiState', () => {
-  it('offers clear match when a saved decision is invalid and no advisory remains', () => {
+  it('lets the person clear an invalid choice when nothing else is offered', () => {
+    const saved = row({
+      externalId: null,
+      reviewMatchedTransactionId: 'tx-gone',
+    });
     const ui = deriveImportMatchReviewUiState(
-      { reviewMatchedTransactionId: 'tx-1', reviewMatchDismissed: false },
-      {
-        candidates: [],
-        exactCandidate: null,
-        advisoryCandidates: [],
-        collisionRowIds: [],
-        acceptedMatch: null,
-        acceptedMatchValid: false,
-        issues: ['invalidated_decision'],
-      }
+      saved,
+      evaluate([saved], []).get('row-1')
     );
 
-    expect(ui.actions).toEqual(['clear_invalid_match']);
-    expect(ui.advisory).toBeNull();
+    expect(ui).toMatchObject({ canClear: true, canDismiss: false, offers: [] });
+  });
+
+  it('lets the person turn down a guess but not a shared bank reference', () => {
+    const canDismiss = (line: ImportMatchDraftRow, target: MatchTargetFact) =>
+      deriveImportMatchReviewUiState(
+        line,
+        evaluate([line], [target]).get('row-1')
+      ).canDismiss;
+
+    expect(canDismiss(settlementRow(), settlementTx())).toBe(true);
+    expect(canDismiss(row(), tx())).toBe(false);
+  });
+});
+
+describe('evaluateImportMatches: a saved match that no longer fits', () => {
+  it('asks again instead of taking the transaction with its reference', () => {
+    const evaluations = evaluate(
+      [row({ reviewMatchedTransactionId: 'tx-chosen' })],
+      [tx(), tx({ id: 'tx-chosen', externalId: null, deleted: true })]
+    );
+
+    expect(evaluations.get('row-1')?.issues).toContain('deleted_target');
+    expect(evaluations.get('row-1')?.acceptedMatchValid).toBe(false);
   });
 });

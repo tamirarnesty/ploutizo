@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createOrgContext, withOrgDb } from '@ploutizo/db/org';
+import type { ImportDraftRowRecord } from '@/data/imports';
 import { buildImportDraftView } from '@/services/import-draft-view';
 import {
   listRefundTargetExpensesByIds,
@@ -77,6 +78,33 @@ const readyRow = {
   updatedAt: new Date('2026-05-20T12:00:00Z'),
 };
 
+const buildView = (rows: ImportDraftRowRecord[]) =>
+  buildImportDraftView(
+    withOrgDb(createOrgContext('org_1')),
+    summaryRow,
+    rows,
+    (row) => ({
+      id: row.id,
+      account: {
+        id: row.accountId!,
+        name: row.accountName,
+        institutionId: 'td',
+        lastFour: row.accountLastFour,
+      },
+      contentProfileId: null,
+      status: row.status,
+      fileName: row.fileName,
+      rowCount: row.rowCount,
+      validRowCount: 0,
+      invalidRowCount: 0,
+      importedAt: row.importedAt.toISOString(),
+      completedAt: null,
+      discardedAt: null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    })
+  );
+
 describe('buildImportDraftView', () => {
   it('recomputes summary counts from derived row status', async () => {
     vi.mocked(listRefundTargetExpensesByIds).mockResolvedValue(new Map());
@@ -90,31 +118,7 @@ describe('buildImportDraftView', () => {
       parsedDate: null,
     };
 
-    const draft = await buildImportDraftView(
-      withOrgDb(createOrgContext('org_1')),
-      summaryRow,
-      [readyRow, invalidRow],
-      (row) => ({
-        id: row.id,
-        account: {
-          id: row.accountId!,
-          name: row.accountName,
-          institutionId: 'td',
-          lastFour: row.accountLastFour,
-        },
-        contentProfileId: null,
-        status: row.status,
-        fileName: row.fileName,
-        rowCount: row.rowCount,
-        validRowCount: 0,
-        invalidRowCount: 0,
-        importedAt: row.importedAt.toISOString(),
-        completedAt: null,
-        discardedAt: null,
-        createdAt: row.createdAt.toISOString(),
-        updatedAt: row.updatedAt.toISOString(),
-      })
-    );
+    const draft = await buildView([readyRow, invalidRow]);
 
     expect(draft.rows[0]?.status).toBe('ready');
     expect(draft.rows[1]?.status).toBe('invalid');
@@ -126,5 +130,35 @@ describe('buildImportDraftView', () => {
     expect(sumPriorRefundTotalsByTransactionTarget).not.toHaveBeenCalled();
     expect(draft.priorRefundsByTarget).toEqual({});
     expect(draft.rows[0]).not.toHaveProperty('selectedForImport');
+  });
+
+  it('says what was already refunded on a line that matches by itself', async () => {
+    vi.mocked(listImportMatchTargets).mockResolvedValue(
+      new Map([
+        [
+          'tx-1',
+          {
+            id: 'tx-1',
+            accountId: summaryRow.accountId,
+            type: 'expense',
+            date: '2026-05-02',
+            amount: 4218,
+            description: 'Coffee',
+            rawDescription: 'Coffee',
+            externalId: null,
+            importedLineDates: [],
+            deleted: false,
+          },
+        ],
+      ])
+    );
+    vi.mocked(listRefundTargetExpensesByIds).mockResolvedValue(new Map());
+    vi.mocked(sumPriorRefundTotalsByTransactionTarget).mockImplementation(
+      (_, ids) => Promise.resolve(new Map(ids.map((id) => [`tx:${id}`, 4000])))
+    );
+
+    const draft = await buildView([readyRow]);
+
+    expect(draft.priorRefundsByTarget).toEqual({ 'tx:tx-1': 4000 });
   });
 });

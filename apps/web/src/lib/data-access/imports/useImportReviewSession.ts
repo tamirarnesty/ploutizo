@@ -30,6 +30,7 @@ import {
 } from './importReviewSelectionSession';
 import { setImportDraftSelection } from './setImportDraftSelection';
 import { getReviewPersistence } from './reviewPersistence';
+import { rederiveImportDraftWorkingCopy } from './rederiveImportDraftWorkingCopy';
 import type { ImportDraftMeta } from './toImportDraftMeta';
 
 export interface ImportReviewSession {
@@ -39,7 +40,7 @@ export interface ImportReviewSession {
   isError: boolean;
   /** Single write surface for reviewed import values. */
   updateRow: (rowId: string, patch: UpdateImportDraftRowInput) => void;
-  /** Session-only import-set selection (match decisions in working copy; server re-verifies at Continue). */
+  /** Session-only import-set selection (the server re-verifies at Continue). */
   setSelection: (rowIds: string[], selectedForImport: boolean) => void;
   retryAutosave: () => void;
   /** Save queued edits now. Returns false when Failed remains. */
@@ -195,13 +196,21 @@ export const useImportReviewSession = (
   }, [draftId]);
 
   const isError = liveRows.isLoadingError;
+  const isLoading =
+    !isError &&
+    (meta === undefined ||
+      (rows.length === 0 && (liveRows.isLoading || !liveRows.isReady)));
+
+  // Status arrives with the rows. Matches and blockers are worked out here, so
+  // a freshly opened draft needs one pass before anyone edits it.
+  useEffect(() => {
+    if (!isLoading) rederiveImportDraftWorkingCopy(draftId);
+  }, [draftId, isLoading]);
+
   return {
     meta,
     rows,
-    isLoading:
-      !isError &&
-      (meta === undefined ||
-        (rows.length === 0 && (liveRows.isLoading || !liveRows.isReady))),
+    isLoading,
     isError,
     updateRow,
     setSelection,

@@ -83,6 +83,7 @@ const mapRow = (
     csvAssigneeName: readCell(record, headerMap, 'assigneeHint'),
     csvTagNames: parseImportTags(readCell(record, headerMap, 'tags') ?? ''),
   },
+  classificationHint: 'stated_type',
   reviewRefundLinkHint: readCell(record, headerMap, 'refundLinkHint'),
   reviewNotes: readCell(record, headerMap, 'notes'),
 });

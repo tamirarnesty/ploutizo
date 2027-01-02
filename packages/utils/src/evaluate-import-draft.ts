@@ -11,14 +11,14 @@ import {
 } from './import-row-status';
 import { toImportTransactionType } from './import-coercion';
 import {
-  evaluateImportRefundLink,
   evaluateImportRefundLinks,
   isImportRefundLinkBlocked,
   suggestImportRefundLink,
 } from './import-refund-links';
 import {
-  evaluateImportMatchForRow,
   evaluateImportMatches,
+  resolvedImportMatch,
+  withAcceptedImportMatches,
 } from './import-matches';
 import type {
   EvaluateImportRefundLinksOptions,
@@ -69,10 +69,14 @@ export const toImportDraftEvaluationContext = (
   options: ImportDraftEvaluationOptions
 ): ImportDraftEvaluationContext => {
   const targetAccountId = options.targetAccountId;
-  const draftRows = rows;
   const existingExpenses = options.existingExpenses ?? new Map();
   const existingTransactions = options.existingTransactions ?? [];
   const priorRefundsByTarget = options.priorRefundsByTarget;
+  const matchEvaluations = evaluateImportMatches(rows, {
+    targetAccountId,
+    existingTransactions,
+  });
+  const draftRows = withAcceptedImportMatches(rows, matchEvaluations);
   return {
     targetAccountId,
     draftRows,
@@ -81,10 +85,7 @@ export const toImportDraftEvaluationContext = (
       existingExpenses,
       priorRefundsByTarget,
     }),
-    matchEvaluations: evaluateImportMatches(rows, {
-      targetAccountId,
-      existingTransactions,
-    }),
+    matchEvaluations,
     suggestionTargets: refundSuggestionTargets(existingTransactions),
   };
 };
@@ -92,7 +93,7 @@ export const toImportDraftEvaluationContext = (
 const statusEvaluationFor = (
   row: ImportDraftDurableRow,
   refundLinkBlocked: boolean,
-  matchBlocked: boolean
+  match: ImportMatchEvaluation | null
 ) => {
   const statusFields = toImportRowStatusFields({
     reviewDate: row.reviewDate,
@@ -107,7 +108,8 @@ const statusEvaluationFor = (
     reviewAssigneeMemberIds: [...row.reviewAssigneeMemberIds],
     reviewCounterpartAccountId: row.reviewCounterpartAccountId,
     refundLinkBlocked,
-    matchBlocked,
+    matchBlocked: (match?.issues.length ?? 0) > 0,
+    matched: resolvedImportMatch(match) !== null,
   });
   const evaluation = evaluateImportRow(statusFields);
   return {
@@ -134,7 +136,7 @@ export const evaluateImportDraftRow = (
   const { evaluation, invalidReason } = statusEvaluationFor(
     row,
     isImportRefundLinkBlocked(refundLink ?? undefined),
-    (match?.issues.length ?? 0) > 0
+    match
   );
 
   return {
@@ -149,11 +151,8 @@ export const evaluateImportDraftRow = (
 
 /**
  * Derive only the presentation status for one row, with the same result
- * `evaluateImportDraft` assigns that row.
- *
- * Sibling rows are required context. Refund-link totals, match collisions,
- * and duplicate accepted targets are draft-level facts, so the row cannot
- * be evaluated alone. Only this row's refund link and match are derived.
+ * `evaluateImportDraft` assigns that row. Matches and refund totals depend on
+ * the sibling rows, so the whole draft is required.
  */
 export const evaluateImportDraftRowStatus = (
   rowId: string,
@@ -161,17 +160,11 @@ export const evaluateImportDraftRowStatus = (
   options: ImportDraftEvaluationOptions
 ): { status: ImportRowStatus; invalidReason: string | null } => {
   const row = rows.find((candidate) => candidate.id === rowId)!;
-  const refundLink = evaluateImportRefundLink(row, rows, options);
-  const match = evaluateImportMatchForRow(rowId, rows, {
-    targetAccountId: options.targetAccountId,
-    existingTransactions: options.existingTransactions ?? [],
-  });
-  const { evaluation, invalidReason } = statusEvaluationFor(
+  const { status, invalidReason } = evaluateImportDraftRow(
     row,
-    isImportRefundLinkBlocked(refundLink),
-    match.issues.length > 0
+    toImportDraftEvaluationContext(rows, options)
   );
-  return { status: evaluation.status, invalidReason };
+  return { status, invalidReason };
 };
 
 /** Derive presentation status for every row in a draft. */

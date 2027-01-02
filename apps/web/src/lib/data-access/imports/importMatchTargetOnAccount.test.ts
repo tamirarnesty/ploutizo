@@ -25,6 +25,7 @@ describe('importMatchTargetOnAccount', () => {
         description: 'Coffee',
         rawDescription: 'Coffee',
         externalId: 'visa-1001',
+        importedLineDates: [],
         deleted: false,
       },
       tx_other: {
@@ -36,6 +37,7 @@ describe('importMatchTargetOnAccount', () => {
         description: 'Other card',
         rawDescription: 'Other card',
         externalId: 'visa-9999',
+        importedLineDates: [],
         deleted: false,
       },
     },

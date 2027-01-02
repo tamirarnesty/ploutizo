@@ -145,19 +145,19 @@ The last confirmation checkpoint for an import draft. It shows the **Import fina
 _Avoid_: Partial confirm, background import
 
 **Bill payment row**:
-A credit card statement import row that represents paying down the card issuer. In Ploutizo this is a **Settlement**, not a refund, income, or transfer. It reduces obligation on the card and may match an existing manually entered **Settlement** even when statement dates do not align exactly. The statement row proves the destination card was credited; the funding source is loose during import because card CSVs usually do not identify the paid-from account. A new bill payment row that does not match an existing settlement requires its funding account and **Pay toward** before confirm.
+A credit card statement import row that represents paying down the card issuer. In Ploutizo this is a **Settlement**, not a refund, income, or transfer. Money in is a bill payment when its wording has the word "payment" or "paiement"; other money in is a refund. A file that states the type itself wins over the wording. The row reduces obligation on the card and matches an existing **Settlement** of the same amount on that card recorded within 7 days, whatever either one is called. The statement row proves the destination card was credited; the funding source is loose during import because card CSVs usually do not identify the paid-from account. A new bill payment row that does not match an existing settlement requires its funding account and **Pay toward** before confirm.
 _Avoid_: Treating a card bill payment as a merchant refund, income, or transfer
 
 **Auto-resolved import match**:
-An imported row that Ploutizo can align to exactly one existing same-kind transaction by an exact external id or exact fallback identity. It is still surfaced for review before submit; auto-resolved means the app has a recommended match, not that the row bypasses user confirmation. Fuzzy description similarity, date tolerance, and near-amount agreement are **Needs review import rows**, never auto-resolved matches.
-_Avoid_: Silent duplicate removal, fuzzy auto-match
+An imported row that Ploutizo aligns to one existing transaction on the same card without asking. An exact **External id** comes first. Otherwise the type and amount must agree, and: a purchase or refund names the same place within 3 days; a settlement is the only one within 7 days, whatever its wording. An existing transaction matches one row at most; one that an earlier import created or matched is only matched again by a line with that same date. A choice someone already made is never changed. The match is still shown in review, and a person can turn down any match that is not on an **External id**.
+_Avoid_: Silent duplicate removal, matching different names by itself
 
 **Matched import row**:
 An imported row accepted as representing an existing transaction, either by external id or by matching criteria such as amount, date, description, and type. During **Review import**, **ready** rows start checked by household default; the user may uncheck before **Continue**. At finalize, an unselected matched row is recorded as skipped; an explicitly selected match finalizes as a no-op for transaction creation.
 _Avoid_: Duplicate to import, new transaction
 
 **Needs review import row**:
-An imported row whose classification or match is uncertain enough that the user should inspect it before submit. Examples include non-exact date matches, multiple possible matches, near-amount matches, or ambiguous expense/refund/settlement classification.
+An imported row whose classification or match is uncertain enough that the user should inspect it before submit. Examples are a purchase with the same amount within 3 days but a different name, a settlement that fits more than one recorded settlement, a settlement of the same amount recorded 8 to 14 days away, and a similar name with a nearby amount on the same date.
 _Avoid_: Import error (unless the row is invalid)
 
 **Resolved import row**:

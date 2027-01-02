@@ -106,7 +106,8 @@ const toEffectiveRow = (
 /**
  * Durable rows with session selection and published evaluations applied.
  * Imperative readers use this instead of synced collection state, which
- * never holds selection or derived status.
+ * never holds selection or derived status. File order, as on the server,
+ * because matching settles ties by it.
  */
 export const getEffectiveImportDraftRows = (
   draftId: string
@@ -114,9 +115,9 @@ export const getEffectiveImportDraftRows = (
   const collection = getImportDraftRowsCollection(draftId);
   const selection = getImportDraftSelectionCollection(draftId);
   const evaluations = getImportDraftReviewRuntime(draftId).evaluations;
-  return collection.toArray.map((row) =>
-    toEffectiveRow(row, selection, evaluations)
-  );
+  return collection.toArray
+    .map((row) => toEffectiveRow(row, selection, evaluations))
+    .sort((left, right) => left.rowNumber - right.rowNumber);
 };
 
 export const getEffectiveImportDraftRow = (

@@ -7,131 +7,172 @@ import type {
 import { resolveReviewedImportValues } from '../reviewed-import-values';
 import {
   importDescriptionsAreSimilar,
+  importDescriptionsNameSamePlace,
   normalizeImportMatchDescription,
 } from './description';
 import {
-  IMPORT_MATCH_DATE_TOLERANCE_DAYS,
+  IMPORT_MATCH_DISTANT_SETTLEMENT_DAYS,
   IMPORT_MATCH_NEAR_AMOUNT_CENTS,
+  IMPORT_MATCH_PURCHASE_DAYS,
+  IMPORT_MATCH_SETTLEMENT_DAYS,
 } from './types';
-import type {
-  ExactImportMatchKind,
-  ImportMatchCandidate,
-  ImportMatchKind,
-} from './types';
+import type { ImportMatchCandidate, ImportMatchKind } from './types';
 
-const EXACT_MATCH_EXPLANATIONS: Record<ExactImportMatchKind, string> = {
+const MATCH_EXPLANATIONS: Record<ImportMatchKind, string> = {
   external_id: 'Exact external ID match on this card.',
   identity: 'Exact match on type, date, amount, and original description.',
-};
-
-const ADVISORY_MATCH_EXPLANATIONS: Record<
-  Exclude<ImportMatchKind, ExactImportMatchKind>,
-  string
-> = {
-  fuzzy_description: 'Similar description on the same date and amount.',
-  date_tolerant:
-    'Possible settlement match with a nearby date and the same amount.',
+  same_place: `Same place and amount, within ${IMPORT_MATCH_PURCHASE_DAYS} days.`,
+  different_name: `Same amount within ${IMPORT_MATCH_PURCHASE_DAYS} days, but a different name.`,
+  settlement: `Same amount, within ${IMPORT_MATCH_SETTLEMENT_DAYS} days.`,
+  distant_settlement: `Same amount, but more than ${IMPORT_MATCH_SETTLEMENT_DAYS} days apart.`,
   near_amount: 'Possible match with a nearby amount on the same date.',
 };
-
-export const isExactImportMatchKind = (
-  kind: ImportMatchKind
-): kind is ExactImportMatchKind =>
-  kind === 'external_id' || kind === 'identity';
-
-const candidate = (
-  transactionId: string,
-  kind: ImportMatchKind
-): ImportMatchCandidate => ({
-  transactionId,
-  kind,
-  explanation: isExactImportMatchKind(kind)
-    ? EXACT_MATCH_EXPLANATIONS[kind]
-    : ADVISORY_MATCH_EXPLANATIONS[kind],
-});
 
 export interface ImportMatchRowFacts {
   externalId: string | null;
   type: ImportTransactionType | null;
   date: string | null;
+  /** The date in the file, whatever it was changed to in review. */
+  lineDate: string | null;
   amount: number | null;
+  /** The bank's own wording. */
   description: string;
+  /** The bank's wording and the name shown in review. */
+  names: string[];
 }
 
 export const importMatchRowFacts = (
   row: ImportMatchDraftRow
 ): ImportMatchRowFacts => {
   const values = resolveReviewedImportValues(row);
+  const description = normalizeImportMatchDescription(
+    row.sourceDescription ?? row.parsedDescription
+  );
   return {
     externalId: row.externalId?.trim() || null,
     type: values.type,
     date: values.date,
+    lineDate: row.parsedDate ?? values.date,
     amount: values.amount,
-    description: normalizeImportMatchDescription(
-      row.sourceDescription ?? row.parsedDescription
-    ),
+    description,
+    names: [description, normalizeImportMatchDescription(values.description)],
   };
 };
 
-export const importMatchTransactionDescription = (
-  transaction: MatchTargetFact
-): string =>
-  normalizeImportMatchDescription(
-    transaction.rawDescription ?? transaction.description
-  );
+export interface ImportMatchTarget {
+  transaction: MatchTargetFact;
+  externalId: string | null;
+  description: string;
+  names: string[];
+}
 
+export const importMatchTarget = (
+  transaction: MatchTargetFact
+): ImportMatchTarget => {
+  const name = normalizeImportMatchDescription(transaction.description);
+  const description =
+    transaction.rawDescription === null
+      ? name
+      : normalizeImportMatchDescription(transaction.rawDescription);
+  return {
+    transaction,
+    externalId: transaction.externalId?.trim() || null,
+    description,
+    names: [description, name],
+  };
+};
+
+/**
+ * Whether the two can be the same purchase at all. Two different bank
+ * references can't, nor can a transaction that an earlier import already took
+ * from a line with another date.
+ */
+export const canBeSamePurchase = (
+  row: ImportMatchRowFacts,
+  { transaction, externalId }: ImportMatchTarget
+): boolean =>
+  !(row.externalId && externalId) &&
+  (transaction.importedLineDates.length === 0 ||
+    (row.lineDate !== null &&
+      transaction.importedLineDates.includes(row.lineDate)));
+
+export interface ClassifiedImportMatch {
+  candidate: ImportMatchCandidate;
+  days: number;
+}
+
+const settlementKind = (days: number): ImportMatchKind | null => {
+  if (days <= IMPORT_MATCH_SETTLEMENT_DAYS) return 'settlement';
+  if (days <= IMPORT_MATCH_DISTANT_SETTLEMENT_DAYS) return 'distant_settlement';
+  return null;
+};
+
+const purchaseKind = (
+  row: ImportMatchRowFacts,
+  target: ImportMatchTarget,
+  days: number
+): ImportMatchKind | null => {
+  if (days > IMPORT_MATCH_PURCHASE_DAYS) return null;
+  const samePlace = row.names.some((name) =>
+    target.names.some((other) => importDescriptionsNameSamePlace(name, other))
+  );
+  return samePlace ? 'same_place' : 'different_name';
+};
+
+const matchKind = (
+  row: ImportMatchRowFacts,
+  target: ImportMatchTarget,
+  days: number
+): ImportMatchKind | null => {
+  const amountDiff = Math.abs(target.transaction.amount - (row.amount ?? 0));
+  if (amountDiff > 0) {
+    return days === 0 &&
+      amountDiff <= IMPORT_MATCH_NEAR_AMOUNT_CENTS &&
+      importDescriptionsAreSimilar(row.description, target.description)
+      ? 'near_amount'
+      : null;
+  }
+  if (days === 0 && row.description === target.description) return 'identity';
+  return row.type === 'settlement'
+    ? settlementKind(days)
+    : purchaseKind(row, target, days);
+};
+
+/** How one statement line relates to one recorded transaction on its card. */
 export const classifyAgainstTransaction = (
   row: ImportMatchRowFacts,
-  transaction: MatchTargetFact,
-  txDescription: string
-): ImportMatchCandidate | null => {
-  const txExternalId = transaction.externalId?.trim() || null;
-  if (row.externalId && txExternalId && row.externalId === txExternalId) {
-    return candidate(transaction.id, 'external_id');
-  }
+  target: ImportMatchTarget
+): ClassifiedImportMatch | null => {
+  const { transaction } = target;
+  const sameReference =
+    row.externalId !== null && row.externalId === target.externalId;
+  const days =
+    row.date === null
+      ? 0
+      : Math.abs(differenceInCalendarDays(row.date, transaction.date));
 
-  const { type, date, amount } = row;
-  if (!type || !date || amount == null) return null;
-  if (transaction.type !== type) return null;
-
-  const sameDate = transaction.date === date;
-  const sameAmount = transaction.amount === amount;
-  const sameRawDescription = row.description === txDescription;
-
-  if (!row.externalId && sameDate && sameAmount && sameRawDescription) {
-    return candidate(transaction.id, 'identity');
-  }
-
-  const mightBeAdvisory =
-    (sameDate && sameAmount && !sameRawDescription) ||
-    (type === 'settlement' && sameAmount && !sameDate) ||
-    (sameDate && !sameAmount);
-  if (!mightBeAdvisory) return null;
-  if (!importDescriptionsAreSimilar(row.description, txDescription)) {
-    return null;
-  }
-
-  if (sameDate && sameAmount) {
-    return candidate(transaction.id, 'fuzzy_description');
-  }
-
-  if (type === 'settlement' && sameAmount && !sameDate) {
-    const dayDiff = Math.abs(differenceInCalendarDays(date, transaction.date));
-    if (dayDiff > 0 && dayDiff <= IMPORT_MATCH_DATE_TOLERANCE_DAYS) {
-      return candidate(transaction.id, 'date_tolerant');
-    }
-    return null;
-  }
-
-  const amountDiff = Math.abs(transaction.amount - amount);
-  if (
-    sameDate &&
-    !sameAmount &&
-    amountDiff > 0 &&
-    amountDiff <= IMPORT_MATCH_NEAR_AMOUNT_CENTS
+  let kind: ImportMatchKind | null = null;
+  if (sameReference) {
+    kind = 'external_id';
+  } else if (
+    row.type !== null &&
+    row.type === transaction.type &&
+    row.date !== null &&
+    row.amount !== null
   ) {
-    return candidate(transaction.id, 'near_amount');
+    kind = matchKind(row, target, days);
   }
+  if (!kind) return null;
 
-  return null;
+  return {
+    days,
+    candidate: {
+      transactionId: transaction.id,
+      kind,
+      explanation: MATCH_EXPLANATIONS[kind],
+      description: transaction.description,
+      date: transaction.date,
+      amount: transaction.amount,
+    },
+  };
 };

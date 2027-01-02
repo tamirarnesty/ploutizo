@@ -6,6 +6,7 @@ import {
 import { getQueryClient } from '@/lib/queryClient';
 import {
   endImportDraftRowsCollections,
+  getEffectiveImportDraftRows,
   getImportDraftRowsCollection,
   releaseImportDraftRowsCollection,
 } from './getImportDraftRowsCollection';
@@ -72,5 +73,22 @@ describe('getImportDraftRowsCollection', () => {
     expect(
       queryClient.getQueryData(importDraftQueryKey(draft.id))
     ).toBeUndefined();
+  });
+
+  it('reads rows in file order, as the server does, whatever order they load in', async () => {
+    vi.mocked(fetchImportDraft).mockResolvedValue({
+      ...draft,
+      rows: [
+        makeImportDraftRow({ id: 'row_a', rowNumber: 3 }),
+        makeImportDraftRow({ id: 'row_b', rowNumber: 2 }),
+      ],
+    });
+    getQueryClient().clear();
+    await getImportDraftRowsCollection(draft.id).preload();
+
+    expect(getEffectiveImportDraftRows(draft.id).map(({ id }) => id)).toEqual([
+      'row_b',
+      'row_a',
+    ]);
   });
 });

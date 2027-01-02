@@ -82,6 +82,8 @@ const isSameImportExpenseFinalizable = (
 ): boolean => {
   if (values.type !== 'expense') return false;
   if (!target.selectedForImport) return false;
+  // Already recorded, so what a new expense needs is not asked for.
+  if (target.reviewMatchedTransactionId) return true;
   if (!values.categoryId) return false;
   if (values.assigneeMemberIds.length === 0) return false;
   return values.amount != null && values.amount > 0;
@@ -124,12 +126,11 @@ export const sumSelectedRefundsByTarget = (
   return totals;
 };
 
-export const evaluateImportRefundLink = (
+const evaluateImportRefundLink = (
   row: ImportRefundLinkDraftRow,
-  draftRows: readonly ImportRefundLinkDraftRow[],
   options: EvaluateImportRefundLinksOptions,
-  selectedRefundTotals?: ReadonlyMap<string, number>,
-  draftRowsById?: ReadonlyMap<string, ImportRefundLinkDraftRow>
+  selectedRefundTotals: ReadonlyMap<string, number>,
+  draftRowsById: ReadonlyMap<string, ImportRefundLinkDraftRow>
 ): ImportRefundLinkEvaluation => {
   const values = resolveReviewedImportValues(row);
   if (values.type !== 'refund') {
@@ -175,9 +176,7 @@ export const evaluateImportRefundLink = (
     if (values.refundOfBatchRowId === row.id) {
       issues.push('self_link');
     }
-    const target =
-      draftRowsById?.get(values.refundOfBatchRowId) ??
-      draftRows.find((r) => r.id === values.refundOfBatchRowId);
+    const target = draftRowsById.get(values.refundOfBatchRowId);
     if (!target) {
       issues.push('missing_target');
     } else {
@@ -191,19 +190,21 @@ export const evaluateImportRefundLink = (
       if (!isSameImportExpenseFinalizable(target, targetValues)) {
         issues.push('target_unfinalizable');
       }
-      inheritedCategoryId = targetValues.categoryId;
-      inheritedAssigneeMemberIds = [...targetValues.assigneeMemberIds];
+      const matchedId = target.reviewMatchedTransactionId ?? null;
+      const matchedExpense = matchedId
+        ? options.existingExpenses?.get(matchedId)
+        : undefined;
+      inheritedCategoryId = (matchedExpense ?? targetValues).categoryId;
+      inheritedAssigneeMemberIds = [
+        ...(matchedExpense ?? targetValues).assigneeMemberIds,
+      ];
       if (!hasExisting) {
         // Explicit links win the cumulative key. Same-import refunds key
         // by the target row's matched transaction when present so prior
         // external refunds count; the cap is that expense's amount.
-        const matchedId = target.reviewMatchedTransactionId ?? null;
         targetKey = matchedId
           ? `tx:${matchedId}`
           : `row:${values.refundOfBatchRowId}`;
-        const matchedExpense = matchedId
-          ? options.existingExpenses?.get(matchedId)
-          : undefined;
         targetAmount = matchedExpense
           ? matchedExpense.amount
           : targetValues.amount;
@@ -212,9 +213,7 @@ export const evaluateImportRefundLink = (
   }
 
   if (targetKey && targetAmount != null && row.selectedForImport) {
-    const totals =
-      selectedRefundTotals ?? sumSelectedRefundsByTarget(draftRows);
-    const draftTotal = totals.get(targetKey) ?? 0;
+    const draftTotal = selectedRefundTotals.get(targetKey) ?? 0;
     const priorTotal = options.priorRefundsByTarget?.get(targetKey) ?? 0;
     if (draftTotal + priorTotal > targetAmount) {
       issues.push('cumulative_exceeds');
@@ -241,7 +240,7 @@ export const evaluateImportRefundLinks = (
   for (const row of draftRows) {
     results.set(
       row.id,
-      evaluateImportRefundLink(row, draftRows, options, totals, draftRowsById)
+      evaluateImportRefundLink(row, options, totals, draftRowsById)
     );
   }
   return results;

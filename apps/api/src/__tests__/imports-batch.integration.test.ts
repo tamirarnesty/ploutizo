@@ -701,10 +701,12 @@ describe('matched same-import refund prior totals (integration oracle)', () => {
   let batchFId = '';
   let matchedRowFId = '';
   let refundRowFId = '';
-  let syntheticRowFId = '';
-  let syntheticRefundRowFId = '';
+  let autoMatchedRowFId = '';
+  let autoRefundRowFId = '';
   let existingTxFId = '';
   let priorRefundTxFId = '';
+  let autoMatchedTxFId = '';
+  let autoPriorRefundTxFId = '';
 
   const failureKeys = (error: unknown): string[] => {
     const details = (error as { details?: { rows?: { key: string }[] } })
@@ -756,6 +758,31 @@ describe('matched same-import refund prior totals (integration oracle)', () => {
       })
       .returning({ id: transactions.id });
     priorRefundTxFId = priorRefund.id;
+    const [autoMatchedTx] = await systemDb
+      .insert(transactions)
+      .values({
+        orgId: ORG_F,
+        type: 'expense',
+        accountId: card.id,
+        amount: 4218,
+        date: '2026-05-20',
+        description: 'Coffee',
+      })
+      .returning({ id: transactions.id });
+    autoMatchedTxFId = autoMatchedTx.id;
+    const [autoPriorRefund] = await systemDb
+      .insert(transactions)
+      .values({
+        orgId: ORG_F,
+        type: 'refund',
+        accountId: card.id,
+        amount: 4000,
+        date: '2026-05-21',
+        description: 'Prior refund',
+        refundOf: autoMatchedTxFId,
+      })
+      .returning({ id: transactions.id });
+    autoPriorRefundTxFId = autoPriorRefund.id;
 
     matchedRowFId = (
       await seedImportDraftRow(ORG_F, batchFId, 1, {
@@ -774,18 +801,19 @@ describe('matched same-import refund prior totals (integration oracle)', () => {
       })
     ).id;
 
-    syntheticRowFId = (
+    autoMatchedRowFId = (
       await seedImportDraftRow(ORG_F, batchFId, 3, {
+        reviewDate: '2026-05-20',
         reviewCategoryId: category.id,
         reviewAssigneeMemberIds: [member.id],
       })
     ).id;
-    syntheticRefundRowFId = (
+    autoRefundRowFId = (
       await seedImportDraftRow(ORG_F, batchFId, 4, {
         reviewType: 'refund',
         reviewCategoryId: category.id,
         reviewAssigneeMemberIds: [member.id],
-        reviewRefundOfBatchRowId: syntheticRowFId,
+        reviewRefundOfBatchRowId: autoMatchedRowFId,
         reviewDescription: 'Coffee refund',
       })
     ).id;
@@ -803,7 +831,14 @@ describe('matched same-import refund prior totals (integration oracle)', () => {
       .where(eq(transactionAssignees.transactionId, existingTxFId));
     await systemDb
       .delete(transactions)
-      .where(inArray(transactions.id, [existingTxFId, priorRefundTxFId]));
+      .where(
+        inArray(transactions.id, [
+          existingTxFId,
+          priorRefundTxFId,
+          autoMatchedTxFId,
+          autoPriorRefundTxFId,
+        ])
+      );
     await deleteOrg(ORG_F);
     await deleteUsers([userFId]);
   });
@@ -819,10 +854,10 @@ describe('matched same-import refund prior totals (integration oracle)', () => {
     ).toBe(true);
   });
 
-  it('rejects a synthetic-match same-import refund after priors', async () => {
+  it('rejects a refund of an automatically matched row after priors', async () => {
     const error: unknown = await continueImportDraft(createOrgContext(ORG_F), {
       batchId: batchFId,
-      rowIds: [syntheticRowFId, syntheticRefundRowFId],
+      rowIds: [autoMatchedRowFId, autoRefundRowFId],
     }).catch((caught: unknown) => caught);
 
     expect(

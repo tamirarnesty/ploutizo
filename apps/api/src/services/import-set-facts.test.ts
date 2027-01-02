@@ -10,10 +10,7 @@ import {
 import { listCategoryIdsInOrg } from '@/data/categories';
 import { listOrgMembers } from '@/data/org-members';
 import { listTagIdsInOrg } from '@/data/tags';
-import {
-  applySelectionMatchDecisionsForImportSet,
-  loadImportSetFacts,
-} from '@/services/import-set-facts';
+import { loadImportSetFacts } from '@/services/import-set-facts';
 
 vi.mock('@/data/accounts', () => ({
   fetchAccountWriteReference: vi.fn(),
@@ -97,8 +94,8 @@ const continueFacts = (
   ...overrides,
 });
 
-describe('applySelectionMatchDecisionsForImportSet', () => {
-  it('derives exact ledger matches for selected rows without persisted match ids', () => {
+describe('verifyImportSet', () => {
+  it('records a selected row as its automatic match, with no saved match id', () => {
     const matchTarget = {
       id: 'tx-1',
       accountId: TARGET_ACCOUNT.id,
@@ -108,38 +105,17 @@ describe('applySelectionMatchDecisionsForImportSet', () => {
       description: 'Coffee',
       rawDescription: 'COFFEE',
       externalId: 'visa-1001',
+      importedLineDates: [],
       deleted: false,
     };
-    const selectedRowIds = new Set(['row-expense']);
     const row = expenseRow({
       selectedForImport: true,
       reviewMatchedTransactionId: null,
     });
 
-    const withoutOverlay = verifyImportSet(
-      continueFacts({
-        rows: [row],
-        existingTransactions: [matchTarget],
-        activeExternalIdOwners: new Map(),
-      })
-    );
-    expect(withoutOverlay.ready).toBe(true);
-    if (withoutOverlay.ready) {
-      expect(withoutOverlay.projection[0]).toMatchObject({
-        outcome: 'created',
-      });
-    }
-
-    const rowsWithMatch = applySelectionMatchDecisionsForImportSet(
-      [row],
-      selectedRowIds,
-      TARGET_ACCOUNT.id,
-      [matchTarget]
-    );
-
     const verified = verifyImportSet(
       continueFacts({
-        rows: rowsWithMatch,
+        rows: [row],
         existingTransactions: [matchTarget],
         activeExternalIdOwners: new Map([['visa-1001', 'tx-1']]),
       })

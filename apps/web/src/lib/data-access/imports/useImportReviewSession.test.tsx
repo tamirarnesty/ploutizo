@@ -27,6 +27,7 @@ import {
 } from './reviewPersistence';
 import { releaseImportDraftReviewRuntime } from './releaseImportDraftReviewRuntime';
 import { endImportDraftRowsCollections } from './getImportDraftRowsCollection';
+import { getImportReviewRowEvaluation } from './importReviewEvaluations';
 import { importDraftQueryKey } from './queryKeys';
 import { applyImportDraftSnapshot } from './importDraftSessionCollections';
 import { fetchUpdateImportDraftRows } from './fetchUpdateImportDraftRows';
@@ -170,6 +171,34 @@ describe('useImportReviewSession', () => {
     expect(result.current.rows[0]?.reviewDescription).toBe('Coffee');
     expect(result.current.isError).toBe(false);
     unmount();
+  });
+
+  it('works out matches when the draft opens, before any edit', async () => {
+    const [row] = draft.rows;
+    vi.mocked(fetchImportDraft).mockResolvedValue({
+      ...draft,
+      matchTargetFacts: {
+        tx_1: {
+          id: 'tx_1',
+          accountId: 'acct_amex',
+          type: 'expense',
+          date: row.reviewDate!,
+          amount: row.reviewAmount!,
+          description: 'Coffee',
+          rawDescription: null,
+          externalId: null,
+          importedLineDates: [],
+          deleted: false,
+        },
+      },
+    });
+
+    await hydrateSession();
+
+    expect(
+      getImportReviewRowEvaluation(draftId, 'row_ready')?.match?.matched
+        ?.transactionId
+    ).toBe('tx_1');
   });
 
   it('flush waits for queued selection updates before resolving', async () => {

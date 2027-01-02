@@ -174,6 +174,7 @@ describe('verifyImportSet', () => {
       description: 'Coffee',
       rawDescription: 'COFFEE',
       externalId: null,
+      importedLineDates: [],
       deleted: false,
     };
     const result = verifyImportSet(
@@ -216,6 +217,7 @@ describe('verifyImportSet', () => {
       description: 'Coffee',
       rawDescription: 'COFFEE',
       externalId: 'visa-1001',
+      importedLineDates: [],
       deleted: false,
     };
     const result = verifyImportSet(
@@ -373,6 +375,7 @@ describe('verifyImportSet', () => {
       description: 'Coffee',
       rawDescription: 'COFFEE',
       externalId: 'visa-1001',
+      importedLineDates: [],
       deleted: false,
     };
 

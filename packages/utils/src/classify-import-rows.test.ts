@@ -368,31 +368,41 @@ describe('classifyImportRows — merchant rules and precedence', () => {
     });
   });
 
-  it('applies merchant rules to non-exact refund phrases', () => {
+  it.each(['PAYMENT RECEIVED FROM 1234', 'PAIEMENT RECU', 'Paiement reçu'])(
+    'reads money in called "%s" as a settlement',
+    (parsedDescription) => {
+      expect(
+        classifyOne(
+          baseRow({ parsedType: 'refund', parsedDescription }),
+          baseContext()
+        ).reviewType
+      ).toBe('settlement');
+    }
+  );
+
+  it.each(['AMAZON.CA REFUND', 'REPAYMENTS STORE', 'PAYMENTUS'])(
+    'keeps money in called "%s" a refund',
+    (parsedDescription) => {
+      expect(
+        classifyOne(
+          baseRow({ parsedType: 'refund', parsedDescription }),
+          baseContext()
+        ).reviewType
+      ).toBe('refund');
+    }
+  );
+
+  it('keeps the type a file states, whatever the wording', () => {
     expect(
       classifyOne(
         baseRow({
           parsedType: 'refund',
-          parsedDescription: 'PAYMENT THANK YOU FROM JANE',
+          parsedDescription: 'PAYMENT RECEIVED FROM 1234',
+          classificationHint: 'stated_type',
         }),
-        baseContext({
-          merchantRules: [
-            {
-              pattern: 'PAYMENT THANK YOU',
-              matchType: 'contains',
-              renameTo: BILL_PAYMENT_CATEGORY_NAME,
-              categoryId: BILL_PAYMENT_CATEGORY_ID,
-              assigneeId: null,
-              tagIds: [],
-            },
-          ],
-        })
-      )
-    ).toMatchObject({
-      reviewType: 'refund',
-      reviewDescription: BILL_PAYMENT_CATEGORY_NAME,
-      reviewCategoryId: BILL_PAYMENT_CATEGORY_ID,
-    });
+        baseContext()
+      ).reviewType
+    ).toBe('refund');
   });
 
   it('applies a matching regex merchant rule', () => {

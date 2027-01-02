@@ -1,21 +1,18 @@
-export const IMPORT_MATCH_KIND_VALUES = [
-  'external_id',
-  'identity',
-  'fuzzy_description',
-  'date_tolerant',
-  'near_amount',
-] as const;
+export type ImportMatchKind =
+  | 'external_id'
+  | 'identity'
+  | 'same_place'
+  | 'different_name'
+  | 'settlement'
+  | 'distant_settlement'
+  | 'near_amount';
 
-export type ImportMatchKind = (typeof IMPORT_MATCH_KIND_VALUES)[number];
-
-export const EXACT_IMPORT_MATCH_KINDS = [
-  'external_id',
-  'identity',
-] as const satisfies readonly ImportMatchKind[];
-
-export type ExactImportMatchKind = (typeof EXACT_IMPORT_MATCH_KINDS)[number];
-
-export const IMPORT_MATCH_DATE_TOLERANCE_DAYS = 7;
+/** A recorded settlement this close to its statement line matches by itself. */
+export const IMPORT_MATCH_SETTLEMENT_DAYS = 7;
+/** A recorded settlement further away than that, up to this many days, asks. */
+export const IMPORT_MATCH_DISTANT_SETTLEMENT_DAYS = 14;
+/** Purchases and refunds: the gap between buying something and its billing. */
+export const IMPORT_MATCH_PURCHASE_DAYS = 3;
 export const IMPORT_MATCH_NEAR_AMOUNT_CENTS = 100;
 export const IMPORT_MATCH_FUZZY_DESCRIPTION_MIN_SIMILARITY = 0.5;
 
@@ -26,13 +23,16 @@ export type ImportMatchIssue =
   | 'missing_target'
   | 'wrong_account'
   | 'deleted_target'
-  | 'ambiguous_exact'
   | 'duplicate_target';
 
 export interface ImportMatchCandidate {
   transactionId: string;
   kind: ImportMatchKind;
   explanation: string;
+  /** The recorded transaction, so a person can tell several apart. */
+  description: string;
+  date: string;
+  amount: number;
 }
 
 export interface ImportAcceptedMatch {
@@ -41,10 +41,12 @@ export interface ImportAcceptedMatch {
 }
 
 export interface ImportMatchEvaluation {
-  candidates: ImportMatchCandidate[];
-  exactCandidate: ImportMatchCandidate | null;
+  /** The transaction this row matches: a saved choice that still fits, or automatic. */
+  matched: ImportMatchCandidate | null;
+  /** Possible matches that only a person can confirm, closest date first. */
   advisoryCandidates: ImportMatchCandidate[];
   collisionRowIds: string[];
+  /** What a selected row is recorded as. */
   acceptedMatch: ImportAcceptedMatch | null;
   acceptedMatchValid: boolean;
   /** Unresolved match reasons. Drives the `match` status blocker. */

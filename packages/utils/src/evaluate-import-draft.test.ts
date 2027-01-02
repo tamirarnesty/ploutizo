@@ -172,6 +172,7 @@ describe('evaluateImportDraft — matching', () => {
             description: 'STARBUCKS STORE 99',
             rawDescription: 'STARBUCKS STORE 99',
             externalId: null,
+            importedLineDates: [],
             deleted: false,
           },
         ],
@@ -181,6 +182,37 @@ describe('evaluateImportDraft — matching', () => {
     expect(result.status).toBe('needs_review');
     expect(result.blockers).toContain('match');
     expect(result.match?.issues).toContain('advisory_unresolved');
+  });
+
+  it('asks nothing more of a settlement that matches a recorded one', () => {
+    const settlement = {
+      ...matchRow,
+      reviewType: 'settlement' as const,
+      reviewCategoryId: null,
+      reviewAssigneeMemberIds: [],
+      reviewCounterpartAccountId: null,
+    };
+    const statusWith = (date: string) =>
+      evaluateImportDraft([settlement], {
+        targetAccountId: 'account-1',
+        existingTransactions: [
+          {
+            id: 'tx-1',
+            accountId: 'account-1',
+            type: 'settlement',
+            date,
+            amount: 2500,
+            description: 'January card',
+            rawDescription: null,
+            externalId: null,
+            importedLineDates: [],
+            deleted: false,
+          },
+        ],
+      }).get(settlement.id)?.status;
+
+    expect(statusWith('2026-01-20')).toBe('ready');
+    expect(statusWith('2026-03-20')).toBe('needs_review');
   });
 });
 
@@ -261,6 +293,7 @@ describe('evaluateImportDraftRowStatus', () => {
           description: 'Refund',
           rawDescription: 'Refund',
           externalId: null,
+          importedLineDates: [],
           deleted: false,
         },
       ],

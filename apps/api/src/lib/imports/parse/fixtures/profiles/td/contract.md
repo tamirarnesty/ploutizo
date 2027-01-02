@@ -32,7 +32,7 @@ Debit is expense baseline; credit is refund baseline. Exactly one of debit or cr
 
 Emit a positive absolute amount. Never emit `parsedType: settlement`. Running balance is not used for direction.
 
-Bill payment rows use the refund (credit) baseline plus the shared exact phrase vault. Example: `PAYMENT - THANK YOU` matches `PAYMENT THANK YOU`.
+Bill payment rows use the refund (credit) baseline and are Settlements, because their text has the word "payment" or "paiement". Example: `PAYMENT - THANK YOU`.
 
 ## Identifiers
 

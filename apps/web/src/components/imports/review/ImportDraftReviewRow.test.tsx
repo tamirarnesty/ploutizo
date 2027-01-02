@@ -69,6 +69,12 @@ vi.mock('@/lib/data-access/imports/useImportReviewAutosave', () => ({
   useImportReviewAutosaveRowFailed: () => false,
 }));
 
+const recorded = {
+  description: 'Dinner with Sam',
+  date: '2026-05-01',
+  amount: 4218,
+};
+
 const baseRow = (): ImportReviewRow => ({
   id: '33333333-3333-4333-8333-333333333333',
   batchId: '11111111-1111-4111-8111-111111111111',
@@ -171,17 +177,11 @@ describe('ImportDraftReviewRow', () => {
       refundLink: null,
       refundSuggestion: null,
       match: {
-        candidates: [
-          {
-            transactionId: 'tx-1',
-            kind: 'external_id',
-            explanation: 'Exact external ID match on this card.',
-          },
-        ],
-        exactCandidate: {
+        matched: {
           transactionId: 'tx-1',
           kind: 'external_id',
           explanation: 'Exact external ID match on this card.',
+          ...recorded,
         },
         advisoryCandidates: [],
         collisionRowIds: [],
@@ -210,19 +210,13 @@ describe('ImportDraftReviewRow', () => {
       refundLink: null,
       refundSuggestion: null,
       match: {
-        candidates: [
-          {
-            transactionId: 'tx-1',
-            kind: 'fuzzy_description',
-            explanation: 'Similar description on the same date and amount.',
-          },
-        ],
-        exactCandidate: null,
+        matched: null,
         advisoryCandidates: [
           {
             transactionId: 'tx-1',
-            kind: 'fuzzy_description',
-            explanation: 'Similar description on the same date and amount.',
+            kind: 'different_name',
+            explanation: 'Same amount within 3 days, but a different name.',
+            ...recorded,
           },
         ],
         collisionRowIds: ['row-other'],
@@ -240,10 +234,10 @@ describe('ImportDraftReviewRow', () => {
       )
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Similar description on the same date and amount.')
+      screen.getByText('Same amount within 3 days, but a different name.')
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Use this match' }));
+    await user.click(screen.getByRole('button', { name: /^Use this match/ }));
     expect(updateRow).toHaveBeenCalledWith(row.id, {
       reviewMatchedTransactionId: 'tx-1',
       reviewMatchDismissed: false,
@@ -269,8 +263,7 @@ describe('ImportDraftReviewRow', () => {
       refundLink: null,
       refundSuggestion: null,
       match: {
-        candidates: [],
-        exactCandidate: null,
+        matched: null,
         advisoryCandidates: [],
         collisionRowIds: [],
         acceptedMatch: null,
@@ -306,19 +299,13 @@ describe('ImportDraftReviewRow', () => {
       refundLink: null,
       refundSuggestion: null,
       match: {
-        candidates: [
-          {
-            transactionId: 'tx-2',
-            kind: 'fuzzy_description',
-            explanation: 'Similar description on the same date and amount.',
-          },
-        ],
-        exactCandidate: null,
+        matched: null,
         advisoryCandidates: [
           {
             transactionId: 'tx-2',
-            kind: 'fuzzy_description',
-            explanation: 'Similar description on the same date and amount.',
+            kind: 'different_name',
+            explanation: 'Same amount within 3 days, but a different name.',
+            ...recorded,
           },
         ],
         collisionRowIds: [],
@@ -331,10 +318,54 @@ describe('ImportDraftReviewRow', () => {
     renderRowFields(row);
 
     expect(
-      screen.getByRole('button', { name: 'Use this match' })
+      screen.getByRole('button', { name: /^Use this match/ })
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Not a match' })
+    ).toBeInTheDocument();
+  });
+
+  it('offers every recorded transaction that could be this line', async () => {
+    const user = userEvent.setup();
+    const row = baseRow();
+    const offer = (transactionId: string, date: string) => ({
+      transactionId,
+      kind: 'settlement' as const,
+      explanation: 'Same amount, within 7 days.',
+      description: 'Card payment',
+      date,
+      amount: 120000,
+    });
+    evaluationByRowId.set(row.id, {
+      status: 'needs_review',
+      blockers: ['match'],
+      invalidReason: null,
+      refundLink: null,
+      refundSuggestion: null,
+      match: {
+        matched: null,
+        advisoryCandidates: [
+          offer('tx-1', '2026-05-01'),
+          offer('tx-2', '2026-05-04'),
+        ],
+        collisionRowIds: [],
+        acceptedMatch: null,
+        acceptedMatchValid: true,
+        issues: ['advisory_unresolved'],
+      },
+    });
+
+    renderRowFields(row);
+
+    await user.click(
+      screen.getByRole('button', { name: /^Use this match.*May 4/ })
+    );
+    expect(updateRow).toHaveBeenCalledWith(row.id, {
+      reviewMatchedTransactionId: 'tx-2',
+      reviewMatchDismissed: false,
+    });
+    expect(
+      screen.getByRole('button', { name: 'None of these' })
     ).toBeInTheDocument();
   });
 });
