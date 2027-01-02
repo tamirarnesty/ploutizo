@@ -66,7 +66,7 @@ if [ "$mode" = prod ]; then
   wait "$build" || { tail -40 /tmp/ploutizo-build.log; exit 1; }
   # The start command reads no .env, so node reads it, as in development, and passes it on.
   run api node --env-file=apps/api/.env \
-    -e 'child_process.execSync("pnpm --filter api start", { stdio: "inherit" })'
+    -e 'child_process.spawnSync("pnpm", ["--filter", "api", "start"], { stdio: "inherit" })'
   PORT=3000 run web node --env-file=apps/web/.env apps/web/.output/server/index.mjs
 fi
 
