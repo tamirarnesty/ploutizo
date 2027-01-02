@@ -9,10 +9,6 @@ const STATIC_ALLOWED_ORIGINS = [
 /** Local dev at the loopback IP. Production keeps the static list only. */
 const LOOPBACK_DEV_ORIGIN = 'http://127.0.0.1:3000';
 
-// Railway PR preview web deployments, e.g. web-ploutizo-pr-105.up.railway.app
-const RAILWAY_PR_PREVIEW_ORIGIN =
-  /^https:\/\/web-ploutizo-pr-\d+\.up\.railway\.app$/;
-
 const LAN_DEV_WEB_PORT = '3000';
 
 const DOTTED_IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
@@ -79,10 +75,7 @@ const matchesAllowedOrigin = (url: URL): boolean => {
   if (extraAllowedOrigins.includes(normalized)) {
     return true;
   }
-  if (isLanDevWebOrigin(url)) {
-    return true;
-  }
-  return RAILWAY_PR_PREVIEW_ORIGIN.test(normalized);
+  return isLanDevWebOrigin(url);
 };
 
 export const isAllowedOrigin = (origin: string): boolean => {

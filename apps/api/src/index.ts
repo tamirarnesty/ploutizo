@@ -54,8 +54,7 @@ app.use(
 app.use('*', requestTelemetry());
 
 // 2. Clerk JWT verification — clockSkewInMs handles Railway container clock drift
-// azp validation uses authorizedPartyGuard + isAllowedParty so Railway PR preview
-// origins can be allowlisted without a static string[].
+// azp validation is in authorizedPartyGuard, so it shares the CORS allowlist.
 app.use(
   '*',
   clerkMiddleware({
