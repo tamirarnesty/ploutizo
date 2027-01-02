@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { OpenStatementResult } from '@ploutizo/validators';
 import {
@@ -30,59 +30,71 @@ export const useOpenStatement = (
 ) => {
   const queryClient = useQueryClient();
   const [importId] = useState(() => crypto.randomUUID());
+  /** In a row, since the last answer. */
   const [drops, setDrops] = useState(0);
-  const abort = useRef<AbortController | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
 
-  const { mutate, data, isError, error, isPending, variables } = useMutation({
+  const { mutate, data, isPending, variables } = useMutation({
     // Otherwise it waits silently while the browser says it is offline.
     networkMode: 'always',
     mutationFn: async (
       accountId: string | undefined
     ): Promise<StatementOutcome> => {
-      const { signal } = (abort.current = new AbortController());
       const problem = await statementFileProblem(file);
       if (problem) return { kind: 'problem', problem };
       const content = await file.text();
       try {
-        return await openStatement(
-          { importId, fileName: file.name, content, accountId },
-          signal
-        );
+        return await openStatement({
+          importId,
+          fileName: file.name,
+          content,
+          accountId,
+        });
       } catch (thrown) {
         const refusal = statementErrorProblem(thrown);
         if (refusal) return { kind: 'problem', problem: refusal };
         throw thrown;
       }
     },
+    // Also runs for a file that was removed meanwhile: its import shows on its
+    // card then, instead of staying open unseen.
     onSuccess: (outcome) => {
-      if (outcome.kind !== 'opened') return;
-      void queryClient.invalidateQueries(importCardsQueryOptions);
-      onOpened(outcome.importId);
+      setDrops(0);
+      setHasFailed(false);
+      if (outcome.kind === 'opened') {
+        void queryClient.invalidateQueries(importCardsQueryOptions);
+      }
     },
     onError: (thrown) => {
-      if (isConnectionDrop(thrown)) setDrops((count) => count + 1);
+      const isDrop = isConnectionDrop(thrown);
+      setDrops((count) => (isDrop ? count + 1 : 0));
+      setHasFailed(!isDrop);
     },
   });
 
-  useEffect(() => {
-    mutate(undefined);
-    // Gone from the page, so nobody is waiting for the grid.
-    return () => abort.current?.abort();
-  }, [mutate]);
+  // Given with each send, because that is dropped once the file is removed.
+  const send = (accountId: string | undefined = variables) =>
+    mutate(accountId, {
+      onSuccess: (outcome) => {
+        if (outcome.kind === 'opened') onOpened(outcome.importId);
+      },
+    });
+  const sendByItself = useEffectEvent(() => send());
 
-  const isDropped = isError && isConnectionDrop(error);
+  useEffect(() => sendByItself(), []);
+
   useEffect(() => {
-    if (!isDropped) return;
-    const timer = setTimeout(() => mutate(variables), retryDelayMs(drops));
+    if (drops === 0 || isPending) return;
+    const timer = setTimeout(() => sendByItself(), retryDelayMs(drops));
     return () => clearTimeout(timer);
-  }, [isDropped, drops, mutate, variables]);
+  }, [drops, isPending]);
 
   return {
     outcome: data,
-    isReconnecting: isDropped || (drops > 0 && isPending),
-    hasFailed: isError && !isDropped,
+    isReconnecting: drops > 0,
+    hasFailed,
     isPending,
     /** Sends it now, to the picked card if there is one. */
-    send: (accountId: string | undefined = variables) => mutate(accountId),
+    send,
   };
 };

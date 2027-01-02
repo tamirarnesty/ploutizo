@@ -1,4 +1,5 @@
 import {
+  dateSpan,
   evaluateImportDraft,
   importLineGroup,
   memberFullLabel,
@@ -26,6 +27,8 @@ export interface StatementLine {
   /** The bank's own wording. */
   bankDescription: string | null;
   category: Category | null;
+  /** It has a category, but one that is archived and so has no name here. */
+  hasArchivedCategory: boolean;
   /** The account that paid a settlement. */
   paidFrom: string | null;
   assignees: OrgMember[];
@@ -46,7 +49,8 @@ export const toStatementLines = (
   { categories, members, accounts }: StatementLineNames
 ): StatementLine[] => {
   const evaluations = evaluateImportDraft(
-    draft.rows.map((row) => toImportDraftDurableRowFromDraftRow(row, false)),
+    // Every line goes in, so a refund can count on the line it refunds.
+    draft.rows.map((row) => toImportDraftDurableRowFromDraftRow(row, true)),
     {
       targetAccountId: draft.account.id,
       existingExpenses: new Map(Object.entries(draft.refundTargetFacts)),
@@ -58,6 +62,8 @@ export const toStatementLines = (
   return draft.rows.map((row) => {
     const evaluation = evaluations.get(row.id)!;
     const values = resolveReviewedImportValues(row);
+    const category =
+      categories.find(({ id }) => id === values.categoryId) ?? null;
     const assigneeIds = new Set(values.assigneeMemberIds);
     return {
       id: row.id,
@@ -69,7 +75,8 @@ export const toStatementLines = (
       type: values.type,
       description: values.description,
       bankDescription: row.sourceDescription,
-      category: categories.find(({ id }) => id === values.categoryId) ?? null,
+      category,
+      hasArchivedCategory: values.categoryId !== null && !category,
       paidFrom:
         accounts.find(({ id }) => id === values.counterpartAccountId)?.name ??
         null,
@@ -95,11 +102,8 @@ export const searchStatementLines = (
 };
 
 /** First and last date, or null when no line has one. */
-export const statementLineDates = (lines: readonly StatementLine[]) => {
-  const dates = lines.flatMap(({ date }) => date ?? []).sort();
-  const to = dates.at(-1);
-  return to === undefined ? null : { from: dates[0], to };
-};
+export const statementLineDates = (lines: readonly StatementLine[]) =>
+  dateSpan(lines.flatMap(({ date }) => date ?? []));
 
 export const sumStatementLines = (
   lines: readonly StatementLine[],

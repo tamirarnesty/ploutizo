@@ -24,6 +24,7 @@ export const StatementImportPage = () => {
   const [files, setFiles] = useState<ChosenFile[]>([]);
   const nextId = useRef(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const uploadRef = useRef<HTMLButtonElement>(null);
 
   const isFirst =
     cards?.every(
@@ -37,15 +38,20 @@ export const StatementImportPage = () => {
     ]);
   };
   const keepFiles = (keep: (file: ChosenFile) => boolean) => {
-    setFiles((current) => current.filter(keep));
+    const kept = files.filter(keep);
+    setFiles(kept);
     // The pressed button goes with its row, and would take the focus with it.
-    headingRef.current?.focus();
+    (kept.length > 0 ? headingRef : uploadRef).current?.focus();
   };
 
   return (
     <Page className="mx-auto w-full max-w-4xl">
       <PageHeader title="Import" />
-      <StatementDropArea isFirst={isFirst} onFiles={addFiles} />
+      <StatementDropArea
+        uploadRef={uploadRef}
+        isFirst={isFirst}
+        onFiles={addFiles}
+      />
 
       <section
         className="flex flex-col gap-3"

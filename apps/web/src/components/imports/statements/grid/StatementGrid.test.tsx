@@ -1,0 +1,136 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ImportDraft } from '@ploutizo/validators';
+import { StatementGrid } from './StatementGrid';
+import { toStatementLines } from './statementLines';
+
+const ACCOUNT = 'visa';
+
+const row = (id: string, fields: Partial<ImportDraft['rows'][number]>) =>
+  ({
+    id,
+    batchId: 'import',
+    rowNumber: 1,
+    rawData: {},
+    externalId: null,
+    sourceDate: '2026-12-02',
+    sourceAmount: '42.18',
+    sourceDescription: id,
+    sourceType: null,
+    parsedDate: '2026-12-02',
+    parsedAmount: 4218,
+    parsedType: 'expense',
+    parsedDescription: id,
+    reviewDate: null,
+    reviewAmount: null,
+    reviewType: null,
+    reviewDescription: null,
+    reviewCategoryId: 'groceries',
+    reviewAssigneeMemberIds: ['ada'],
+    reviewCounterpartAccountId: null,
+    reviewRefundOf: null,
+    reviewRefundOfBatchRowId: null,
+    reviewRefundLinkHint: null,
+    reviewMatchedTransactionId: null,
+    reviewMatchDismissed: false,
+    reviewNotes: null,
+    reviewTagIds: [],
+    createdAt: '2026-12-02T12:00:00Z',
+    updatedAt: '2026-12-02T12:00:00Z',
+    status: 'ready',
+    invalidReason: null,
+    ...fields,
+  }) satisfies ImportDraft['rows'][number];
+
+const draft: ImportDraft = {
+  id: 'import',
+  account: { id: ACCOUNT, name: 'Visa', institutionId: null, lastFour: null },
+  contentProfileId: null,
+  status: 'draft',
+  fileName: 'december.csv',
+  rowCount: 4,
+  validRowCount: 4,
+  invalidRowCount: 0,
+  importedAt: '2026-12-02T12:00:00Z',
+  completedAt: null,
+  discardedAt: null,
+  createdAt: '2026-12-02T12:00:00Z',
+  updatedAt: '2026-12-02T12:00:00Z',
+  refundTargetFacts: {},
+  priorRefundsByTarget: {},
+  matchTargetFacts: {
+    recorded: {
+      id: 'recorded',
+      accountId: ACCOUNT,
+      type: 'expense',
+      date: '2026-12-02',
+      amount: 999,
+      description: 'Presto',
+      rawDescription: 'Presto',
+      externalId: null,
+      importedLineDates: [],
+      deleted: false,
+    },
+  },
+  rows: [
+    row('Loblaws', {}),
+    row('Loblaws refund', {
+      parsedType: 'refund',
+      parsedAmount: 1000,
+      reviewRefundOfBatchRowId: 'Loblaws',
+    }),
+    row('Hudson', { parsedDate: null, sourceDate: 'Dec 41' }),
+    row('Presto', { parsedAmount: 999 }),
+  ],
+};
+
+const lines = toStatementLines(draft, {
+  categories: [],
+  members: [],
+  accounts: [],
+});
+
+describe('the lines of an import', () => {
+  beforeEach(() => {
+    // The grid only draws rows that fit, and nothing has a size here.
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(800);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('sorts each line into its group, with a linked refund ready', () => {
+    expect(
+      Object.fromEntries(lines.map(({ id, group }) => [id, group]))
+    ).toEqual({
+      Loblaws: 'ready',
+      'Loblaws refund': 'ready',
+      Hudson: 'needs_attention',
+      Presto: 'matched',
+    });
+  });
+
+  it('keeps matched lines folded until they are asked for', async () => {
+    render(<StatementGrid lines={lines} search="" />);
+
+    expect(screen.getByText('Loblaws')).toBeVisible();
+    expect(screen.getByText('Dec 41')).toBeVisible();
+    expect(screen.queryByText('Presto')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Matched/ }));
+
+    expect(screen.getByText('Presto')).toBeVisible();
+  });
+
+  it('leaves out a group with no line in it', () => {
+    render(<StatementGrid lines={lines} search="hudson" />);
+
+    expect(
+      screen.getByRole('button', { name: /Needs attention/ })
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /Ready to add/ })
+    ).not.toBeInTheDocument();
+  });
+});

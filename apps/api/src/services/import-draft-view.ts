@@ -122,11 +122,12 @@ export const loadDraftEvaluationContext = async (
   rows: readonly ImportDraftRowRecord[],
   options?: {
     includeMatchTargets?: boolean;
+    /** Every line goes in, as on the new import's pages. */
+    allSelected?: boolean;
   }
 ) => {
-  // Selection is session-only; row status derivation ignores selectedForImport.
   const durableRows = rows.map((row) =>
-    toImportDraftDurableRowFromRecord(row, false)
+    toImportDraftDurableRowFromRecord(row, options?.allSelected ?? false)
   );
   const existingTransactions =
     options?.includeMatchTargets === false

@@ -42,13 +42,12 @@ export const statementImportQueryOptions = (importId: string) =>
   });
 
 export const openStatement = async (
-  input: OpenStatementInput,
-  signal: AbortSignal
+  input: OpenStatementInput
 ): Promise<OpenStatementResult> =>
   (
     await apiFetch(
       '/api/imports/statements',
       dataEnvelope(openStatementResultSchema),
-      { method: 'POST', body: JSON.stringify(input), signal }
+      { method: 'POST', body: JSON.stringify(input) }
     )
   ).data;

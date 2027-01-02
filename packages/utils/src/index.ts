@@ -134,3 +134,4 @@ export {
   getCurrencySymbol,
   tryParsePercentFromEdit,
 } from './currency';
+export { dateSpan } from './date-span';

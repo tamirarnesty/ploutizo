@@ -4,17 +4,19 @@ import { Button } from '@ploutizo/ui/components/button';
 import { Input } from '@ploutizo/ui/components/input';
 import { Text } from '@ploutizo/ui/components/text';
 import { cn } from '@ploutizo/ui/lib/utils';
-import type { DragEvent } from 'react';
+import type { DragEvent, RefObject } from 'react';
 
 interface StatementDropAreaProps {
   /** Before the first import it is tall, and the only thing on the page. */
   isFirst: boolean;
+  uploadRef: RefObject<HTMLButtonElement | null>;
   onFiles: (files: File[]) => void;
 }
 
 /** Drop a file here, or choose one with the button, which is all a phone gets. */
 export const StatementDropArea = ({
   isFirst,
+  uploadRef,
   onFiles,
 }: StatementDropAreaProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -74,6 +76,7 @@ export const StatementDropArea = ({
         }}
       />
       <Button
+        ref={uploadRef}
         type="button"
         className="max-md:order-first max-md:h-11 max-md:w-full"
         onClick={() => inputRef.current?.click()}

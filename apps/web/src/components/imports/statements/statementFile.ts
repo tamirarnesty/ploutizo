@@ -6,6 +6,7 @@ const DOWNLOAD_CSV =
 
 const TOO_LARGE = `This is over the limit of ${MAX_IMPORT_BYTES / 1024} KB or ${MAX_IMPORT_ROWS.toLocaleString('en-CA')} lines. Download fewer months at a time.`;
 const EMPTY = "There's nothing in this file. Download it from your bank again.";
+const DAMAGED = "Couldn't read this file. Download it from your bank again.";
 export const NOT_A_STATEMENT =
   "No dates or amounts in this file, so it isn't a statement.";
 
@@ -34,6 +35,7 @@ export const statementErrorProblem = (error: unknown): string | undefined => {
     case 'IMPORT_FILE_TOO_LARGE':
       return TOO_LARGE;
     case 'IMPORT_FILE_CORRUPT':
+      return DAMAGED;
     case 'IMPORT_FILE_UNRECOGNIZED':
       return NOT_A_STATEMENT;
     default:

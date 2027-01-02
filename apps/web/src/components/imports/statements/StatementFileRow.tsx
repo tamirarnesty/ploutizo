@@ -12,6 +12,7 @@ import {
   ItemMedia,
   ItemTitle,
 } from '@ploutizo/ui/components/item';
+import { LoadingButton } from '@ploutizo/ui/components/loading-button';
 import { Progress } from '@ploutizo/ui/components/progress';
 import {
   Select,
@@ -65,29 +66,37 @@ const ReconnectingNotice = ({
   </ItemFooter>
 );
 
-const UploadFailure = ({ onRetry }: { onRetry: () => void }) => (
+const UploadFailure = ({
+  isRetrying,
+  onRetry,
+}: {
+  isRetrying: boolean;
+  onRetry: () => void;
+}) => (
   <FileProblem>
     <span className="flex flex-wrap items-center justify-between gap-2">
       Couldn't upload this file.
-      <Button
+      <LoadingButton
         type="button"
         variant="outline"
         size="sm"
         className="max-md:h-11"
+        loading={isRetrying}
+        focusableWhenDisabled
         onClick={onRetry}
       >
         Try again
-      </Button>
+      </LoadingButton>
     </span>
   </FileProblem>
 );
 
 const OutcomeNotice = ({
   outcome,
-  hasCards,
+  cards,
 }: {
   outcome: StatementOutcome;
-  hasCards: boolean;
+  cards: readonly ImportCard[] | undefined;
 }) => {
   switch (outcome.kind) {
     case 'problem':
@@ -101,7 +110,18 @@ const OutcomeNotice = ({
         </FileProblem>
       );
     case 'card_needed':
-      return hasCards ? null : (
+      if (!cards) {
+        return (
+          <ItemFooter>
+            <Alert>
+              <AlertDescription>
+                You can pick its card here once your cards have loaded.
+              </AlertDescription>
+            </Alert>
+          </ItemFooter>
+        );
+      }
+      return cards.length > 0 ? null : (
         <FileProblem>
           There's no credit card to put it on.{' '}
           <Link to="/accounts">Add the card</Link>, then choose the file again.
@@ -234,10 +254,10 @@ export const StatementFileRow = ({
       {isReconnecting ? (
         <ReconnectingNotice isSending={isPending} onTryNow={() => send()} />
       ) : null}
-      {hasFailed ? <UploadFailure onRetry={() => send()} /> : null}
-      {outcome ? (
-        <OutcomeNotice outcome={outcome} hasCards={cards?.length !== 0} />
+      {hasFailed ? (
+        <UploadFailure isRetrying={isPending} onRetry={() => send()} />
       ) : null}
+      {outcome ? <OutcomeNotice outcome={outcome} cards={cards} /> : null}
     </Item>
   );
 };

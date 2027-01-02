@@ -13,6 +13,7 @@ const line = (id: string, fields: Partial<StatementLine>): StatementLine => ({
   description: id,
   bankDescription: null,
   category: null,
+  hasArchivedCategory: false,
   paidFrom: null,
   assignees: [],
   note: null,

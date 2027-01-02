@@ -29,12 +29,12 @@ const cards: ImportCard[] = [
   },
 ];
 
-const renderFile = (file: File) =>
+const renderFile = (file: File, loaded: ImportCard[] | undefined = cards) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <StatementFileRow
         file={file}
-        cards={cards}
+        cards={loaded}
         onOpened={onOpened}
         onRemove={vi.fn()}
       />
@@ -78,8 +78,7 @@ describe('a chosen statement file', () => {
 
     await waitFor(() => expect(onOpened).toHaveBeenCalledWith('new'));
     expect(send).toHaveBeenLastCalledWith(
-      expect.objectContaining({ accountId: 'visa' }),
-      expect.anything()
+      expect.objectContaining({ accountId: 'visa' })
     );
   });
 
@@ -98,6 +97,34 @@ describe('a chosen statement file', () => {
     await waitFor(() => expect(onOpened).toHaveBeenCalledWith('new'));
     const [first, second] = send.mock.calls;
     expect(second[0].importId).toBe(first[0].importId);
+  });
+
+  it('goes back to plain uploading once an answer has arrived', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    send
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ kind: 'card_needed', cardLastFours: [] });
+    renderFile(csv());
+    await screen.findByText('The connection dropped. Trying again by itself.');
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    expect(await screen.findByText('No card number in it')).toBeVisible();
+    expect(screen.queryByText(/connection dropped/)).not.toBeInTheDocument();
+  });
+
+  it('links to the import already open on its card', async () => {
+    send.mockResolvedValue({
+      kind: 'card_busy',
+      importId: 'open',
+      cardName: 'Joint Visa',
+    });
+    renderFile(csv());
+
+    expect(
+      await screen.findByText(/Joint Visa already has an import open/)
+    ).toBeVisible();
+    expect(screen.getByText('Review')).toBeVisible();
+    expect(onOpened).not.toHaveBeenCalled();
   });
 
   it('offers to try again when the server fails', async () => {

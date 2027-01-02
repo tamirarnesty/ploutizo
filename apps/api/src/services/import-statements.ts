@@ -1,4 +1,4 @@
-import { importLineGroup } from '@ploutizo/utils';
+import { dateSpan, importLineGroup } from '@ploutizo/utils';
 import { resolveReviewedImportValues } from '@ploutizo/utils/reviewed-import-values';
 import { withOrgDb } from '@ploutizo/db/org';
 import type { OrgContext, OrgDb } from '@ploutizo/db/org';
@@ -42,12 +42,11 @@ const findCard = async (
     ({ lastFour }) => lastFour && cardLastFours.includes(lastFour)
   );
   if (named.length > 0) return named.length === 1 ? named[0] : null;
-  if (!contentProfileId) return null;
+  // A number on none of the cards: the layout's card may be the wrong one.
+  if (cardLastFours.length > 0 || !contentProfileId) return null;
 
   const used = await listAccountsUsingLayout(o, contentProfileId);
   if (used.length !== 1) return null;
-  // A card with another number is not the one in the file.
-  if (cardLastFours.length > 0 && used[0].lastFour) return null;
   return cards.find(({ id }) => id === used[0].id) ?? null;
 };
 
@@ -56,10 +55,15 @@ export const openStatement = async (
   ctx: OrgContext,
   { importId, fileName, content, accountId }: OpenStatementInput
 ): Promise<OpenStatementResult> => {
+  const o = withOrgDb(ctx);
+  // Sent again because the answer got lost. It may be finished by now.
+  if (await fetchImportBatchSummaryById(o, importId)) {
+    return { kind: 'opened', importId };
+  }
+
   const parsed = readStatement(content);
   if (parsed.kind !== 'parsed') return { kind: parsed.kind };
 
-  const o = withOrgDb(ctx);
   const cards = await listImportTargetAccounts(o);
   const card = accountId
     ? cards.find(({ id }) => id === accountId)
@@ -83,14 +87,6 @@ export const openStatement = async (
   return draftId === importId
     ? { kind: 'opened', importId }
     : { kind: 'card_busy', importId: draftId, cardName: card.name };
-};
-
-const dateSpan = (
-  dates: readonly string[]
-): { from: string; to: string } | null => {
-  const sorted = [...dates].sort();
-  const to = sorted.at(-1);
-  return to === undefined ? null : { from: sorted[0], to };
 };
 
 /** Every card, the date it is up to, and the imports open on it. */
@@ -120,7 +116,8 @@ export const listImportCards = async (
             const { evaluations } = await loadDraftEvaluationContext(
               o,
               card.id,
-              lines
+              lines,
+              { allSelected: true }
             );
             const groups = [...evaluations.values()].map(importLineGroup);
             return {

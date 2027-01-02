@@ -150,6 +150,41 @@ describe('choosing a statement file', () => {
     });
   });
 
+  it('asks when the only card with the layout has no number', async () => {
+    await open(AMEX, visaId);
+    await finishOpenImports();
+
+    expect((await open(AMEX.replaceAll('11005', '12222'))).kind).toBe(
+      'card_needed'
+    );
+  });
+
+  it("asks when the file names two of the household's cards", async () => {
+    await systemDb
+      .update(accounts)
+      .set({ lastFour: '2222' })
+      .where(eq(accounts.id, visaId));
+
+    const result = await open(AMEX.replace('11005', '12222'));
+
+    await systemDb
+      .update(accounts)
+      .set({ lastFour: null })
+      .where(eq(accounts.id, visaId));
+    expect(result.kind).toBe('card_needed');
+  });
+
+  it('opens an import that was finished before its upload came again', async () => {
+    const importId = randomUUID();
+    await open(AMEX, undefined, importId);
+    await finishOpenImports();
+
+    expect(await open(AMEX, undefined, importId)).toEqual({
+      kind: 'opened',
+      importId,
+    });
+  });
+
   it('tells a new layout from a file that is no statement', async () => {
     expect(
       await open('When,What,How much\n2026-12-01,Loblaws,12.34\n')

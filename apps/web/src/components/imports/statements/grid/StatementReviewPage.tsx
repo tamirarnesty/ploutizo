@@ -203,8 +203,7 @@ const useStatementImport = (importId: string) => {
   };
 };
 
-/** One import: its lines, already sorted into what needs attention and what doesn't. */
-export const StatementReviewPage = ({ importId }: { importId: string }) => {
+const StatementReview = ({ importId }: { importId: string }) => {
   const { draft, lines, isAdded, isRemoved, hasFailed, isRetrying, retry } =
     useStatementImport(importId);
   const [search, setSearch] = useState('');
@@ -283,7 +282,14 @@ export const StatementReviewPage = ({ importId }: { importId: string }) => {
         </div>
         {lines ? <SearchLines search={search} onSearch={setSearch} /> : null}
       </header>
-      <AreaBoundary label="this import">{body}</AreaBoundary>
+      {body}
     </div>
   );
 };
+
+/** One import: its lines, already sorted into what needs attention and what doesn't. */
+export const StatementReviewPage = ({ importId }: { importId: string }) => (
+  <AreaBoundary label="this import">
+    <StatementReview importId={importId} />
+  </AreaBoundary>
+);
