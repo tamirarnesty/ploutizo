@@ -121,6 +121,7 @@ export const listImportMatchTargets = async (
       description: transactions.description,
       rawDescription: transactions.rawDescription,
       externalId: transactions.externalId,
+      counterpartAccountId: transactions.counterpartAccountId,
       deletedAt: transactions.deletedAt,
     })
     .from(transactions)
@@ -140,6 +141,7 @@ export const listImportMatchTargets = async (
       description: row.description,
       rawDescription: row.rawDescription,
       externalId: row.externalId,
+      counterpartAccountId: row.counterpartAccountId,
       importedLineDates: lineDates.get(row.id) ?? [],
       deleted: row.deletedAt != null,
     });

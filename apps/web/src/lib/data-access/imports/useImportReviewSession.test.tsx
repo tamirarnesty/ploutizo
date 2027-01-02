@@ -187,6 +187,7 @@ describe('useImportReviewSession', () => {
           description: 'Coffee',
           rawDescription: null,
           externalId: null,
+          counterpartAccountId: null,
           importedLineDates: [],
           deleted: false,
         },

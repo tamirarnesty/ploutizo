@@ -32,6 +32,7 @@ export {
   type ImportDraftEvaluationContext,
   type ImportDraftRowEvaluation,
   type ImportDraftRowView,
+  importLineGroup,
 } from './evaluate-import-draft';
 export {
   evaluateImportMatches,
@@ -41,6 +42,7 @@ export {
   importMatchTargetQueryBounds,
   importMatchTargetQueryInput,
   IMPORT_MATCH_ISSUE_COPY,
+  resolvedImportMatch,
   isImportMatchTargetOnAccount,
   type ImportMatchTargetQueryBounds,
   type ImportMatchTargetQueryInput,
@@ -133,3 +135,4 @@ export {
   getCurrencySymbol,
   tryParsePercentFromEdit,
 } from './currency';
+export { dateSpan } from './date-span';

@@ -16,6 +16,7 @@ import type {
   ImportTargetAccount,
 } from '@ploutizo/validators';
 import type { PatchRowContext } from '@/data/import-draft-rows';
+import type { ParsedImport } from '@/lib/imports/parse';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { isUniqueViolation } from '@/lib/isUniqueViolation';
 import {
@@ -107,36 +108,27 @@ export const getImportDraft = async (
   return buildImportDraftView(o, summary, rows, toImportDraftSummary);
 };
 
-export const createImportDraft = async (
+/**
+ * Save a parsed file as the card's open import, with its lines classified. A
+ * card has one at most, so the one opened a moment earlier wins a race.
+ */
+export const insertImportDraft = async (
   ctx: OrgContext,
-  input: CreateImportDraftInput
-): Promise<CreateImportDraftResponse> => {
+  {
+    id,
+    accountId,
+    fileName,
+    parsed,
+  }: { id?: string; accountId: string; fileName: string; parsed: ParsedImport }
+): Promise<{ draftId: string; reusedExisting: boolean }> => {
   const o = withOrgDb(ctx);
-  const account = await fetchActiveCreditCardAccount(o, input.accountId);
-  if (!account) {
-    throw new NotFoundError('Import target account not found.');
-  }
-
-  const existingDraft = await fetchActiveDraftByAccount(o, input.accountId);
-  if (existingDraft) {
-    return {
-      kind: 'draft',
-      data: await getImportDraft(ctx, existingDraft.id),
-      meta: { reusedExisting: true },
-    };
-  }
-
-  const parsed = parseImportUpload(input.content, input.selection);
-  if (parsed.kind === 'mapping_required') {
-    return parsed;
-  }
   const [members, orgCategories, orgTags, rulesWithTags, accountOwners] =
     await Promise.all([
       listOrgMembers(o),
       listOrgCategories(o),
       listActiveTags(o),
       listMerchantRulesWithTags(o),
-      listAccountMemberDetails(o, [input.accountId]),
+      listAccountMemberDetails(o, [accountId]),
     ]);
   const classificationContext = {
     catalogs: {
@@ -152,10 +144,11 @@ export const createImportDraft = async (
   try {
     const draftId = await withOrgTx(ctx, async (otx) => {
       const batch = await insertImportBatch(otx, {
-        accountId: input.accountId,
+        id,
+        accountId,
         contentProfileId: parsed.contentProfileId,
         status: 'draft',
-        fileName: input.fileName,
+        fileName,
         importedAt: new Date(),
         rowCount: parsed.rowCount,
       });
@@ -182,23 +175,50 @@ export const createImportDraft = async (
       return batch.id;
     });
 
-    return {
-      kind: 'draft',
-      data: await getImportDraft(ctx, draftId),
-      meta: { reusedExisting: false },
-    };
+    return { draftId, reusedExisting: false };
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
 
-    const racedDraft = await fetchActiveDraftByAccount(o, input.accountId);
+    const racedDraft = await fetchActiveDraftByAccount(o, accountId);
     if (!racedDraft) throw error;
 
+    return { draftId: racedDraft.id, reusedExisting: true };
+  }
+};
+
+export const createImportDraft = async (
+  ctx: OrgContext,
+  input: CreateImportDraftInput
+): Promise<CreateImportDraftResponse> => {
+  const o = withOrgDb(ctx);
+  const account = await fetchActiveCreditCardAccount(o, input.accountId);
+  if (!account) {
+    throw new NotFoundError('Import target account not found.');
+  }
+
+  const existingDraft = await fetchActiveDraftByAccount(o, input.accountId);
+  if (existingDraft) {
     return {
       kind: 'draft',
-      data: await getImportDraft(ctx, racedDraft.id),
+      data: await getImportDraft(ctx, existingDraft.id),
       meta: { reusedExisting: true },
     };
   }
+
+  const parsed = parseImportUpload(input.content, input.selection);
+  if (parsed.kind === 'mapping_required') {
+    return parsed;
+  }
+  const { draftId, reusedExisting } = await insertImportDraft(ctx, {
+    accountId: input.accountId,
+    fileName: input.fileName,
+    parsed,
+  });
+  return {
+    kind: 'draft',
+    data: await getImportDraft(ctx, draftId),
+    meta: { reusedExisting },
+  };
 };
 
 export const discardImportDraft = async (ctx: OrgContext, draftId: string) => {

@@ -262,6 +262,7 @@ export const matchTargetFactSchema = z.object({
   description: z.string(),
   rawDescription: z.string().nullable(),
   externalId: z.string().nullable(),
+  counterpartAccountId: z.string().nullable(),
   importedLineDates: z.array(z.iso.date()),
   deleted: z.boolean(),
 });
@@ -451,3 +452,63 @@ export const importHistoryPageSchema = z.object({
 });
 
 export type ImportHistoryPage = z.infer<typeof importHistoryPageSchema>;
+
+// ---------------------------------------------------------------------------
+// Statements: choosing a file, and the import it opens
+// ---------------------------------------------------------------------------
+
+export const openStatementSchema = z.object({
+  /** The new import's id, made by the sender so that sending twice opens it once. */
+  importId: z.uuid(),
+  fileName: createImportDraftSchema.shape.fileName,
+  content: z.string().min(1),
+  /** The card a person picked, when the file didn't say. */
+  accountId: z.uuid().optional(),
+});
+
+export type OpenStatementInput = z.infer<typeof openStatementSchema>;
+
+/** `POST /api/imports/statements` body: what happened to the file. */
+export const openStatementResultSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('opened'), importId: z.string() }),
+  /** The card already has an import open, so the file was left alone. */
+  z.object({
+    kind: z.literal('card_busy'),
+    importId: z.string(),
+    cardName: z.string(),
+  }),
+  /** `cardLastFours` are numbers in the file that fit no single card. */
+  z.object({
+    kind: z.literal('card_needed'),
+    cardLastFours: z.array(z.string()),
+  }),
+  z.object({ kind: z.literal('unknown_layout') }),
+  z.object({ kind: z.literal('not_a_statement') }),
+]);
+
+export type OpenStatementResult = z.infer<typeof openStatementResultSchema>;
+
+/** `GET /api/imports/cards` row. */
+export const importCardSchema = importTargetAccountSchema.extend({
+  /** Date of the newest line in a finished import. */
+  upTo: z.iso.date().nullable(),
+  openImports: z.array(
+    z.object({
+      id: z.string(),
+      /** First and last line dates; null when no date can be read. */
+      dates: z.object({ from: z.iso.date(), to: z.iso.date() }).nullable(),
+      needsAttentionCount: z.number().int(),
+      readyCount: z.number().int(),
+    })
+  ),
+});
+
+export type ImportCard = z.infer<typeof importCardSchema>;
+
+/** `GET /api/imports/statements/:id` body. */
+export const statementImportSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('open'), draft: importDraftSchema }),
+  z.object({ status: z.literal('added') }),
+]);
+
+export type StatementImport = z.infer<typeof statementImportSchema>;

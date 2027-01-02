@@ -3,7 +3,6 @@ import { DataGridColumnHeader } from '@ploutizo/ui/components/reui/data-grid/dat
 import { Badge } from '@ploutizo/ui/components/badge';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { Text } from '@ploutizo/ui/components/text';
-import { cn } from '@ploutizo/ui/lib/utils';
 import { memberFullLabel } from '@ploutizo/utils';
 import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import type { TransactionRow } from '@ploutizo/validators';
@@ -13,21 +12,9 @@ import { MemberAvatarGroup } from '@/components/members/MemberAvatarGroup';
 import { createCoreTransactionColumnDefs } from './transactionColumnFactories';
 import { ResetTransactionColumnsButton } from './ResetTransactionColumnsButton';
 import { TransactionRowActionsDropdown } from './TransactionRowActionMenus';
+import { TransactionTypeBadge } from './TransactionTypeBadge';
 import { getTransactionRowActions } from './transactionRowActions';
 import type { ColumnDef } from '@tanstack/react-table';
-
-const TYPE_BADGE_VARIANT = {
-  expense: 'destructive',
-  income: 'success',
-  transfer: 'secondary',
-  settlement: 'highlight-1',
-  refund: 'highlight-2',
-  contribution: 'highlight-3',
-} as const satisfies Record<TransactionRow['type'], string>;
-
-// Internal transaction types rendered at reduced opacity in type badges
-const isInternalType = (t: string) =>
-  ['transfer', 'settlement', 'contribution'].includes(t);
 
 export const buildColumns = (
   setDeleteId: (id: string) => void,
@@ -65,18 +52,7 @@ export const buildColumns = (
           <Skeleton className="h-5 w-16 rounded-full motion-safe:animate-pulse" />
         ),
       },
-      cell: ({ row }) => {
-        const type = row.original.type;
-        const label = type.charAt(0).toUpperCase() + type.slice(1);
-        return (
-          <Badge
-            variant={TYPE_BADGE_VARIANT[type]}
-            className={cn(isInternalType(type) && 'opacity-60')}
-          >
-            {label}
-          </Badge>
-        );
-      },
+      cell: ({ row }) => <TransactionTypeBadge type={row.original.type} />,
     },
     core.description,
     core.category,

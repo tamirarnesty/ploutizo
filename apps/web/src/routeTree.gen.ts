@@ -23,6 +23,8 @@ import { Route as SignUpSplatRouteImport } from './routes/sign-up.$'
 import { Route as LayoutImportIndexRouteImport } from './routes/_layout.import/index'
 import { Route as LayoutImportDraftIdRouteRouteImport } from './routes/_layout.import/$draftId/route'
 import { Route as LayoutImportHistoryRouteImport } from './routes/_layout.import/history'
+import { Route as LayoutNewImportIndexRouteImport } from './routes/_layout.new-import/index'
+import { Route as LayoutNewImportImportIdRouteImport } from './routes/_layout.new-import/$importId'
 import { Route as LayoutSettingsIndexRouteImport } from './routes/_layout.settings/index'
 import { Route as LayoutSettingsCategoriesRouteImport } from './routes/_layout.settings/categories'
 import { Route as LayoutSettingsHouseholdRouteImport } from './routes/_layout.settings/household'
@@ -100,6 +102,16 @@ const LayoutImportHistoryRoute = LayoutImportHistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => LayoutImportRouteRoute,
 } as any)
+const LayoutNewImportIndexRoute = LayoutNewImportIndexRouteImport.update({
+  id: '/new-import/',
+  path: '/new-import/',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutNewImportImportIdRoute = LayoutNewImportImportIdRouteImport.update({
+  id: '/new-import/$importId',
+  path: '/new-import/$importId',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutSettingsIndexRoute = LayoutSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -148,10 +160,12 @@ export interface FileRoutesByFullPath {
   '/sign-up/$': typeof SignUpSplatRoute
   '/import/$draftId': typeof LayoutImportDraftIdRouteRouteWithChildren
   '/import/history': typeof LayoutImportHistoryRoute
+  '/new-import/$importId': typeof LayoutNewImportImportIdRoute
   '/settings/categories': typeof LayoutSettingsCategoriesRoute
   '/settings/household': typeof LayoutSettingsHouseholdRoute
   '/settings/merchant-rules': typeof LayoutSettingsMerchantRulesRoute
   '/import/': typeof LayoutImportIndexRoute
+  '/new-import/': typeof LayoutNewImportIndexRoute
   '/settings/': typeof LayoutSettingsIndexRoute
   '/import/$draftId/finalize': typeof LayoutImportDraftIdFinalizeRoute
   '/import/$draftId/': typeof LayoutImportDraftIdIndexRoute
@@ -166,10 +180,12 @@ export interface FileRoutesByTo {
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
   '/import/history': typeof LayoutImportHistoryRoute
+  '/new-import/$importId': typeof LayoutNewImportImportIdRoute
   '/settings/categories': typeof LayoutSettingsCategoriesRoute
   '/settings/household': typeof LayoutSettingsHouseholdRoute
   '/settings/merchant-rules': typeof LayoutSettingsMerchantRulesRoute
   '/import': typeof LayoutImportIndexRoute
+  '/new-import': typeof LayoutNewImportIndexRoute
   '/settings': typeof LayoutSettingsIndexRoute
   '/import/$draftId/finalize': typeof LayoutImportDraftIdFinalizeRoute
   '/import/$draftId': typeof LayoutImportDraftIdIndexRoute
@@ -189,10 +205,12 @@ export interface FileRoutesById {
   '/sign-up/$': typeof SignUpSplatRoute
   '/_layout/import/$draftId': typeof LayoutImportDraftIdRouteRouteWithChildren
   '/_layout/import/history': typeof LayoutImportHistoryRoute
+  '/_layout/new-import/$importId': typeof LayoutNewImportImportIdRoute
   '/_layout/settings/categories': typeof LayoutSettingsCategoriesRoute
   '/_layout/settings/household': typeof LayoutSettingsHouseholdRoute
   '/_layout/settings/merchant-rules': typeof LayoutSettingsMerchantRulesRoute
   '/_layout/import/': typeof LayoutImportIndexRoute
+  '/_layout/new-import/': typeof LayoutNewImportIndexRoute
   '/_layout/settings/': typeof LayoutSettingsIndexRoute
   '/_layout/import/$draftId/finalize': typeof LayoutImportDraftIdFinalizeRoute
   '/_layout/import/$draftId/': typeof LayoutImportDraftIdIndexRoute
@@ -212,10 +230,12 @@ export interface FileRouteTypes {
     | '/sign-up/$'
     | '/import/$draftId'
     | '/import/history'
+    | '/new-import/$importId'
     | '/settings/categories'
     | '/settings/household'
     | '/settings/merchant-rules'
     | '/import/'
+    | '/new-import/'
     | '/settings/'
     | '/import/$draftId/finalize'
     | '/import/$draftId/'
@@ -230,10 +250,12 @@ export interface FileRouteTypes {
     | '/sign-in/$'
     | '/sign-up/$'
     | '/import/history'
+    | '/new-import/$importId'
     | '/settings/categories'
     | '/settings/household'
     | '/settings/merchant-rules'
     | '/import'
+    | '/new-import'
     | '/settings'
     | '/import/$draftId/finalize'
     | '/import/$draftId'
@@ -252,10 +274,12 @@ export interface FileRouteTypes {
     | '/sign-up/$'
     | '/_layout/import/$draftId'
     | '/_layout/import/history'
+    | '/_layout/new-import/$importId'
     | '/_layout/settings/categories'
     | '/_layout/settings/household'
     | '/_layout/settings/merchant-rules'
     | '/_layout/import/'
+    | '/_layout/new-import/'
     | '/_layout/settings/'
     | '/_layout/import/$draftId/finalize'
     | '/_layout/import/$draftId/'
@@ -370,6 +394,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutImportHistoryRouteImport
       parentRoute: typeof LayoutImportRouteRoute
     }
+    '/_layout/new-import/': {
+      id: '/_layout/new-import/'
+      path: '/new-import'
+      fullPath: '/new-import/'
+      preLoaderRoute: typeof LayoutNewImportIndexRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/new-import/$importId': {
+      id: '/_layout/new-import/$importId'
+      path: '/new-import/$importId'
+      fullPath: '/new-import/$importId'
+      preLoaderRoute: typeof LayoutNewImportImportIdRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/settings/': {
       id: '/_layout/settings/'
       path: '/'
@@ -469,6 +507,8 @@ interface LayoutRouteChildren {
   LayoutAccountsRoute: typeof LayoutAccountsRoute
   LayoutDashboardRoute: typeof LayoutDashboardRoute
   LayoutTransactionsRoute: typeof LayoutTransactionsRoute
+  LayoutNewImportImportIdRoute: typeof LayoutNewImportImportIdRoute
+  LayoutNewImportIndexRoute: typeof LayoutNewImportIndexRoute
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
@@ -477,6 +517,8 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutAccountsRoute: LayoutAccountsRoute,
   LayoutDashboardRoute: LayoutDashboardRoute,
   LayoutTransactionsRoute: LayoutTransactionsRoute,
+  LayoutNewImportImportIdRoute: LayoutNewImportImportIdRoute,
+  LayoutNewImportIndexRoute: LayoutNewImportIndexRoute,
 }
 
 const LayoutRouteWithChildren =

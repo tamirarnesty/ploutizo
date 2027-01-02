@@ -73,11 +73,12 @@ const SidebarProvider = ({
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === 'function' ? value(open) : value;
+      // Ploutizo: whoever controls it also decides what is remembered.
       if (setOpenProp) {
         setOpenProp(openState);
-      } else {
-        _setOpen(openState);
+        return;
       }
+      _setOpen(openState);
 
       document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
     },

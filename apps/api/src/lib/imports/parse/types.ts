@@ -60,6 +60,8 @@ export interface ParsedImport {
   contentProfileId: ImportContentProfileId | null;
   rowCount: number;
   rows: ParsedImportRow[];
+  /** Last four digits of each card number the file names. */
+  cardLastFours: string[];
 }
 
 export type ParseImportUploadResult =
@@ -71,6 +73,8 @@ export type ParseImportUploadResult =
  */
 export interface ImportContentProfile {
   profileId: ImportContentProfileId;
+  /** The column that names the card each line belongs to. */
+  cardNumberHeader?: string;
   /** Strict detection: used to auto-detect or suggest this profile. */
   matches: (upload: CsvUpload) => boolean;
   /**

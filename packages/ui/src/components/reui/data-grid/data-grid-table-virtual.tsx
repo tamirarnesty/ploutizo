@@ -276,8 +276,9 @@ const scrollDataGridTableRowIntoView = ({
   return true;
 };
 
+// Ploutizo: partial, because useVirtualizer fills in what is left out.
 type DataGridTableVirtualizerOptions<TData extends object> = Omit<
-  VirtualizerOptions<HTMLElement, HTMLTableRowElement>,
+  Partial<VirtualizerOptions<HTMLElement, HTMLTableRowElement>>,
   'count' | 'estimateSize' | 'getItemKey' | 'getScrollElement'
 > & {
   estimateSize?: (index: number, row: Row<DataGridFeatures, TData>) => number;

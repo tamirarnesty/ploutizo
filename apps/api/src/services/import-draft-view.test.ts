@@ -146,6 +146,7 @@ describe('buildImportDraftView', () => {
             description: 'Coffee',
             rawDescription: 'Coffee',
             externalId: null,
+            counterpartAccountId: null,
             importedLineDates: [],
             deleted: false,
           },

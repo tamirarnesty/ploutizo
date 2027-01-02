@@ -1,7 +1,8 @@
 import { openOrgDb } from '@ploutizo/db/org';
 import { accounts, importBatchRows, importBatches } from '@ploutizo/db/schema';
-import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm';
 import type { OrgDb } from '@ploutizo/db/org';
+import type { ImportContentProfileId } from '@ploutizo/types';
 import {
   accountInOrg,
   activeAccounts,
@@ -43,6 +44,55 @@ export const listImportTargetAccounts = async (o: OrgDb) => {
     .from(accounts)
     .where(and(...activeAccounts(orgId), eq(accounts.type, 'credit_card')))
     .orderBy(accounts.name);
+};
+
+/** The newest line each card has in a finished import. Cards without one are left out. */
+export const listImportedUpToByAccount = async (
+  o: OrgDb
+): Promise<Map<string, string>> => {
+  const { exec, orgId } = openOrgDb(o);
+  const rows = await exec
+    .select({
+      accountId: importBatches.accountId,
+      upTo: sql<
+        string | null
+      >`MAX(COALESCE(${importBatchRows.reviewDate}, ${importBatchRows.parsedDate}))::text`,
+    })
+    .from(importBatches)
+    .innerJoin(importBatchRows, eq(importBatchRows.batchId, importBatches.id))
+    .where(
+      and(
+        ...importBatchesForOrg(orgId),
+        ...importBatchRowsForOrg(orgId),
+        eq(importBatches.status, 'completed')
+      )
+    )
+    .groupBy(importBatches.accountId);
+  return new Map(
+    rows.flatMap(({ accountId, upTo }) =>
+      accountId && upTo ? [[accountId, upTo]] : []
+    )
+  );
+};
+
+/** Active cards that an import with this layout went to, finished or open. */
+export const listAccountsUsingLayout = async (
+  o: OrgDb,
+  contentProfileId: ImportContentProfileId
+) => {
+  const { exec, orgId } = openOrgDb(o);
+  return exec
+    .selectDistinct({ id: accounts.id, lastFour: accounts.lastFour })
+    .from(importBatches)
+    .innerJoin(accounts, eq(accounts.id, importBatches.accountId))
+    .where(
+      and(
+        ...importBatchesForOrg(orgId),
+        ...activeAccounts(orgId),
+        eq(importBatches.contentProfileId, contentProfileId),
+        ne(importBatches.status, 'discarded')
+      )
+    );
 };
 
 export const fetchActiveCreditCardAccount = async (

@@ -50,6 +50,14 @@ export interface ImportDraftRowEvaluation {
   match: ImportMatchEvaluation | null;
 }
 
+/** The group an open import's line belongs to. */
+export const importLineGroup = (
+  evaluation: Pick<ImportDraftRowEvaluation, 'status' | 'match'>
+): 'needs_attention' | 'ready' | 'matched' => {
+  if (evaluation.status !== 'ready') return 'needs_attention';
+  return resolvedImportMatch(evaluation.match) ? 'matched' : 'ready';
+};
+
 const refundSuggestionTargets = (
   existingTransactions: readonly MatchTargetFact[]
 ): ImportRefundSuggestionTarget[] =>

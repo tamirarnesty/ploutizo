@@ -63,6 +63,13 @@ Write text the way it reads on screen, in JSX and in strings alike:
 - Use straight quotes and apostrophes (`"`, `'`), not curly ones.
 - In JSX, put a character that can't be typed there in a string: `{'<'}`.
 - Escape a character that can't be seen: `{'\u00A0'}`.
+- Use [GLOSSARY.md](../../GLOSSARY.md)'s words, and the same one everywhere: a
+  "line" is in an import, a "transaction" is added, and a repeat is a "match".
+- An empty cell or picker that needs an answer says "Select" or "Enter" and the
+  noun: "Select category", "Enter amount".
+- Leave out "Ploutizo". It's for sign-in, the installed app and full-page errors.
+- End with an ellipsis (`…`) only for progress and search boxes: "Uploading…",
+  "Search transactions…".
 
 ## Showing a change working
 
