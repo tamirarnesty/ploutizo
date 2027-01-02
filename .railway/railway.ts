@@ -3,7 +3,7 @@ import { defineRailway, project, service } from 'railway/iac';
 // Production's Railway settings. Merging a change here does nothing by itself:
 // run `railway config plan`, then `railway config apply`, from the repo root.
 
-const region = { 'us-east4-eqdc4a': 1 };
+const replicas = { 'us-east4-eqdc4a': 1 };
 
 export default defineRailway(() => {
   const api = service('api', {
@@ -27,7 +27,7 @@ export default defineRailway(() => {
     preDeploy: 'pnpm --filter @ploutizo/db --silent migrate',
     start: 'node apps/api/dist/index.js',
     healthcheck: '/health',
-    replicas: region,
+    replicas,
     deploy: {
       restartPolicyType: 'ON_FAILURE',
       restartPolicyMaxRetries: 3,
@@ -49,7 +49,7 @@ export default defineRailway(() => {
       ],
     },
     start: 'node apps/web/.output/server/index.mjs',
-    replicas: region,
+    replicas,
     deploy: {
       restartPolicyType: 'ON_FAILURE',
       restartPolicyMaxRetries: 3,
