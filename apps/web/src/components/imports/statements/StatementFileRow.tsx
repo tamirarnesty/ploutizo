@@ -158,11 +158,13 @@ const OutcomeNotice = ({
                 to="/new-import/$importId"
                 params={{ importId: outcome.importId }}
                 aria-label={`Review ${outcome.cardName}`}
-                className={buttonVariants({
-                  variant: 'outline',
-                  size: 'sm',
-                  className: 'max-md:h-11',
-                })}
+                className={cn(
+                  buttonVariants({
+                    variant: 'outline',
+                    size: 'sm',
+                    className: 'max-md:h-11',
+                  })
+                )}
               >
                 Review
               </Link>

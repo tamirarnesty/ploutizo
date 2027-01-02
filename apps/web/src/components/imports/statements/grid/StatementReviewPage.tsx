@@ -1,3 +1,4 @@
+import { cn } from '@ploutizo/ui/lib/utils';
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useHotkey } from '@tanstack/react-hotkeys';
@@ -165,10 +166,12 @@ const NothingToReview = ({
       {children}
       <Link
         to="/new-import"
-        className={buttonVariants({
-          variant: 'outline',
-          className: 'max-md:h-11',
-        })}
+        className={cn(
+          buttonVariants({
+            variant: 'outline',
+            className: 'max-md:h-11',
+          })
+        )}
       >
         Back to Import
       </Link>
