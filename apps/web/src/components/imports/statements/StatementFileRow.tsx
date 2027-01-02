@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { CircleAlert, FileText, X } from 'lucide-react';
+import { cn } from '@ploutizo/ui/lib/utils';
 import { Alert, AlertDescription } from '@ploutizo/ui/components/alert';
 import { Button } from '@ploutizo/ui/components/button';
 import { buttonVariants } from '@ploutizo/ui/components/button-variants';
@@ -138,11 +139,13 @@ const OutcomeNotice = ({
             <Link
               to="/new-import/$importId"
               params={{ importId: outcome.importId }}
-              className={buttonVariants({
-                variant: 'outline',
-                size: 'sm',
-                className: 'max-md:h-11',
-              })}
+              className={cn(
+                buttonVariants({
+                  variant: 'outline',
+                  size: 'sm',
+                  className: 'max-md:h-11',
+                })
+              )}
             >
               Review
             </Link>

@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { CreditCard } from 'lucide-react';
+import { cn } from '@ploutizo/ui/lib/utils';
 import { buttonVariants } from '@ploutizo/ui/components/button-variants';
 import {
   Item,
@@ -41,10 +42,12 @@ const OpenImport = ({
           to="/new-import/$importId"
           params={{ importId: id }}
           aria-label={`Review ${cardName}, ${label}`}
-          className={buttonVariants({
-            variant: 'outline',
-            className: 'max-md:h-11',
-          })}
+          className={cn(
+            buttonVariants({
+              variant: 'outline',
+              className: 'max-md:h-11',
+            })
+          )}
         >
           Review
         </Link>

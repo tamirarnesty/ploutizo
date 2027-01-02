@@ -158,10 +158,12 @@ const NothingToReview = ({
       {children}
       <Link
         to="/new-import"
-        className={buttonVariants({
-          variant: 'outline',
-          className: 'max-md:h-11',
-        })}
+        className={cn(
+          buttonVariants({
+            variant: 'outline',
+            className: 'max-md:h-11',
+          })
+        )}
       >
         Back to Import
       </Link>
