@@ -39,6 +39,7 @@ const tx = (overrides: Partial<MatchTargetFact> = {}): MatchTargetFact => ({
   description: 'Coffee',
   rawDescription: 'Coffee',
   externalId: 'visa-1001',
+  counterpartAccountId: null,
   importedLineDates: [],
   deleted: false,
   ...overrides,

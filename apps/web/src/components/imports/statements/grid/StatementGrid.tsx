@@ -72,6 +72,9 @@ const StatementTotals = ({ lines }: { lines: readonly StatementLine[] }) => {
   );
 };
 
+/** A note or a group heading makes a row taller than the estimate. */
+const rowHeight = (row: Element) => row.getBoundingClientRect().height;
+
 interface StatementGridProps {
   /** Undefined while the import loads. */
   lines: readonly StatementLine[] | undefined;
@@ -170,8 +173,9 @@ export const StatementGrid = ({
               <DataGridTable renderHeader={!isMobile} />
             ) : (
               <DataGridTableVirtual
-                estimateSize={isMobile ? 65 : 41}
+                estimateSize={isMobile ? 73 : 41}
                 renderHeader={!isMobile}
+                virtualizerOptions={{ measureElement: rowHeight }}
               />
             )}
           </DataGridScrollArea>

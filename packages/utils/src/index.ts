@@ -42,6 +42,7 @@ export {
   importMatchTargetQueryBounds,
   importMatchTargetQueryInput,
   IMPORT_MATCH_ISSUE_COPY,
+  resolvedImportMatch,
   isImportMatchTargetOnAccount,
   type ImportMatchTargetQueryBounds,
   type ImportMatchTargetQueryInput,

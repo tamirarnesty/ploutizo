@@ -1,11 +1,22 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ImportDraft } from '@ploutizo/validators';
+import type { Category, ImportDraft } from '@ploutizo/validators';
 import { StatementGrid } from './StatementGrid';
 import { toStatementLines } from './statementLines';
 
 const ACCOUNT = 'visa';
+
+const GROCERIES: Category = {
+  id: 'groceries',
+  name: 'Groceries',
+  icon: null,
+  colour: 'green-500',
+  orgId: 'org',
+  sortOrder: 0,
+  archivedAt: null,
+  createdAt: '2026-12-02T12:00:00Z',
+};
 
 const row = (id: string, fields: Partial<ImportDraft['rows'][number]>) =>
   ({
@@ -60,6 +71,19 @@ const draft: ImportDraft = {
   refundTargetFacts: {},
   priorRefundsByTarget: {},
   matchTargetFacts: {
+    payment: {
+      id: 'payment',
+      accountId: ACCOUNT,
+      type: 'settlement',
+      date: '2026-12-02',
+      amount: 60000,
+      description: 'Card bill',
+      rawDescription: null,
+      externalId: null,
+      counterpartAccountId: 'chequing',
+      importedLineDates: [],
+      deleted: false,
+    },
     recorded: {
       id: 'recorded',
       accountId: ACCOUNT,
@@ -69,6 +93,7 @@ const draft: ImportDraft = {
       description: 'Presto',
       rawDescription: 'Presto',
       externalId: null,
+      counterpartAccountId: null,
       importedLineDates: [],
       deleted: false,
     },
@@ -82,13 +107,19 @@ const draft: ImportDraft = {
     }),
     row('Hudson', { parsedDate: null, sourceDate: 'Dec 41' }),
     row('Presto', { parsedAmount: 999 }),
+    row('Payment', { parsedType: 'settlement', parsedAmount: 60000 }),
+    row('Lost refund', {
+      parsedType: 'refund',
+      parsedAmount: 500,
+      reviewRefundOf: 'gone',
+    }),
   ],
 };
 
 const lines = toStatementLines(draft, {
-  categories: [],
+  categories: [GROCERIES],
   members: [],
-  accounts: [],
+  accounts: [{ id: 'chequing', name: 'Joint Chequing' }],
 });
 
 describe('the lines of an import', () => {
@@ -108,6 +139,8 @@ describe('the lines of an import', () => {
       'Loblaws refund': 'ready',
       Hudson: 'needs_attention',
       Presto: 'matched',
+      Payment: 'matched',
+      'Lost refund': 'needs_attention',
     });
   });
 
@@ -121,6 +154,20 @@ describe('the lines of an import', () => {
     await userEvent.click(screen.getByRole('button', { name: /Matched/ }));
 
     expect(screen.getByText('Presto')).toBeVisible();
+  });
+
+  it('says which account paid a matched settlement', async () => {
+    render(<StatementGrid lines={lines} search="payment" />);
+
+    await userEvent.click(screen.getByRole('button', { name: /Matched/ }));
+
+    expect(screen.getByText('From Joint Chequing')).toBeVisible();
+  });
+
+  it('asks about a broken refund link even with a category set', () => {
+    render(<StatementGrid lines={lines} search="lost refund" />);
+
+    expect(screen.getByText('Refund of what?')).toBeVisible();
   });
 
   it('leaves out a group with no line in it', () => {

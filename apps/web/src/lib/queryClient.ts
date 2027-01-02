@@ -95,7 +95,13 @@ export const apiFetch = async <TSchema extends z.ZodType>(
 ): Promise<z.output<TSchema>> => {
   const res = await request(path, options);
   const body: unknown =
-    res.status === 204 ? undefined : await res.json().catch(() => undefined);
+    res.status === 204
+      ? undefined
+      : await res.json().catch((error: unknown) => {
+          // The connection dropped halfway. Anything else breaks the contract.
+          if (error instanceof TypeError) throw error;
+          return undefined;
+        });
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     throw new ApiResponseContractError({

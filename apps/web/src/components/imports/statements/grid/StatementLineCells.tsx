@@ -87,6 +87,7 @@ export const LineCategory = ({ line }: CellProps) => {
       </span>
     );
   }
+  if (asks(line, 'refund_link')) return <Question>Refund of what?</Question>;
   if (line.category) {
     return (
       <CategoryBadge
@@ -99,7 +100,6 @@ export const LineCategory = ({ line }: CellProps) => {
   if (line.hasArchivedCategory) {
     return <span className="text-muted-foreground">Archived category</span>;
   }
-  if (asks(line, 'refund_link')) return <Question>Refund of what?</Question>;
   return asks(line, 'category') ? <Question>Which category?</Question> : null;
 };
 

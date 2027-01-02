@@ -105,6 +105,7 @@ describe('verifyImportSet', () => {
       description: 'Coffee',
       rawDescription: 'COFFEE',
       externalId: 'visa-1001',
+      counterpartAccountId: null,
       importedLineDates: [],
       deleted: false,
     };

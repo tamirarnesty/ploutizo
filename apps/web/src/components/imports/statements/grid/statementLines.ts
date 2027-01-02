@@ -3,6 +3,7 @@ import {
   evaluateImportDraft,
   importLineGroup,
   memberFullLabel,
+  resolvedImportMatch,
   toImportDraftDurableRowFromDraftRow,
 } from '@ploutizo/utils';
 import { resolveReviewedImportValues } from '@ploutizo/utils/reviewed-import-values';
@@ -64,6 +65,11 @@ export const toStatementLines = (
     const values = resolveReviewedImportValues(row);
     const category =
       categories.find(({ id }) => id === values.categoryId) ?? null;
+    const match = resolvedImportMatch(evaluation.match);
+    const payerId =
+      (match &&
+        draft.matchTargetFacts[match.transactionId].counterpartAccountId) ??
+      values.counterpartAccountId;
     const assigneeIds = new Set(values.assigneeMemberIds);
     return {
       id: row.id,
@@ -77,9 +83,7 @@ export const toStatementLines = (
       bankDescription: row.sourceDescription,
       category,
       hasArchivedCategory: values.categoryId !== null && !category,
-      paidFrom:
-        accounts.find(({ id }) => id === values.counterpartAccountId)?.name ??
-        null,
+      paidFrom: accounts.find(({ id }) => id === payerId)?.name ?? null,
       assignees: members.filter(({ id }) => assigneeIds.has(id)),
       note: values.notes,
       questions: evaluation.blockers,
