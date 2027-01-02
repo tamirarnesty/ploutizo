@@ -64,13 +64,9 @@ if [ "$(psql "$DATABASE_URL" -tAc 'select count(*) from accounts')" = 0 ]; then
 fi
 if [ "$mode" = prod ]; then
   wait "$build" || { tail -40 /tmp/ploutizo-build.log; exit 1; }
-  # The start command reads no .env, so bash does: quote any value that has a space.
-  (
-    set -a
-    . apps/api/.env
-    DATABASE_URL=$server/$database
-    run api pnpm --filter api start
-  )
+  # The start command reads no .env, so node reads it, as in development, and passes it on.
+  run api node --env-file=apps/api/.env \
+    -e 'child_process.execSync("pnpm --filter api start", { stdio: "inherit" })'
   PORT=3000 run web node --env-file=apps/web/.env apps/web/.output/server/index.mjs
 fi
 
