@@ -64,20 +64,19 @@ if [ "$(psql "$DATABASE_URL" -tAc 'select count(*) from accounts')" = 0 ]; then
 fi
 if [ "$mode" = prod ]; then
   wait "$build" || { tail -40 /tmp/ploutizo-build.log; exit 1; }
-  # The start command reads no .env file. The database set above wins over the file's.
+  # The start command reads no .env, so bash does: quote any value that has a space.
   (
-    database_url=$DATABASE_URL
     set -a
     . apps/api/.env
-    DATABASE_URL=$database_url
+    DATABASE_URL=$server/$database
     run api pnpm --filter api start
   )
   PORT=3000 run web node --env-file=apps/web/.env apps/web/.output/server/index.mjs
 fi
 
-for server in api:8080/health web:3000/sign-in; do
-  path=${server#*:}
+for target in api:8080/health web:3000/sign-in; do
+  path=${target#*:}
   timeout 90 bash -c "until curl -sfo /dev/null localhost:$path; do sleep .5; done" ||
-    { tail -40 "/tmp/ploutizo-${server%%:*}.log"; echo "not responding: $path"; exit 1; }
+    { tail -40 "/tmp/ploutizo-${target%%:*}.log"; echo "not responding: $path"; exit 1; }
   echo "up: $path"
 done
