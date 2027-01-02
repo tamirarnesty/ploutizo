@@ -91,11 +91,11 @@ ticket. Use it for every visible change, before you ask for a merge.
 2. If the screen existed before, take its pictures on the old code:
    `git stash -u` (or `git switch --detach origin/main` once you have
    committed), `pnpm evidence --before`, then go back to your change.
-3. Run `pnpm evidence`. It starts the production build on sample data, runs the
-   test at phone and then desktop size, and lists the files it made. After step
-   2 it fails where a screen differs, and gives the before (`-expected`), after
-   (`-actual`) and difference (`-diff`) pictures. When a step fails, read
-   `error-context.md` beside the video.
+3. Run `pnpm evidence`. It starts the production builds of the API and web app
+   on sample data, runs the test at phone and then desktop size, and lists the
+   files it made. After step 2 it fails where a screen differs, and gives the
+   before (`-expected`), after (`-actual`) and difference (`-diff`) pictures.
+   When a step fails, read `error-context.md` beside the video.
 4. Look at the pictures yourself. Put them on the ticket, at both sizes, and add
    the video when the change is something you press or something that moves.
 
