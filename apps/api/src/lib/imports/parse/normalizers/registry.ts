@@ -1,6 +1,7 @@
 import { GENERIC_POSITIONAL_IMPORT_PROFILE_IDS } from '@ploutizo/types';
 import type { ImportContentProfileId } from '@ploutizo/types';
 import { amexContentProfile } from './amex';
+import { createNamedCellReader } from './cells';
 import {
   isoDebitCreditMaskedCardProfile,
   mdyDebitCreditBalanceProfile,
@@ -44,6 +45,22 @@ const genericPositionalProfileIds = new Set<string>(
 
 const isAutoDetectableProfile = (profileId: ImportContentProfileId) =>
   !genericPositionalProfileIds.has(profileId);
+
+/** Last four digits of each card number in the file, when its layout has them. */
+export const readCardLastFours = (
+  upload: CsvUpload,
+  profileId: ImportContentProfileId
+): string[] => {
+  const header = CONTENT_PROFILES.find(
+    (profile) => profile.profileId === profileId
+  )?.cardNumberHeader;
+  if (!header) return [];
+  const readCell = createNamedCellReader(upload.headers);
+  const lastFours = upload.records
+    .slice(1)
+    .flatMap((record) => /\d{4}$/.exec(readCell(record, header) ?? '') ?? []);
+  return [...new Set(lastFours)];
+};
 
 /** Profiles eligible for upload without an explicit member selection. */
 export const findAutoDetectableProfiles = (

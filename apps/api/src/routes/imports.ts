@@ -6,6 +6,7 @@ import {
   createImportDraftSchema,
   finalizeImportDraftSchema,
   importHistoryQuerySchema,
+  openStatementSchema,
 } from '@ploutizo/validators';
 import type { AppEnv } from '@/types';
 import { NotFoundError } from '@/lib/errors';
@@ -19,6 +20,11 @@ import {
   listImportTargets,
   updateImportDraftRows,
 } from '@/services/imports';
+import {
+  getStatementImport,
+  listImportCards,
+  openStatement,
+} from '@/services/import-statements';
 import { listImportHistory } from '@/services/import-history';
 import { continueImportDraft } from '@/services/import-continue';
 import { finalizeImportDraft } from '@/services/import-finalize';
@@ -29,6 +35,28 @@ importsRouter.get('/targets', async (c) => {
   const org = c.get('org');
   const rows = await listImportTargets(org);
   return c.json({ data: rows });
+});
+
+importsRouter.get('/cards', async (c) => {
+  return c.json({ data: await listImportCards(c.get('org')) });
+});
+
+importsRouter.post(
+  '/statements',
+  appValidator('json', openStatementSchema),
+  async (c) => {
+    const result = await openStatement(c.get('org'), c.req.valid('json'));
+    return c.json({ data: result }, result.kind === 'opened' ? 201 : 200);
+  }
+);
+
+importsRouter.get('/statements/:id', async (c) => {
+  const id = c.req.param('id');
+  // Postgres rejects anything else as a server error.
+  if (!z.uuid().safeParse(id).success) {
+    throw new NotFoundError('Import not found.');
+  }
+  return c.json({ data: await getStatementImport(c.get('org'), id) });
 });
 
 importsRouter.get('/drafts', async (c) => {

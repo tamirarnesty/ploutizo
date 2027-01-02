@@ -21,6 +21,7 @@ const matchesAmex = (upload: Parameters<ImportContentProfile['matches']>[0]) =>
 
 export const amexContentProfile: ImportContentProfile = {
   profileId: 'amex',
+  cardNumberHeader: 'Account #',
   matches: matchesAmex,
   acceptsSelection: matchesAmex,
   parseDate: tryParseImportDayMonthYearDate,

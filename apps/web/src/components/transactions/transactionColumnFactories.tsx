@@ -5,7 +5,6 @@ import {
   NotepadText,
   Tag,
 } from 'lucide-react';
-import { Badge } from '@ploutizo/ui/components/badge';
 import { Button } from '@ploutizo/ui/components/button';
 import { DataGridColumnHeader } from '@ploutizo/ui/components/reui/data-grid/data-grid-column-header';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
@@ -20,8 +19,7 @@ import { formatCurrency } from '@ploutizo/utils/currency';
 import { useDataGrid } from '@ploutizo/ui/components/reui/data-grid/data-grid';
 import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import type { TransactionRow } from '@ploutizo/validators';
-import { CategoryIcon } from '@/components/categories/CategoryIcon';
-import { colourTokenBadgeStyle } from '@/components/colour/colour-token-style';
+import { CategoryBadge } from '@/components/categories/CategoryBadge';
 import { RightAlignedColumnHeader } from '@/components/dashboard/card-balances/RightAlignedColumnHeader';
 import { columnHeaderIcon } from '@/components/data-grid/columnHeaderIcon';
 import { TRANSACTION_COLUMN_SIZES } from '@/lib/prefs/transactionColumnLayout';
@@ -123,15 +121,12 @@ const TransactionDescriptionCell = ({
 const TransactionCategoryCell = ({ row }: { row: TransactionRow }) => {
   const { categoryName, categoryIcon, categoryColour } = row;
   const showCategory = shouldShowTransactionCategory(row);
-  return showCategory ? (
-    <Badge
-      variant="outline"
-      className="gap-1 px-1.5 py-0.5 text-xs font-normal"
-      style={categoryColour ? colourTokenBadgeStyle(categoryColour) : undefined}
-    >
-      <CategoryIcon name={categoryIcon} size={12} />
-      <span className="min-w-0 truncate">{categoryName}</span>
-    </Badge>
+  return showCategory && categoryName ? (
+    <CategoryBadge
+      name={categoryName}
+      icon={categoryIcon}
+      colour={categoryColour}
+    />
   ) : (
     <Text as="span" variant="caption">
       —

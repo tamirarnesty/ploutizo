@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import {
   Outlet,
   createFileRoute,
@@ -9,6 +9,7 @@ import { cn } from '@ploutizo/ui/lib/utils';
 import { enforceAccessPolicy } from '@/lib/access/enforce-access-policy';
 import { readCookie } from '@/lib/cookies/persistent-cookie';
 import { CommandPaletteProvider } from '@/lib/command';
+import { foldsSidebar } from '@/lib/layout/folds-sidebar';
 import { resolveMainContentLayout } from '@/lib/layout/main-content-layout';
 import {
   calendarDateIn,
@@ -21,7 +22,14 @@ import { useThemeKeyboardShortcut } from '../hooks/useThemeKeyboardShortcut';
 
 const LayoutShell = () => {
   useThemeKeyboardShortcut();
+  // A page that folds the sidebar keeps its own state, so leaving it brings
+  // back how the person had it.
   const defaultOpen = Route.useLoaderData();
+  const [sidebarOpen, setSidebarOpen] = useState(defaultOpen);
+  const [foldedPageSidebarOpen, setFoldedPageSidebarOpen] = useState(false);
+  const isFolded = useRouterState({
+    select: (state) => foldsSidebar(state.matches),
+  });
   const mainContentLayout = useRouterState({
     select: (state) => resolveMainContentLayout(state.matches),
   });
@@ -33,7 +41,8 @@ const LayoutShell = () => {
         className="flex h-dvh flex-col overflow-hidden bg-sidebar"
       >
         <SidebarProvider
-          defaultOpen={defaultOpen}
+          open={isFolded ? foldedPageSidebarOpen : sidebarOpen}
+          onOpenChange={isFolded ? setFoldedPageSidebarOpen : setSidebarOpen}
           className="min-h-0 flex-1 flex-col"
         >
           <TopBar />

@@ -37,17 +37,27 @@ const parseCsvRecords = (content: string): CsvRecord[] => {
 const isBlankRecord = (record: CsvRecord) =>
   record.cells.every((cell) => cell.trim().length === 0);
 
-const looksLikeValueCell = (value: string): boolean => {
+const looksLikeDateCell = (value: string): boolean => {
   const trimmed = value.trim();
-  if (!trimmed) return false;
-  const unsigned = trimmed.replace(/^[+-]/, '').trim();
   return (
     looksLikeImportIsoDate(trimmed) ||
     looksLikeImportMdyDate(trimmed) ||
-    looksLikeImportDayMonthYearDate(trimmed) ||
-    isImportAmountToken(unsigned)
+    looksLikeImportDayMonthYearDate(trimmed)
   );
 };
+
+const looksLikeAmountCell = (value: string): boolean =>
+  isImportAmountToken(value.trim().replace(/^[+-]/, '').trim());
+
+const looksLikeValueCell = (value: string): boolean =>
+  looksLikeDateCell(value) || looksLikeAmountCell(value);
+
+/** True when some line has both a date and an amount, as a statement does. */
+export const hasDatesAndAmounts = ({ records }: CsvUpload): boolean =>
+  records.some(
+    ({ cells }) =>
+      cells.some(looksLikeDateCell) && cells.some(looksLikeAmountCell)
+  );
 
 const rowLooksLikeValues = (cells: string[]): boolean => {
   const nonEmpty = cells.map((cell) => cell.trim()).filter(Boolean);

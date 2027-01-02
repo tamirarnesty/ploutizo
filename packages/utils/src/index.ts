@@ -32,6 +32,7 @@ export {
   type ImportDraftEvaluationContext,
   type ImportDraftRowEvaluation,
   type ImportDraftRowView,
+  importLineGroup,
 } from './evaluate-import-draft';
 export {
   evaluateImportMatches,

@@ -9,10 +9,11 @@ import { buildCustomMappingNormalizer } from './normalizers/custom-mapping';
 import {
   findAutoDetectableProfiles,
   findMatchingProfiles,
+  readCardLastFours,
   resolveSelectedProfile,
 } from './normalizers/registry';
-import { readCsvUpload } from './read';
-import type { CsvUpload, ParseImportUploadResult } from './types';
+import { hasDatesAndAmounts, readCsvUpload } from './read';
+import type { CsvUpload, ParseImportUploadResult, ParsedImport } from './types';
 import { DomainError } from '@/lib/errors';
 
 export type {
@@ -99,5 +100,30 @@ export const parseImportUpload = (
       resolvedSelection.kind === 'profile' ? resolvedSelection.profileId : null,
     rowCount: rows.length,
     rows,
+    cardLastFours:
+      resolvedSelection.kind === 'profile'
+        ? readCardLastFours(upload, resolvedSelection.profileId)
+        : [],
+  };
+};
+
+/**
+ * Read a card statement whose layout is known, without asking anything. Says
+ * why not when the layout is new, or the file is no statement at all.
+ */
+export const readStatement = (
+  content: string
+): ParsedImport | { kind: 'unknown_layout' | 'not_a_statement' } => {
+  const upload = readCsvUpload(content);
+  const profiles = findAutoDetectableProfiles(upload);
+  if (profiles.length === 1) {
+    const parsed = parseImportUpload(content, {
+      kind: 'profile',
+      profileId: profiles[0].profileId,
+    });
+    if (parsed.kind === 'parsed') return parsed;
+  }
+  return {
+    kind: hasDatesAndAmounts(upload) ? 'unknown_layout' : 'not_a_statement',
   };
 };
