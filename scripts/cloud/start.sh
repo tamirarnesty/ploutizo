@@ -1,5 +1,6 @@
 #!/bin/bash
 # start.sh [dev|prod|evidence]: starts or restarts the API (:8080) and web (:3000).
+# dev runs both from source and reloads. prod builds both and runs the builds.
 # evidence is prod on a database of its own, new each time: seeded, or filled from a dump given
 # as the second argument.
 # Starts the system Postgres unless one already answers on localhost.
@@ -34,7 +35,7 @@ for port in 8080 3000; do
 done
 # The build needs no database, so it runs while the database is set up and seeded.
 if [ "$mode" = prod ]; then
-  pnpm turbo build --filter=web >/tmp/ploutizo-build.log 2>&1 &
+  pnpm turbo build --filter=api --filter=web >/tmp/ploutizo-build.log 2>&1 &
   build=$!
   # A failed migration or seed must not leave the build writing its output.
   trap 'kill "$build" 2>/dev/null || true' EXIT
@@ -52,9 +53,9 @@ if [ "$database" = ploutizo_evidence ]; then
 fi
 pnpm db:migrate
 
-# The servers boot while the seed runs; it starts an API of its own.
-run api pnpm --filter api dev
+# The dev servers boot while the seed runs; it starts an API of its own.
 if [ "$mode" != prod ]; then
+  run api pnpm --filter api dev
   run web pnpm --filter web dev
 fi
 if [ "$(psql "$DATABASE_URL" -tAc 'select count(*) from accounts')" = 0 ]; then
@@ -63,11 +64,20 @@ if [ "$(psql "$DATABASE_URL" -tAc 'select count(*) from accounts')" = 0 ]; then
 fi
 if [ "$mode" = prod ]; then
   wait "$build" || { tail -40 /tmp/ploutizo-build.log; exit 1; }
+  # The start command reads no .env file. The database set above wins over the file's.
+  (
+    database_url=$DATABASE_URL
+    set -a
+    . apps/api/.env
+    DATABASE_URL=$database_url
+    run api pnpm --filter api start
+  )
   PORT=3000 run web node --env-file=apps/web/.env apps/web/.output/server/index.mjs
 fi
 
-for path in 8080/health 3000/sign-in; do
+for server in api:8080/health web:3000/sign-in; do
+  path=${server#*:}
   timeout 90 bash -c "until curl -sfo /dev/null localhost:$path; do sleep .5; done" ||
-    { echo "not responding: $path"; exit 1; }
+    { tail -40 "/tmp/ploutizo-${server%%:*}.log"; echo "not responding: $path"; exit 1; }
   echo "up: $path"
 done

@@ -1,6 +1,6 @@
 #!/bin/bash
 # pnpm evidence [--before] [playwright arguments]
-# Starts the production build of the current code with sample data, then runs the tests in
+# Starts the production builds of the API and web app with sample data, then runs the tests in
 # apps/web/evidence at phone and desktop size, saving pictures and a video of each.
 # --before saves the pictures that later runs compare with. See apps/web/AGENTS.md.
 set -e
