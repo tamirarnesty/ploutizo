@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Button } from '@ploutizo/ui/components/button';
 import { ItemGroup } from '@ploutizo/ui/components/item';
 import { Page } from '@ploutizo/ui/components/page';
 import { Text } from '@ploutizo/ui/components/text';
+import { useFileUpload } from '@ploutizo/ui/hooks/use-file-upload';
 import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { LoadedArea } from '@/components/LoadedArea';
 import { PageHeader } from '@/components/PageHeader';
@@ -14,15 +15,13 @@ import { ImportCardList, ImportCardListSkeleton } from './ImportCardList';
 import { StatementDropArea } from './StatementDropArea';
 import { StatementFileRow } from './StatementFileRow';
 
-type ChosenFile = { id: number; file: File };
-
 /** Choose a card statement, or go back to an import that is still open. */
 export const StatementImportPage = () => {
   const navigate = useNavigate();
   const cardsQuery = useQuery(importCardsQueryOptions);
   const cards = cardsQuery.data;
-  const [files, setFiles] = useState<ChosenFile[]>([]);
-  const nextId = useRef(0);
+  // Any file is let in: its row says what's wrong with it, and what to do.
+  const [{ files, isDragging }, upload] = useFileUpload({ multiple: true });
   const headingRef = useRef<HTMLHeadingElement>(null);
   const uploadRef = useRef<HTMLButtonElement>(null);
 
@@ -31,17 +30,10 @@ export const StatementImportPage = () => {
       ({ upTo, openImports }) => upTo === null && openImports.length === 0
     ) ?? false;
 
-  const addFiles = (added: File[]) => {
-    setFiles((current) => [
-      ...added.map((file) => ({ id: nextId.current++, file })),
-      ...current,
-    ]);
-  };
-  const keepFiles = (keep: (file: ChosenFile) => boolean) => {
-    const kept = files.filter(keep);
-    setFiles(kept);
+  const removeFile = (id: string) => {
+    upload.removeFile(id);
     // The pressed button goes with its row, and would take the focus with it.
-    (kept.length > 0 ? headingRef : uploadRef).current?.focus();
+    (files.length > 1 ? headingRef : uploadRef).current?.focus();
   };
 
   return (
@@ -50,7 +42,8 @@ export const StatementImportPage = () => {
       <StatementDropArea
         uploadRef={uploadRef}
         isFirst={isFirst}
-        onFiles={addFiles}
+        isDragging={isDragging}
+        upload={upload}
       />
 
       <section
@@ -73,28 +66,33 @@ export const StatementImportPage = () => {
               type="button"
               variant="ghost"
               className="max-md:h-11"
-              onClick={() => keepFiles(() => false)}
+              onClick={() => {
+                upload.clearFiles();
+                uploadRef.current?.focus();
+              }}
             >
               Clear all
             </Button>
           ) : null}
         </div>
-        <AreaBoundary label="your files">
+        <AreaBoundary label="files">
           <ItemGroup>
-            {files.map(({ id, file }) => (
-              <StatementFileRow
-                key={id}
-                file={file}
-                cards={cards}
-                onOpened={(importId) =>
-                  void navigate({
-                    to: '/new-import/$importId',
-                    params: { importId },
-                  })
-                }
-                onRemove={() => keepFiles((chosen) => chosen.id !== id)}
-              />
-            ))}
+            {files.map(({ id, file }) =>
+              file instanceof File ? (
+                <StatementFileRow
+                  key={id}
+                  file={file}
+                  cards={cards}
+                  onOpened={(importId) =>
+                    void navigate({
+                      to: '/new-import/$importId',
+                      params: { importId },
+                    })
+                  }
+                  onRemove={() => removeFile(id)}
+                />
+              ) : null
+            )}
           </ItemGroup>
         </AreaBoundary>
       </section>
@@ -104,9 +102,9 @@ export const StatementImportPage = () => {
           <Text as="h2" variant="h3" id="cards">
             Cards
           </Text>
-          <AreaBoundary label="your cards">
+          <AreaBoundary label="cards">
             <LoadedArea
-              label="your cards"
+              label="cards"
               query={cardsQuery}
               loading={<ImportCardListSkeleton />}
             >

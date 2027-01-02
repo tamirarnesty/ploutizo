@@ -91,20 +91,6 @@ export const toStatementLines = (
   });
 };
 
-/** Looks in the description, the bank's own wording and the note. */
-export const searchStatementLines = (
-  lines: readonly StatementLine[],
-  search: string
-): readonly StatementLine[] => {
-  const wanted = search.trim().toLowerCase();
-  if (!wanted) return lines;
-  return lines.filter(({ description, bankDescription, note }) =>
-    [description, bankDescription, note].some((text) =>
-      text?.toLowerCase().includes(wanted)
-    )
-  );
-};
-
 /** First and last date, or null when no line has one. */
 export const statementLineDates = (lines: readonly StatementLine[]) =>
   dateSpan(lines.flatMap(({ date }) => date ?? []));
@@ -117,43 +103,3 @@ export const sumStatementLines = (
     (sum, line) => (line.type === type ? sum + (line.amount ?? 0) : sum),
     0
   );
-
-const SORT_VALUES = {
-  date: (line) => line.date,
-  type: (line) => line.type,
-  description: (line) => line.description?.toLowerCase(),
-  category: (line) => (line.category?.name ?? line.paidFrom)?.toLowerCase(),
-  assignees: (line) => line.assignees.map(memberFullLabel).join(),
-  note: (line) => line.note?.toLowerCase(),
-  // Money in counts against money out, as the signs on screen do.
-  amount: (line) =>
-    line.amount === null || line.type === 'expense'
-      ? line.amount
-      : -line.amount,
-} satisfies Record<
-  string,
-  (line: StatementLine) => string | number | null | undefined
->;
-
-export type StatementSort = { id: keyof typeof SORT_VALUES; desc: boolean };
-
-/** Lines with nothing in that column stay last, either way round. */
-export const sortStatementLines = (
-  lines: readonly StatementLine[],
-  { id, desc }: StatementSort
-): StatementLine[] => {
-  const valueOf: (line: StatementLine) => string | number | null | undefined =
-    SORT_VALUES[id];
-  const isEmpty = (value: unknown) => value == null || value === '';
-  return [...lines].sort((a, b) => {
-    const [left, right] = [valueOf(a), valueOf(b)];
-    if (isEmpty(left) || isEmpty(right)) {
-      return Number(isEmpty(left)) - Number(isEmpty(right));
-    }
-    const order =
-      typeof left === 'number' && typeof right === 'number'
-        ? left - right
-        : String(left).localeCompare(String(right), 'en-CA');
-    return desc ? -order : order;
-  });
-};

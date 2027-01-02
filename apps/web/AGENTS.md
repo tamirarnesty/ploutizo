@@ -23,12 +23,12 @@ hook beside it once there is real logic to move, not to rename data hooks.
 
 ## Failures on a page
 
-| What fails | What shows it |
-| ---------- | ------------- |
-| A request | The area that reads the query, through `LoadedArea`, `LoadError` or its own message. Loaders use `loadForPage`, so a failed request never fails the page |
-| One area, unexpectedly | `AreaBoundary` around each independent area: a card, a table, a settings section, the content of a dialog or sheet |
-| A page, unexpectedly | `PageError`, the router's default. The sidebar and top bar stay |
-| The frame itself, or a page without it, like sign-in | `ErrorBoundary`, full screen, set as the route's `errorComponent` |
+| What fails                                           | What shows it                                                                                                                                            |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A request                                            | The area that reads the query, through `LoadedArea`, `LoadError` or its own message. Loaders use `loadForPage`, so a failed request never fails the page |
+| One area, unexpectedly                               | `AreaBoundary` around each independent area: a card, a table, a settings section, the content of a dialog or sheet                                       |
+| A page, unexpectedly                                 | `PageError`, the router's default. The sidebar and top bar stay                                                                                          |
+| The frame itself, or a page without it, like sign-in | `ErrorBoundary`, full screen, set as the route's `errorComponent`                                                                                        |
 
 A boundary only catches what its children throw while drawing, so work out an
 area's data in the component inside it, not in the page around it.
@@ -63,6 +63,13 @@ Write text the way it reads on screen, in JSX and in strings alike:
 - Use straight quotes and apostrophes (`"`, `'`), not curly ones.
 - In JSX, put a character that can't be typed there in a string: `{'<'}`.
 - Escape a character that can't be seen: `{'\u00A0'}`.
+- Use [GLOSSARY.md](../../GLOSSARY.md)'s words, and the same one everywhere: a
+  "line" is in an import, a "transaction" is added, and a repeat is a "match".
+- An empty cell or picker that needs an answer says "Select" or "Enter" and the
+  noun: "Select category", "Enter amount".
+- Leave out "Ploutizo". It's for sign-in, the installed app and full-page errors.
+- End with an ellipsis (`…`) only for progress and search boxes: "Uploading…",
+  "Search transactions…".
 
 ## Showing a change working
 

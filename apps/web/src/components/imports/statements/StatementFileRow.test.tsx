@@ -69,7 +69,7 @@ describe('a chosen statement file', () => {
 
     await userEvent.click(
       await screen.findByRole('combobox', {
-        name: 'Which card is december.csv for?',
+        name: 'Select card for december.csv',
       })
     );
     await userEvent.click(
@@ -90,7 +90,7 @@ describe('a chosen statement file', () => {
     renderFile(csv());
 
     expect(
-      await screen.findByText('The connection dropped. Trying again by itself.')
+      await screen.findByText('Connection lost. Trying again…')
     ).toBeVisible();
     await act(() => vi.advanceTimersByTimeAsync(1000));
 
@@ -105,11 +105,11 @@ describe('a chosen statement file', () => {
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce({ kind: 'card_needed', cardLastFours: [] });
     renderFile(csv());
-    await screen.findByText('The connection dropped. Trying again by itself.');
+    await screen.findByText('Connection lost. Trying again…');
     await act(() => vi.advanceTimersByTimeAsync(1000));
 
-    expect(await screen.findByText('No card number in it')).toBeVisible();
-    expect(screen.queryByText(/connection dropped/)).not.toBeInTheDocument();
+    expect(await screen.findByText('No card number found')).toBeVisible();
+    expect(screen.queryByText(/connection lost/)).not.toBeInTheDocument();
   });
 
   it('links to the import already open on its card', async () => {
@@ -121,7 +121,7 @@ describe('a chosen statement file', () => {
     renderFile(csv());
 
     expect(
-      await screen.findByText(/Joint Visa already has an import open/)
+      await screen.findByText(/Joint Visa already has an open import/)
     ).toBeVisible();
     expect(screen.getByText('Review')).toBeVisible();
     expect(onOpened).not.toHaveBeenCalled();
@@ -141,8 +141,8 @@ describe('a chosen statement file', () => {
   });
 
   it.each([
-    ['empty', csv(' '), /nothing in this file/],
-    ['a PDF', new File(['%PDF'], 'december.pdf'), /This is a PDF/],
+    ['empty', csv(' '), /has no transactions/],
+    ['a PDF', new File(['%PDF'], 'december.pdf'), /This file is a PDF/],
     ['a photo', new File(['x'], 'december.png'), /isn't a CSV/],
     ['too big', csv('a'.repeat(512 * 1024 + 1)), /512 KB or 1,000 lines/],
   ])(

@@ -2,8 +2,25 @@ import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, CircleCheck, FileQuestion, Search, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  CircleCheck,
+  FileQuestion,
+  FileText,
+  Search,
+  X,
+} from 'lucide-react';
 import { Button } from '@ploutizo/ui/components/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@ploutizo/ui/components/collapsible';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@ploutizo/ui/components/popover';
 import { buttonVariants } from '@ploutizo/ui/components/button-variants';
 import {
   Empty,
@@ -21,14 +38,8 @@ import {
 import { Kbd } from '@ploutizo/ui/components/kbd';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
 import { Text } from '@ploutizo/ui/components/text';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@ploutizo/ui/components/tooltip';
 import { useHotkeyDisplayLabel } from '@ploutizo/ui/hooks/use-hotkey-display-label';
 import { cn } from '@ploutizo/ui/lib/utils';
-import type { ImportDraft } from '@ploutizo/validators';
 import { LoadError } from '@/components/LoadError';
 import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { accountsQueryOptions } from '@/lib/data-access/accounts';
@@ -37,103 +48,114 @@ import { hasLoadFailed } from '@/lib/data-access/hasLoadFailed';
 import { householdMembersQueryOptions } from '@/lib/data-access/household';
 import { statementImportQueryOptions } from '@/lib/data-access/imports';
 import { getApiErrorCode } from '@/lib/queryClient';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { formatStatementDates } from '../statementDates';
 import { StatementGrid } from './StatementGrid';
 import { statementLineDates, toStatementLines } from './statementLines';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import type { StatementLine } from './statementLines';
 
-/** The card's name, with the file it came from a point or a tap away. */
-const CardTitle = ({ draft }: { draft: ImportDraft }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  if (!draft.fileName) return draft.account.name;
-  return (
-    <Tooltip open={isOpen} onOpenChange={setIsOpen}>
-      <TooltipTrigger
-        closeOnClick={false}
-        className="max-w-full cursor-default truncate rounded-sm text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        // A phone can't point, so a tap opens it there.
-        onClick={() => setIsOpen(true)}
-      >
-        {draft.account.name}
-        <span className="sr-only">, from {draft.fileName}</span>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" align="start">
-        {draft.fileName}
-      </TooltipContent>
-    </Tooltip>
-  );
-};
+/** The file it came from. A popover, not a tooltip: those never open on touch. */
+const SourceFile = ({ fileName }: { fileName: string }) => (
+  <Popover>
+    <PopoverTrigger
+      openOnHover
+      render={
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`File: ${fileName}`}
+          className="text-muted-foreground max-md:-my-2 max-md:-ms-2 max-md:size-11"
+        />
+      }
+    >
+      <FileText aria-hidden="true" />
+    </PopoverTrigger>
+    <PopoverContent
+      align="start"
+      className="w-auto max-w-72 px-2 py-1 text-xs wrap-anywhere"
+    >
+      {fileName}
+    </PopoverContent>
+  </Popover>
+);
+
+interface SearchProps {
+  search: string;
+  onSearch: (search: string) => void;
+}
+
+const SEARCH_LABEL = 'Search descriptions and notes';
+
+const SearchInput = ({
+  search,
+  onSearch,
+  children,
+  ...props
+}: SearchProps & ComponentProps<typeof InputGroupInput>) => (
+  <InputGroup className="max-md:h-11 md:ms-auto md:w-80">
+    <InputGroupInput
+      type="search"
+      value={search}
+      placeholder={`${SEARCH_LABEL}…`}
+      aria-label={SEARCH_LABEL}
+      onChange={(event) => onSearch(event.target.value)}
+      {...props}
+    />
+    <InputGroupAddon>
+      <Search aria-hidden="true" />
+    </InputGroupAddon>
+    {children}
+  </InputGroup>
+);
 
 const SEARCH_HOTKEY = 'Mod+F';
 
-const SearchLines = ({
-  search,
-  onSearch,
-}: {
-  search: string;
-  onSearch: (search: string) => void;
-}) => {
+const SearchWithHotkey = (props: SearchProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const shortcutLabel = useHotkeyDisplayLabel(SEARCH_HOTKEY);
-  // On a phone the box waits behind an icon.
-  const [isShown, setIsShown] = useState(false);
-  const show = () => {
-    setIsShown(true);
-    requestAnimationFrame(() => inputRef.current?.focus());
-  };
-  useHotkey(SEARCH_HOTKEY, show, { meta: { name: 'Search statement lines' } });
-
+  useHotkey(SEARCH_HOTKEY, () => inputRef.current?.focus(), {
+    meta: { name: 'Search statement lines' },
+  });
   return (
-    <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className={cn('ms-auto size-11 md:hidden', isShown && 'hidden')}
-        aria-label="Search lines"
-        onClick={show}
-      >
-        <Search aria-hidden="true" />
-      </Button>
-      <InputGroup
-        className={cn(
-          'max-md:h-11 max-md:basis-full md:ms-auto md:w-80',
-          !isShown && 'max-md:hidden'
-        )}
-      >
-        <InputGroupInput
-          ref={inputRef}
-          type="search"
-          // "Close search" clears it on a phone.
-          className="max-md:[&::-webkit-search-cancel-button]:hidden"
-          value={search}
-          placeholder="Search descriptions and notes"
-          aria-label="Search descriptions and notes"
-          onChange={(event) => onSearch(event.target.value)}
-        />
-        <InputGroupAddon>
-          <Search aria-hidden="true" />
-        </InputGroupAddon>
-        <InputGroupAddon align="inline-end" className="max-md:hidden">
-          <Kbd>{shortcutLabel}</Kbd>
-        </InputGroupAddon>
-        <InputGroupAddon align="inline-end" className="md:hidden">
+    <SearchInput ref={inputRef} {...props}>
+      <InputGroupAddon align="inline-end">
+        <Kbd>{shortcutLabel}</Kbd>
+      </InputGroupAddon>
+    </SearchInput>
+  );
+};
+
+/** On a phone the box waits behind an icon, and closing it clears it. */
+const SearchBehindIcon = ({ search, onSearch }: SearchProps) => {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <Collapsible
+      className="contents"
+      open={isOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open);
+        if (!open) onSearch('');
+      }}
+    >
+      <CollapsibleTrigger
+        render={
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Close search"
-            onClick={() => {
-              onSearch('');
-              setIsShown(false);
-            }}
-          >
-            <X aria-hidden="true" />
-          </Button>
-        </InputGroupAddon>
-      </InputGroup>
-    </>
+            className="size-11"
+            aria-label={isOpen ? 'Close search' : 'Search lines'}
+          />
+        }
+      >
+        {isOpen ? <X aria-hidden="true" /> : <Search aria-hidden="true" />}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="basis-full">
+        <SearchInput autoFocus search={search} onSearch={onSearch} />
+      </CollapsibleContent>
+    </Collapsible>
   );
 };
 
@@ -208,9 +230,12 @@ const useStatementImport = (importId: string) => {
 const StatementReview = ({ importId }: { importId: string }) => {
   const { draft, lines, isAdded, isRemoved, hasFailed, isRetrying, retry } =
     useStatementImport(importId);
+  const isMobile = useIsMobile();
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const dates = lines ? statementLineDates(lines) : null;
+
+  const SearchLines = isMobile ? SearchBehindIcon : SearchWithHotkey;
 
   const body = (() => {
     if (isAdded) {
@@ -233,23 +258,18 @@ const StatementReview = ({ importId }: { importId: string }) => {
       return (
         <NothingToReview
           icon={<FileQuestion />}
-          title="This import isn't here any more"
+          title="Couldn't find this import"
           description="Someone in your household may have removed it."
         />
       );
     }
     if (hasFailed) {
       return (
-        <div className="flex flex-col gap-2">
-          <LoadError
-            label="this import"
-            isRetrying={isRetrying}
-            onRetry={retry}
-          />
-          <Text variant="body-sm" className="text-muted-foreground">
-            Nothing is lost.
-          </Text>
-        </div>
+        <LoadError
+          label="this import"
+          isRetrying={isRetrying}
+          onRetry={retry}
+        />
       );
     }
     return <StatementGrid lines={lines} search={deferredSearch} />;
@@ -270,9 +290,12 @@ const StatementReview = ({ importId }: { importId: string }) => {
           <ArrowLeft aria-hidden="true" />
         </Link>
         <div className="min-w-0 flex-1">
-          <Text as="h1" variant="h2" className="flex min-w-0">
-            {draft ? <CardTitle draft={draft} /> : 'Import'}
-          </Text>
+          <div className="flex min-w-0 items-center gap-1">
+            <Text as="h1" variant="h3" className="truncate">
+              {draft ? draft.account.name : 'Import'}
+            </Text>
+            {draft?.fileName ? <SourceFile fileName={draft.fileName} /> : null}
+          </div>
           {dates ? (
             <Text variant="body-sm" className="text-muted-foreground">
               {formatStatementDates(dates)}

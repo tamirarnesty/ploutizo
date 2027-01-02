@@ -18,6 +18,14 @@ import { formatStatementDates, formatStatementDay } from './statementDates';
 
 const LIST_CLASS_NAME = 'gap-0 divide-y rounded-xl border';
 
+const openImportSummary = (needsAttention: number, ready: number) => {
+  if (needsAttention === 0) {
+    return ready === 0 ? 'All lines matched' : `${ready} ready to add`;
+  }
+  const verb = needsAttention === 1 ? 'needs' : 'need';
+  return `${needsAttention} ${verb} attention, ${ready} ready to add`;
+};
+
 const OpenImport = ({
   cardName,
   openImport: { id, dates, needsAttentionCount, readyCount },
@@ -25,16 +33,13 @@ const OpenImport = ({
   cardName: string;
   openImport: ImportCard['openImports'][number];
 }) => {
-  const label = dates ? formatStatementDates(dates) : 'No dates yet';
+  const label = dates ? formatStatementDates(dates) : 'No readable dates';
   return (
     <Item variant="muted" render={<div />}>
       <ItemContent>
         <ItemTitle>{label}</ItemTitle>
         <ItemDescription>
-          {needsAttentionCount > 0
-            ? `${needsAttentionCount} need attention, `
-            : ''}
-          {readyCount} ready to add
+          {openImportSummary(needsAttentionCount, readyCount)}
         </ItemDescription>
       </ItemContent>
       <ItemActions>
@@ -75,7 +80,9 @@ export const ImportCardList = ({ cards }: { cards: readonly ImportCard[] }) => (
           </ItemTitle>
         </ItemContent>
         {upTo ? (
-          <ItemDescription>Up to {formatStatementDay(upTo)}</ItemDescription>
+          <ItemDescription>
+            Imported to {formatStatementDay(upTo)}
+          </ItemDescription>
         ) : null}
         {openImports.length > 0 ? (
           <ItemFooter className="flex-col">

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Category, ImportDraft } from '@ploutizo/validators';
@@ -122,6 +122,16 @@ const lines = toStatementLines(draft, {
   accounts: [{ id: 'chequing', name: 'Joint Chequing' }],
 });
 
+/** The descriptions on screen, from the top. */
+const shown = () =>
+  screen
+    .getAllByRole('row')
+    .map((line) => within(line).queryAllByRole('cell').at(2)?.textContent)
+    .filter(Boolean);
+
+const clickHeading = (column: string) =>
+  userEvent.click(screen.getByRole('button', { name: column }));
+
 describe('the lines of an import', () => {
   beforeEach(() => {
     // The grid only draws rows that fit, and nothing has a size here.
@@ -167,7 +177,7 @@ describe('the lines of an import', () => {
   it('asks about a broken refund link even with a category set', () => {
     render(<StatementGrid lines={lines} search="lost refund" />);
 
-    expect(screen.getByText('Refund of what?')).toBeVisible();
+    expect(screen.getByText('Select purchase')).toBeVisible();
   });
 
   it('leaves out a group with no line in it', () => {
@@ -179,5 +189,60 @@ describe('the lines of an import', () => {
     expect(
       screen.queryByRole('button', { name: /Ready to add/ })
     ).not.toBeInTheDocument();
+  });
+
+  it("finds a line by its name, the bank's wording or its note", () => {
+    const named = [
+      { ...lines[0], id: 'a', description: 'Amazon', bankDescription: 'AMZN' },
+      { ...lines[0], id: 'b', description: 'Indigo', note: 'Gift for Ada' },
+      { ...lines[0], id: 'c', description: 'Tim Hortons' },
+    ];
+    const { rerender } = render(<StatementGrid lines={named} search="amzn" />);
+    expect(shown()).toEqual(['Amazon']);
+
+    rerender(<StatementGrid lines={named} search=" gift " />);
+    expect(shown()).toEqual(['Indigo']);
+
+    rerender(<StatementGrid lines={named} search="TIM" />);
+    expect(shown()).toEqual(['Tim Hortons']);
+  });
+
+  it('sorts inside each group, with an empty cell last either way', async () => {
+    const dated = [
+      { ...lines[0], id: 'a', description: 'Unread', date: null },
+      { ...lines[0], id: 'b', description: 'Late', date: '2026-12-23' },
+      { ...lines[0], id: 'c', description: 'Early', date: '2026-12-02' },
+      {
+        ...lines[0],
+        id: 'd',
+        group: 'needs_attention' as const,
+        description: 'Asks',
+        date: '2026-12-30',
+      },
+    ];
+    render(<StatementGrid lines={dated} search="" />);
+
+    await clickHeading('Date');
+    expect(shown()).toEqual(['Asks', 'Early', 'Late', 'Unread']);
+
+    await clickHeading('Date');
+    expect(shown()).toEqual(['Asks', 'Late', 'Early', 'Unread']);
+  });
+
+  it('sorts money in before money out', async () => {
+    const amounts = [
+      { ...lines[0], id: 'a', description: 'Spent', amount: 500 },
+      {
+        ...lines[0],
+        id: 'b',
+        description: 'Back',
+        amount: 900,
+        type: 'refund' as const,
+      },
+    ];
+    render(<StatementGrid lines={amounts} search="" />);
+
+    await clickHeading('Amount');
+    expect(shown()).toEqual(['Back', 'Spent']);
   });
 });

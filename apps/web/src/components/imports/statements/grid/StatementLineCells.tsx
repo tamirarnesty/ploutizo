@@ -33,7 +33,7 @@ const asks = (line: StatementLine, question: ImportRowReviewBlocker) =>
 
 export const LineDate = ({ line }: CellProps) =>
   line.date === null ? (
-    <Unreadable text={line.fileDate} label="Which date?" />
+    <Unreadable text={line.fileDate} label="Select date" />
   ) : (
     <span className="whitespace-nowrap text-muted-foreground">
       {formatStatementDay(line.date)}
@@ -44,7 +44,7 @@ export const LineType = ({ line }: CellProps) =>
   line.type ? (
     <TransactionTypeBadge type={line.type} />
   ) : (
-    <Question>Which type?</Question>
+    <Question>Select type</Question>
   );
 
 const LinkIcon = ({ line }: CellProps) => {
@@ -53,7 +53,7 @@ const LinkIcon = ({ line }: CellProps) => {
   return (
     <Link2
       role="img"
-      aria-label={mayRepeat ? 'May already be in Ploutizo' : 'In Ploutizo'}
+      aria-label={mayRepeat ? 'Review match' : 'Matched'}
       data-question={mayRepeat || undefined}
       className="size-4 shrink-0 text-muted-foreground"
     />
@@ -63,7 +63,7 @@ const LinkIcon = ({ line }: CellProps) => {
 export const LineDescription = ({ line }: CellProps) => (
   <span className="flex min-w-0 items-center justify-between gap-2">
     <span className="min-w-0 truncate font-semibold">
-      {line.description ?? <Question>No description</Question>}
+      {line.description ?? <Question>Enter description</Question>}
     </span>
     <LinkIcon line={line} />
   </span>
@@ -80,14 +80,14 @@ export const LineCategory = ({ line }: CellProps) => {
           aria-hidden="true"
         />
         {asksWhoPaid ? (
-          <Question>Paid from?</Question>
+          <Question>Select account</Question>
         ) : (
           <span className="truncate">From {line.paidFrom}</span>
         )}
       </span>
     );
   }
-  if (asks(line, 'refund_link')) return <Question>Refund of what?</Question>;
+  if (asks(line, 'refund_link')) return <Question>Select purchase</Question>;
   if (line.category) {
     return (
       <CategoryBadge
@@ -100,12 +100,12 @@ export const LineCategory = ({ line }: CellProps) => {
   if (line.hasArchivedCategory) {
     return <span className="text-muted-foreground">Archived category</span>;
   }
-  return asks(line, 'category') ? <Question>Which category?</Question> : null;
+  return asks(line, 'category') ? <Question>Select category</Question> : null;
 };
 
 export const LineAssignees = ({ line }: CellProps) =>
   asks(line, 'assignee') ? (
-    <Question>Who's it for?</Question>
+    <Question>Select assignee</Question>
   ) : (
     <MemberAvatarGroup
       members={line.assignees.map((member) => ({
@@ -121,7 +121,7 @@ export const LineAssignees = ({ line }: CellProps) =>
 /** Money in has a plus. Money out, which is most of a statement, has no sign. */
 export const LineAmount = ({ line }: CellProps) => {
   if (line.amount === null) {
-    return <Unreadable text={line.fileAmount} label="How much?" />;
+    return <Unreadable text={line.fileAmount} label="Enter amount" />;
   }
   const isMoneyIn = line.type === 'refund' || line.type === 'settlement';
   return (
@@ -143,9 +143,12 @@ export const LineOnPhone = ({ line }: CellProps) => (
     <div className="flex items-center justify-between gap-3">
       <span className="flex min-w-0 items-center gap-2">
         <span className="min-w-0 truncate font-semibold">
-          {line.description ?? <Question>No description</Question>}
+          {line.description ?? <Question>Enter description</Question>}
         </span>
-        <LinkIcon line={line} />
+        {/* Below, the line says "Review match" in words, so once is enough. */}
+        <span className="contents" aria-hidden={asks(line, 'match')}>
+          <LinkIcon line={line} />
+        </span>
         {line.type === 'expense' ? null : <LineType line={line} />}
       </span>
       <LineAmount line={line} />
@@ -153,7 +156,7 @@ export const LineOnPhone = ({ line }: CellProps) => (
     <div className="flex items-center justify-between gap-3">
       <span className="min-w-0">
         {asks(line, 'match') ? (
-          <Question>Already in Ploutizo?</Question>
+          <Question>Review match</Question>
         ) : (
           <LineCategory line={line} />
         )}

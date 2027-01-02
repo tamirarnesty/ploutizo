@@ -3,6 +3,7 @@
 import {
   cellSelectionFeature,
   columnFilteringFeature,
+  columnGroupingFeature,
   columnOrderingFeature,
   columnPinningFeature,
   columnResizingFeature,
@@ -10,6 +11,7 @@ import {
   columnVisibilityFeature,
   createExpandedRowModel,
   createFilteredRowModel,
+  createGroupedRowModel,
   createPaginatedRowModel,
   createSortedRowModel,
   globalFilteringFeature,
@@ -48,8 +50,7 @@ import { type DataGridColumnMeta } from '@/components/reui/data-grid/data-grid';
  * ```tsx
  * const features = tableFeatures({
  *   ...dataGridFeatures,
- *   columnGroupingFeature,
- *   groupedRowModel: createGroupedRowModel(),
+ *   rowAggregationFeature,
  * })
  * ```
  *
@@ -73,12 +74,15 @@ export const dataGridFeatures = tableFeatures({
   rowSelectionFeature,
   rowExpandingFeature,
   rowPinningFeature,
+  // Ploutizo: does nothing until a grid sets `grouping`. `renderGroupRow` draws the rows.
+  columnGroupingFeature,
   // Registration alone is inert: it seeds a `cellSelection: []` slice and
   // prototype methods but binds no DOM handlers, so grids without
   // `tableLayout.cellSelection` render and behave exactly as before.
   cellSelectionFeature,
   sortedRowModel: createSortedRowModel(),
   filteredRowModel: createFilteredRowModel(),
+  groupedRowModel: createGroupedRowModel(),
   paginatedRowModel: createPaginatedRowModel(),
   expandedRowModel: createExpandedRowModel(),
   // Every built-in v9 ships. A string `sortFn` resolves against this map

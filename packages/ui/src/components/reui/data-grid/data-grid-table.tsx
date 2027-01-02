@@ -2302,6 +2302,39 @@ const DataGridTableBodyRowCell = <TData extends object>({
   );
 };
 
+/** Ploutizo: a group's row, one cell across the table. */
+const DataGridTableGroupRow = <TData extends object>({
+  row,
+  rowRef,
+  rowIndex,
+  children,
+}: {
+  row: Row<DataGridFeatures, TData>;
+  rowRef?: React.Ref<HTMLTableRowElement>;
+  rowIndex?: number;
+  children: ReactNode;
+}) => {
+  const { props } = useDataGrid();
+  return (
+    <DataGridTableBodyRow row={row} rowRef={rowRef} dataIndex={rowIndex}>
+      <td
+        colSpan={
+          getDataGridTableOrderedVisibleCells(row).length +
+          (props.tableLayout?.columnsResizable ? 1 : 0)
+        }
+        className={cn(
+          'bg-muted/50 align-middle',
+          bodyCellSpacingVariants({
+            size: props.tableLayout?.dense ? 'dense' : 'default',
+          })
+        )}
+      >
+        {children}
+      </td>
+    </DataGridTableBodyRow>
+  );
+};
+
 const DataGridTableRenderedRow = <TData extends object>({
   row,
   pinnedBoundary,
@@ -2323,7 +2356,7 @@ const DataGridTableRenderedRow = <TData extends object>({
    */
   centerWindow?: { start: number; end: number };
 }) => {
-  const { props, table } = useDataGrid();
+  const { props, table } = useDataGrid<TData>();
   const startVisibleCells = row.getStartVisibleCells();
   const centerVisibleCells = row.getCenterVisibleCells();
   const endVisibleCells = row.getEndVisibleCells();
@@ -2335,6 +2368,14 @@ const DataGridTableRenderedRow = <TData extends object>({
   const trailingSpacerSpan = centerWindow
     ? Math.max(0, centerVisibleCells.length - 1 - centerWindow.end)
     : 0;
+
+  if (props.renderGroupRow && row.getIsGrouped()) {
+    return (
+      <DataGridTableGroupRow row={row} rowRef={rowRef} rowIndex={rowIndex}>
+        {props.renderGroupRow(row)}
+      </DataGridTableGroupRow>
+    );
+  }
 
   const body = (
     <Fragment>

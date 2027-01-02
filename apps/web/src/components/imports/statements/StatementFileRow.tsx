@@ -23,9 +23,10 @@ import {
   SelectValue,
 } from '@ploutizo/ui/components/select';
 import { Spinner } from '@ploutizo/ui/components/spinner';
+import { formatBytes } from '@ploutizo/ui/hooks/use-file-upload';
 import { formatAccountLabel } from '@ploutizo/utils';
 import type { ImportCard } from '@ploutizo/validators';
-import { NOT_A_STATEMENT, formatFileSize } from './statementFile';
+import { NOT_A_STATEMENT } from './statementFile';
 import { useOpenStatement } from './useOpenStatement';
 import type { ReactNode } from 'react';
 import type { StatementOutcome } from './useOpenStatement';
@@ -50,7 +51,7 @@ const ReconnectingNotice = ({
     <Alert className="flex flex-wrap items-center gap-2">
       <Spinner role="presentation" aria-label={undefined} />
       <AlertDescription className="flex-1">
-        The connection dropped. Trying again by itself.
+        Connection lost. Trying again…
       </AlertDescription>
       <Button
         type="button"
@@ -105,18 +106,14 @@ const OutcomeNotice = ({
     case 'not_a_statement':
       return <FileProblem>{NOT_A_STATEMENT}</FileProblem>;
     case 'unknown_layout':
-      return (
-        <FileProblem>
-          New file layout. Ploutizo can't read this bank's files yet.
-        </FileProblem>
-      );
+      return <FileProblem>This file's layout isn't supported yet.</FileProblem>;
     case 'card_needed':
       if (!cards) {
         return (
           <ItemFooter>
             <Alert>
               <AlertDescription>
-                You can pick its card here once your cards have loaded.
+                Cards haven't loaded, so you can't select one yet.
               </AlertDescription>
             </Alert>
           </ItemFooter>
@@ -124,8 +121,9 @@ const OutcomeNotice = ({
       }
       return cards.length > 0 ? null : (
         <FileProblem>
-          There's no credit card to put it on.{' '}
-          <Link to="/accounts">Add the card</Link>, then choose the file again.
+          No credit card to import to.{' '}
+          <Link to="/accounts">Add a credit card</Link>, then upload the file
+          again.
         </FileProblem>
       );
     case 'card_busy':
@@ -133,12 +131,12 @@ const OutcomeNotice = ({
         <ItemFooter>
           <Alert className="flex flex-wrap items-center gap-2">
             <AlertDescription className="flex-1">
-              {outcome.cardName} already has an import open. Finish that one
-              first.
+              {outcome.cardName} already has an open import. Finish it first.
             </AlertDescription>
             <Link
               to="/new-import/$importId"
               params={{ importId: outcome.importId }}
+              aria-label={`Review ${outcome.cardName}`}
               className={cn(
                 buttonVariants({
                   variant: 'outline',
@@ -158,9 +156,9 @@ const OutcomeNotice = ({
 };
 
 const cardQuestion = (cardLastFours: readonly string[]) => {
-  if (cardLastFours.length === 0) return 'No card number in it';
-  if (cardLastFours.length > 1) return 'More than one card number in it';
-  return `It's for the card ending in ${cardLastFours[0]}`;
+  if (cardLastFours.length === 0) return 'No card number found';
+  if (cardLastFours.length > 1) return 'More than one card number found';
+  return `For the card ending in ${cardLastFours[0]}`;
 };
 
 const CardSelect = ({
@@ -182,10 +180,10 @@ const CardSelect = ({
     }}
   >
     <SelectTrigger
-      aria-label={`Which card is ${fileName} for?`}
+      aria-label={`Select card for ${fileName}`}
       className="max-md:data-[size=default]:h-11"
     >
-      <SelectValue placeholder="Which card?" />
+      <SelectValue placeholder="Select card" />
     </SelectTrigger>
     <SelectContent>
       {cards.map((card) => (
@@ -215,7 +213,7 @@ export const StatementFileRow = ({
   const { outcome, isReconnecting, hasFailed, isPending, send } =
     useOpenStatement(file, onOpened);
   const isUploading = isPending && !isReconnecting;
-  const size = formatFileSize(file.size);
+  const size = formatBytes(file.size, 0);
   const detail =
     outcome?.kind === 'card_needed'
       ? cardQuestion(outcome.cardLastFours)
@@ -232,7 +230,7 @@ export const StatementFileRow = ({
       <ItemContent className="min-w-0">
         <ItemTitle className="block max-w-full truncate">{file.name}</ItemTitle>
         <ItemDescription role="status">
-          {isUploading ? `${size}, uploading` : detail}
+          {isUploading ? 'Uploading…' : detail}
         </ItemDescription>
         {isUploading ? (
           <Progress value={null} aria-label={`Uploading ${file.name}`} />

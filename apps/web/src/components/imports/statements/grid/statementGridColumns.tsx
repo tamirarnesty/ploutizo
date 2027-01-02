@@ -1,6 +1,5 @@
 import {
   CalendarDays,
-  ChevronRight,
   Coins,
   Layers2,
   NotepadText,
@@ -8,11 +7,9 @@ import {
   Tag,
   Users,
 } from 'lucide-react';
-import { Button } from '@ploutizo/ui/components/button';
 import { DataGridColumnHeader } from '@ploutizo/ui/components/reui/data-grid/data-grid-column-header';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
-import { cn } from '@ploutizo/ui/lib/utils';
-import { formatCurrency } from '@ploutizo/utils/currency';
+import { memberFullLabel } from '@ploutizo/utils';
 import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import {
   RightAlignedCell,
@@ -29,85 +26,50 @@ import {
   LineType,
 } from './StatementLineCells';
 import type { LucideIcon } from 'lucide-react';
-import type { StatementLine, StatementSort } from './statementLines';
+import type { StatementLine, StatementLineGroup } from './statementLines';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ComponentType } from 'react';
 
-export type StatementGroupRow = {
-  kind: 'group';
-  id: string;
-  label: string;
-  count: number;
-  /** What the group's expenses come to. */
-  spent: number;
-  isOpen: boolean;
-  onToggle: () => void;
-};
+type Column = ColumnDef<DataGridFeatures, StatementLine>;
 
-export type StatementGridRow =
-  StatementGroupRow | { kind: 'line'; id: string; line: StatementLine };
-
-type Column = ColumnDef<DataGridFeatures, StatementGridRow>;
-
-const GroupToggle = ({ group }: { group: StatementGroupRow }) => (
-  <Button
-    type="button"
-    variant="ghost"
-    data-group
-    aria-expanded={group.isOpen}
-    className="-ms-2 px-2 font-semibold max-md:h-11"
-    onClick={group.onToggle}
-  >
-    <ChevronRight
-      className={cn('transition-transform', group.isOpen && 'rotate-90')}
-      aria-hidden="true"
-    />
-    {group.id === 'needs_attention' ? (
-      <span className="size-2 rounded-full bg-warning md:hidden" />
-    ) : null}
-    {group.label}
-    <span className="font-normal text-muted-foreground">{group.count}</span>
-  </Button>
-);
-
-const GroupTotal = ({ group }: { group: StatementGroupRow }) =>
-  group.spent > 0 ? (
-    <span className="text-muted-foreground tabular-nums">
-      {formatCurrency(group.spent)}
-    </span>
-  ) : null;
+export const GROUP_LABELS = {
+  needs_attention: 'Needs attention',
+  ready: 'Ready to add',
+  matched: 'Matched',
+} satisfies Record<StatementLineGroup, string>;
 
 const lineColumn = (
-  id: StatementSort['id'],
+  id: string,
   title: string,
   icon: LucideIcon,
   size: number,
   Cell: ComponentType<{ line: StatementLine }>,
-  { header, cell }: Pick<Column, 'header' | 'cell'> = {}
+  /** What it sorts by. Lines with nothing there stay last, either way round. */
+  sortValue: (line: StatementLine) => string | number | null | undefined,
+  overrides: Pick<Column, 'header' | 'cell'> = {}
 ): Column => ({
   id,
-  // The page sorts, inside each group. The grid only needs to know it can.
-  accessorFn: () => null,
-  enableSorting: true,
-  header:
-    header ??
-    (({ column }) => (
-      <DataGridColumnHeader
-        column={column}
-        title={title}
-        icon={columnHeaderIcon(icon)}
-      />
-    )),
+  accessorFn: (line) => {
+    const value = sortValue(line);
+    return value === null || value === '' ? undefined : value;
+  },
+  sortFn: id === 'amount' ? 'basic' : 'text',
+  sortUndefined: 'last',
+  header: ({ column }) => (
+    <DataGridColumnHeader
+      column={column}
+      title={title}
+      icon={columnHeaderIcon(icon)}
+    />
+  ),
   size,
   meta: {
     headerTitle: title,
     cellClassName: 'has-data-question:bg-warning/15',
     skeleton: <Skeleton className="h-4 w-3/4" />,
   },
-  cell:
-    cell ??
-    (({ row: { original } }) =>
-      original.kind === 'line' ? <Cell line={original.line} /> : null),
+  cell: ({ row }) => <Cell line={row.original} />,
+  ...overrides,
 });
 
 const LineNote = ({ line }: { line: StatementLine }) => (
@@ -115,55 +77,75 @@ const LineNote = ({ line }: { line: StatementLine }) => (
 );
 
 export const STATEMENT_COLUMNS: Column[] = [
-  lineColumn('date', 'Date', CalendarDays, 120, LineDate),
-  lineColumn('type', 'Type', Layers2, 120, LineType),
-  lineColumn('description', 'Description', NotepadText, 300, LineDescription, {
-    cell: ({ row: { original } }) =>
-      original.kind === 'line' ? (
-        <LineDescription line={original.line} />
-      ) : (
-        <GroupToggle group={original} />
+  // Only groups by it: the heading says it, so its cells never show.
+  { id: 'group', accessorFn: (line) => line.group },
+  lineColumn('date', 'Date', CalendarDays, 120, LineDate, ({ date }) => date),
+  lineColumn('type', 'Type', Layers2, 120, LineType, ({ type }) => type),
+  lineColumn(
+    'description',
+    'Description',
+    NotepadText,
+    300,
+    LineDescription,
+    ({ description }) => description
+  ),
+  lineColumn(
+    'category',
+    'Category',
+    Tag,
+    220,
+    LineCategory,
+    ({ category, paidFrom }) => category?.name ?? paidFrom
+  ),
+  lineColumn(
+    'assignees',
+    'Assignees',
+    Users,
+    130,
+    LineAssignees,
+    ({ assignees }) => assignees.map(memberFullLabel).join()
+  ),
+  lineColumn('note', 'Note', StickyNote, 160, LineNote, ({ note }) => note),
+  lineColumn(
+    'amount',
+    'Amount',
+    Coins,
+    130,
+    LineAmount,
+    // Money in counts against money out, as the signs on screen do.
+    ({ amount, type }) =>
+      amount === null || type === 'expense' ? amount : -amount,
+    {
+      header: ({ column }) => (
+        <RightAlignedColumnHeader
+          column={column}
+          title="Amount"
+          icon={columnHeaderIcon(Coins)}
+        />
       ),
-  }),
-  lineColumn('category', 'Category', Tag, 220, LineCategory),
-  lineColumn('assignees', 'Assignees', Users, 130, LineAssignees),
-  lineColumn('note', 'Note', StickyNote, 160, LineNote),
-  lineColumn('amount', 'Amount', Coins, 130, LineAmount, {
-    header: ({ column }) => (
-      <RightAlignedColumnHeader
-        column={column}
-        title="Amount"
-        icon={columnHeaderIcon(Coins)}
-      />
-    ),
-    cell: ({ row: { original } }) => (
-      <RightAlignedCell>
-        {original.kind === 'line' ? (
-          <LineAmount line={original.line} />
-        ) : (
-          <GroupTotal group={original} />
-        )}
-      </RightAlignedCell>
-    ),
-  }),
-];
-
-/** The same rows as a list: one cell across. */
-export const STATEMENT_PHONE_COLUMNS: Column[] = [
+      cell: ({ row }) => (
+        <RightAlignedCell>
+          <LineAmount line={row.original} />
+        </RightAlignedCell>
+      ),
+    }
+  ),
+  // The whole line in one cell, for a phone.
   {
     id: 'line',
     meta: {
       cellClassName: 'has-data-question:bg-warning/15',
       skeleton: <Skeleton className="h-10 w-full" />,
     },
-    cell: ({ row: { original } }) =>
-      original.kind === 'line' ? (
-        <LineOnPhone line={original.line} />
-      ) : (
-        <div className="flex items-center justify-between">
-          <GroupToggle group={original} />
-          <GroupTotal group={original} />
-        </div>
-      ),
+    cell: ({ row }) => <LineOnPhone line={row.original} />,
   },
 ];
+
+/** A phone shows the one cell, anything wider shows the rest. */
+export const statementColumnVisibility = (isMobile: boolean) =>
+  Object.fromEntries(
+    STATEMENT_COLUMNS.map(({ id = '' }) => [
+      id,
+      id !== 'group' && (id === 'line') === isMobile,
+    ])
+  );

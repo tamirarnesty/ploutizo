@@ -24,6 +24,7 @@ import type { ReactNode } from 'react';
 import type {
   ColumnFiltersState,
   ReactTable,
+  Row,
   SortingState,
   Table,
   TableFeatures,
@@ -534,6 +535,11 @@ export interface DataGridProps<
    * details.
    */
   renderBodyRow?: (row: TData, content: ReactNode) => ReactNode;
+  /**
+   * Ploutizo: when the table sets `grouping`, draws a group's row as one cell
+   * across the whole table, in place of a cell per column.
+   */
+  renderGroupRow?: (row: Row<DataGridFeatures, TData>) => ReactNode;
   /**
    * Receives every spreadsheet write batch (paste, cut, clear, fill, edit).
    * Served through the props getter like `onRowClick`, so an inline identity
