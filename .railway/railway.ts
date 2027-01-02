@@ -3,7 +3,12 @@ import { defineRailway, project, service } from 'railway/iac';
 // Production's Railway settings. Merging a change here does nothing by itself:
 // run `railway config plan`, then `railway config apply`, from the repo root.
 
-const replicas = { 'us-east4-eqdc4a': 1 };
+// The Free plan requires sleeping and doesn't allow choosing a region.
+const deploy = {
+  sleepApplication: true,
+  restartPolicyType: 'ON_FAILURE',
+  restartPolicyMaxRetries: 3,
+} as const;
 
 export default defineRailway(() => {
   const api = service('api', {
@@ -27,11 +32,7 @@ export default defineRailway(() => {
     preDeploy: 'pnpm --filter @ploutizo/db --silent migrate',
     start: 'node apps/api/dist/index.js',
     healthcheck: '/health',
-    replicas,
-    deploy: {
-      restartPolicyType: 'ON_FAILURE',
-      restartPolicyMaxRetries: 3,
-    },
+    deploy,
   });
 
   const web = service('web', {
@@ -49,11 +50,7 @@ export default defineRailway(() => {
       ],
     },
     start: 'node apps/web/.output/server/index.mjs',
-    replicas,
-    deploy: {
-      restartPolicyType: 'ON_FAILURE',
-      restartPolicyMaxRetries: 3,
-    },
+    deploy,
   });
 
   return project('ploutizo', {
