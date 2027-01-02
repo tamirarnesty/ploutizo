@@ -62,6 +62,9 @@ const GroupToggle = ({ group }: { group: StatementGroupRow }) => (
       className={cn('transition-transform', group.isOpen && 'rotate-90')}
       aria-hidden="true"
     />
+    {group.id === 'needs_attention' ? (
+      <span className="size-2 rounded-full bg-warning md:hidden" />
+    ) : null}
     {group.label}
     <span className="font-normal text-muted-foreground">{group.count}</span>
   </Button>

@@ -105,6 +105,8 @@ const SearchLines = ({
         <InputGroupInput
           ref={inputRef}
           type="search"
+          // "Close search" clears it on a phone.
+          className="max-md:[&::-webkit-search-cancel-button]:hidden"
           value={search}
           placeholder="Search descriptions and notes"
           aria-label="Search descriptions and notes"

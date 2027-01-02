@@ -54,11 +54,11 @@ const StatementTotals = ({ lines }: { lines: readonly StatementLine[] }) => {
     { label: 'Spent', amount: sumStatementLines(lines, 'expense') },
   ];
   return (
-    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t px-3 py-2.5 text-sm text-muted-foreground">
+    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t px-3 py-2.5 text-sm text-muted-foreground max-md:text-xs">
       <span role="status">
         {lines.length} {lines.length === 1 ? 'line' : 'lines'}
       </span>
-      <dl className="flex flex-wrap gap-x-5 gap-y-1">
+      <dl className="flex flex-wrap gap-x-3 gap-y-1 md:gap-x-5">
         {totals.map(({ label, amount }) => (
           <div key={label} className="flex gap-1.5">
             <dt>{label}</dt>
