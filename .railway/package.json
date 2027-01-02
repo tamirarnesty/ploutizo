@@ -1,0 +1,19 @@
+{
+  "name": "@ploutizo/railway",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "lint": "eslint --max-warnings 0",
+    "lint:fix": "eslint --fix",
+    "format": "prettier --write \"**/*.{ts,tsx,js}\" && eslint --fix",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js}\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@tanstack/eslint-config": "^0.4.0",
+    "eslint": "^10.17.0",
+    "railway": "^3.26.0",
+    "typescript": "^6.0.3"
+  }
+}
