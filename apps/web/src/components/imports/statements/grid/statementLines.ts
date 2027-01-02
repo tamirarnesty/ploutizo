@@ -103,3 +103,7 @@ export const sumStatementLines = (
     (sum, line) => (line.type === type ? sum + (line.amount ?? 0) : sum),
     0
   );
+
+/** Shown with a plus, and sorted against money out. */
+export const isMoneyIn = ({ type }: Pick<StatementLine, 'type'>) =>
+  type === 'refund' || type === 'settlement';

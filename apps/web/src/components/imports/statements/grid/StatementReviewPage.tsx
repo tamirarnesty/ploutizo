@@ -37,10 +37,10 @@ import {
 } from '@ploutizo/ui/components/input-group';
 import { Kbd } from '@ploutizo/ui/components/kbd';
 import { Skeleton } from '@ploutizo/ui/components/skeleton';
-import { Text } from '@ploutizo/ui/components/text';
 import { useHotkeyDisplayLabel } from '@ploutizo/ui/hooks/use-hotkey-display-label';
-import { cn } from '@ploutizo/ui/lib/utils';
+import type { ImportDraft } from '@ploutizo/validators';
 import { LoadError } from '@/components/LoadError';
+import { PageHeader } from '@/components/PageHeader';
 import { AreaBoundary } from '@/components/error-boundary/AreaBoundary';
 import { accountsQueryOptions } from '@/lib/data-access/accounts';
 import { categoriesQueryOptions } from '@/lib/data-access/categories';
@@ -64,9 +64,9 @@ const SourceFile = ({ fileName }: { fileName: string }) => (
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size="icon-xs"
           aria-label={`File: ${fileName}`}
-          className="text-muted-foreground max-md:-my-2 max-md:-ms-2 max-md:size-11"
+          className="text-muted-foreground max-md:-my-3 max-md:-ms-2 max-md:size-11"
         />
       }
     >
@@ -94,7 +94,7 @@ const SearchInput = ({
   children,
   ...props
 }: SearchProps & ComponentProps<typeof InputGroupInput>) => (
-  <InputGroup className="max-md:h-11 md:ms-auto md:w-80">
+  <InputGroup className="max-md:h-11 md:w-80">
     <InputGroupInput
       type="search"
       value={search}
@@ -127,37 +127,22 @@ const SearchWithHotkey = (props: SearchProps) => {
   );
 };
 
-/** On a phone the box waits behind an icon, and closing it clears it. */
-const SearchBehindIcon = ({ search, onSearch }: SearchProps) => {
-  const [isOpen, setIsOpen] = useState(false);
-  return (
-    <Collapsible
-      className="contents"
-      open={isOpen}
-      onOpenChange={(open) => {
-        setIsOpen(open);
-        if (!open) onSearch('');
-      }}
-    >
-      <CollapsibleTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-11"
-            aria-label={isOpen ? 'Close search' : 'Search lines'}
-          />
-        }
-      >
-        {isOpen ? <X aria-hidden="true" /> : <Search aria-hidden="true" />}
-      </CollapsibleTrigger>
-      <CollapsibleContent className="basis-full">
-        <SearchInput autoFocus search={search} onSearch={onSearch} />
-      </CollapsibleContent>
-    </Collapsible>
-  );
-};
+/** On a phone the box waits behind this, and closing it clears it. */
+const SearchToggle = ({ isOpen }: { isOpen: boolean }) => (
+  <CollapsibleTrigger
+    render={
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-11"
+        aria-label={isOpen ? 'Close search' : 'Search lines'}
+      />
+    }
+  >
+    {isOpen ? <X aria-hidden="true" /> : <Search aria-hidden="true" />}
+  </CollapsibleTrigger>
+);
 
 const NothingToReview = ({
   icon,
@@ -180,12 +165,10 @@ const NothingToReview = ({
       {children}
       <Link
         to="/new-import"
-        className={cn(
-          buttonVariants({
-            variant: 'outline',
-            className: 'max-md:h-11',
-          })
-        )}
+        className={buttonVariants({
+          variant: 'outline',
+          className: 'max-md:h-11',
+        })}
       >
         Back to Import
       </Link>
@@ -227,15 +210,84 @@ const useStatementImport = (importId: string) => {
   };
 };
 
+interface ReviewHeaderProps extends SearchProps {
+  draft: ImportDraft | undefined;
+  dates: ReturnType<typeof statementLineDates>;
+  isLoading: boolean;
+  hasLines: boolean;
+}
+
+const ReviewHeader = ({
+  draft,
+  dates,
+  isLoading,
+  hasLines,
+  search,
+  onSearch,
+}: ReviewHeaderProps) => {
+  const isMobile = useIsMobile();
+  const [isSearchWanted, setIsSearchWanted] = useState(false);
+  const isSearchOpen = isMobile && (isSearchWanted || search !== '');
+  return (
+    <Collapsible
+      className="flex flex-col gap-2"
+      open={isSearchOpen}
+      onOpenChange={(open) => {
+        setIsSearchWanted(open);
+        if (!open) onSearch('');
+      }}
+    >
+      <div className="flex items-center gap-3">
+        <Link
+          to="/new-import"
+          aria-label="Back to Import"
+          className={buttonVariants({
+            variant: 'ghost',
+            size: 'icon',
+            className: 'max-md:size-11',
+          })}
+        >
+          <ArrowLeft aria-hidden="true" />
+        </Link>
+        <PageHeader
+          className="flex-1"
+          breadcrumb={null}
+          title={draft ? draft.account.name : 'Import'}
+          description={
+            draft && hasLines ? (
+              <span className="flex items-center gap-1">
+                {dates ? formatStatementDates(dates) : null}
+                {draft.fileName ? (
+                  <SourceFile fileName={draft.fileName} />
+                ) : null}
+              </span>
+            ) : isLoading ? (
+              <Skeleton className="h-4 w-24" />
+            ) : null
+          }
+          actions={
+            hasLines ? (
+              isMobile ? (
+                <SearchToggle isOpen={isSearchOpen} />
+              ) : (
+                <SearchWithHotkey search={search} onSearch={onSearch} />
+              )
+            ) : null
+          }
+        />
+      </div>
+      <CollapsibleContent>
+        <SearchInput autoFocus search={search} onSearch={onSearch} />
+      </CollapsibleContent>
+    </Collapsible>
+  );
+};
+
 const StatementReview = ({ importId }: { importId: string }) => {
   const { draft, lines, isAdded, isRemoved, hasFailed, isRetrying, retry } =
     useStatementImport(importId);
-  const isMobile = useIsMobile();
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
-  const dates = lines ? statementLineDates(lines) : null;
-
-  const SearchLines = isMobile ? SearchBehindIcon : SearchWithHotkey;
 
   const body = (() => {
     if (isAdded) {
@@ -277,36 +329,14 @@ const StatementReview = ({ importId }: { importId: string }) => {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Link
-          to="/new-import"
-          aria-label="Back to Import"
-          className={buttonVariants({
-            variant: 'ghost',
-            size: 'icon',
-            className: 'max-md:size-11',
-          })}
-        >
-          <ArrowLeft aria-hidden="true" />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-1">
-            <Text as="h1" variant="h3" className="truncate">
-              {draft ? draft.account.name : 'Import'}
-            </Text>
-            {draft?.fileName ? <SourceFile fileName={draft.fileName} /> : null}
-          </div>
-          {dates ? (
-            <Text variant="body-sm" className="text-muted-foreground">
-              {formatStatementDates(dates)}
-            </Text>
-          ) : null}
-          {!draft && !isAdded && !isRemoved && !hasFailed ? (
-            <Skeleton className="mt-1 h-4 w-24" />
-          ) : null}
-        </div>
-        {lines ? <SearchLines search={search} onSearch={setSearch} /> : null}
-      </header>
+      <ReviewHeader
+        draft={draft}
+        dates={lines ? statementLineDates(lines) : null}
+        isLoading={!lines && !isAdded && !isRemoved && !hasFailed}
+        hasLines={lines !== undefined}
+        search={search}
+        onSearch={setSearch}
+      />
       {body}
     </div>
   );

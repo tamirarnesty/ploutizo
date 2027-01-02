@@ -199,6 +199,7 @@ describe('the lines of an import', () => {
     ];
     const { rerender } = render(<StatementGrid lines={named} search="amzn" />);
     expect(shown()).toEqual(['Amazon']);
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 3 lines');
 
     rerender(<StatementGrid lines={named} search=" gift " />);
     expect(shown()).toEqual(['Indigo']);
@@ -244,5 +245,37 @@ describe('the lines of an import', () => {
 
     await clickHeading('Amount');
     expect(shown()).toEqual(['Back', 'Spent']);
+  });
+
+  it('sorts an accented name among its own letter', async () => {
+    const named = ['Zara', 'Épicerie', 'Esso'].map((description) => ({
+      ...lines[0],
+      id: description,
+      description,
+    }));
+    render(<StatementGrid lines={named} search="" />);
+
+    await clickHeading('Description');
+    expect(shown()).toEqual(['Épicerie', 'Esso', 'Zara']);
+  });
+
+  it('says "Review match" once for a line on a phone', () => {
+    const { matchMedia } = window;
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: query.includes('max-width'),
+    }));
+    render(
+      <StatementGrid
+        lines={[
+          { ...lines[0], group: 'needs_attention', questions: ['match'] },
+        ]}
+        search=""
+      />
+    );
+
+    expect(screen.getByText('Review match')).toBeVisible();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader')).not.toBeInTheDocument();
   });
 });

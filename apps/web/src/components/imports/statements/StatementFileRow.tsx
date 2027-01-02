@@ -1,7 +1,11 @@
 import { Link } from '@tanstack/react-router';
 import { CircleAlert, FileText, X } from 'lucide-react';
 import { cn } from '@ploutizo/ui/lib/utils';
-import { Alert, AlertDescription } from '@ploutizo/ui/components/alert';
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+} from '@ploutizo/ui/components/alert';
 import { Button } from '@ploutizo/ui/components/button';
 import { buttonVariants } from '@ploutizo/ui/components/button-variants';
 import {
@@ -31,11 +35,26 @@ import { useOpenStatement } from './useOpenStatement';
 import type { ReactNode } from 'react';
 import type { StatementOutcome } from './useOpenStatement';
 
-const FileProblem = ({ children }: { children: ReactNode }) => (
+// Room for the button, and for its larger size on a phone.
+const WITH_ACTION =
+  'content-center has-data-[slot=alert-action]:pr-26 max-md:min-h-15';
+
+const CenteredAction = ({ children }: { children: ReactNode }) => (
+  <AlertAction className="inset-y-0 flex items-center">{children}</AlertAction>
+);
+
+const FileProblem = ({
+  children,
+  action,
+}: {
+  children: ReactNode;
+  action?: ReactNode;
+}) => (
   <ItemFooter>
-    <Alert variant="destructive">
+    <Alert variant="destructive" className={cn(action && WITH_ACTION)}>
       <CircleAlert aria-hidden="true" />
       <AlertDescription>{children}</AlertDescription>
+      {action ? <CenteredAction>{action}</CenteredAction> : null}
     </Alert>
   </ItemFooter>
 );
@@ -48,22 +67,22 @@ const ReconnectingNotice = ({
   onTryNow: () => void;
 }) => (
   <ItemFooter>
-    <Alert className="flex flex-wrap items-center gap-2">
+    <Alert className={WITH_ACTION}>
       <Spinner role="presentation" aria-label={undefined} />
-      <AlertDescription className="flex-1">
-        Connection lost. Trying again…
-      </AlertDescription>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="max-md:h-11"
-        disabled={isSending}
-        focusableWhenDisabled
-        onClick={onTryNow}
-      >
-        Try now
-      </Button>
+      <AlertDescription>Connection lost. Trying again…</AlertDescription>
+      <CenteredAction>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="max-md:h-11"
+          disabled={isSending}
+          focusableWhenDisabled
+          onClick={onTryNow}
+        >
+          Try now
+        </Button>
+      </CenteredAction>
     </Alert>
   </ItemFooter>
 );
@@ -75,9 +94,8 @@ const UploadFailure = ({
   isRetrying: boolean;
   onRetry: () => void;
 }) => (
-  <FileProblem>
-    <span className="flex flex-wrap items-center justify-between gap-2">
-      Couldn't upload this file.
+  <FileProblem
+    action={
       <LoadingButton
         type="button"
         variant="outline"
@@ -89,7 +107,9 @@ const UploadFailure = ({
       >
         Try again
       </LoadingButton>
-    </span>
+    }
+  >
+    Couldn't upload this file.
   </FileProblem>
 );
 
@@ -129,24 +149,24 @@ const OutcomeNotice = ({
     case 'card_busy':
       return (
         <ItemFooter>
-          <Alert className="flex flex-wrap items-center gap-2">
-            <AlertDescription className="flex-1">
+          <Alert className={WITH_ACTION}>
+            <AlertDescription>
               {outcome.cardName} already has an open import. Finish it first.
             </AlertDescription>
-            <Link
-              to="/new-import/$importId"
-              params={{ importId: outcome.importId }}
-              aria-label={`Review ${outcome.cardName}`}
-              className={cn(
-                buttonVariants({
+            <CenteredAction>
+              <Link
+                to="/new-import/$importId"
+                params={{ importId: outcome.importId }}
+                aria-label={`Review ${outcome.cardName}`}
+                className={buttonVariants({
                   variant: 'outline',
                   size: 'sm',
                   className: 'max-md:h-11',
-                })
-              )}
-            >
-              Review
-            </Link>
+                })}
+              >
+                Review
+              </Link>
+            </CenteredAction>
           </Alert>
         </ItemFooter>
       );
@@ -229,7 +249,7 @@ export const StatementFileRow = ({
       </ItemMedia>
       <ItemContent className="min-w-0">
         <ItemTitle className="block max-w-full truncate">{file.name}</ItemTitle>
-        <ItemDescription role="status">
+        <ItemDescription role="status" className="line-clamp-none">
           {isUploading ? 'Uploading…' : detail}
         </ItemDescription>
         {isUploading ? (

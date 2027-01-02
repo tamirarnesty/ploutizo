@@ -8,6 +8,7 @@ import { CategoryBadge } from '@/components/categories/CategoryBadge';
 import { MemberAvatarGroup } from '@/components/members/MemberAvatarGroup';
 import { TransactionTypeBadge } from '@/components/transactions/TransactionTypeBadge';
 import { formatStatementDay } from '../statementDates';
+import { isMoneyIn } from './statementLines';
 import type { ReactNode } from 'react';
 import type { StatementLine } from './statementLines';
 
@@ -123,15 +124,15 @@ export const LineAmount = ({ line }: CellProps) => {
   if (line.amount === null) {
     return <Unreadable text={line.fileAmount} label="Enter amount" />;
   }
-  const isMoneyIn = line.type === 'refund' || line.type === 'settlement';
+  const hasPlus = isMoneyIn(line);
   return (
     <span
       className={cn(
         'font-medium whitespace-nowrap tabular-nums',
-        isMoneyIn && 'text-success-foreground'
+        hasPlus && 'text-success-foreground'
       )}
     >
-      {isMoneyIn ? '+' : ''}
+      {hasPlus ? '+' : ''}
       {formatCurrency(line.amount)}
     </span>
   );

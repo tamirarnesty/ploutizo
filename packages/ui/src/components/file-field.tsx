@@ -1,17 +1,9 @@
 import { FileText, Upload, X } from 'lucide-react';
 import { type DragEvent, useCallback, useId, useRef, useState } from 'react';
+import { formatBytes } from '@ploutizo/ui/hooks/use-file-upload';
 import { Button } from '@/components/button';
 import { Field, FieldLabel } from '@/components/field';
 import { cn } from '@/lib/utils';
-
-const formatBytes = (bytes: number, decimals = 2): string => {
-  if (bytes === 0) return '0 Bytes';
-  const k = 1024;
-  const dm = decimals < 0 ? 0 : decimals;
-  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${Number.parseFloat((bytes / k ** i).toFixed(dm))} ${sizes[i]}`;
-};
 
 const isAcceptedFile = (file: File, accept: string | undefined): boolean => {
   if (!accept) return true;

@@ -25,9 +25,10 @@ import {
   LineOnPhone,
   LineType,
 } from './StatementLineCells';
+import { isMoneyIn } from './statementLines';
 import type { LucideIcon } from 'lucide-react';
 import type { StatementLine, StatementLineGroup } from './statementLines';
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef, SortFn } from '@tanstack/react-table';
 import type { ComponentType } from 'react';
 
 type Column = ColumnDef<DataGridFeatures, StatementLine>;
@@ -38,6 +39,13 @@ export const GROUP_LABELS = {
   matched: 'Matched',
 } satisfies Record<StatementLineGroup, string>;
 
+// TanStack's own text sorts put É after Z.
+const byWords: SortFn<DataGridFeatures, StatementLine> = (a, b, columnId) =>
+  String(a.getValue(columnId)).localeCompare(
+    String(b.getValue(columnId)),
+    'en-CA'
+  );
+
 const lineColumn = (
   id: string,
   title: string,
@@ -46,14 +54,14 @@ const lineColumn = (
   Cell: ComponentType<{ line: StatementLine }>,
   /** What it sorts by. Lines with nothing there stay last, either way round. */
   sortValue: (line: StatementLine) => string | number | null | undefined,
-  overrides: Pick<Column, 'header' | 'cell'> = {}
+  overrides: Pick<Column, 'header' | 'cell' | 'sortFn'> = {}
 ): Column => ({
   id,
   accessorFn: (line) => {
     const value = sortValue(line);
     return value === null || value === '' ? undefined : value;
   },
-  sortFn: id === 'amount' ? 'basic' : 'text',
+  sortFn: byWords,
   sortUndefined: 'last',
   header: ({ column }) => (
     <DataGridColumnHeader
@@ -79,6 +87,12 @@ const LineNote = ({ line }: { line: StatementLine }) => (
 export const STATEMENT_COLUMNS: Column[] = [
   // Only groups by it: the heading says it, so its cells never show.
   { id: 'group', accessorFn: (line) => line.group },
+  // Only searched: everything a line can be found by.
+  {
+    id: 'search',
+    accessorFn: ({ description, bankDescription, note }) =>
+      [description, bankDescription, note].filter(Boolean).join('\n'),
+  },
   lineColumn('date', 'Date', CalendarDays, 120, LineDate, ({ date }) => date),
   lineColumn('type', 'Type', Layers2, 120, LineType, ({ type }) => type),
   lineColumn(
@@ -113,9 +127,10 @@ export const STATEMENT_COLUMNS: Column[] = [
     130,
     LineAmount,
     // Money in counts against money out, as the signs on screen do.
-    ({ amount, type }) =>
-      amount === null || type === 'expense' ? amount : -amount,
+    (line) =>
+      line.amount !== null && isMoneyIn(line) ? -line.amount : line.amount,
     {
+      sortFn: 'basic',
       header: ({ column }) => (
         <RightAlignedColumnHeader
           column={column}
@@ -141,11 +156,13 @@ export const STATEMENT_COLUMNS: Column[] = [
   },
 ];
 
+const HIDDEN = ['group', 'search'];
+
 /** A phone shows the one cell, anything wider shows the rest. */
 export const statementColumnVisibility = (isMobile: boolean) =>
   Object.fromEntries(
     STATEMENT_COLUMNS.map(({ id = '' }) => [
       id,
-      id !== 'group' && (id === 'line') === isMobile,
+      !HIDDEN.includes(id) && (id === 'line') === isMobile,
     ])
   );

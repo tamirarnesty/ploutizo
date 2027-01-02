@@ -109,7 +109,7 @@ describe('a chosen statement file', () => {
     await act(() => vi.advanceTimersByTimeAsync(1000));
 
     expect(await screen.findByText('No card number found')).toBeVisible();
-    expect(screen.queryByText(/connection lost/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Connection lost/)).not.toBeInTheDocument();
   });
 
   it('links to the import already open on its card', async () => {

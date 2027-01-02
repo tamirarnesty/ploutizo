@@ -16,7 +16,7 @@ export type FileMetadata = {
   id: string;
 };
 
-export type FileWithPreview = {
+export type UploadFile = {
   file: File | FileMetadata;
   id: string;
 };
@@ -27,13 +27,13 @@ export type FileUploadOptions = {
   accept?: string;
   multiple?: boolean; // Defaults to false
   initialFiles?: FileMetadata[];
-  onFilesChange?: (files: FileWithPreview[]) => void; // Callback when files change
-  onFilesAdded?: (addedFiles: FileWithPreview[]) => void; // Callback when new files are added
+  onFilesChange?: (files: UploadFile[]) => void; // Callback when files change
+  onFilesAdded?: (addedFiles: UploadFile[]) => void; // Callback when new files are added
   onError?: (errors: string[]) => void;
 };
 
 export type FileUploadState = {
-  files: FileWithPreview[];
+  files: UploadFile[];
   isDragging: boolean;
   errors: string[];
 };
@@ -85,7 +85,7 @@ export const useFileUpload = (
   // change, not in its updater, which React may run twice or while rendering.
   const filesRef = useRef(state.files);
   const updateFiles = useCallback(
-    (files: FileWithPreview[], errors: string[] = []) => {
+    (files: UploadFile[], errors: string[] = []) => {
       filesRef.current = files;
       setState((prev) => ({ ...prev, files, errors }));
       onFilesChange?.(files);
@@ -168,7 +168,7 @@ export const useFileUpload = (
         return;
       }
 
-      const validFiles: FileWithPreview[] = [];
+      const validFiles: UploadFile[] = [];
 
       for (const file of newFilesArray) {
         // Check file size
@@ -197,18 +197,7 @@ export const useFileUpload = (
         // Call the onFilesAdded callback with the newly added valid files
         onFilesAdded?.(validFiles);
         updateFiles(
-          multiple
-            ? // Ploutizo: a file chosen again starts over. ReUI skips it silently.
-              [
-                ...filesRef.current.filter(
-                  ({ file: { name, size } }) =>
-                    !validFiles.some(
-                      ({ file }) => file.name === name && file.size === size
-                    )
-                ),
-                ...validFiles,
-              ]
-            : validFiles,
+          multiple ? [...filesRef.current, ...validFiles] : validFiles,
           errors
         );
       } else if (errors.length > 0) {

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { useTable } from '@tanstack/react-table';
+import { filterFn_includesString, useTable } from '@tanstack/react-table';
 import {
   DataGrid,
   DataGridContainer,
@@ -12,6 +12,7 @@ import { DataGridTable } from '@ploutizo/ui/components/reui/data-grid/data-grid-
 import { DataGridTableVirtual } from '@ploutizo/ui/components/reui/data-grid/data-grid-table-virtual';
 import { cn } from '@ploutizo/ui/lib/utils';
 import { formatCurrency } from '@ploutizo/utils/currency';
+import type { DataGridFeatures } from '@ploutizo/ui/components/reui/data-grid/data-grid-features';
 import {
   VIEWPORT_FILLED_DATA_GRID_CONTAINER_CLASSNAME,
   VIEWPORT_FILLED_DATA_GRID_SCROLL_AREA_CLASSNAME,
@@ -23,8 +24,8 @@ import {
   statementColumnVisibility,
 } from './statementGridColumns';
 import { sumStatementLines } from './statementLines';
-import type { ExpandedState, SortingState } from '@tanstack/react-table';
-import type { StatementLine, StatementLineGroup } from './statementLines';
+import type { ExpandedState, Row, SortingState } from '@tanstack/react-table';
+import type { StatementLine } from './statementLines';
 
 // Matched starts folded. Nothing opens or folds unless someone asks.
 const OPEN_AT_FIRST: ExpandedState = {
@@ -72,16 +73,12 @@ const StatementTotals = ({
 
 /** A group's name, its lines and what its expenses come to. Folds the group. */
 const GroupHeading = ({
-  group,
-  lines,
-  isOpen,
-  onToggle,
+  row,
 }: {
-  group: StatementLineGroup;
-  lines: readonly StatementLine[];
-  isOpen: boolean;
-  onToggle: () => void;
+  row: Row<DataGridFeatures, StatementLine>;
 }) => {
+  const lines = row.getLeafRows().map(({ original }) => original);
+  const isOpen = row.getIsExpanded();
   const spent = sumStatementLines(lines, 'expense');
   return (
     <div className="flex items-center justify-between gap-3">
@@ -90,13 +87,13 @@ const GroupHeading = ({
         variant="ghost"
         aria-expanded={isOpen}
         className="-ms-2 px-2 font-semibold max-md:h-11"
-        onClick={onToggle}
+        onClick={row.getToggleExpandedHandler()}
       >
         <ChevronRight
           className={cn('transition-transform', isOpen && 'rotate-90')}
           aria-hidden="true"
         />
-        {GROUP_LABELS[group]}
+        {GROUP_LABELS[row.original.group]}
         <span className="font-normal text-muted-foreground">
           {lines.length}
         </span>
@@ -109,18 +106,6 @@ const GroupHeading = ({
     </div>
   );
 };
-
-/** In the description, the bank's own wording and the note. */
-const matchesSearch = (
-  {
-    original: { description, bankDescription, note },
-  }: { original: StatementLine },
-  _columnId: string,
-  search: string
-) =>
-  [description, bankDescription, note].some((text) =>
-    text?.toLowerCase().includes(search.toLowerCase())
-  );
 
 /** A note or a group heading makes a row taller than the estimate. */
 const rowHeight = (row: Element) => row.getBoundingClientRect().height;
@@ -156,9 +141,8 @@ export const StatementGrid = ({
     data,
     columns: STATEMENT_COLUMNS,
     getRowId: (line) => line.id,
-    globalFilterFn: matchesSearch,
-    // It looks at the whole line, so one column is enough.
-    getColumnCanGlobalFilter: ({ id }) => id === 'group',
+    globalFilterFn: filterFn_includesString,
+    getColumnCanGlobalFilter: ({ id }) => id === 'search',
     manualPagination: true,
     enableMultiSort: false,
     autoResetExpanded: false,
@@ -191,14 +175,7 @@ export const StatementGrid = ({
         headerSticky: true,
         cellBorder: !isMobile,
       }}
-      renderGroupRow={(row) => (
-        <GroupHeading
-          group={row.original.group}
-          lines={row.getLeafRows().map(({ original }) => original)}
-          isOpen={row.getIsExpanded()}
-          onToggle={() => row.toggleExpanded()}
-        />
-      )}
+      renderGroupRow={(row) => <GroupHeading row={row} />}
     >
       {/* Takes the whole height: a virtual table this has to grow with would draw no rows. */}
       <div className="flex min-h-0 flex-1 flex-col">
