@@ -82,6 +82,8 @@ const isSameImportExpenseFinalizable = (
 ): boolean => {
   if (values.type !== 'expense') return false;
   if (!target.selectedForImport) return false;
+  // Already recorded, so what a new expense needs is not asked for.
+  if (target.reviewMatchedTransactionId) return true;
   if (!values.categoryId) return false;
   if (values.assigneeMemberIds.length === 0) return false;
   return values.amount != null && values.amount > 0;
@@ -188,19 +190,21 @@ const evaluateImportRefundLink = (
       if (!isSameImportExpenseFinalizable(target, targetValues)) {
         issues.push('target_unfinalizable');
       }
-      inheritedCategoryId = targetValues.categoryId;
-      inheritedAssigneeMemberIds = [...targetValues.assigneeMemberIds];
+      const matchedId = target.reviewMatchedTransactionId ?? null;
+      const matchedExpense = matchedId
+        ? options.existingExpenses?.get(matchedId)
+        : undefined;
+      inheritedCategoryId = (matchedExpense ?? targetValues).categoryId;
+      inheritedAssigneeMemberIds = [
+        ...(matchedExpense ?? targetValues).assigneeMemberIds,
+      ];
       if (!hasExisting) {
         // Explicit links win the cumulative key. Same-import refunds key
         // by the target row's matched transaction when present so prior
         // external refunds count; the cap is that expense's amount.
-        const matchedId = target.reviewMatchedTransactionId ?? null;
         targetKey = matchedId
           ? `tx:${matchedId}`
           : `row:${values.refundOfBatchRowId}`;
-        const matchedExpense = matchedId
-          ? options.existingExpenses?.get(matchedId)
-          : undefined;
         targetAmount = matchedExpense
           ? matchedExpense.amount
           : targetValues.amount;

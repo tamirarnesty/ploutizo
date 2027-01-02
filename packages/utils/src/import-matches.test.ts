@@ -237,6 +237,16 @@ describe('evaluateImportMatches — same-import collisions', () => {
     expect(evaluations.get('row-b')?.issues).toContain('collision');
   });
 
+  it('gives the recorded expense to the copy that was picked', () => {
+    const evaluations = evaluate(
+      [row({ id: 'row-a' }), row({ id: 'row-b', selectedForImport: true })],
+      [tx({ externalId: null })]
+    );
+
+    expect(evaluations.get('row-a')?.matched).toBeNull();
+    expect(evaluations.get('row-b')?.acceptedMatch?.transactionId).toBe('tx-1');
+  });
+
   it('clears the collision once exactly one colliding row is selected', () => {
     const rows = [
       row({ id: 'row-a', selectedForImport: true }),
@@ -674,5 +684,17 @@ describe('deriveImportMatchReviewUiState', () => {
 
     expect(canDismiss(settlementRow(), settlementTx())).toBe(true);
     expect(canDismiss(row(), tx())).toBe(false);
+  });
+});
+
+describe('evaluateImportMatches: a saved match that no longer fits', () => {
+  it('asks again instead of taking the transaction with its reference', () => {
+    const evaluations = evaluate(
+      [row({ reviewMatchedTransactionId: 'tx-chosen' })],
+      [tx(), tx({ id: 'tx-chosen', externalId: null, deleted: true })]
+    );
+
+    expect(evaluations.get('row-1')?.issues).toContain('deleted_target');
+    expect(evaluations.get('row-1')?.acceptedMatchValid).toBe(false);
   });
 });

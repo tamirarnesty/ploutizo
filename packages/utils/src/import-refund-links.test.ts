@@ -255,6 +255,28 @@ describe('matched same-import refunds', () => {
     expect(totals.has('row:expense-1')).toBe(false);
   });
 
+  it('takes a matched target with no category or assignees of its own', () => {
+    const evaluation = evaluateImportRefundLinks(
+      [
+        {
+          ...matchedExpenseRow,
+          reviewCategoryId: null,
+          reviewAssigneeMemberIds: [],
+        },
+        refundRow(),
+      ],
+      {
+        targetAccountId: 'account-1',
+        existingExpenses: new Map([['tx-9', matchedExpenseFact(5000)]]),
+      }
+    ).get('refund-1');
+
+    expect(evaluation?.issues).toEqual([]);
+    expect(evaluation?.inheritedCategoryId).toBe(
+      matchedExpenseFact(5000).categoryId
+    );
+  });
+
   it('counts prior external refunds against a matched target', () => {
     const evaluations = evaluateImportRefundLinks(
       [matchedExpenseRow, refundRow({ reviewAmount: 2000 })],

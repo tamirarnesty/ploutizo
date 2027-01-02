@@ -1,6 +1,7 @@
 import {
   computeImportDraftRowCounts,
   evaluateImportDraft,
+  evaluateImportMatches,
   importDraftDurableRowFieldsFrom,
   importMatchTargetQueryInput,
   priorRefundsByTargetToRecord,
@@ -12,7 +13,11 @@ import type {
   ExistingRefundTargetExpense,
   ImportDraftRowEvaluation,
 } from '@ploutizo/utils';
-import type { ImportDraftDurableRow, ImportDraftRow } from '@ploutizo/types';
+import type {
+  ImportDraftDurableRow,
+  ImportDraftRow,
+  MatchTargetFact,
+} from '@ploutizo/types';
 import type {
   ImportDraft,
   ImportDraftPersistedRow,
@@ -119,32 +124,50 @@ export const loadDraftEvaluationContext = async (
     includeMatchTargets?: boolean;
   }
 ) => {
-  const refundOfIds = collectRefundTargetTransactionIds(rows);
-  const loadMatchTargets = options?.includeMatchTargets !== false;
-  const [existingExpenses, priorRefundsByTarget, existingTransactions] =
-    await Promise.all([
-      listRefundTargetExpensesByIds(o, refundOfIds),
-      refundOfIds.length > 0
-        ? sumPriorRefundTotalsByTransactionTarget(o, refundOfIds)
-        : Promise.resolve(undefined),
-      loadMatchTargets
-        ? listImportMatchTargets(
-            o,
-            targetAccountId,
-            importMatchTargetQueryInput(rows)
-          )
-        : Promise.resolve(new Map()),
-    ]);
   // Selection is session-only; row status derivation ignores selectedForImport.
-  const evaluations = evaluateImportDraft(
-    rows.map((row) => toImportDraftDurableRowFromRecord(row, false)),
-    {
-      targetAccountId,
-      existingExpenses,
-      existingTransactions: [...existingTransactions.values()],
-      ...(priorRefundsByTarget ? { priorRefundsByTarget } : {}),
-    }
+  const durableRows = rows.map((row) =>
+    toImportDraftDurableRowFromRecord(row, false)
   );
+  const existingTransactions =
+    options?.includeMatchTargets === false
+      ? new Map<string, MatchTargetFact>()
+      : await listImportMatchTargets(
+          o,
+          targetAccountId,
+          importMatchTargetQueryInput(rows)
+        );
+  const matchTargets = [...existingTransactions.values()];
+  // A refund can be linked to any line that is, or may be, a recorded expense,
+  // so review needs what was already refunded on each of those.
+  const refundOfIds = [
+    ...new Set([
+      ...collectRefundTargetTransactionIds(rows),
+      ...[
+        ...evaluateImportMatches(durableRows, {
+          targetAccountId,
+          existingTransactions: matchTargets,
+        }).values(),
+      ]
+        .flatMap(({ matched, advisoryCandidates }) => [
+          ...(matched ? [matched] : []),
+          ...advisoryCandidates,
+        ])
+        .map(({ transactionId }) => transactionId)
+        .filter((id) => existingTransactions.get(id)?.type === 'expense'),
+    ]),
+  ];
+  const [existingExpenses, priorRefundsByTarget] = await Promise.all([
+    listRefundTargetExpensesByIds(o, refundOfIds),
+    refundOfIds.length > 0
+      ? sumPriorRefundTotalsByTransactionTarget(o, refundOfIds)
+      : Promise.resolve(undefined),
+  ]);
+  const evaluations = evaluateImportDraft(durableRows, {
+    targetAccountId,
+    existingExpenses,
+    existingTransactions: matchTargets,
+    ...(priorRefundsByTarget ? { priorRefundsByTarget } : {}),
+  });
   return {
     evaluations,
     refundTargetFacts: refundTargetFactsRecordFromMap(existingExpenses),

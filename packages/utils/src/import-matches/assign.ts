@@ -85,7 +85,18 @@ export const assignImportMatches = (
     facts: importMatchRowFacts(row),
   }));
 
-  for (const { row, facts } of rowFacts) {
+  // Of lines sharing a bank reference, only the one picked takes a transaction.
+  // Another copy holding it would leave the picked line to add it again.
+  const pickedReferences = new Set(
+    rowFacts.flatMap(({ row, facts }) =>
+      row.selectedForImport && facts.externalId ? [facts.externalId] : []
+    )
+  );
+  const isPassedOverCopy = ({ row, facts }: RowFacts) =>
+    !row.selectedForImport && pickedReferences.has(facts.externalId ?? '');
+  const inPlay = rowFacts.filter((entry) => !isPassedOverCopy(entry));
+
+  for (const { row, facts } of inPlay) {
     const savedTarget = targetsById.get(row.reviewMatchedTransactionId ?? '');
     const savedMatch =
       savedTarget && classifyAgainstTransaction(facts, savedTarget);
@@ -100,7 +111,7 @@ export const assignImportMatches = (
     if (reference) claim(row.id, reference.candidate);
   }
 
-  const unmatched = rowFacts.filter(({ row }) => !matched.has(row.id));
+  const unmatched = inPlay.filter(({ row }) => !matched.has(row.id));
 
   const sameAmount = ({ facts }: RowFacts): ClassifiedImportMatch[] =>
     (targetsByAmount.get(`${facts.type}|${facts.amount}`) ?? []).flatMap(

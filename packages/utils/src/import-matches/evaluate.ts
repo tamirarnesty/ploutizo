@@ -50,7 +50,7 @@ const savedDecisionIssues = (
   matched: ImportMatchCandidate | null
 ): ImportMatchIssue[] => {
   const matchedId = row.reviewMatchedTransactionId;
-  if (!matchedId || matched) return [];
+  if (!matchedId || matched?.transactionId === matchedId) return [];
 
   const target = transactionsById.get(matchedId);
   if (!target) return ['missing_target'];
