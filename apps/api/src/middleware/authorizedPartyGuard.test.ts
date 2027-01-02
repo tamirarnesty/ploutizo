@@ -12,7 +12,7 @@ describe('authorizedPartyGuard', () => {
   it('allows authenticated requests with an allowed azp', async () => {
     mockGetAuth.mockReturnValue({
       userId: 'user_1',
-      sessionClaims: { azp: 'https://web-ploutizo-pr-105.up.railway.app' },
+      sessionClaims: { azp: 'https://ploutizo.app' },
     });
 
     const app = new Hono();

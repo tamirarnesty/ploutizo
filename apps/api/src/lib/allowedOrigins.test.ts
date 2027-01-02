@@ -20,14 +20,6 @@ describe('allowedOrigins', () => {
     expect(isAllowedOrigin('http://127.0.0.1:3000')).toBe(true);
   });
 
-  it('allows Railway PR preview web origins', async () => {
-    const { isAllowedOrigin } = await loadAllowedOrigins();
-
-    expect(isAllowedOrigin('https://web-ploutizo-pr-105.up.railway.app')).toBe(
-      true
-    );
-  });
-
   it('rejects tenant subdomains', async () => {
     const { isAllowedOrigin } = await loadAllowedOrigins();
 
@@ -38,9 +30,6 @@ describe('allowedOrigins', () => {
     const { isAllowedOrigin } = await loadAllowedOrigins();
 
     expect(isAllowedOrigin('https://evil.example.com')).toBe(false);
-    expect(isAllowedOrigin('https://web-ploutizo-pr-105.example.com')).toBe(
-      false
-    );
   });
 
   it.each(['local', 'preview', 'production', undefined])(
@@ -129,12 +118,12 @@ describe('allowedOrigins', () => {
   it('supports extra origins from CORS_ALLOWED_ORIGINS', async () => {
     vi.stubEnv(
       'CORS_ALLOWED_ORIGINS',
-      'https://preview.example.com, https://staging.example.com'
+      'https://extra.example.com, https://staging.example.com'
     );
 
     const { isAllowedOrigin } = await loadAllowedOrigins();
 
-    expect(isAllowedOrigin('https://preview.example.com')).toBe(true);
+    expect(isAllowedOrigin('https://extra.example.com')).toBe(true);
     expect(isAllowedOrigin('https://staging.example.com')).toBe(true);
   });
 

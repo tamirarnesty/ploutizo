@@ -5,8 +5,8 @@ import { isAllowedParty } from '../lib/allowedOrigins';
 import type { AppEnv } from '../types';
 
 // Validates JWT azp against the same origin allowlist used for CORS.
-// Clerk middleware accepts only a static authorizedParties string[], so dynamic
-// Railway PR preview origins are enforced here instead.
+// Clerk middleware accepts only a static authorizedParties string[], which can't
+// hold the private-network addresses `pnpm dev:host` allows.
 export const authorizedPartyGuard = () =>
   createMiddleware<AppEnv>(async (c, next) => {
     const auth = getAuth(c);

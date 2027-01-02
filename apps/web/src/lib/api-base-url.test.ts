@@ -67,16 +67,6 @@ describe('getApiBaseUrl', () => {
     expect(getApiBaseUrl()).toBe('http://192.168.1.10:8080');
   });
 
-  it('sends a Railway PR preview page to that preview API', async () => {
-    vi.stubEnv('VITE_API_URL', 'https://api.ploutizo.app');
-    vi.stubGlobal('window', {
-      location: { hostname: 'web-ploutizo-pr-223.up.railway.app' },
-    } as Window);
-
-    const { getApiBaseUrl } = await import('./api-base-url');
-    expect(getApiBaseUrl()).toBe('https://api-ploutizo-pr-223.up.railway.app');
-  });
-
   it('keeps the configured API for a production page', async () => {
     vi.stubEnv('VITE_API_URL', 'https://api.ploutizo.app');
     vi.stubGlobal('window', {
@@ -87,12 +77,11 @@ describe('getApiBaseUrl', () => {
     expect(getApiBaseUrl()).toBe('https://api.ploutizo.app');
   });
 
-  it('uses the Railway environment name when the page host is unavailable', async () => {
-    vi.stubEnv('VITE_API_URL', 'https://api.ploutizo.app');
-    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'ploutizo-pr-223');
+  it('keeps the configured API while rendering on the server', async () => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8080');
     vi.stubGlobal('window', undefined);
 
     const { getApiBaseUrl } = await import('./api-base-url');
-    expect(getApiBaseUrl()).toBe('https://api-ploutizo-pr-223.up.railway.app');
+    expect(getApiBaseUrl()).toBe('http://localhost:8080');
   });
 });
