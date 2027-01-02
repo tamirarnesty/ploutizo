@@ -1,17 +1,22 @@
 import { getLiveAssigneeMemberIds } from '@ploutizo/utils/import-row-readiness';
 import { getImportRowReviewBlockers } from '@ploutizo/utils/import-row-status';
 import { resolveReviewedImportValues } from '@ploutizo/utils/reviewed-import-values';
+import { formatCurrency } from '@ploutizo/utils';
 import type {
   ImportBatchStatus,
   ImportDraftRow,
   ImportRowReviewBlocker,
 } from '@ploutizo/types';
-import type { ImportMatchEvaluation } from '@ploutizo/utils';
+import type {
+  ImportMatchCandidate,
+  ImportMatchEvaluation,
+} from '@ploutizo/utils';
 import type {
   ImportDraft,
   ImportDraftSummary,
   OrgMember,
 } from '@ploutizo/validators';
+import { formatTransactionDate } from '@/components/transactions/transactionRowDisplay';
 
 type ImportRowMissingBlocker = Exclude<
   ImportRowReviewBlocker,
@@ -76,8 +81,14 @@ export const resolveImportRowOriginalDescription = (
   return trimmed ? trimmed : null;
 };
 
-export const formatExactImportMatchCopy = (explanation: string): string =>
+export const formatImportMatchCopy = (explanation: string): string =>
   `${explanation} Leave unselected to skip, or select to record as matched.`;
+
+/** Names one recorded transaction, so several offers can be told apart. */
+export const formatImportMatchTarget = (
+  match: Pick<ImportMatchCandidate, 'description' | 'date' | 'amount'>
+): string =>
+  `${match.description}, ${formatTransactionDate(match.date)}, ${formatCurrency(match.amount)}`;
 
 const formatNeedsReviewTooltip = (
   blockers: ImportRowReviewBlocker[]
@@ -117,8 +128,8 @@ export const getImportRowStatusTooltip = (
       if (match?.acceptedMatch) {
         return 'Accepted as a match; this row will not create a new transaction.';
       }
-      if (match?.exactCandidate) {
-        return formatExactImportMatchCopy(match.exactCandidate.explanation);
+      if (match?.autoCandidate) {
+        return formatImportMatchCopy(match.autoCandidate.explanation);
       }
       return 'Ready to import';
     case 'needs_review':

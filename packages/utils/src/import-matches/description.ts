@@ -1,9 +1,23 @@
-import { normalizeBillPaymentPhrase } from '@ploutizo/types';
 import { IMPORT_MATCH_FUZZY_DESCRIPTION_MIN_SIMILARITY } from './types';
 
 export const normalizeImportMatchDescription = (
   value: string | null | undefined
-): string => normalizeBillPaymentPhrase(value ?? '');
+): string =>
+  (value ?? '')
+    .toUpperCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/** One name holds the other as whole words: "PRESTO" and "PRESTO FARE TORONTO". */
+export const importDescriptionsNameSamePlace = (
+  left: string,
+  right: string
+): boolean => {
+  if (!left || !right) return false;
+  const paddedLeft = ` ${left} `;
+  const paddedRight = ` ${right} `;
+  return paddedLeft.includes(paddedRight) || paddedRight.includes(paddedLeft);
+};
 
 const descriptionTokens = (value: string): Set<string> =>
   new Set(value.split(' ').filter(Boolean));

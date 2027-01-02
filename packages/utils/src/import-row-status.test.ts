@@ -265,6 +265,7 @@ describe('toImportRowStatusFields', () => {
       reviewCounterpartAccountId: null,
       refundLinkBlocked: false,
       matchBlocked: false,
+      matched: false,
     });
   });
 

@@ -63,8 +63,6 @@ const REQUIREMENT_COPY: Record<ImportRequirementKey, string> = {
     'The matched transaction is on another account. Clear the match.',
   'import.match.deleted_target':
     'The matched transaction was deleted. Clear the match.',
-  'import.match.ambiguous_exact':
-    'Several transactions match this row exactly. Deselect this row.',
   'import.match.duplicate_target':
     'Another selected row already matches this transaction. Deselect one of them.',
   'import.external_id.active_conflict':

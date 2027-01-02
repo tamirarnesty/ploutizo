@@ -138,51 +138,6 @@ describe('import draft session collections', () => {
     expect(getImportDraftEvaluationContext('draft_never_loaded')).toBeNull();
   });
 
-  it('lets a manual matched edit win over an earlier auto decision', async () => {
-    const draft = makeImportDraft({
-      id: 'draft_session_facts',
-      rows: [
-        makeImportDraftRow({
-          id: 'row_manual',
-          reviewMatchedTransactionId: 'tx_manual',
-        }),
-        makeImportDraftRow({
-          id: 'row_auto',
-          rowNumber: 2,
-          reviewMatchedTransactionId: null,
-        }),
-      ],
-    });
-    getQueryClient().setQueryData(['imports', 'draft', draft.id], draft);
-    vi.mocked(fetchImportDraft).mockResolvedValue(draft);
-    await getImportDraftRowsCollection(draft.id).preload();
-
-    upsertImportDraftSelectionEntry(draft.id, {
-      id: 'row_manual',
-      selectedForImport: true,
-      matchedTransactionId: 'tx_auto',
-      baseMatchedTransactionId: null,
-    });
-    upsertImportDraftSelectionEntry(draft.id, {
-      id: 'row_auto',
-      selectedForImport: true,
-      matchedTransactionId: 'tx_auto',
-      baseMatchedTransactionId: null,
-    });
-
-    const effective = getEffectiveImportDraftRows(draft.id);
-    expect(
-      effective.find((row) => row.id === 'row_manual')
-        ?.reviewMatchedTransactionId
-    ).toBe('tx_manual');
-    expect(
-      effective.find((row) => row.id === 'row_auto')?.reviewMatchedTransactionId
-    ).toBe('tx_auto');
-    expect(
-      effective.find((row) => row.id === 'row_auto')?.selectedForImport
-    ).toBe(true);
-  });
-
   it('populates session collections when the rows collection preload fetches', async () => {
     const draft = draftWithFacts(['tx_1']);
     vi.mocked(fetchImportDraft).mockResolvedValue(draft);

@@ -6,7 +6,10 @@ import type {
   ImportRowSnapshot,
   MatchTargetFact,
 } from '@ploutizo/types';
-import { evaluateImportMatches } from './import-matches';
+import {
+  evaluateImportMatches,
+  withAcceptedImportMatches,
+} from './import-matches';
 import { evaluateImportRefundLinks } from './import-refund-links';
 import { getLiveAssigneeMemberIds } from './import-row-readiness';
 import {
@@ -46,7 +49,6 @@ const MATCH_REQUIREMENT_KEYS = {
   missing_target: 'import.match.missing_target',
   wrong_account: 'import.match.wrong_account',
   deleted_target: 'import.match.deleted_target',
-  ambiguous_exact: 'import.match.ambiguous_exact',
   duplicate_target: 'import.match.duplicate_target',
 } as const satisfies Record<ImportMatchIssue, ImportRequirementKey>;
 
@@ -285,14 +287,14 @@ const completenessFailure = (
 export const verifyImportSet = (
   facts: ImportSetFacts
 ): VerifyImportSetResult => {
-  const refundEvaluations = evaluateImportRefundLinks(
-    facts.rows,
-    buildRefundLinkOptions(facts.targetAccount.id, facts)
-  );
   const matchEvaluations = evaluateImportMatches(facts.rows, {
     targetAccountId: facts.targetAccount.id,
     existingTransactions: facts.existingTransactions,
   });
+  const refundEvaluations = evaluateImportRefundLinks(
+    withAcceptedImportMatches(facts.rows, matchEvaluations),
+    buildRefundLinkOptions(facts.targetAccount.id, facts)
+  );
 
   const failures = evaluateImportSetRequirements({
     rows: facts.rows,

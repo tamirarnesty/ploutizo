@@ -1,9 +1,10 @@
 import {
+  evaluateImportMatches,
   importMatchTargetQueryInput,
-  matchDecisionsForSelectedRows,
+  withAcceptedImportMatches,
 } from '@ploutizo/utils';
 import type { OrgDb } from '@ploutizo/db/org';
-import type { ImportDraftDurableRow, MatchTargetFact } from '@ploutizo/types';
+import type { ImportDraftDurableRow } from '@ploutizo/types';
 import type { ImportSetFacts } from '@ploutizo/utils/import-set-verification';
 import type { ImportDraftVerificationRow } from '@/data/imports';
 import type { AccountWriteReference } from '@/data/accounts';
@@ -51,29 +52,6 @@ const selectedExternalIds = (rows: readonly ImportDraftDurableRow[]) =>
     return externalId ? [externalId] : [];
   });
 
-/** Apply the same match decisions the review session makes when rows are selected. */
-export const applySelectionMatchDecisionsForImportSet = (
-  rows: readonly ImportDraftDurableRow[],
-  selectedRowIds: ReadonlySet<string>,
-  targetAccountId: string,
-  existingTransactions: readonly MatchTargetFact[]
-): ImportDraftDurableRow[] => {
-  if (selectedRowIds.size === 0) return [...rows];
-
-  const matchPatches = matchDecisionsForSelectedRows(rows, {
-    rowIds: [...selectedRowIds],
-    selectedForImport: true,
-    targetAccountId,
-    existingTransactions,
-  });
-
-  return rows.map((row) => {
-    const nextMatch = matchPatches.get(row.id);
-    if (nextMatch === undefined) return row;
-    return { ...row, reviewMatchedTransactionId: nextMatch };
-  });
-};
-
 /** Load durable draft rows plus current external facts for import set verification. */
 export const loadImportSetFacts = async (
   o: OrgDb,
@@ -91,22 +69,23 @@ export const loadImportSetFacts = async (
   );
   const tagIds = draftRows.flatMap((row) => row.reviewTagIds);
 
-  // Match targets load first: selection decisions can synthetically match
-  // a refund target row, and the refund-target union must include the
-  // resulting matched transaction ids.
+  // Match targets load first: a refund can point at a row that matches a
+  // recorded expense, and that expense must be among the refund targets.
   const existingTransactions = await listImportMatchTargets(
     o,
     accountId,
     importMatchTargetQueryInput(draftRows)
   );
   const matchTargets = [...existingTransactions.values()];
-  const decidedRows = applySelectionMatchDecisionsForImportSet(
-    durableRows,
-    selectedRowIds,
-    accountId,
-    matchTargets
+  const refundTargetIds = collectRefundTargetTransactionIds(
+    withAcceptedImportMatches(
+      durableRows,
+      evaluateImportMatches(durableRows, {
+        targetAccountId: accountId,
+        existingTransactions: matchTargets,
+      })
+    )
   );
-  const refundTargetIds = collectRefundTargetTransactionIds(decidedRows);
 
   const [
     existingExpenses,
@@ -123,7 +102,7 @@ export const loadImportSetFacts = async (
     listOrgMembers(o),
     fetchAccountWriteReference(o, accountId),
     loadCounterpartAccounts(o, counterpartIds),
-    listActiveExternalIdOwners(o, accountId, selectedExternalIds(decidedRows)),
+    listActiveExternalIdOwners(o, accountId, selectedExternalIds(durableRows)),
     listCategoryIdsInOrg(o, categoryIds),
     listTagIdsInOrg(o, tagIds),
   ]);
@@ -143,6 +122,6 @@ export const loadImportSetFacts = async (
     existingExpenses,
     priorRefundsByTarget,
     activeExternalIdOwners,
-    rows: decidedRows,
+    rows: durableRows,
   };
 };

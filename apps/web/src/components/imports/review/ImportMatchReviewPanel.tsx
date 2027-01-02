@@ -5,10 +5,14 @@ import {
   IMPORT_MATCH_ISSUE_COPY,
   deriveImportMatchReviewUiState,
 } from '@ploutizo/utils';
-import type { ImportMatchReviewAction } from '@ploutizo/utils';
-import { formatExactImportMatchCopy } from '../lib/importPresentation';
+import type { ImportMatchCandidate } from '@ploutizo/utils';
+import {
+  formatImportMatchCopy,
+  formatImportMatchTarget,
+} from '../lib/importPresentation';
 import { useImportDraftRowEvaluation } from './ImportDraftReviewContext';
 import { useImportReviewRowScope } from './ImportReviewRowScope';
+import type { ReactNode } from 'react';
 
 interface ImportMatchReviewPanelProps {
   disabled: boolean;
@@ -16,11 +20,20 @@ interface ImportMatchReviewPanelProps {
   onDismissMatch: () => void;
 }
 
-const ACTION_LABELS: Record<ImportMatchReviewAction, string> = {
-  accept_advisory: 'Use this match',
-  dismiss_match: 'Not a match',
-  clear_invalid_match: 'Clear match',
-};
+const MatchTarget = ({
+  match,
+  children,
+}: {
+  match: ImportMatchCandidate;
+  children: ReactNode;
+}) => (
+  <div className="min-w-0">
+    <Text variant="body-sm">{formatImportMatchTarget(match)}</Text>
+    <Text variant="body-sm" className="text-muted-foreground">
+      {children}
+    </Text>
+  </div>
+);
 
 export const ImportMatchReviewPanel = memo(
   ({
@@ -32,19 +45,15 @@ export const ImportMatchReviewPanel = memo(
     const evaluation = useImportDraftRowEvaluation(rowId);
     const ui = deriveImportMatchReviewUiState(row, evaluation?.match);
 
-    const handleAction = (action: ImportMatchReviewAction) => {
-      if (action === 'accept_advisory' && ui.advisory) {
-        onAcceptAdvisory(ui.advisory.transactionId);
-        return;
-      }
-      onDismissMatch();
-    };
-
+    const dismissLabel = ui.canClear
+      ? 'Clear match'
+      : ui.offers.length > 1
+        ? 'None of these'
+        : 'Not a match';
     const issueCopies = ui.issues
       .map((issue) => ({ issue, copy: IMPORT_MATCH_ISSUE_COPY[issue] }))
       .filter(({ copy }) => copy);
-    const hasActionRow = Boolean(ui.advisory) || ui.actions.length > 0;
-    if (issueCopies.length === 0 && !ui.exactExplanation && !hasActionRow) {
+    if (issueCopies.length === 0 && !ui.matched && ui.offers.length === 0) {
       return null;
     }
 
@@ -59,31 +68,44 @@ export const ImportMatchReviewPanel = memo(
             {copy}
           </Text>
         ))}
-        {ui.exactExplanation ? (
-          <Text variant="body-sm" className="text-muted-foreground">
-            {formatExactImportMatchCopy(ui.exactExplanation)}
-          </Text>
+        {ui.matched ? (
+          <MatchTarget match={ui.matched}>
+            {formatImportMatchCopy(ui.matched.explanation)}
+          </MatchTarget>
         ) : null}
-        {hasActionRow ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {ui.advisory ? (
-              <Text variant="body-sm" className="text-muted-foreground">
-                {ui.advisory.explanation}
-              </Text>
-            ) : null}
-            {ui.actions.map((action) => (
-              <Button
-                key={action}
-                type="button"
-                size="xs"
-                variant={action === 'dismiss_match' ? 'ghost' : 'outline'}
-                disabled={disabled}
-                onClick={() => handleAction(action)}
+        {ui.offers.length > 0 ? (
+          <ul className="flex flex-col gap-2" aria-label="Possible matches">
+            {ui.offers.map((offer) => (
+              <li
+                key={offer.transactionId}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2"
               >
-                {ACTION_LABELS[action]}
-              </Button>
+                <MatchTarget match={offer}>{offer.explanation}</MatchTarget>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={disabled}
+                  aria-label={`Use this match: ${formatImportMatchTarget(offer)}`}
+                  onClick={() => onAcceptAdvisory(offer.transactionId)}
+                >
+                  Use this match
+                </Button>
+              </li>
             ))}
-          </div>
+          </ul>
+        ) : null}
+        {ui.canDismiss || ui.canClear ? (
+          <Button
+            type="button"
+            size="xs"
+            variant={ui.canClear ? 'outline' : 'ghost'}
+            className="self-start"
+            disabled={disabled}
+            onClick={onDismissMatch}
+          >
+            {dismissLabel}
+          </Button>
         ) : null}
       </div>
     );

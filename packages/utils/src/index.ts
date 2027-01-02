@@ -35,15 +35,13 @@ export {
 } from './evaluate-import-draft';
 export {
   evaluateImportMatches,
-  matchDecisionForSelectionChange,
-  matchDecisionsForSelectedRows,
+  withAcceptedImportMatches,
   deriveImportMatchReviewUiState,
   collectMatchedTransactionIds,
   importMatchTargetQueryBounds,
   importMatchTargetQueryInput,
   IMPORT_MATCH_ISSUE_COPY,
   isImportMatchTargetOnAccount,
-  type ExactImportMatchKind,
   type ImportMatchTargetQueryBounds,
   type ImportMatchTargetQueryInput,
   type EvaluateImportMatchesOptions,
@@ -53,9 +51,7 @@ export {
   type ImportMatchEvaluation,
   type ImportMatchIssue,
   type ImportMatchKind,
-  type ImportMatchReviewAction,
   type ImportMatchReviewUiState,
-  type MatchDecisionsForSelectedRowsInput,
 } from './import-matches';
 export {
   evaluateImportRefundLink,

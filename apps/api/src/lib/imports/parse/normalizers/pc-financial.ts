@@ -57,7 +57,7 @@ const mapRow = (
       csvAssigneeName: null,
       csvTagNames: [],
     },
-    classificationHint: baseline?.classificationHint,
+    classificationHint: baseline?.classificationHint ?? 'stated_type',
   };
 };
 

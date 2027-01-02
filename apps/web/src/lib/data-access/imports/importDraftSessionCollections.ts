@@ -36,16 +36,10 @@ const createMatchFactsCollection = (draftId: string) =>
     })
   );
 
-/**
- * Session-only selection per row. `baseMatchedTransactionId` is the durable
- * matched value when the decision was made; a later manual edit changes the
- * durable value, and then the manual value wins over the stored decision.
- */
+/** Session-only selection per row. */
 export interface ImportDraftSelectionEntry {
   id: string;
   selectedForImport: boolean;
-  matchedTransactionId: string | null;
-  baseMatchedTransactionId: string | null;
 }
 
 const createSelectionCollection = (draftId: string) =>
@@ -111,36 +105,15 @@ export const getImportDraftSelectionCollection = (
   return collection;
 };
 
-/**
- * Resolve effective selection fields for one durable row against its overlay
- * entry. The overlay decision applies only while the durable matched value
- * still equals the baseline captured when the decision was made; a manual
- * edit moves the durable value and wins from then on.
- */
+/** Selection for one durable row: this session's choice, else the row's own. */
 export const resolveEffectiveSelectionFields = (
-  row: Pick<
-    ImportReviewRow,
-    'selectedForImport' | 'reviewMatchedTransactionId'
-  >,
+  row: Pick<ImportReviewRow, 'selectedForImport'>,
   entry: ImportDraftSelectionEntry | undefined
-): {
-  selectedForImport: boolean;
-  reviewMatchedTransactionId: string | null;
-} => {
-  if (!entry) {
-    return {
-      selectedForImport: isImportRowSelectedForImport(row.selectedForImport),
-      reviewMatchedTransactionId: row.reviewMatchedTransactionId,
-    };
-  }
-  return {
-    selectedForImport: entry.selectedForImport,
-    reviewMatchedTransactionId:
-      row.reviewMatchedTransactionId === entry.baseMatchedTransactionId
-        ? entry.matchedTransactionId
-        : row.reviewMatchedTransactionId,
-  };
-};
+): Pick<ImportReviewRow, 'selectedForImport'> => ({
+  selectedForImport:
+    entry?.selectedForImport ??
+    isImportRowSelectedForImport(row.selectedForImport),
+});
 
 export const upsertImportDraftSelectionEntry = (
   draftId: string,

@@ -532,7 +532,6 @@ describe('parseImportUpload → classifyImportRows', () => {
     const classified = classifyImportRows(parsed.rows, classificationContext);
 
     expect(parsed.rows[0]?.parsedType).toBe('expense');
-    expect(parsed.rows[0]?.classificationHint ?? null).toBeNull();
     expect(classified[0]?.reviewType).toBe('expense');
   });
 });

@@ -32,6 +32,11 @@ export interface ImportRowReviewFields {
    * Computed by draft-level match evaluation (not stored).
    */
   matchBlocked?: boolean;
+  /**
+   * When true, the row matches a recorded transaction with nothing left to
+   * ask. It adds nothing, so what a new transaction needs is not asked for.
+   */
+  matched?: boolean;
 }
 
 /** Durable/optimistic review fields used to derive import row status. */
@@ -47,11 +52,13 @@ export type ImportRowStatusNormalizeInput = Omit<
   | 'reviewCounterpartAccountId'
   | 'refundLinkBlocked'
   | 'matchBlocked'
+  | 'matched'
 > & {
   reviewAssigneeMemberIds?: string[] | null;
   reviewCounterpartAccountId?: string | null;
   refundLinkBlocked?: boolean;
   matchBlocked?: boolean;
+  matched?: boolean;
 };
 
 export type ImportRowStructuralBlocker = Extract<
@@ -121,12 +128,14 @@ export const toImportRowStatusFields = (
   reviewCounterpartAccountId: row.reviewCounterpartAccountId ?? null,
   refundLinkBlocked: row.refundLinkBlocked ?? false,
   matchBlocked: row.matchBlocked ?? false,
+  matched: row.matched ?? false,
 });
 
 const getReviewPhaseBlockers = (
   row: ImportRowReviewFields,
   values: ReviewedImportValues
 ): ImportRowReviewBlocker[] => {
+  if (row.matched) return [];
   const blockers: ImportRowReviewBlocker[] = [];
 
   if (values.type === 'expense' || values.type === 'refund') {

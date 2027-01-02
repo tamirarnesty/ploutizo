@@ -153,17 +153,14 @@ describe('importPresentation review helpers', () => {
   it('explains an unselected exact match without treating it as ready-to-create', () => {
     expect(
       getImportRowStatusTooltip(baseRow, [], {
-        candidates: [
-          {
-            transactionId: 'tx-1',
-            kind: 'external_id',
-            explanation: 'Exact external ID match on this card.',
-          },
-        ],
-        exactCandidate: {
+        savedCandidate: null,
+        autoCandidate: {
           transactionId: 'tx-1',
           kind: 'external_id',
           explanation: 'Exact external ID match on this card.',
+          description: 'Coffee',
+          date: '2026-05-02',
+          amount: 4218,
         },
         advisoryCandidates: [],
         collisionRowIds: [],

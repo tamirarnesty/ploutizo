@@ -1,6 +1,6 @@
 import { addDays, format, parseISO } from 'date-fns';
 import { resolveReviewedImportValues } from '../reviewed-import-values';
-import { IMPORT_MATCH_DATE_TOLERANCE_DAYS } from './types';
+import { IMPORT_MATCH_DISTANT_SETTLEMENT_DAYS } from './types';
 
 export const collectMatchedTransactionIds = (
   rows: readonly { reviewMatchedTransactionId: string | null }[]
@@ -51,11 +51,11 @@ export const importMatchTargetQueryBounds = (
 
   return {
     minDate: format(
-      addDays(parseISO(earliest), -IMPORT_MATCH_DATE_TOLERANCE_DAYS),
+      addDays(parseISO(earliest), -IMPORT_MATCH_DISTANT_SETTLEMENT_DAYS),
       'yyyy-MM-dd'
     ),
     maxDate: format(
-      addDays(parseISO(latest), IMPORT_MATCH_DATE_TOLERANCE_DAYS),
+      addDays(parseISO(latest), IMPORT_MATCH_DISTANT_SETTLEMENT_DAYS),
       'yyyy-MM-dd'
     ),
     externalIds: uniqueExternalIds,

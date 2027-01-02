@@ -1,7 +1,4 @@
-import {
-  BILL_PAYMENT_CATEGORY_NAME,
-  matchesBillPaymentPhrase,
-} from '@ploutizo/types';
+import { BILL_PAYMENT_CATEGORY_NAME, namesCardPayment } from '@ploutizo/types';
 import type {
   ImportClassificationMerchantRule,
   ImportTransactionType,
@@ -16,7 +13,8 @@ import type {
   ImportReferenceCatalogs,
 } from './match-import-references';
 
-export type ImportClassificationHint = 'bill_payment';
+/** `stated_type`: the file names the type itself, so its wording is not read. */
+export type ImportClassificationHint = 'bill_payment' | 'stated_type';
 
 export interface ClassifyImportRowInput extends ImportCsvHints {
   parsedType: ImportTransactionType | null;
@@ -63,7 +61,8 @@ const isSettlementRow = (row: ClassifyImportRowInput): boolean => {
   if (row.parsedType === 'settlement' || hasBillPaymentHint(row)) return true;
   return (
     isRefundBaseline(row.parsedType) &&
-    matchesBillPaymentPhrase(row.parsedDescription)
+    row.classificationHint !== 'stated_type' &&
+    namesCardPayment(row.parsedDescription)
   );
 };
 

@@ -20,29 +20,11 @@ export type ImportRowReviewBlocker =
 /** Seeded settlement category for bill-payment readability in transaction lists. */
 export const BILL_PAYMENT_CATEGORY_NAME = 'Bill Payment' as const;
 
-/** Exact normalized phrases that identify bill-payment settlements on refund rows. */
-export const BILL_PAYMENT_PHRASES = [
-  'PAYMENT THANK YOU',
-  'PAYMENT RECEIVED THANK YOU',
-  'PAIEMENT MERCI',
-] as const;
+const PAYMENT_WORD = /(?<![\p{L}\p{N}])(?:payment|paiement)(?![\p{L}\p{N}])/iu;
 
-export type BillPaymentPhrase = (typeof BILL_PAYMENT_PHRASES)[number];
-
-export const normalizeBillPaymentPhrase = (value: string): string =>
-  value
-    .toUpperCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-
-export const matchesBillPaymentPhrase = (
-  description: string | null
-): boolean => {
-  if (!description?.trim()) return false;
-  return (BILL_PAYMENT_PHRASES as readonly string[]).includes(
-    normalizeBillPaymentPhrase(description)
-  );
-};
+/** True when bank wording names a card payment, in English or French. */
+export const namesCardPayment = (description: string | null): boolean =>
+  description !== null && PAYMENT_WORD.test(description);
 
 /** Merchant rule shape consumed by upload-time import classification. */
 export interface ImportClassificationMerchantRule {
@@ -97,7 +79,7 @@ export interface ImportDraftRow {
   reviewRefundOfBatchRowId: string | null;
   /** Original CSV refund-link hint retained as provenance. */
   reviewRefundLinkHint: string | null;
-  /** Accepted match target; selecting an exact candidate writes this. */
+  /** Match target a person chose. Automatic matches are derived, not saved. */
   reviewMatchedTransactionId: string | null;
   /** User declined match suggestions and will import the row as new. */
   reviewMatchDismissed: boolean;
@@ -190,7 +172,6 @@ export const IMPORT_REQUIREMENT_KEY_VALUES = [
   'import.match.missing_target',
   'import.match.wrong_account',
   'import.match.deleted_target',
-  'import.match.ambiguous_exact',
   'import.match.duplicate_target',
   'import.external_id.active_conflict',
 ] as const;
