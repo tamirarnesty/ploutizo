@@ -76,11 +76,12 @@ describe('getApiBaseUrl', () => {
     const { getApiBaseUrl } = await import('./api-base-url');
     expect(getApiBaseUrl()).toBe('https://api.ploutizo.app');
   });
+
   it('keeps the configured API while rendering on the server', async () => {
-    vi.stubEnv('VITE_API_URL', 'https://api.ploutizo.app');
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8080');
     vi.stubGlobal('window', undefined);
 
     const { getApiBaseUrl } = await import('./api-base-url');
-    expect(getApiBaseUrl()).toBe('https://api.ploutizo.app');
+    expect(getApiBaseUrl()).toBe('http://localhost:8080');
   });
 });
