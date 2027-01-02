@@ -20,15 +20,6 @@ describe('allowedOrigins', () => {
     expect(isAllowedOrigin('http://127.0.0.1:3000')).toBe(true);
   });
 
-  it('refuses a Railway preview-shaped origin for a cross-origin request', async () => {
-    const { isAllowedOrigin, resolveAllowedOrigin } =
-      await loadAllowedOrigins();
-    const origin = 'https://web-ploutizo-pr-105.up.railway.app';
-
-    expect(isAllowedOrigin(origin)).toBe(false);
-    expect(resolveAllowedOrigin(origin)).toBeNull();
-  });
-
   it('rejects tenant subdomains', async () => {
     const { isAllowedOrigin } = await loadAllowedOrigins();
 

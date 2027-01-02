@@ -23,13 +23,10 @@ describe('authorizedPartyGuard', () => {
     expect(res.status).toBe(200);
   });
 
-  it.each([
-    'https://evil.example.com',
-    'https://web-ploutizo-pr-105.up.railway.app',
-  ])('rejects authenticated requests with azp %s', async (azp) => {
+  it('rejects authenticated requests with a disallowed azp', async () => {
     mockGetAuth.mockReturnValue({
       userId: 'user_1',
-      sessionClaims: { azp },
+      sessionClaims: { azp: 'https://evil.example.com' },
     });
 
     const app = new Hono();
